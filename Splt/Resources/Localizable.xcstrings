@@ -1098,6 +1098,9 @@
     "Choose from Contacts" : {
 
     },
+    "Choose the currency" : {
+
+    },
     "Choose what to settle with %@." : {
 
     },
@@ -1297,10 +1300,13 @@
     "Deleted" : {
 
     },
-    "Describe it" : {
+    "Details" : {
 
     },
     "Dictate" : {
+
+    },
+    "Dictate, paste or scan a receipt to fill in the form" : {
 
     },
     "Dictation could not start. You can type instead." : {
@@ -1386,6 +1392,9 @@
 
     },
     "Edit Recurring" : {
+
+    },
+    "Edit people" : {
 
     },
     "Education" : {
@@ -1552,7 +1561,10 @@
     "Fill In" : {
 
     },
-    "Filled in %@. Check it above." : {
+    "Filled in from your description." : {
+
+    },
+    "Filled in. Kept the people you chose." : {
 
     },
     "Film" : {
@@ -1819,6 +1831,9 @@
     "In the file" : {
 
     },
+    "In the split" : {
+
+    },
     "Invitation" : {
 
     },
@@ -1850,6 +1865,9 @@
 
     },
     "Keep Editing" : {
+
+    },
+    "Kept the people you chose." : {
 
     },
     "Last 30 Days" : {
@@ -1976,7 +1994,7 @@
     "More for %@" : {
 
     },
-    "More than one person here is called %@. Choose who you mean below." : {
+    "More than one person here is called %@. Choose who you mean in the split." : {
 
     },
     "Most of the money on this trip went on %@." : {
@@ -2139,6 +2157,9 @@
     "Not assigned" : {
 
     },
+    "Not in the split" : {
+
+    },
     "Not involved" : {
 
     },
@@ -2152,9 +2173,6 @@
 
     },
     "Notes" : {
-
-    },
-    "Notes and receipt" : {
 
     },
     "Nothing Matches" : {
@@ -2263,6 +2281,9 @@
 
     },
     "Options for %@" : {
+
+    },
+    "Or describe it, such as dinner 60 with a name, and the form fills itself in." : {
 
     },
     "Other" : {
@@ -2422,6 +2443,9 @@
 
     },
     "Price of %@" : {
+
+    },
+    "Puts back what you typed and how it was split" : {
 
     },
     "QR code that adds %@ as a friend" : {
@@ -3283,6 +3307,9 @@
 
     },
     "Who do you want to settle up with?" : {
+
+    },
+    "Who had it" : {
 
     },
     "Who owes whom" : {

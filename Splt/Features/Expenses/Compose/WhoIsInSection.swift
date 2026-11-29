@@ -1,8 +1,8 @@
 import SpltCore
 import SwiftUI
 
-/// Who is in the split, as plain names. Tap to include or remove, long press for who paid.
-/// While a receipt item is selected, a tap assigns the item instead.
+/// The people to assign a receipt item to, shown only while splitting by item. In the other methods
+/// the Split section holds who is in. Long press a person for who paid.
 struct WhoIsInSection: View {
     let model: ExpenseFormModel
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -10,47 +10,21 @@ struct WhoIsInSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(headline)
-                    .sectionHeaderStyle()
-                Spacer()
-                if model.split.method != .itemized {
-                    Button(allIn ? "None" : "Everyone") {
-                        Haptics.play(.tick)
-                        if allIn { model.participants = [] } else { model.selectEveryone() }
-                        onChange()
-                    }
-                    .font(.subheadline)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(.rect)
-                }
-            }
+            Text(headline)
+                .sectionHeaderStyle()
             let ids = model.members.map(\.id)
-            if typeSize.isAccessibilitySize {
-                FlowLayout(spacing: 8) {
-                    ForEach(model.members) { person in chip(for: person, members: ids) }
-                }
-            } else {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 20) {
-                        ForEach(model.members) { person in chip(for: person, members: ids) }
-                    }
-                    .padding(.horizontal, 20)
-                }
-                .scrollIndicators(.hidden)
-                .scrollClipDisabled()
-                .padding(.horizontal, -20)
+            // wraps onto more lines rather than scrolling sideways, so nobody is hidden past the edge
+            FlowLayout(spacing: 8) {
+                ForEach(model.members) { person in chip(for: person, members: ids) }
             }
         }
     }
 
-    private var allIn: Bool { model.participants.count == model.members.count }
-
     private var headline: LocalizedStringKey {
-        if model.split.method == .itemized, let item = model.split.items.first(where: { $0.id == model.selectedItemID }) {
+        if let item = model.split.items.first(where: { $0.id == model.selectedItemID }) {
             return "Assign \(model.itemName(item))"
         }
-        return "Who's in"
+        return "Who had it"
     }
 
     private func chip(for person: Person, members: [PersonID]) -> some View {

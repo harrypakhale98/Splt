@@ -126,19 +126,23 @@ private struct ExpenseFormScreen: View {
                     AmountHero(model: model, keypadOpen: keypadOpen && !keypadUsesSheet) {
                         Motion.perform(Motion.settle) { keypadOpen.toggle() }
                         focus = nil
+                    } onCurrency: {
+                        closeKeypad()
+                        focus = nil
+                        sheet = .currency
                     }
                     TitleField(model: model, focus: $focus)
                     GroupAndPayerLine(model: model) { closeKeypad() }
                 }
-                WhoIsInSection(model: model) { closeKeypad() }
                 if model.split.method == .itemized {
+                    WhoIsInSection(model: model) { closeKeypad() }
                     ItemsTray(model: model) {
                         closeKeypad()
                         focus = nil
                         sheet = .items
                     }
                 }
-                SplitBarSection(model: model, onFineTune: { fineTune = PersonSelection(id: $0) }) {
+                SplitBarSection(model: model, onFineTune: { fineTune = PersonSelection(id: $0) }, onEditPeople: { sheet = .people }) {
                     closeKeypad()
                     focus = nil
                 }
@@ -146,10 +150,6 @@ private struct ExpenseFormScreen: View {
                     closeKeypad()
                     focus = nil
                     sheet = opened
-                }
-                .padding(.horizontal, -20)
-                if case .add = model.mode {
-                    DescribePill(model: model, focus: $focus)
                 }
             }
             .padding(.horizontal, 20)
@@ -181,8 +181,8 @@ private struct ExpenseFormScreen: View {
                 }
                 // at the largest sizes and in landscape the keyboard and this bar would leave almost nothing of the field being typed in
                 if focus == nil || !keypadUsesSheet {
-                    SaveBar(summary: model.summaryLine, hint: saveHint, canSave: model.canSave) {
-                        if model.possibleDuplicates.isEmpty { save() } else { confirmsDuplicate = true }
+                    SaveBar(summary: model.summaryLine, hint: saveHint, canSave: model.canSave && !model.isReading) {
+                        Task { await saveWhenFilled() }
                     }
                 }
             }
@@ -256,6 +256,16 @@ private struct ExpenseFormScreen: View {
         Motion.perform(Motion.settle) { keypadOpen = false }
     }
 
+    /// A title still being typed, or still being read, may fill the form. Save waits for that fill, and when it
+    /// changed anything the form stays open so the person sees what it filled before anything is stored.
+    private func saveWhenFilled() async {
+        let fills = model.fillCount
+        if focus == .title { focus = nil }
+        if let fill = model.describeFromTitle() { await fill.value }
+        guard model.fillCount == fills else { return }
+        if model.possibleDuplicates.isEmpty { save() } else { confirmsDuplicate = true }
+    }
+
     private func save() {
         do {
             let saved = try model.save()
@@ -263,70 +273,6 @@ private struct ExpenseFormScreen: View {
             dismiss()
         } catch {
             model.saveError = model.message(for: error)
-        }
-    }
-}
-
-/// The title, centered under the amount on a hairline, with a category to offer when one was found
-/// but not set, because a category had already been chosen.
-private struct TitleField: View {
-    @Bindable var model: ExpenseFormModel
-    var focus: FocusState<ExpenseFormField?>.Binding
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            titleField
-            if let suggestion = model.offeredCategory {
-                Button {
-                    model.acceptSuggestedCategory()
-                } label: {
-                    Label(suggestion.title, systemImage: suggestion.symbolName)
-                        .font(.footnote)
-                        .foregroundStyle(Ink.secondary)
-                        .frame(minHeight: 44)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Use \(suggestion.title)")
-                .accessibilityHint("Suggested category for this title")
-            }
-        }
-        .frame(minHeight: 48)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ink.hairline).frame(height: 1) }
-    }
-
-    /// One line normally; at accessibility sizes it wraps so a long title never truncates.
-    @ViewBuilder
-    private var titleField: some View {
-        let prompt = Text("What was it for?")
-        let alignment: TextAlignment = model.offeredCategory == nil && !typeSize.isAccessibilitySize ? .center : .leading
-        if typeSize.isAccessibilitySize {
-            TextField("Title", text: $model.title, prompt: prompt, axis: .vertical)
-                .lineLimit(1...4)
-                .font(.title3)
-                .multilineTextAlignment(alignment)
-                .focused(focus, equals: .title)
-                .onChange(of: model.title) {
-                    // this field wraps, so Return arrives as a line break: treat it as finishing the title
-                    if model.title.contains(where: \.isNewline) {
-                        model.title = model.title.split(whereSeparator: \.isNewline).joined(separator: " ")
-                        focus.wrappedValue = nil
-                    }
-                    model.titleDidChange()
-                }
-                .accessibilityIdentifier("expense-title")
-        } else {
-            TextField("Title", text: $model.title, prompt: prompt)
-                .font(.title3)
-                .multilineTextAlignment(alignment)
-                .submitLabel(.done)
-                .focused(focus, equals: .title)
-                .onChange(of: model.title) { model.titleDidChange() }
-                .accessibilityIdentifier("expense-title")
         }
     }
 }
