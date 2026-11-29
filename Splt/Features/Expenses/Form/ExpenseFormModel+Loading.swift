@@ -9,6 +9,8 @@ extension ExpenseFormModel {
             case .add(let groupID, let prefill):
                 guard let group = try services.groups.group(id: groupID) else { return failToLoad() }
                 try configure(group: group, extra: [])
+                // A draft with a total brings its own currency below, which wins over the remembered one.
+                currencyCode = startingCurrency(for: group)
                 applyDefaults()
                 applyDefaultSplit(of: group)
                 if let prefill {
@@ -118,14 +120,15 @@ extension ExpenseFormModel {
     func switchGroup(to id: GroupID) {
         guard case .add = mode, id != group?.id,
               let next = try? services.groups.group(id: id) else { return }
-        // A currency picked by hand or read from a receipt stays. One that only followed the old group follows the new one.
-        let chosenCurrency = currencyCode != group?.currencyCode ? currencyCode : nil
+        // A currency picked by hand or read from a receipt stays. One the form only started with follows the new group.
+        let startedWith = group.map(startingCurrency(for:))
+        let chosenCurrency = currencyCode != startedWith ? currencyCode : nil
         do {
             try configure(group: next, extra: [])
         } catch {
             return
         }
-        if let chosenCurrency { currencyCode = chosenCurrency }
+        currencyCode = chosenCurrency ?? startingCurrency(for: next)
         participants = Set(members.map(\.id))
         payer = PayerState()
         payer.single = members.contains { $0.id == me?.id } ? me?.id : members.first?.id
@@ -137,5 +140,26 @@ extension ExpenseFormModel {
         autoPeople = PeopleChoice(self)
     }
 
+    /// The currency a new expense in `group` starts in: the one the last expense added there used,
+    /// so a trip abroad does not cost a currency change on every expense, else the group's own.
+    func startingCurrency(for group: SplitGroup) -> String {
+        dependencies.defaults.string(forKey: Self.lastCurrencyKey(for: group.id)) ?? group.currencyCode
+    }
+
+    /// Remembers the currency of an expense just added to `group`. The group's own currency is not
+    /// stored, so a group whose currency changes later is not held to the old one.
+    func rememberCurrency(_ code: String, for group: SplitGroup) {
+        let key = Self.lastCurrencyKey(for: group.id)
+        if code == group.currencyCode {
+            dependencies.defaults.removeObject(forKey: key)
+        } else {
+            dependencies.defaults.set(code, forKey: key)
+        }
+    }
+
     static let lastGroupKey = "expenses.lastGroupID"
+
+    static func lastCurrencyKey(for groupID: GroupID) -> String {
+        "expenses.lastCurrency.\(groupID.description)"
+    }
 }

@@ -29,9 +29,11 @@ struct ExpenseFormHarness {
         return value
     }
 
-    func newExpense(prefill: ExpenseDraft? = nil) -> ExpenseFormModel {
+    /// A new expense in the fixture's group, or in `groupID` when given.
+    func newExpense(in groupID: GroupID? = nil, prefill: ExpenseDraft? = nil) -> ExpenseFormModel {
         ExpenseFormModel(
-            mode: .add(groupID: fixture.group.id, prefill: prefill), services: fixture.services, dependencies: dependencies
+            mode: .add(groupID: groupID ?? fixture.group.id, prefill: prefill), services: fixture.services,
+            dependencies: dependencies
         )
     }
 
