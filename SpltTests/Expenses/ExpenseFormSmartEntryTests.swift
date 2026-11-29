@@ -88,7 +88,8 @@ struct ExpenseFormSmartEntryTests {
         let model = harness.newExpense()
         model.title = "Uber to the airport"
         model.titleDidChange()
-        try await Task.sleep(for: .milliseconds(900))
+        // waits for the detector itself: it may ask the on-device model, so a fixed sleep was sometimes too short
+        await model.categoryTask?.value
         #expect(model.category == .transport)
         #expect(model.autoCategory == .transport)
         #expect(model.offeredCategory == nil)
@@ -99,18 +100,18 @@ struct ExpenseFormSmartEntryTests {
         let model = harness.newExpense()
         model.title = "Pizza"
         model.detectCategory(delay: .zero)
-        try await Task.sleep(for: .milliseconds(300))
+        await model.categoryTask?.value
         #expect(model.category == .dining)
 
         model.title = "Hotel night"
         model.detectCategory(delay: .zero)
-        try await Task.sleep(for: .milliseconds(300))
+        await model.categoryTask?.value
         #expect(model.category == .lodging)
 
         // nothing fits the new title, so the old guess does not stay
         model.title = "Qwxz"
         model.detectCategory(delay: .zero)
-        try await Task.sleep(for: .milliseconds(300))
+        await model.categoryTask?.value
         #expect(model.category == .general)
         #expect(model.autoCategory == nil)
     }
@@ -121,7 +122,7 @@ struct ExpenseFormSmartEntryTests {
         model.pickCategory(.gifts)
         model.title = "Uber to the airport"
         model.detectCategory(delay: .zero)
-        try await Task.sleep(for: .milliseconds(300))
+        await model.categoryTask?.value
         #expect(model.category == .gifts)
         #expect(model.offeredCategory == .transport)
         model.acceptSuggestedCategory()
@@ -132,7 +133,7 @@ struct ExpenseFormSmartEntryTests {
     @Test func aPrefilledTitleGetsACategoryWithoutCountingAsAnEdit() async throws {
         let harness = try ExpenseFormHarness()
         let model = harness.newExpense(prefill: ExpenseDraft(title: "Starbucks", total: usd(640)))
-        try await Task.sleep(for: .milliseconds(300))
+        await model.categoryTask?.value
         #expect(model.category == .drinks)
         #expect(!model.isDirty)
     }
@@ -140,7 +141,7 @@ struct ExpenseFormSmartEntryTests {
     @Test func aPrefilledCategoryIsKept() async throws {
         let harness = try ExpenseFormHarness()
         let model = harness.newExpense(prefill: ExpenseDraft(title: "Starbucks", total: usd(640), category: .gifts))
-        try await Task.sleep(for: .milliseconds(300))
+        await model.categoryTask?.value
         #expect(model.category == .gifts)
     }
 
