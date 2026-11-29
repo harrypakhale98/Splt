@@ -182,3 +182,7 @@ schemes:
       targets:
         - SpltTests
         - SpltUITests
+      # turns on test timeouts, so a UI test that hangs fails after five minutes instead of running on
+      testPlans:
+        - path: Splt.xctestplan
+          defaultPlan: true
