@@ -29,6 +29,11 @@ final class CloudKitSyncEngine: SyncEngine {
     @ObservationIgnored private var observer: ContainerChangeObserver?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var reconcileTask: Task<Void, Never>?
+    /// Runs from the first attempt to start until `stop`, so a start that failed offline is tried again
+    /// as soon as the network is back instead of at the next retry, which can be minutes away.
+    @ObservationIgnored private var connectivityTask: Task<Void, Never>?
+    /// The last thing the network monitor said, kept while sync is not running and handed to the status once it is.
+    @ObservationIgnored private var isOnline = true
     @ObservationIgnored private var isStarted = false
     /// Called when changes arrive for a group someone else shared and this person is a member of it.
     @ObservationIgnored var onMembership: (@MainActor (GroupID) -> Void)?
@@ -72,6 +77,9 @@ final class CloudKitSyncEngine: SyncEngine {
     func start() async {
         guard !isStarted else { return }
         isStarted = true
+        if connectivityTask == nil {
+            connectivityTask = Task { [weak self, connectivity] in await self?.watchConnectivity(connectivity()) }
+        }
         do {
             try coordinator.begin(user: try await backend.userRecordName())
         } catch {
@@ -80,6 +88,7 @@ final class CloudKitSyncEngine: SyncEngine {
             coordinator.startFailed(error)
             return
         }
+        coordinator.updateStatus { [isOnline] in $0.isOnline = isOnline }
         publish(coordinator.status)
 
         let privateSyncer = DatabaseSyncer(scope: .privateDatabase, coordinator: coordinator, store: store)
@@ -96,7 +105,6 @@ final class CloudKitSyncEngine: SyncEngine {
         observer = ContainerChangeObserver(container: services.container) { [weak self] in
             self?.scheduleReconcile()
         }
-        tasks.append(Task { [weak self, connectivity] in await self?.watchConnectivity(connectivity()) })
         tasks.append(Task { [weak self] in await self?.firstSync(alreadySynced: hadState) })
         try? adapter.purgeOldTombstones()
     }
@@ -104,6 +112,8 @@ final class CloudKitSyncEngine: SyncEngine {
     func stop() async {
         isStarted = false
         coordinator.cancelRetry()
+        connectivityTask?.cancel()
+        connectivityTask = nil
         tasks.forEach { $0.cancel() }
         tasks = []
         reconcileTask?.cancel()
@@ -140,14 +150,25 @@ final class CloudKitSyncEngine: SyncEngine {
     private func watchConnectivity(_ updates: AsyncStream<Bool>) async {
         var wasOnline = true
         for await online in updates {
+            // the stream can still hand over updates it held when `stop` cancelled this, and a stopped
+            // engine must not start again
+            guard !Task.isCancelled else { return }
+            let cameBack = online && !wasOnline
+            wasOnline = online
+            isOnline = online
+            guard isStarted else {
+                // The start failed, most likely because the account could not be looked up offline, and
+                // its failure is what shows. Back online, it is tried again now rather than at the next retry.
+                if cameBack { await start() }
+                continue
+            }
             coordinator.updateStatus { $0.isOnline = online }
             if online { scheduleReconcile() }
             // A fetch that failed offline keeps showing until one goes through, and the next attempt could
             // be minutes away. Back online, one is made now.
-            if online, !wasOnline {
+            if cameBack {
                 Task { [weak self] in try? await self?.fetchChanges() }
             }
-            wasOnline = online
         }
     }
 

@@ -172,16 +172,66 @@ struct SyncUnhappyPathTests {
     }
 
     private func cloudKitEngine(
-        connectivity: @escaping @Sendable () -> AsyncStream<Bool> = { AsyncStream { _ in } }
+        connectivity: @escaping @Sendable () -> AsyncStream<Bool> = { AsyncStream { _ in } },
+        retryPolicy: BackoffPolicy = BackoffPolicy()
     ) throws -> (engine: CloudKitSyncEngine, backend: FakeCloudKitBackend) {
         let populated = try PopulatedDevice()
         let backend = FakeCloudKitBackend()
         backend.store = populated.device.store
         let engine = CloudKitSyncEngine(
             backend: backend, services: populated.device.services, store: populated.device.store,
-            connectivity: connectivity, reconcileDelay: .milliseconds(10)
+            connectivity: connectivity, reconcileDelay: .milliseconds(10), retryPolicy: retryPolicy
         )
         return (engine, backend)
+    }
+
+    /// A wait between attempts as long as after a while offline, so only the network coming back can start sync.
+    private let longRetry = BackoffPolicy(base: 600, cap: 600)
+
+    @Test func comingBackOnlineAfterAnOfflineLaunchStartsSyncAtOnce() async throws {
+        let (stream, continuation) = AsyncStream.makeStream(of: Bool.self)
+        let (engine, backend) = try cloudKitEngine(connectivity: { stream }, retryPolicy: longRetry)
+        backend.userResult = .failure(CKError(.networkUnavailable))
+        continuation.yield(false)
+        await engine.start()
+        #expect(engine.status == .offline)
+        #expect(backend.madeEngines.isEmpty)
+
+        backend.userResult = .success("_alice")
+        continuation.yield(true)
+        #expect(await eventually { backend.madeEngines == [.privateDatabase, .sharedDatabase] })
+        #expect(await eventually { backend.privateHandle.fetchCount >= 1 && backend.sharedHandle.fetchCount >= 1 })
+        #expect(await eventually { engine.status == .idle })
+        await engine.stop()
+        continuation.finish()
+    }
+
+    @Test func aStartStillFailingWhenBackOnlineKeepsShowingTheFailure() async throws {
+        let (stream, continuation) = AsyncStream.makeStream(of: Bool.self)
+        let (engine, backend) = try cloudKitEngine(connectivity: { stream }, retryPolicy: longRetry)
+        backend.userResult = .failure(CKError(.networkUnavailable))
+        continuation.yield(false)
+        await engine.start()
+        backend.userResult = .failure(CKError(.notAuthenticated))
+        continuation.yield(true)
+        #expect(await eventually { engine.status == .noAccount })
+        #expect(backend.madeEngines.isEmpty)
+        await engine.stop()
+        continuation.finish()
+    }
+
+    @Test func aStoppedEngineIgnoresTheNetworkComingBack() async throws {
+        let (stream, continuation) = AsyncStream.makeStream(of: Bool.self)
+        let (engine, backend) = try cloudKitEngine(connectivity: { stream }, retryPolicy: longRetry)
+        backend.userResult = .failure(CKError(.networkUnavailable))
+        continuation.yield(false)
+        await engine.start()
+        await engine.stop()
+        backend.userResult = .success("_alice")
+        continuation.yield(true)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(backend.madeEngines.isEmpty)
+        continuation.finish()
     }
 
     @Test func comingBackOnlineFetchesAtOnce() async throws {
