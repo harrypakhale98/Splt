@@ -59,6 +59,15 @@
         }
       }
     },
+    "%@ added a note" : {
+
+    },
+    "%@ added a receipt" : {
+
+    },
+    "%@ added the location %@" : {
+
+    },
     "%@ and %@ paid" : {
       "localizations" : {
         "en" : {
@@ -69,10 +78,22 @@
         }
       }
     },
+    "%@ and %lld more" : {
+
+    },
     "%@ archived the group" : {
 
     },
     "%@ aren't in this group, so they were left out." : {
+
+    },
+    "%@ balances" : {
+
+    },
+    "%@ can scan this with the iPhone camera to open the invite." : {
+
+    },
+    "%@ changed how much each person paid" : {
 
     },
     "%@ changed the %@" : {
@@ -84,6 +105,42 @@
           }
         }
       }
+    },
+    "%@ changed the category from %@ to %@" : {
+
+    },
+    "%@ changed the date from %@ to %@" : {
+
+    },
+    "%@ changed the location from %@ to %@" : {
+
+    },
+    "%@ changed the note" : {
+
+    },
+    "%@ changed the repeat from %@ to %@" : {
+
+    },
+    "%@ changed the split" : {
+
+    },
+    "%@ changed the split from %@ to %@" : {
+
+    },
+    "%@ changed the title from %@ to %@" : {
+
+    },
+    "%@ changed the total from %@ to %@" : {
+
+    },
+    "%@ changed who had which items" : {
+
+    },
+    "%@ changed who is in the split from %@ to %@" : {
+
+    },
+    "%@ changed who paid from %@ to %@" : {
+
     },
     "%@ commented on %@" : {
       "localizations" : {
@@ -161,6 +218,9 @@
         }
       }
     },
+    "%@ gets a notification from Splt." : {
+
+    },
     "%@ gets back %@" : {
       "localizations" : {
         "en" : {
@@ -170,6 +230,9 @@
           }
         }
       }
+    },
+    "%@ has left %@, so this can't be added." : {
+
     },
     "%@ imported %lld expenses" : {
       "localizations" : {
@@ -297,10 +360,16 @@
     "%@ is settled up" : {
 
     },
+    "%@ isn't in %@ anymore, so this can't be added." : {
+
+    },
     "%@ isn't in this group, so they were left out." : {
 
     },
     "%@ isn't installed or can't be opened here. You can copy the amount to use somewhere else, or record the payment now and pay later." : {
+
+    },
+    "%@ isn't on this iPhone anymore." : {
 
     },
     "%@ joined %@" : {
@@ -345,6 +414,15 @@
         }
       }
     },
+    "%@ moved it from %@ to %@" : {
+
+    },
+    "%@ moved it to %@" : {
+
+    },
+    "%@ moved it to another group" : {
+
+    },
     "%@ of the payments is still missing." : {
 
     },
@@ -375,6 +453,9 @@
       }
     },
     "%@ owes you" : {
+
+    },
+    "%@ owes you %@" : {
 
     },
     "%@ owes you %@, and you owe %@ %@." : {
@@ -452,6 +533,12 @@
     "%@ recorded a payment" : {
 
     },
+    "%@ reminded %@ about %@" : {
+
+    },
+    "%@ reminded you: you owe %@" : {
+
+    },
     "%@ removed %@" : {
       "localizations" : {
         "en" : {
@@ -461,6 +548,15 @@
           }
         }
       }
+    },
+    "%@ removed the location" : {
+
+    },
+    "%@ removed the note" : {
+
+    },
+    "%@ removed the receipt" : {
+
     },
     "%@ renamed %@ to %@" : {
       "localizations" : {
@@ -482,6 +578,9 @@
         }
       }
     },
+    "%@ replaced the receipt" : {
+
+    },
     "%@ restored %@" : {
       "localizations" : {
         "en" : {
@@ -495,10 +594,16 @@
     "%@ restored the group" : {
 
     },
+    "%@ set it to repeat %@" : {
+
+    },
     "%@ shares" : {
       "comment" : "A person's share count with a fraction, such as 1.5"
     },
     "%@ still has debts with other members. Settle up before removing them." : {
+
+    },
+    "%@ stopped it repeating" : {
 
     },
     "%@ to %@" : {
@@ -524,6 +629,9 @@
     "%@ undid a payment" : {
 
     },
+    "%@ was in %@" : {
+
+    },
     "%@ was the biggest part of this group." : {
 
     },
@@ -546,6 +654,9 @@
         }
       }
     },
+    "%@ · balances" : {
+
+    },
     "%@ · page %lld of %lld" : {
       "localizations" : {
         "en" : {
@@ -555,6 +666,9 @@
           }
         }
       }
+    },
+    "%@'s share" : {
+
     },
     "%@, %@" : {
 
@@ -568,6 +682,9 @@
           }
         }
       }
+    },
+    "%@, %@, %@" : {
+
     },
     "%@, is owed %@" : {
       "localizations" : {
@@ -602,6 +719,9 @@
     "%@, settled up" : {
 
     },
+    "%@. %@" : {
+
+    },
     "%@: owes you %@" : {
       "localizations" : {
         "en" : {
@@ -625,10 +745,16 @@
     "%lld" : {
 
     },
+    "%lld expenses here came from a newer version of Splt and aren't counted yet. Update Splt to see them." : {
+
+    },
     "%lld expenses so far." : {
 
     },
     "%lld new updates in your groups." : {
+
+    },
+    "%lld people owe you" : {
 
     },
     "%lld people paid" : {
@@ -685,7 +811,19 @@
     "@username" : {
 
     },
+    "A backup is a file you keep. Splt never uploads it anywhere." : {
+
+    },
     "A new expense is added automatically %@, starting after this one." : {
+
+    },
+    "A payment is waiting in To Split." : {
+
+    },
+    "A quick reminder" : {
+
+    },
+    "A trip is ready to wrap up." : {
 
     },
     "About" : {
@@ -778,6 +916,9 @@
     "Add Recurring Expense" : {
 
     },
+    "Add Splt's Log Payment from Text action and give it the message." : {
+
+    },
     "Add a comment" : {
 
     },
@@ -814,6 +955,9 @@
     "Add from Friends" : {
 
     },
+    "Add me on Splt" : {
+
+    },
     "Add reaction" : {
 
     },
@@ -821,6 +965,12 @@
 
     },
     "Add the person's real name as a friend first." : {
+
+    },
+    "Add to %@" : {
+
+    },
+    "Add to To Split" : {
 
     },
     "Add what you paid and see who owes whom." : {
@@ -882,16 +1032,25 @@
     "All settled up" : {
 
     },
+    "All time" : {
+
+    },
     "Allow Anyone with the Link" : {
 
     },
     "Allow camera access in Settings, or ask your friend for the invite link." : {
 
     },
+    "Already Added" : {
+
+    },
     "Also %@" : {
 
     },
     "Also paid" : {
+
+    },
+    "Always included" : {
 
     },
     "Amount" : {
@@ -927,13 +1086,22 @@
     "Anyone" : {
 
     },
+    "Anyone not on Splt yet can scan this with the iPhone camera, then pick their name." : {
+
+    },
     "Anyone with this link can join and add expenses. Only the person who shared this group can stop that." : {
 
     },
     "Anyone with this link can join and add expenses. To stop that, open Invite with iCloud and change who can join. That also removes everyone who joined with the link." : {
 
     },
+    "Appearance" : {
+
+    },
     "Apple Cash" : {
+
+    },
+    "Apple Pay" : {
 
     },
     "Apply" : {
@@ -960,7 +1128,22 @@
     "Assign items to people and the bar fills in." : {
 
     },
+    "Back Up" : {
+
+    },
+    "Back Up Everything…" : {
+
+    },
+    "Backup" : {
+
+    },
+    "Balance Link" : {
+
+    },
     "Balances" : {
+
+    },
+    "Bank Texts and Emails" : {
 
     },
     "Bank Transfer" : {
@@ -1011,16 +1194,22 @@
     "By Person" : {
 
     },
-    "By category" : {
+    "By category in %@ · your share" : {
 
     },
-    "By category in %@" : {
+    "By category · your share" : {
 
     },
     "By group" : {
 
     },
     "By item" : {
+
+    },
+    "By month in %@ · your share" : {
+
+    },
+    "By month · your share" : {
 
     },
     "CSV" : {
@@ -1047,6 +1236,9 @@
     "Can't Remove" : {
 
     },
+    "Can't Restore This File" : {
+
+    },
     "Cancel" : {
 
     },
@@ -1056,10 +1248,16 @@
     "Card" : {
 
     },
+    "Card Payment" : {
+
+    },
     "Cash" : {
 
     },
     "Cash App" : {
+
+    },
+    "Catch Payments" : {
 
     },
     "Category" : {
@@ -1071,7 +1269,16 @@
     "Changes are saved on this device and will sync when you are back online." : {
 
     },
+    "Check Expense" : {
+
+    },
+    "Check Payment" : {
+
+    },
     "Check the spelling or try a different search." : {
+
+    },
+    "Check what Splt found. It waits in To Split on this iPhone until you split it." : {
 
     },
     "Checking" : {
@@ -1092,6 +1299,12 @@
     "Choose Receipt Photo" : {
 
     },
+    "Choose Wallet, pick your cards and turn on Run Immediately. It's easy to miss." : {
+
+    },
+    "Choose a Splt backup file and try again." : {
+
+    },
     "Choose at least one person to split with." : {
 
     },
@@ -1099,6 +1312,12 @@
 
     },
     "Choose the currency" : {
+
+    },
+    "Choose from Photos" : {
+
+    },
+    "Choose the group for this expense" : {
 
     },
     "Choose what to settle with %@." : {
@@ -1111,6 +1330,9 @@
 
     },
     "Choose who to split with." : {
+
+    },
+    "Choose…" : {
 
     },
     "City" : {
@@ -1161,6 +1383,12 @@
     "Copy Link" : {
 
     },
+    "Copy Message" : {
+
+    },
+    "Couldn't Add" : {
+
+    },
     "Couldn't Add Friend" : {
 
     },
@@ -1176,10 +1404,16 @@
     "Couldn't Invite" : {
 
     },
+    "Couldn't Join" : {
+
+    },
     "Couldn't Join Group" : {
 
     },
     "Couldn't Merge" : {
+
+    },
+    "Couldn't Open the File" : {
 
     },
     "Couldn't Record Payment" : {
@@ -1191,10 +1425,25 @@
     "Couldn't Save Name" : {
 
     },
+    "Couldn't Send" : {
+
+    },
+    "Couldn't Split" : {
+
+    },
+    "Couldn't make the backup. Check that your iPhone has free space, then try again." : {
+
+    },
     "Couldn't undo the payment" : {
 
     },
     "Couple" : {
+
+    },
+    "Cover Photo" : {
+
+    },
+    "Cover photo" : {
 
     },
     "Create" : {
@@ -1245,6 +1494,9 @@
     "Daily" : {
 
     },
+    "Dark" : {
+
+    },
     "Date" : {
 
     },
@@ -1279,7 +1531,16 @@
         }
       }
     },
+    "Default Split" : {
+
+    },
     "Delete" : {
+
+    },
+    "Delete Comment" : {
+
+    },
+    "Delete Comment?" : {
 
     },
     "Delete Expense" : {
@@ -1330,6 +1591,9 @@
     "Dinner 60 with %@" : {
 
     },
+    "Dinner, %@" : {
+
+    },
     "Direct expenses" : {
 
     },
@@ -1371,6 +1635,12 @@
 
     },
     "Duplicate" : {
+
+    },
+    "Each expense is converted to %@ at the reference rate on its date, or at the rate its group set." : {
+
+    },
+    "Each expense is converted to %@ at the reference rate on its date." : {
 
     },
     "Each person pays" : {
@@ -1445,6 +1715,9 @@
     "Equally" : {
 
     },
+    "Estimated Size" : {
+
+    },
     "Every 2 Weeks" : {
 
     },
@@ -1485,6 +1758,12 @@
 
     },
     "Everyone selected pays the same." : {
+
+    },
+    "Everything Else (%lld)" : {
+
+    },
+    "Everything added for %@ becomes yours." : {
 
     },
     "Everything shared with %@ moves to %@. %@ is removed." : {
@@ -1558,6 +1837,9 @@
         }
       }
     },
+    "Face ID" : {
+
+    },
     "Fill In" : {
 
     },
@@ -1565,6 +1847,9 @@
 
     },
     "Filled in. Kept the people you chose." : {
+
+    },
+    "Filled in from the pasted text." : {
 
     },
     "Film" : {
@@ -1625,9 +1910,6 @@
         }
       }
     },
-    "Friends owe you %@." : {
-
-    },
     "Friends see this name in groups and when you invite them. It stays on your devices." : {
 
     },
@@ -1667,6 +1949,9 @@
         }
       }
     },
+    "Getting exchange rates for %@" : {
+
+    },
     "Gift" : {
 
     },
@@ -1674,6 +1959,9 @@
 
     },
     "Give at least one person a share." : {
+
+    },
+    "Got an invite?" : {
 
     },
     "Groceries" : {
@@ -1703,6 +1991,9 @@
     "Group currency" : {
 
     },
+    "Group total %@ · %@ · ^[%lld expense](inflect: true) in %@" : {
+
+    },
     "Groups" : {
       "comment" : "Tab and screen title for the list of groups",
       "extractionState" : "manual",
@@ -1715,7 +2006,13 @@
         }
       }
     },
+    "Groups Added" : {
+
+    },
     "Groups and Members" : {
+
+    },
+    "Groups still on their way from iCloud may end up here twice." : {
 
     },
     "Gym" : {
@@ -1739,6 +2036,9 @@
     "Heart" : {
 
     },
+    "Hi %@, I've added you to %@ on Splt. Join to see what you owe and add expenses too." : {
+
+    },
     "Hi %@, a reminder that I'm owed %@ for %@. Thanks." : {
       "localizations" : {
         "en" : {
@@ -1758,6 +2058,9 @@
           }
         }
       }
+    },
+    "Hi everyone, I've added you to %@ on Splt. Open the link, pick your name, and you're in." : {
+
     },
     "Hidden" : {
 
@@ -1825,7 +2128,13 @@
     "In 3 Days" : {
 
     },
+    "In Shortcuts, make an automation for Message, or Email, from your bank." : {
+
+    },
     "In a Week" : {
+
+    },
+    "In the backup" : {
 
     },
     "In the file" : {
@@ -1834,16 +2143,40 @@
     "In the split" : {
 
     },
+    "Include Photos" : {
+
+    },
+    "Includes %@, in %@" : {
+
+    },
     "Invitation" : {
 
     },
     "Invite" : {
 
     },
+    "Invite %@" : {
+
+    },
+    "Invite Everyone" : {
+
+    },
     "Invite with iCloud" : {
 
     },
+    "Invited as" : {
+
+    },
+    "It couldn't be saved. Try again." : {
+
+    },
     "It leaves everyone's balances. You can undo this right after." : {
+
+    },
+    "It may have been cut short when it was copied. Ask for it to be sent again." : {
+
+    },
+    "It names someone the balance link didn't. Ask for it to be sent again." : {
 
     },
     "Item" : {
@@ -1858,16 +2191,28 @@
     "JSON" : {
 
     },
+    "Join %@" : {
+
+    },
     "Join %@ on Splt" : {
 
     },
-    "Join %@ on Splt." : {
+    "Join %@ on Splt to see who owes what and add expenses too." : {
+
+    },
+    "Join as %@" : {
+
+    },
+    "Join as %@?" : {
 
     },
     "Keep Editing" : {
 
     },
     "Kept the people you chose." : {
+
+    },
+    "Last 12 months" : {
 
     },
     "Last 30 Days" : {
@@ -1894,6 +2239,9 @@
     "Less for %@" : {
 
     },
+    "Let Them Send Expenses Back" : {
+
+    },
     "Let's split costs on Splt. It is free, with no ads. Add me: %@" : {
 
     },
@@ -1908,6 +2256,9 @@
           }
         }
       }
+    },
+    "Light" : {
+
     },
     "Line %lld: %@" : {
       "localizations" : {
@@ -1943,10 +2294,34 @@
         }
       }
     },
+    "Log ${amount} at ${merchant}" : {
+
+    },
+    "Log Payment" : {
+
+    },
+    "Log Payment from Text" : {
+
+    },
+    "Log the payment in ${text}" : {
+
+    },
+    "Made" : {
+
+    },
+    "Make Backup" : {
+
+    },
     "Make it yours" : {
 
     },
+    "Making Backup…" : {
+
+    },
     "Mark All Read" : {
+
+    },
+    "Marks a payment in To Split as yours alone." : {
 
     },
     "Match each Splitwise member to someone you already split with, or add them as a new person." : {
@@ -1955,7 +2330,13 @@
     "Match people" : {
 
     },
+    "Me" : {
+
+    },
     "Members" : {
+
+    },
+    "Merchant" : {
 
     },
     "Merge %@" : {
@@ -1973,7 +2354,19 @@
     "Message" : {
 
     },
+    "Message copied" : {
+
+    },
     "Microphone access is off for Splt. Turn it on in Settings, or type instead." : {
+
+    },
+    "Mine" : {
+
+    },
+    "Mine: %@" : {
+
+    },
+    "Missed One? Add It" : {
 
     },
     "Month" : {
@@ -2010,6 +2403,9 @@
 
     },
     "Music" : {
+
+    },
+    "Muted" : {
 
     },
     "Name" : {
@@ -2067,6 +2463,18 @@
       }
     },
     "New Person" : {
+
+    },
+    "New expenses are split equally between the people ticked here. People who join later are included." : {
+
+    },
+    "New expenses in this group start with this split." : {
+
+    },
+    "New expenses start with these percentages. People who join later start at 0%, so the others still add up to 100%." : {
+
+    },
+    "New expenses start with these shares. People who join later start with 1 share." : {
 
     },
     "Next %@" : {
@@ -2160,10 +2568,19 @@
     "Not in the split" : {
 
     },
+    "Not every till tells Wallet about a payment, and Mac and iPad payments aren't sent, so add anything missed by hand." : {
+
+    },
+    "Not included: %@, with no exchange rate yet" : {
+
+    },
     "Not involved" : {
 
     },
     "Not on Splt yet" : {
+
+    },
+    "Not settled up" : {
 
     },
     "Note" : {
@@ -2178,6 +2595,9 @@
     "Nothing Matches" : {
 
     },
+    "Nothing already on this iPhone is changed or removed." : {
+
+    },
     "Nothing owed between you and %@." : {
 
     },
@@ -2185,6 +2605,12 @@
 
     },
     "Nothing to fill in. Try adding an amount and what it was for." : {
+
+    },
+    "Nothing to split" : {
+
+    },
+    "Nothing was spent in this period." : {
 
     },
     "Notifications" : {
@@ -2220,6 +2646,9 @@
     "One %@ unit" : {
 
     },
+    "One expense here came from a newer version of Splt and isn't counted yet. Update Splt to see it." : {
+
+    },
     "One expense so far." : {
 
     },
@@ -2238,6 +2667,9 @@
     "Only people you invited can join this group. A link or QR code lets anyone who has it join and add expenses." : {
 
     },
+    "Only people you invited can join this group. An invite link lets anyone who has it join and add expenses." : {
+
+    },
     "Only the person who shared this group can invite people with iCloud." : {
 
     },
@@ -2245,6 +2677,9 @@
 
     },
     "Only you get this notification." : {
+
+    },
+    "Open %@" : {
 
     },
     "Open %@ Website" : {
@@ -2256,13 +2691,46 @@
     "Open Settings" : {
 
     },
+    "Open Shortcuts" : {
+
+    },
+    "Open Shortcuts, tap Automation, then the + button." : {
+
+    },
+    "Open Splt to see them." : {
+
+    },
+    "Open Splt to see what changed." : {
+
+    },
+    "Open Splt to see your balance." : {
+
+    },
+    "Open This on the Other iPhone" : {
+
+    },
     "Open your Splitwise account on the web." : {
 
     },
     "Opens Splt ready to settle up with a friend." : {
 
     },
+    "Opens a new expense in the group you used last." : {
+
+    },
+    "Opens a new expense." : {
+
+    },
+    "Opens in any browser, as of %@" : {
+
+    },
     "Opens settle up" : {
+
+    },
+    "Opens the expense, filled in." : {
+
+    },
+    "Opens the expense, filled in. Swipe to split or keep it." : {
 
     },
     "Opens the number pad" : {
@@ -2272,6 +2740,15 @@
 
     },
     "Opens the recurring expense to edit" : {
+
+    },
+    "Opens your last payment waiting in To Split, ready to split, or To Split when none is waiting." : {
+
+    },
+    "Opens your last payment waiting in To Split, ready to split." : {
+
+    },
+    "Optic ID" : {
 
     },
     "Optional. Added to reminders you send so friends know how to pay you. Splt never sends money." : {
@@ -2290,6 +2767,12 @@
 
     },
     "Other Currency" : {
+
+    },
+    "Other Ways" : {
+
+    },
+    "Other Ways to Send" : {
 
     },
     "Over %@" : {
@@ -2346,10 +2829,10 @@
     "Paid by %lld people" : {
 
     },
-    "Paid by person" : {
+    "Paid by person in %@ · whole group" : {
 
     },
-    "Paid by person in %@" : {
+    "Paid by person · whole group" : {
 
     },
     "Paid by you" : {
@@ -2370,6 +2853,15 @@
     "Party" : {
 
     },
+    "Passcode" : {
+
+    },
+    "Paste a bank text into Describe It when you add an expense." : {
+
+    },
+    "Paste the link you were sent." : {
+
+    },
     "Pause" : {
 
     },
@@ -2385,13 +2877,34 @@
     "PayPal" : {
 
     },
+    "Payment" : {
+
+    },
     "Payment undone" : {
 
     },
     "Payments" : {
 
     },
+    "Payments are waiting in To Split." : {
+
+    },
+    "Payments from these places still arrive, under Everything Else, without a nudge." : {
+
+    },
+    "Payments go to %@" : {
+
+    },
+    "Payments go to the usual group" : {
+
+    },
+    "Payments you catch wait here." : {
+
+    },
     "People" : {
+
+    },
+    "People Added" : {
 
     },
     "People without the app are added by name and can join later." : {
@@ -2406,16 +2919,40 @@
     "Percent" : {
 
     },
+    "Percent for %@" : {
+
+    },
     "Percent owed by %@" : {
 
     },
     "Percentages" : {
 
     },
+    "Period" : {
+
+    },
     "Pets" : {
 
     },
+    "Photo" : {
+
+    },
+    "Photo Unavailable" : {
+
+    },
+    "Photos" : {
+
+    },
     "Pick CSV and save the file to Files." : {
+
+    },
+    "Pick Your Items" : {
+
+    },
+    "Picked automatically" : {
+
+    },
+    "Picked by %@" : {
 
     },
     "Pin Exchange Rate" : {
@@ -2448,6 +2985,12 @@
     "Puts back what you typed and how it was split" : {
 
     },
+    "QR Code" : {
+
+    },
+    "QR code for the invite" : {
+
+    },
     "QR code that adds %@ as a friend" : {
 
     },
@@ -2460,10 +3003,22 @@
     "Rate" : {
 
     },
+    "Rate from %@" : {
+
+    },
     "Read" : {
 
     },
+    "Reading Backup…" : {
+
+    },
     "Reading the receipt" : {
+
+    },
+    "Reading…" : {
+
+    },
+    "Reads a payment from a bank text or receipt email and saves it to To Split. One-time codes, offers and refunds are skipped." : {
 
     },
     "Recap" : {
@@ -2485,6 +3040,9 @@
 
     },
     "Recent" : {
+
+    },
+    "Recent Expenses" : {
 
     },
     "Record Payment" : {
@@ -2518,19 +3076,31 @@
     "Remind %@" : {
 
     },
+    "Remind in Splt" : {
+
+    },
     "Remind me" : {
 
     },
     "Reminder about %@" : {
 
     },
+    "Reminder sent" : {
+
+    },
     "Reminder set for %@" : {
+
+    },
+    "Reminders" : {
 
     },
     "Reminders need notifications turned on in Account." : {
 
     },
     "Remove" : {
+
+    },
+    "Remove Photo" : {
 
     },
     "Remove Receipt" : {
@@ -2551,16 +3121,37 @@
     "Repeats" : {
 
     },
+    "Require %@" : {
+
+    },
     "Restart the app and try again." : {
 
     },
     "Restore" : {
 
     },
+    "Restore Anyway" : {
+
+    },
+    "Restore Before iCloud Is Done?" : {
+
+    },
     "Restore Group" : {
 
     },
     "Restore Payment" : {
+
+    },
+    "Restore from Backup" : {
+
+    },
+    "Restore from Backup…" : {
+
+    },
+    "Restored" : {
+
+    },
+    "Restoring…" : {
 
     },
     "Restricted" : {
@@ -2581,6 +3172,9 @@
     "Sailing" : {
 
     },
+    "Sam" : {
+
+    },
     "Sam owes you" : {
 
     },
@@ -2588,6 +3182,21 @@
 
     },
     "Save Anyway" : {
+
+    },
+    "Save or Share Backup" : {
+
+    },
+    "Saves a payment to Splt's To Split list so you can share it later. Use it in a Wallet automation in Shortcuts." : {
+
+    },
+    "Say \"Split my last payment in Splt\" to Siri." : {
+
+    },
+    "Say you paid for dinner with %@. Change who pays what below." : {
+
+    },
+    "Say you paid for dinner with %@. Drag to split it." : {
 
     },
     "Says what you owe or are owed, overall or with one friend or group." : {
@@ -2676,7 +3285,16 @@
     "Search groups" : {
 
     },
+    "See spending" : {
+
+    },
     "Select, then choose who shared it" : {
+
+    },
+    "Send Invite" : {
+
+    },
+    "Send Invite writes to %@." : {
 
     },
     "Send Reminder" : {
@@ -2685,7 +3303,40 @@
     "Send comment" : {
 
     },
+    "Send it to the group chat. Each person picks their own name, so they keep everything already added for them." : {
+
+    },
     "Sending and receiving changes." : {
+
+    },
+    "Sends %@ a link made for them" : {
+
+    },
+    "Sends payments caught during this Focus to one group, such as a trip." : {
+
+    },
+    "Sent by %@ from a balance link" : {
+
+    },
+    "Sent by %@ from a balance link on %@. Nothing is added until you tap below, and you can edit or delete it afterwards." : {
+
+    },
+    "Sent. %@ will see it in Splt." : {
+
+    },
+    "Set Merchant to Shortcut Input › Merchant and Amount to Shortcut Input › Amount." : {
+
+    },
+    "Set Message Contains to a word your bank uses, like debited or spent, and turn on Run Immediately." : {
+
+    },
+    "Set Splt Group" : {
+
+    },
+    "Set Up" : {
+
+    },
+    "Set a passcode on your iPhone to lock Splt with %@." : {
 
     },
     "Settle Up" : {
@@ -2715,7 +3366,7 @@
         }
       }
     },
-    "Several people paid" : {
+    "Several People Paid" : {
 
     },
     "Share" : {
@@ -2730,6 +3381,12 @@
     "Share Link" : {
 
     },
+    "Share a screenshot of a payment or receipt to Splt." : {
+
+    },
+    "Share as a Link" : {
+
+    },
     "Shared by %@" : {
 
     },
@@ -2737,6 +3394,9 @@
 
     },
     "Shares" : {
+
+    },
+    "Shop or person" : {
 
     },
     "Shopping" : {
@@ -2749,6 +3409,9 @@
 
     },
     "Show Orbit" : {
+
+    },
+    "Show QR Code" : {
 
     },
     "Show Welcome Tour" : {
@@ -2767,6 +3430,9 @@
 
     },
     "Showing what each person owes each other person directly." : {
+
+    },
+    "Shown" : {
 
     },
     "Shows the breakdown" : {
@@ -2796,7 +3462,22 @@
     "Someone" : {
 
     },
+    "Someone Is Missing" : {
+
+    },
+    "Someone Left" : {
+
+    },
+    "Someone New" : {
+
+    },
     "Someone can be removed once they are settled up." : {
+
+    },
+    "Someone else" : {
+
+    },
+    "Something in this backup can't be restored, so nothing was changed." : {
 
     },
     "Something went wrong. Please try again." : {
@@ -2813,6 +3494,12 @@
           }
         }
       }
+    },
+    "Spending" : {
+
+    },
+    "Spending appears once the group has expenses." : {
+
     },
     "Spending by day" : {
 
@@ -2835,7 +3522,19 @@
     "Split" : {
 
     },
+    "Split %@ with %@?" : {
+
+    },
+    "Split %@?" : {
+
+    },
+    "Split %lld · %@" : {
+
+    },
     "Split Evenly Between Payers" : {
+
+    },
+    "Split Last Payment" : {
 
     },
     "Split Percentages Evenly" : {
@@ -2856,7 +3555,13 @@
     "Split method" : {
 
     },
+    "Split what you paid on the trip in one go." : {
+
+    },
     "Split with" : {
+
+    },
+    "Split with %@" : {
 
     },
     "Splitwise Import" : {
@@ -2865,10 +3570,25 @@
     "Splt" : {
 
     },
+    "Splt asks for %@ when you open it, and again if you have been away for more than %lld seconds." : {
+
+    },
+    "Splt can catch payments as you make them and keep them in To Split until you decide. They stay on this iPhone, and Splt never asks for your bank login." : {
+
+    },
+    "Splt can tell you when someone in a shared group adds an expense or reminds you to pay." : {
+
+    },
     "Splt can't find that friend." : {
 
     },
     "Splt can't find that group." : {
+
+    },
+    "Splt couldn't add %@. Please try again." : {
+
+    },
+    "Splt couldn't find an amount. Type it in, and it waits in To Split until you split it." : {
 
     },
     "Splt couldn't open its data." : {
@@ -2883,6 +3603,9 @@
     "Splt couldn't save that. Please try again." : {
 
     },
+    "Splt couldn't save the restored data. Nothing was changed. Try again." : {
+
+    },
     "Splt friend" : {
 
     },
@@ -2893,6 +3616,21 @@
 
     },
     "Splt group with %@" : {
+
+    },
+    "Splt is Locked" : {
+
+    },
+    "Splt is locked. Unlock it to continue." : {
+
+    },
+    "Splt sends one list in the evening, and a nudge a while after a big or shared-looking payment. Never at the till." : {
+
+    },
+    "Splt skips one-time codes, offers and refunds, and never keeps the text, only the shop and the amount." : {
+
+    },
+    "Splt won't ask about %@ again." : {
 
     },
     "Sports" : {
@@ -2970,13 +3708,31 @@
     "Syncing" : {
 
     },
+    "System" : {
+
+    },
     "Take %@ Out of the Split" : {
+
+    },
+    "Take Photo" : {
+
+    },
+    "Tap Next, then New Blank Automation, and add Splt's Log Payment action." : {
 
     },
     "Tax" : {
 
     },
     "Tax, tip and discount" : {
+
+    },
+    "Tax, tip and discount follow your items." : {
+
+    },
+    "Tax, tip and discount follow your items. %@ updates the split from everyone's picks." : {
+
+    },
+    "Text" : {
 
     },
     "That code isn't an invite." : {
@@ -2998,6 +3754,9 @@
 
     },
     "That invite is from you." : {
+
+    },
+    "That isn't a Splt invite. Copy the whole link and try again." : {
 
     },
     "That isn't an amount Splt can add." : {
@@ -3024,13 +3783,31 @@
     "The adjustments leave %@ with a negative share." : {
 
     },
+    "The amount doesn't divide between these people. Ask for it to be sent again." : {
+
+    },
     "The amount must be more than zero." : {
 
     },
     "The app only sees the contacts you pick." : {
 
     },
+    "The backup holds every group, expense, payment and comment you can see, and with Include Photos on, the receipt and group photos on this iPhone." : {
+
+    },
+    "The backup holds every group, expense, payment and comment you can see. There are no receipt or group photos to include." : {
+
+    },
+    "The balance changed while you were here. The amounts are up to date." : {
+
+    },
     "The biggest one" : {
+
+    },
+    "The cover photo could not be opened." : {
+
+    },
+    "The date is now %@, from the receipt." : {
 
     },
     "The expense could not be saved. Try again." : {
@@ -3048,10 +3825,25 @@
     "The group owner's iCloud storage is full. Your changes are safe on this device and will sync once they free up space." : {
 
     },
+    "The link is made for %@, so joining keeps everything already added for %@." : {
+
+    },
+    "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts, and can send you an expense or a payment as a link, which you check on this iPhone before it's added." : {
+
+    },
+    "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts." : {
+
+    },
     "The payments are %@ too high." : {
 
     },
+    "The payments waiting to be split. Mark one as yours without opening Splt." : {
+
+    },
     "The percentages are %@ over 100%%." : {
+
+    },
+    "The photo shows on the group and in your list of groups. Without a photo, the symbol shows." : {
 
     },
     "The recap appears once the group has expenses." : {
@@ -3063,7 +3855,10 @@
     "The receipt photo could not be opened." : {
 
     },
-    "The receipt photo is not on this device." : {
+    "The receipt photo hasn't arrived on this iPhone yet." : {
+
+    },
+    "The reminder couldn't be saved. Please try again." : {
 
     },
     "The split is %@ over the total." : {
@@ -3081,10 +3876,22 @@
     "They stay out of your friends, search and reminders on this device." : {
 
     },
+    "This Can't Be Split" : {
+
+    },
+    "This Link Doesn't Open" : {
+
+    },
     "This Month" : {
 
     },
     "This amount does not fit the currency. Check the decimals." : {
+
+    },
+    "This answers a balance link for %@ that was shared from another iPhone, or more than six months ago. Only the iPhone that shared the link can add it." : {
+
+    },
+    "This backup was made by a newer version of Splt. Update Splt, then try again. Nothing was changed." : {
 
     },
     "This copy was built without iCloud, so your groups stay on this device." : {
@@ -3099,6 +3906,15 @@
     "This expense may have been removed." : {
 
     },
+    "This file is too large to be a Splt backup. Nothing was changed." : {
+
+    },
+    "This file isn't a Splt backup, or it is damaged. Nothing was changed." : {
+
+    },
+    "This group has too many people to fit in a link." : {
+
+    },
     "This group is not shared." : {
 
     },
@@ -3111,6 +3927,15 @@
     "This invitation is not valid any more. Ask for a new one." : {
 
     },
+    "This is already in %@." : {
+
+    },
+    "This is already settled up." : {
+
+    },
+    "This month" : {
+
+    },
     "This person is part of the recurring expense “%@”. Change or delete it first." : {
 
     },
@@ -3121,6 +3946,12 @@
 
     },
     "This split does not add up." : {
+
+    },
+    "This was sent from a newer balance page than this version of Splt reads. Update Splt and open the link again." : {
+
+    },
+    "This year" : {
 
     },
     "Thumbs up" : {
@@ -3142,6 +3973,12 @@
 
     },
     "To Settle Up" : {
+
+    },
+    "To Split" : {
+
+    },
+    "To Split Today" : {
 
     },
     "To settle" : {
@@ -3168,10 +4005,7 @@
     "Total spent" : {
 
     },
-    "Totals" : {
-
-    },
-    "Totals appear once the group has expenses." : {
+    "Touch ID" : {
 
     },
     "Train" : {
@@ -3201,13 +4035,31 @@
     "Try asking" : {
 
     },
+    "Try it" : {
+
+    },
+    "Turn On" : {
+
+    },
     "Turn On Notifications" : {
+
+    },
+    "Turn On Notifications?" : {
+
+    },
+    "Turn off the lock for Splt" : {
+
+    },
+    "Turn on iCloud to invite people." : {
 
     },
     "Turn on iCloud to invite people. This link only opens the group on a device that already has it." : {
 
     },
     "Turn on iCloud to invite people; a link only opens the group on a device that already has it." : {
+
+    },
+    "Turn on the lock for Splt" : {
 
     },
     "Twice a Month" : {
@@ -3246,10 +4098,28 @@
     "Undone" : {
 
     },
+    "Unlock Splt" : {
+
+    },
+    "Unlock with %@" : {
+
+    },
+    "Unmute" : {
+
+    },
     "Unread" : {
 
     },
+    "Untick anything that was only yours. The rest is added to %@, paid by you and split the group's usual way." : {
+
+    },
+    "Until they add up to 100%, new expenses are split equally." : {
+
+    },
     "Up to Date" : {
+
+    },
+    "Update Splt" : {
 
     },
     "Use %@" : {
@@ -3285,10 +4155,25 @@
     "View Balance" : {
 
     },
+    "View Cover Photo" : {
+
+    },
     "View Receipt" : {
 
     },
     "View balance with ${friend}" : {
+
+    },
+    "Wait" : {
+
+    },
+    "Waiting for %@ to update the split." : {
+
+    },
+    "Waiting for iCloud" : {
+
+    },
+    "Waiting for your first tap. Pay with Apple Pay anywhere to try it." : {
 
     },
     "Watch the Recap" : {
@@ -3300,10 +4185,25 @@
     "What For" : {
 
     },
+    "What did you have?" : {
+
+    },
+    "What everyone owes in %@, from Splt." : {
+
+    },
+    "What happens" : {
+
+    },
     "What was it for?" : {
 
     },
     "Where it went" : {
+
+    },
+    "Where you stand with friends, as on the Friends tab, and who you have the most money with." : {
+
+    },
+    "Which one are you?" : {
 
     },
     "Who do you want to settle up with?" : {
@@ -3316,6 +4216,9 @@
 
     },
     "Who paid the most" : {
+
+    },
+    "Who pays whom" : {
 
     },
     "Who's in" : {
@@ -3331,6 +4234,12 @@
 
     },
     "Work" : {
+
+    },
+    "Working. Last payment caught %@." : {
+
+    },
+    "Wrap Up %@" : {
 
     },
     "Yearly" : {
@@ -3354,10 +4263,13 @@
     "You already imported this file." : {
 
     },
+    "You already reminded %@ in Splt today. You can again tomorrow." : {
+
+    },
     "You and %@ are settled up." : {
 
     },
-    "You are all settled up." : {
+    "You and %@ paid" : {
 
     },
     "You are not involved" : {
@@ -3393,6 +4305,9 @@
     "You can pay me with %@." : {
 
     },
+    "You can still split any expense differently." : {
+
+    },
     "You do not have permission to do that in this group." : {
 
     },
@@ -3420,6 +4335,9 @@
         }
       }
     },
+    "You owe %@ %@" : {
+
+    },
     "You owe %@ %@." : {
       "localizations" : {
         "en" : {
@@ -3430,16 +4348,19 @@
         }
       }
     },
+    "You owe %@ overall." : {
+
+    },
     "You owe %@." : {
 
     },
     "You owe %@. Settle up before leaving." : {
 
     },
-    "You owe Priya" : {
+    "You owe %lld people" : {
 
     },
-    "You owe friends %@." : {
+    "You owe Priya" : {
 
     },
     "You paid" : {
@@ -3473,7 +4394,19 @@
     "You stop seeing this group. The others keep it." : {
 
     },
+    "You're all settled up." : {
+
+    },
+    "You're even" : {
+
+    },
+    "You're even: friends owe you %@, and you owe %@." : {
+
+    },
     "You're owed" : {
+
+    },
+    "You're owed %@" : {
 
     },
     "You're owed %@ and you owe %@." : {
@@ -3486,10 +4419,19 @@
         }
       }
     },
+    "You're owed %@ overall." : {
+
+    },
     "You're owed %@." : {
 
     },
     "You're owed %@. Settle up before leaving." : {
+
+    },
+    "You've added %lld expenses by hand. Splt can catch Apple Pay payments as you pay, so they're waiting here." : {
+
+    },
+    "Your Balance" : {
 
     },
     "Your Name" : {
@@ -3528,7 +4470,25 @@
     "Your share %@" : {
 
     },
+    "Your share in %@" : {
+
+    },
+    "Your share · %@" : {
+
+    },
+    "Your share · group total %@ · ^[%lld expense](inflect: true) in %@" : {
+
+    },
     "Zelle" : {
+
+    },
+    "^[%lld expense](inflect: true)" : {
+
+    },
+    "^[%lld expense](inflect: true) across ^[%lld group](inflect: true)" : {
+
+    },
+    "^[%lld expense](inflect: true) across ^[%lld group](inflect: true) and ^[%lld friend](inflect: true)" : {
 
     },
     "^[%lld expense](inflect: true) in %@" : {
@@ -3547,7 +4507,28 @@
     "^[%lld expense](inflect: true) over ^[%lld month](inflect: true)" : {
 
     },
+    "^[%lld expense](inflect: true) with ^[%lld friend](inflect: true)" : {
+
+    },
+    "^[%lld group was](inflect: true) already here and will be skipped: %@" : {
+
+    },
+    "^[%lld group was](inflect: true) already here." : {
+
+    },
+    "^[%lld group](inflect: true) will be added as your own, in your iCloud. People in them who aren't you are added as new people, and can be claimed when they join." : {
+
+    },
     "^[%lld member](inflect: true)" : {
+
+    },
+    "^[%lld more](inflect: true) in Splt" : {
+
+    },
+    "^[%lld payment](inflect: true) from the trip, split in one go" : {
+
+    },
+    "^[%lld payment](inflect: true) to split" : {
 
     },
     "^[%lld payment](inflect: true) would settle this group." : {
@@ -3581,6 +4562,12 @@
     },
     "^[%lld share](inflect: true)" : {
       "comment" : "A person's whole share count"
+    },
+    "a pinned place" : {
+
+    },
+    "all time" : {
+
     },
     "amount" : {
 
@@ -3654,6 +4641,9 @@
     "iCloud is restricted on this device, so shared groups cannot be joined here." : {
 
     },
+    "iCloud is still bringing your groups to this iPhone. Restoring before it's done can add a second copy of a group that is on its way, so wait here until this goes away." : {
+
+    },
     "iCloud sync is not available in this build." : {
 
     },
@@ -3661,6 +4651,9 @@
 
     },
     "items %@" : {
+
+    },
+    "last 12 months" : {
 
     },
     "location" : {
@@ -3672,10 +4665,16 @@
     "name@bank" : {
 
     },
+    "no date" : {
+
+    },
     "not involved" : {
 
     },
     "notes" : {
+
+    },
+    "on a schedule" : {
 
     },
     "owe %@" : {
@@ -3773,6 +4772,12 @@
 
     },
     "this item" : {
+
+    },
+    "this month" : {
+
+    },
+    "this year" : {
 
     },
     "tip %@" : {
