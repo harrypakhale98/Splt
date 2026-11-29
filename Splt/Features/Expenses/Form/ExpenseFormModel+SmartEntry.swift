@@ -9,30 +9,121 @@ extension ExpenseFormModel {
     private static let longestNote = 1_000
 
     /// Reads the "Describe it" note and fills the form. The model is optional: the rules parser
-    /// always answers, so this works without the on-device language model.
-    func fillFromNote() async {
+    /// always answers, so this works without the on-device language model. `keepingAmount` leaves an
+    /// amount already typed on the number pad as it is. With `onlyIfTitleIs`, the result is dropped when
+    /// the title changed while the note was being read, so a slow read never overwrites newer typing.
+    func fillFromNote(keepingAmount: Bool = false, onlyIfTitleIs expected: String? = nil) async {
         let text = String(describeText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.longestNote))
         guard !text.isEmpty else { return }
-        isReading = true
-        defer { isReading = false }
+        beginReading()
+        defer { endReading() }
         let others = members.filter { $0.id != me?.id }.map(\.name)
         let context = QuickAddContext(candidateNames: others, defaultCurrencyCode: currencyCode)
-        let draft = await dependencies.parser.parse(text, context: context)
+        var draft = await dependencies.parser.parse(text, context: context)
         guard !Task.isCancelled else { return }
+        if let expected, title.trimmingCharacters(in: .whitespacesAndNewlines) != expected { return }
+        if keepingAmount {
+            draft.amount = nil
+            draft.currencyHint = nil
+        }
         apply(quickAdd: draft)
     }
 
     /// Fills the form from pasted text. A bank text or receipt gives the shop and the amount; anything else
     /// is read like a typed description.
-    func fill(fromPasted text: String) async {
+    func fill(fromPasted text: String, onlyIfTitleIs expected: String? = nil) async {
         let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.longestNote))
         if let payment = PaymentTextParser.parse(trimmed, localCurrency: currencyCode) {
+            let before = FillUndo(self)
             apply(ExpenseDraft(title: payment.merchant ?? "", total: payment.amount))
             filledNotice = String(localized: "Filled in from the pasted text.")
+            unmatchedNames = []
+            ambiguousNames = []
+            finishFill(undo: before)
             return
         }
         describeText = trimmed
-        await fillFromNote()
+        await fillFromNote(onlyIfTitleIs: expected)
+    }
+
+    private func beginReading() {
+        readers += 1
+        isReading = true
+    }
+
+    private func endReading() {
+        readers = max(readers - 1, 0)
+        isReading = readers > 0
+    }
+
+    // MARK: The title as "Describe it"
+
+    /// Words that say a title is describing the split, such as "with" in "Lunch 48 with Maya".
+    private static let splitWords: Set<String> = ["with", "paid", "owes", "owe", "split"]
+
+    /// Starts filling the form from the title when it reads like a description, and hands back the fill
+    /// so Save can wait for it. Each text fills once: leaving the field again with the same title hands
+    /// back the fill already made, or nothing.
+    @discardableResult
+    func describeFromTitle() -> Task<Void, Never>? {
+        guard case .add = mode else { return nil }
+        let text = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text == lastDescribedTitle { return titleFillTask }
+        titleFillTask?.cancel()
+        titleFillTask = nil
+        guard titleReadsAsDescription(text) else { return nil }
+        lastDescribedTitle = text
+        let task = Task { await fillFromTitle(text) }
+        titleFillTask = task
+        return task
+    }
+
+    /// The person is back in the title: a fill still reading would land on what they type next, so it stops,
+    /// and leaving the field later reads the title afresh.
+    func cancelTitleFill() {
+        guard let task = titleFillTask else { return }
+        task.cancel()
+        titleFillTask = nil
+        lastDescribedTitle = nil
+    }
+
+    /// Fills from the title now, for tests and for the fill `describeFromTitle()` starts.
+    func fillFromTitleIfDescribed() async {
+        await describeFromTitle()?.value
+    }
+
+    private func fillFromTitle(_ text: String) async {
+        if total == nil {
+            await fill(fromPasted: text, onlyIfTitleIs: text)
+        } else {
+            describeText = text
+            await fillFromNote(keepingAmount: true, onlyIfTitleIs: text)
+        }
+        // the title the fill left counts as read too, so leaving the field again never fills a second time
+        if !Task.isCancelled { lastDescribedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    /// True for a title that describes the split rather than naming it: someone in the group beside a word
+    /// such as "with" or "paid" ("Cake with Sam"), or, before an amount is typed, a number with a currency or
+    /// such a word ("Taxi €30", "Dinner 60 with Bob"). "7-Eleven", "2 coffees", "Uber to Terminal 2" and
+    /// "Sam's birthday" stay titles.
+    func titleReadsAsDescription(_ text: String) -> Bool {
+        guard !text.isEmpty else { return false }
+        let words = Set(text.foldedWords)
+        let hasSplitWord = !words.isDisjoint(with: Self.splitWords)
+        let namesSomeone = members.contains { person in
+            guard person.id != me?.id, let first = person.name.foldedWords.first else { return false }
+            return words.contains(first)
+        }
+        if hasSplitWord, namesSomeone { return true }
+        guard total == nil, text.contains(where: \.isNumber) else { return false }
+        return hasSplitWord || Self.mentionsCurrency(text, words: words)
+    }
+
+    private static let currencyCodes = Set(Locale.commonISOCurrencyCodes.map { $0.lowercased() })
+
+    private static func mentionsCurrency(_ text: String, words: Set<String>) -> Bool {
+        text.unicodeScalars.contains { $0.properties.generalCategory == .currencySymbol } || !words.isDisjoint(with: currencyCodes)
     }
 
     func apply(quickAdd draft: QuickAddDraft) {
@@ -40,8 +131,10 @@ extension ExpenseFormModel {
             filledNotice = String(localized: "Nothing to fill in. Try adding an amount and what it was for.")
             unmatchedNames = []
             ambiguousNames = []
+            finishFill(undo: nil)
             return
         }
+        let before = FillUndo(self)
         var filled: [String] = []
         if let amount = draft.amount {
             currencyCode = amount.currencyCode
@@ -66,6 +159,8 @@ extension ExpenseFormModel {
             filled.append(String(localized: "category"))
         }
 
+        // who is in, who paid and how it splits stay as the person set them; a fill only sets what the form chose
+        let keepsPeople = autoPeople != PeopleChoice(self)
         let resolver = NameResolver(candidates: members.map(\.name))
         func member(_ name: String) -> Person? {
             resolver.matchingCandidate(for: name).flatMap { match in members.first { $0.name == match } }
@@ -75,19 +170,62 @@ extension ExpenseFormModel {
         for name in draft.participantNames {
             if let person = member(name) { named.append(person) } else { unmatched.append(name) }
         }
-        if !named.isEmpty {
-            participants = Set(named.map(\.id) + [me?.id].compactMap { $0 })
-            filled.append(String(localized: "people"))
+        let describesPeople = !named.isEmpty || draft.payer != nil || draft.splitHint != nil
+        if !keepsPeople {
+            if !named.isEmpty {
+                participants = Set(named.map(\.id) + [me?.id].compactMap { $0 })
+                filled.append(String(localized: "people"))
+            }
+            applyPayer(draft.payer, member: member, unmatched: &unmatched, filled: &filled)
+            applySplitHint(draft.splitHint, member: member, unmatched: &unmatched, filled: &filled)
+            autoPeople = PeopleChoice(self)
         }
-        applyPayer(draft.payer, member: member, unmatched: &unmatched, filled: &filled)
-        applySplitHint(draft.splitHint, member: member, unmatched: &unmatched, filled: &filled)
 
         func fitsSeveral(_ name: String) -> Bool {
             members.filter { $0.name.foldedWords.first == name.foldedWords.first }.count > 1
         }
         unmatchedNames = unmatched.filter { !fitsSeveral($0) }
         ambiguousNames = unmatched.filter(fitsSeveral)
-        filledNotice = filled.isEmpty ? nil : String(localized: "Filled in \(filled.formatted(.list(type: .and))). Check it above.")
+        // one short line under the title, with Undo beside it; the form itself shows what changed
+        if keepsPeople, describesPeople {
+            filledNotice = filled.isEmpty
+                ? String(localized: "Kept the people you chose.")
+                : String(localized: "Filled in. Kept the people you chose.")
+        } else {
+            filledNotice = filled.isEmpty ? nil : String(localized: "Filled in from your description.")
+        }
+        finishFill(undo: filled.isEmpty ? nil : before)
+    }
+
+    /// Notes what a fill did: the state to go back to for Undo, and the form as the fill left it, so its
+    /// notice goes away once the person changes anything.
+    private func finishFill(undo: FillUndo?) {
+        fillUndo = undo
+        if undo != nil { fillCount += 1 }
+        fillMark = FillMark(self)
+    }
+
+    /// True while the form is as the last fill left it. The notice, its Undo and any names it could not
+    /// place show only then: after the next edit they would describe a form that has moved on.
+    var showsFillNotice: Bool {
+        (filledNotice != nil || !unmatchedNames.isEmpty || !ambiguousNames.isEmpty) && fillMark == FillMark(self)
+    }
+
+    var canUndoFill: Bool { showsFillNotice && fillUndo != nil }
+
+    /// Puts back everything the last fill changed, the typed title included. That title then counts as read,
+    /// so leaving the field does not fill it again.
+    func undoFill() {
+        guard let undo = fillUndo else { return }
+        titleFillTask?.cancel()
+        titleFillTask = nil
+        undo.restore(into: self)
+        lastDescribedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        fillUndo = nil
+        fillMark = nil
+        filledNotice = nil
+        unmatchedNames = []
+        ambiguousNames = []
     }
 
     private func applyPayer(
@@ -351,5 +489,75 @@ extension ExpenseFormModel {
     nonisolated private static func cgImage(from data: Data) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+}
+
+/// Who is in the split, who paid and how it divides: the parts of the form a description can fill.
+struct PeopleChoice: Equatable {
+    var participants: Set<PersonID>
+    var payer: PayerState
+    var split: SplitEditorState
+
+    @MainActor init(_ model: ExpenseFormModel) {
+        participants = model.participants
+        payer = model.payer
+        split = model.split
+    }
+}
+
+/// The parts of the form a fill can change, kept from just before it so Undo can put them back.
+struct FillUndo {
+    var amountText: String
+    var currencyCode: String
+    var title: String
+    var category: ExpenseCategory
+    var autoCategory: ExpenseCategory?
+    var categoryPickedByHand: Bool
+    var suggestedCategory: ExpenseCategory?
+    var date: Date
+    var people: PeopleChoice
+    var autoPeople: PeopleChoice?
+
+    @MainActor init(_ model: ExpenseFormModel) {
+        amountText = model.amountText
+        currencyCode = model.currencyCode
+        title = model.title
+        category = model.category
+        autoCategory = model.autoCategory
+        categoryPickedByHand = model.categoryPickedByHand
+        suggestedCategory = model.suggestedCategory
+        date = model.date
+        people = PeopleChoice(model)
+        autoPeople = model.autoPeople
+    }
+
+    @MainActor func restore(into model: ExpenseFormModel) {
+        model.amountText = amountText
+        model.currencyCode = currencyCode
+        model.title = title
+        model.category = category
+        model.autoCategory = autoCategory
+        model.categoryPickedByHand = categoryPickedByHand
+        model.suggestedCategory = suggestedCategory
+        model.date = date
+        model.participants = people.participants
+        model.payer = people.payer
+        model.split = people.split
+        model.autoPeople = autoPeople
+    }
+}
+
+/// The form as a fill left it. A notice about that fill shows only while the form still matches.
+struct FillMark: Equatable {
+    var amountText: String
+    var currencyCode: String
+    var title: String
+    var people: PeopleChoice
+
+    @MainActor init(_ model: ExpenseFormModel) {
+        amountText = model.amountText
+        currencyCode = model.currencyCode
+        title = model.title
+        people = PeopleChoice(model)
     }
 }

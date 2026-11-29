@@ -133,6 +133,8 @@ extension ExpenseFormModel {
         split.keepPeople([])
         if split.method != .itemized { split.method = .equal }
         applyDefaultSplit(of: next)
+        // the form chose these, not the person, so a description may still fill them
+        autoPeople = PeopleChoice(self)
     }
 
     static let lastGroupKey = "expenses.lastGroupID"

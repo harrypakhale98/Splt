@@ -248,4 +248,145 @@ struct ExpenseFormSmartEntryTests {
         #expect(model.convertedTotal == nil)
         #expect(model.lacksRate)
     }
+
+    // MARK: The title as "Describe it"
+
+    @Test func aDescribedTitleFillsTheForm() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.title = "Taxi 30 with Sam, I paid"
+        await model.fillFromTitleIfDescribed()
+
+        #expect(model.amountText == "30.00")
+        #expect(model.title.localizedCaseInsensitiveContains("taxi"))
+        #expect(!model.title.contains("30"))
+        #expect(model.participants == [harness.me, harness.sam])
+        #expect(model.filledNotice != nil)
+    }
+
+    @Test func aPlainTitleIsLeftAlone() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        let everyone = model.participants
+        model.title = "Groceries"
+        await model.fillFromTitleIfDescribed()
+
+        #expect(model.title == "Groceries")
+        #expect(model.amountText.isEmpty)
+        #expect(model.participants == everyone)
+        #expect(model.filledNotice == nil)
+    }
+
+    @Test func aNumberInTheTitleKeepsATypedAmount() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.amountText = "12.00"
+        model.title = "Room 101"
+        await model.fillFromTitleIfDescribed()
+        #expect(model.title == "Room 101")
+        #expect(model.amountText == "12.00")
+
+        model.title = "Dinner 60 with Sam"
+        await model.fillFromTitleIfDescribed()
+        #expect(model.amountText == "12.00")
+        #expect(model.participants == [harness.me, harness.sam])
+        #expect(model.title.localizedCaseInsensitiveContains("dinner"))
+    }
+
+    @Test func aNameAloneIsStillATitle() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.amountText = "40.00"
+        #expect(!model.titleReadsAsDescription("Sam's birthday"))
+        #expect(model.titleReadsAsDescription("Cake with Sam"))
+        #expect(!model.titleReadsAsDescription("Cake with Zed"))
+    }
+
+    @Test func plainTitlesWithNumbersStayTitles() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        for title in ["7-Eleven", "2 coffees", "Uber to Terminal 2", "Room 101", "Pizza for 4"] {
+            #expect(!model.titleReadsAsDescription(title), "\(title) should stay a title")
+        }
+        #expect(model.titleReadsAsDescription("Taxi €30"))
+        #expect(model.titleReadsAsDescription("Taxi 30 EUR"))
+        #expect(model.titleReadsAsDescription("Dinner 60 with Bob"))
+    }
+
+    @Test func peopleChosenByHandStay() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.amountText = "40.00"
+        model.toggleParticipant(harness.priya)
+        let chosen = model.participants
+        model.title = "Pizza with Sam"
+        await model.fillFromTitleIfDescribed()
+
+        #expect(model.participants == chosen)
+        #expect(model.amountText == "40.00")
+        #expect(model.filledNotice?.contains("Kept the people you chose") == true)
+    }
+
+    @Test func aTitleFillsOnlyOnce() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.amountText = "40.00"
+        model.title = "Cake with Sam"
+        await model.fillFromTitleIfDescribed()
+        #expect(model.participants == [harness.me, harness.sam])
+        let fills = model.fillCount
+
+        // leaving the field again, with the title the fill left, reads nothing a second time
+        model.selectEveryone()
+        await model.fillFromTitleIfDescribed()
+        #expect(model.fillCount == fills)
+        #expect(model.participants == harness.fixture.everyone)
+    }
+
+    @Test func goingBackIntoTheTitleStopsAFill() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.title = "Taxi 30 with Sam"
+        let task = model.describeFromTitle()
+        model.cancelTitleFill()
+        await task?.value
+
+        #expect(model.amountText.isEmpty)
+        #expect(model.title == "Taxi 30 with Sam")
+        #expect(model.fillCount == 0)
+        // leaving the field later reads it afresh
+        await model.fillFromTitleIfDescribed()
+        #expect(model.amountText == "30.00")
+    }
+
+    @Test func undoPutsBackWhatWasTyped() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        let everyone = model.participants
+        model.title = "Taxi 30 with Sam, I paid"
+        await model.fillFromTitleIfDescribed()
+        #expect(model.amountText == "30.00")
+        #expect(model.canUndoFill)
+
+        model.undoFill()
+        #expect(model.title == "Taxi 30 with Sam, I paid")
+        #expect(model.amountText.isEmpty)
+        #expect(model.participants == everyone)
+        #expect(!model.showsFillNotice)
+        // the restored text counts as read, so leaving the field does not fill it again
+        await model.fillFromTitleIfDescribed()
+        #expect(model.amountText.isEmpty)
+    }
+
+    @Test func theNoticeGoesOnceTheFormChanges() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.title = "Taxi 30 with Sam"
+        await model.fillFromTitleIfDescribed()
+        #expect(model.showsFillNotice)
+
+        model.amountText = "32.00"
+        #expect(!model.showsFillNotice)
+        #expect(!model.canUndoFill)
+    }
 }
