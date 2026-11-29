@@ -17,7 +17,7 @@ struct FormChipsRow: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 20) {
-                chip(.category, model.category.title, model.category.symbolName)
+                chip(.category, model.category.title, model.category.symbolName, isAutomatic: model.category == model.autoCategory)
                 if !model.isEditingRecurring {
                     chip(.date, dateText, "calendar")
                 }
@@ -51,16 +51,27 @@ struct FormChipsRow: View {
         return model.date.formatted(.dateTime.month(.abbreviated).day())
     }
 
-    private func chip(_ sheet: FormSheet, _ title: String, _ symbol: String) -> some View {
+    /// `isAutomatic` marks a value Splt filled in by itself with a small sparkle, so it is easy to check.
+    private func chip(_ sheet: FormSheet, _ title: String, _ symbol: String, isAutomatic: Bool = false) -> some View {
         Button { open(sheet) } label: {
-            Label(title, systemImage: symbol)
-                .font(.subheadline)
-                .foregroundStyle(Ink.text)
-                .lineLimit(1)
-                .frame(minHeight: 44)
-                .contentShape(.rect)
+            HStack(spacing: 4) {
+                Label(title, systemImage: symbol)
+                if isAutomatic {
+                    Image(systemName: "sparkles")
+                        .font(.caption2)
+                        .foregroundStyle(Ink.secondary)
+                        .transition(.opacity)
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(Ink.text)
+            .lineLimit(1)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+            .animation(.default, value: isAutomatic)
         }
         .buttonStyle(.plain)
+        .accessibilityValue(isAutomatic ? Text("Picked automatically") : Text(""))
         .accessibilityIdentifier("chip-\(sheet.rawValue)")
     }
 }

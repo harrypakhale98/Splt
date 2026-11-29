@@ -74,8 +74,7 @@ private struct CategorySheet: View {
                 ForEach(ExpenseCategory.allCases, id: \.self) { category in
                     let selected = category == model.category
                     Button {
-                        model.category = category
-                        model.suggestedCategory = nil
+                        model.pickCategory(category)
                         onDone()
                     } label: {
                         VStack(spacing: 6) {

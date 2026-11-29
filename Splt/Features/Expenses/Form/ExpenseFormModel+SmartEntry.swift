@@ -55,8 +55,14 @@ extension ExpenseFormModel {
             filled.append(String(localized: "title"))
         }
         if let hint = draft.category {
-            category = ExpenseCategory(hint)
-            suggestedCategory = nil
+            // read from the whole note, which says more than the title alone, so the title is not read again
+            let found = ExpenseCategory(hint)
+            category = found
+            autoCategory = found
+            categoryPickedByHand = false
+            suggestedCategory = found
+            categoryTitle = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            categoryTask?.cancel()
             filled.append(String(localized: "category"))
         }
 
@@ -165,30 +171,75 @@ extension ExpenseFormModel {
         filled.append(String(localized: "split"))
     }
 
-    // MARK: Category suggestions
+    // MARK: Category detection
 
-    /// Asks for a category suggestion a moment after the title stops changing.
+    /// Works out the category a moment after the title stops changing and sets it, unless the person
+    /// picked one themselves or the expense already had one. Then it is only offered.
     func titleDidChange() {
+        detectCategory()
+    }
+
+    /// The suggestion to offer beside the title: one that was found but not applied.
+    var offeredCategory: ExpenseCategory? {
+        suggestedCategory == category ? nil : suggestedCategory
+    }
+
+    /// True when the detector may change the category: nobody chose it, and it is still the
+    /// default or the one the detector set.
+    var mayAutoSetCategory: Bool {
+        !categoryPickedByHand && (category == .general || category == autoCategory)
+    }
+
+    /// `quietly` is for a title the form was opened with, so the found category does not count as an edit.
+    func detectCategory(quietly: Bool = false, delay: Duration = .milliseconds(450)) {
         let text = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text != categoryTitle else { return }
         categoryTask?.cancel()
         guard text.count >= 3 else {
-            suggestedCategory = nil
+            categoryTitle = nil
+            apply(detectedCategory: nil)
             return
         }
         let suggester = dependencies.categories
         categoryTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(450))
+            if delay > .zero { try? await Task.sleep(for: delay) }
             guard !Task.isCancelled else { return }
             let hint = await suggester.suggest(title: text, merchant: nil)?.category
             guard !Task.isCancelled, let self else { return }
-            self.suggestedCategory = hint.map { ExpenseCategory($0) }
+            self.categoryTitle = text
+            let found = hint.map { ExpenseCategory($0) }
+            if quietly {
+                self.changeQuietly { self.apply(detectedCategory: found) }
+            } else {
+                self.apply(detectedCategory: found)
+            }
         }
+    }
+
+    /// Sets the found category when allowed. When nothing is found, a category the detector set
+    /// for an earlier title goes back to the default, so a stale guess never stays.
+    func apply(detectedCategory found: ExpenseCategory?) {
+        suggestedCategory = found
+        guard mayAutoSetCategory else { return }
+        if let found {
+            category = found
+            autoCategory = found
+        } else if autoCategory != nil {
+            category = .general
+            autoCategory = nil
+        }
+    }
+
+    /// The person chose a category: it stays whatever the title says.
+    func pickCategory(_ picked: ExpenseCategory) {
+        category = picked
+        categoryPickedByHand = true
+        autoCategory = nil
     }
 
     func acceptSuggestedCategory() {
         guard let suggestedCategory else { return }
-        category = suggestedCategory
-        self.suggestedCategory = nil
+        pickCategory(suggestedCategory)
     }
 
     // MARK: Receipts

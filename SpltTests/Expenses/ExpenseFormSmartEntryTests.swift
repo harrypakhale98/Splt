@@ -83,17 +83,65 @@ struct ExpenseFormSmartEntryTests {
         #expect(model.filledNotice != nil)
     }
 
-    @Test func suggestedCategoriesAreOffersNotChanges() async throws {
+    @Test func theTitleSetsTheCategoryByItself() async throws {
         let harness = try ExpenseFormHarness()
         let model = harness.newExpense()
         model.title = "Uber to the airport"
         model.titleDidChange()
         try await Task.sleep(for: .milliseconds(900))
+        #expect(model.category == .transport)
+        #expect(model.autoCategory == .transport)
+        #expect(model.offeredCategory == nil)
+    }
+
+    @Test func aNewTitleReplacesAnAutomaticCategory() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.title = "Pizza"
+        model.detectCategory(delay: .zero)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(model.category == .dining)
+
+        model.title = "Hotel night"
+        model.detectCategory(delay: .zero)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(model.category == .lodging)
+
+        // nothing fits the new title, so the old guess does not stay
+        model.title = "Qwxz"
+        model.detectCategory(delay: .zero)
+        try await Task.sleep(for: .milliseconds(300))
         #expect(model.category == .general)
-        let suggestion = try #require(model.suggestedCategory)
+        #expect(model.autoCategory == nil)
+    }
+
+    @Test func aCategoryPickedByHandIsOnlyOfferedTo() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.pickCategory(.gifts)
+        model.title = "Uber to the airport"
+        model.detectCategory(delay: .zero)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(model.category == .gifts)
+        #expect(model.offeredCategory == .transport)
         model.acceptSuggestedCategory()
-        #expect(model.category == suggestion)
-        #expect(model.suggestedCategory == nil)
+        #expect(model.category == .transport)
+        #expect(model.offeredCategory == nil)
+    }
+
+    @Test func aPrefilledTitleGetsACategoryWithoutCountingAsAnEdit() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense(prefill: ExpenseDraft(title: "Starbucks", total: usd(640)))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(model.category == .drinks)
+        #expect(!model.isDirty)
+    }
+
+    @Test func aPrefilledCategoryIsKept() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense(prefill: ExpenseDraft(title: "Starbucks", total: usd(640), category: .gifts))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(model.category == .gifts)
     }
 
     @Test func categoryHintsMapOntoAppCategories() {
