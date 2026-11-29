@@ -25,7 +25,14 @@ struct GroupBalancesSection: View {
     private var simplifyToggle: some View {
         Toggle("Simplify Debts", isOn: Binding(
             get: { model.simplifiesDebts },
-            set: { model.setSimplifiesDebts($0) }
+            set: { on in
+                // the ring morphs to the new debts on its own; the list moves its rows the usual way
+                if mode == .list {
+                    Motion.perform { model.setSimplifiesDebts(on) }
+                } else {
+                    model.setSimplifiesDebts(on)
+                }
+            }
         ))
             .tint(Ink.switchOn)
     }

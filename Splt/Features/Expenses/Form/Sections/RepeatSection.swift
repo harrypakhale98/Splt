@@ -7,7 +7,7 @@ struct RepeatSection: View {
     var body: some View {
         Section {
             RaisedRows {
-                Picker("Repeat", selection: $model.repeatChoice.frequency) {
+                Picker("Repeat", selection: $model.repeatChoice.frequency.motion()) {
                     if !model.isEditingRecurring {
                         Text("Never").tag(RecurrenceFrequency?.none)
                     }
@@ -19,7 +19,7 @@ struct RepeatSection: View {
                     let earliest = RepeatChoice.earliestEnd(start: model.date, now: model.dependencies.now())
                     Toggle("End Date", isOn: Binding(
                         get: { model.repeatChoice.endDate != nil },
-                        set: { model.repeatChoice.endDate = $0 ? RepeatChoice.defaultEnd(from: earliest) : nil }
+                        set: { on in Motion.perform { model.repeatChoice.endDate = on ? RepeatChoice.defaultEnd(from: earliest) : nil } }
                     ))
                         .tint(Ink.switchOn)
                     if let end = model.repeatChoice.endDate {

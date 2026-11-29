@@ -17,7 +17,7 @@ struct DefaultSplitEditor: View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: 14) {
-                    Picker("Split method", selection: $draft.method) {
+                    Picker("Split method", selection: $draft.method.motion()) {
                         ForEach(DefaultSplit.Method.allCases, id: \.self) { method in
                             Text(method.splitMethod.shortTitle)
                                 .accessibilityLabel(method.splitMethod.spokenShortTitle)

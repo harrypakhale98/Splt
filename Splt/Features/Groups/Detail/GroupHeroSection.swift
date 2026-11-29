@@ -1,8 +1,8 @@
 import SpltCore
 import SwiftUI
 
-/// The top of a group, straight on paper: its name, beside a small cover photo if it has one, its dates
-/// and people, your balance in big numerals, a strip of its members and the Settle Up button when there is something to settle.
+/// The top of a group's Expenses, straight on paper: its dates and people, beside a small cover photo
+/// if it has one, your balance in big numerals, a strip of its members and the Settle Up button when there is something to settle.
 struct GroupHeroSection: View {
     let group: SplitGroup
     let members: [Person]
@@ -49,21 +49,18 @@ struct GroupHeroSection: View {
         }
     }
 
+    /// The group's dates and people, beside a small cover photo if it has one. The name is the
+    /// screen's title, so it stays put in the bar while you switch between Expenses, Balances and Spending.
     private var identity: some View {
         let cover = shownCover
-        return VStack(alignment: .leading, spacing: 4) {
+        return HStack(spacing: 10) {
             if let cover {
-                HStack(spacing: 10) {
-                    Button { showsCover = true } label: {
-                        CoverThumbnail(fileName: cover, store: .covers, side: 32) { EmptyView() }
-                    }
-                    .buttonStyle(.plain)
-                    // VoiceOver reaches the photo through the header's action instead
-                    .accessibilityHidden(true)
-                    title
+                Button { showsCover = true } label: {
+                    CoverThumbnail(fileName: cover, store: .covers, side: 32) { EmptyView() }
                 }
-            } else {
-                title
+                .buttonStyle(.plain)
+                // VoiceOver reaches the photo through the header's action instead
+                .accessibilityHidden(true)
             }
             Text(subtitle)
                 .font(.subheadline)
@@ -78,13 +75,6 @@ struct GroupHeroSection: View {
         .fullScreenCover(isPresented: $showsCover) {
             if let cover { CoverPhotoViewer(fileName: cover) }
         }
-    }
-
-    private var title: some View {
-        Text(group.name)
-            .font(Typeface.title)
-            .lineLimit(3)
-            .minimumScaleFactor(0.7)
     }
 
     /// The cover, once its photo is on this device. Until then the header is the one without a photo.
