@@ -7,8 +7,8 @@ struct SplitSection: View {
     var body: some View {
         Section {
             RaisedRows {
-                // Through the model, so the split is carried over as it is from the switcher.
-                Picker("Split", selection: Binding(get: { model.split.method }, set: { model.selectMethod($0) })) {
+                // Through the model, so the split is carried over as it is from the switcher, and with its animation.
+                Picker("Split", selection: Binding(get: { model.split.method }, set: { method in Motion.perform(Motion.snappy) { model.selectMethod(method) } })) {
                     ForEach(SplitMethod.allCases) { method in
                         Label(method.title, systemImage: method.symbolName).tag(method)
                     }

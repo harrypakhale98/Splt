@@ -76,7 +76,7 @@ private struct CreateGroupForm: View {
 
             Section {
                 RaisedRows {
-                    Picker("Type", selection: Binding(get: { model.template }, set: { model.selectTemplate($0) })) {
+                    Picker("Type", selection: Binding(get: { model.template }, set: { template in Motion.perform { model.selectTemplate(template) } })) {
                         ForEach(GroupTemplate.allCases) { template in
                             Label(template.title, systemImage: template.systemImage).tag(template)
                         }

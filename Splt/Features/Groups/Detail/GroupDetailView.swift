@@ -30,7 +30,6 @@ private struct GroupDetailContent: View {
     @State private var showsCustomRange = false
     @State private var settleRoute: SettleRoute?
     @State private var summary: String?
-    @State private var condensed = false
     @State private var showsRecap = false
     @State private var showsBalanceLink = false
 
@@ -45,6 +44,7 @@ private struct GroupDetailContent: View {
             if let group = model.group {
                 ScrollViewReader { proxy in
                 List {
+                    segmentPicker
                     if model.segment == .expenses {
                         GroupHeroSection(
                             group: group,
@@ -55,20 +55,18 @@ private struct GroupDetailContent: View {
                             onSettleUp: { settleRoute = model.settleRoute() }
                         )
                     }
-                    segmentPicker
                     content
                 }
                 .navigationTitle(group.name)
                 .navigationBarTitleDisplayMode(.inline)
                 .listSectionSpacing(10)
                 .paperBackground()
-                // only crossing the line writes state, so scrolling doesn't redraw the screen every frame
-                .onScrollGeometryChange(for: Bool.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top > 187
-                } action: { _, isPast in
-                    condensed = isPast
-                }
-                .modifier(ExpenseSearch(isOn: model.segment == .expenses, text: $model.filter.query))
+                // every switch, from the picker, a bar on Spending or a search, is the same cross-fade
+                // under a picker that stays put
+                .motion(Motion.smooth, value: model.segment)
+                // always attached, so the screen keeps its shape on every tab; searching from Balances
+                // or Spending opens Expenses
+                .searchable(text: $model.filter.query, prompt: "Search expenses")
                 .toolbar { toolbar }
                 // a bar on Totals opened its expenses: bring the filtered list into view from its top
                 .onChange(of: model.drillRevision) {
@@ -147,8 +145,8 @@ private struct GroupDetailContent: View {
 
     // MARK: Content
 
-    /// Switches at once rather than animating: the hero only shows on Expenses, so an animated
-    /// switch would slide the whole list under your finger and cross-fade the two screens.
+    /// The first thing on every tab, so it sits in the same place whichever is open and never
+    /// moves under your finger. What is below it cross-fades.
     @ViewBuilder
     private var segmentPicker: some View {
         @Bindable var model = model
@@ -282,9 +280,6 @@ private struct GroupDetailContent: View {
             Text(model.group?.name ?? "")
                 .font(.headline)
                 .lineLimit(1)
-            .opacity(condensed || model.segment != .expenses ? 1 : 0)
-            .motion(Motion.smooth, value: condensed)
-            .accessibilityHidden(!(condensed || model.segment != .expenses))
         }
         ToolbarItemGroup(placement: .primaryAction) {
             if model.segment == .expenses { filterMenu }
@@ -364,20 +359,6 @@ private struct GroupDetailContent: View {
 
     private var errorBinding: Binding<Bool> {
         Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-    }
-}
-
-/// The expense search field, shown only while the Expenses screen is open.
-private struct ExpenseSearch: ViewModifier {
-    let isOn: Bool
-    @Binding var text: String
-
-    func body(content: Content) -> some View {
-        if isOn {
-            content.searchable(text: $text, prompt: "Search expenses")
-        } else {
-            content
-        }
     }
 }
 

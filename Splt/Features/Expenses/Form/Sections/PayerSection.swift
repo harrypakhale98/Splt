@@ -20,7 +20,7 @@ struct PayerSection: View {
 
                 Toggle("Several People Paid", isOn: Binding(
                     get: { model.payer.isMultiple },
-                    set: { model.setMultiplePayers($0) }
+                    set: { on in Motion.perform { model.setMultiplePayers(on) } }
                 ))
                     .tint(Ink.switchOn)
 

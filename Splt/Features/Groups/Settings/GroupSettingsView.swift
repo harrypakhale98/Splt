@@ -357,7 +357,7 @@ private struct GroupSettingsForm: View {
             RaisedRows {
                 DatePicker("Starts", selection: $model.tripStart, displayedComponents: .date)
                 DatePicker("Ends", selection: $model.tripEnd, in: model.tripStart..., displayedComponents: .date)
-                Toggle("Pin Exchange Rate", isOn: $model.pinsRate)
+                Toggle("Pin Exchange Rate", isOn: $model.pinsRate.motion())
                     .tint(Ink.switchOn)
                 if model.pinsRate {
                     NavigationLink {

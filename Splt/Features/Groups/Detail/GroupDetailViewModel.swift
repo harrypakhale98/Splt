@@ -239,8 +239,7 @@ final class GroupDetailViewModel {
             next.customEnd = calendar.date(byAdding: .day, value: -1, to: dates.upperBound) ?? dates.upperBound
         }
         change(&next)
-        // switches at once, like tapping the segment: the hero comes and goes with Expenses, so
-        // animating it slides the whole list and cross-fades two screens
+        // the screen animates every change of segment the same way, so this needs no animation of its own
         filter = next
         segment = .expenses
         drillRevision += 1
