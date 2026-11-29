@@ -69,3 +69,21 @@ jobs:
             -destination "generic/platform=iOS" \
             -derivedDataPath build-release \
             CODE_SIGNING_ALLOWED=NO
+
+      # xcodebuild never updates the string catalog, so compare its keys with what
+      # Apple's sync tool makes of the strings the debug build above extracted
+      - name: Check the string catalog
+        run: |
+          catalog=Splt/Resources/Localizable.xcstrings
+          cp "$catalog" "$RUNNER_TEMP/Localizable.xcstrings"
+          args=()
+          while IFS= read -r file; do
+            # skips the files that name no source on disk
+            if [ -e "$(jq -r .source "$file")" ]; then args+=(--stringsdata "$file"); fi
+          done < <(find build/Build/Intermediates.noindex/Splt.build \
+            -path '*/Objects-normal/arm64/*.stringsdata' ! -path '*Tests.build/*')
+          xcrun xcstringstool sync "$RUNNER_TEMP/Localizable.xcstrings" "${args[@]}"
+          if ! diff <(jq -r '.strings | keys[]' "$catalog") <(jq -r '.strings | keys[]' "$RUNNER_TEMP/Localizable.xcstrings"); then
+            echo "::error file=$catalog::The string catalog is out of date. Add the keys marked > and remove the keys marked <."
+            exit 1
+          fi

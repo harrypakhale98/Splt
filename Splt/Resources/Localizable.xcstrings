@@ -4074,9 +4074,6 @@
     "Type" : {
 
     },
-    "Type or say what you spent and who shared it, and the form fills itself in." : {
-
-    },
     "UPI" : {
 
     },
@@ -4490,16 +4487,6 @@
     },
     "^[%lld expense](inflect: true) across ^[%lld group](inflect: true) and ^[%lld friend](inflect: true)" : {
 
-    },
-    "^[%lld expense](inflect: true) in %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "^[%1$lld expense](inflect: true) in %2$@"
-          }
-        }
-      }
     },
     "^[%lld expense](inflect: true) over ^[%lld day](inflect: true)" : {
 
