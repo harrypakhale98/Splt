@@ -1,7 +1,8 @@
 import Foundation
 import NaturalLanguage
 
-/// A suggested category and how it was found. Callers show it as a tap to accept, never apply it silently.
+/// A suggested category and how it was found. Callers set it when nobody has chosen a category yet,
+/// mark it as picked automatically, and only offer it when a category was already chosen.
 struct CategorySuggestion: Equatable, Sendable {
     enum Source: Sendable {
         case keyword

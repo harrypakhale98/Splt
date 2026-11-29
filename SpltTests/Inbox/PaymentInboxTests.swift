@@ -20,6 +20,18 @@ struct PaymentInboxStateTests {
         #expect(state.lastWalletCaptureAt == now)
     }
 
+    @Test func aFoundCategoryIsStoredOnceAndKept() {
+        var state = PaymentInboxState()
+        let caught = state.capture(merchant: "Luigi's", amount: usd(60), date: now, source: .wallet, category: .dining, now: now).payment
+        #expect(caught.category == .dining)
+        state.setCategory(.shopping, for: caught.id)
+        #expect(state.payment(id: caught.id)?.category == .dining)
+
+        let unnamed = state.capture(merchant: "Kiosk 7", amount: usd(3), date: now, source: .wallet, now: now).payment
+        state.setCategory(.drinks, for: unnamed.id)
+        #expect(state.payment(id: unnamed.id)?.category == .drinks)
+    }
+
     @Test func samePaymentLaterIsANewOne() {
         var state = PaymentInboxState()
         state.capture(merchant: "Nobu", amount: usd(142), date: now, source: .wallet, now: now)
@@ -145,6 +157,16 @@ struct PaymentScorerTests {
         let scorer = PaymentScorer(calendar: calendar)
         #expect(scorer.priority(of: payment("Pizza Restaurant", cents: 2_500, hour: 20), in: PaymentInboxState()) == .high)
         #expect(scorer.priority(of: payment("Pizza Restaurant", cents: 2_500, hour: 12), in: PaymentInboxState()) == .normal)
+    }
+
+    @Test func aDetectedCategoryCountsForScoring() {
+        let scorer = PaymentScorer(calendar: calendar)
+        // the word table knows nothing of "Luigi's", but the category found when it was caught says dinner
+        var dinner = payment("Luigi's", cents: 2_500, hour: 20)
+        #expect(scorer.priority(of: dinner, in: PaymentInboxState()) == .normal)
+        dinner.category = .dining
+        #expect(PaymentScorer.kind(of: dinner) == .dining)
+        #expect(scorer.priority(of: dinner, in: PaymentInboxState()) == .high)
     }
 
     @Test func mutedMerchantStaysQuiet() {

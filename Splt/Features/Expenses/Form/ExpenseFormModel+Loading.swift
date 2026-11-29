@@ -11,7 +11,11 @@ extension ExpenseFormModel {
                 try configure(group: group, extra: [])
                 applyDefaults()
                 applyDefaultSplit(of: group)
-                if let prefill { apply(prefill) }
+                if let prefill {
+                    apply(prefill)
+                    // a payment or shared text brings a title but often no category: find one for it
+                    if prefill.category == nil { detectCategory(quietly: true, delay: .zero) }
+                }
             case .edit(let id):
                 guard let expense = try services.expenses.expense(id: id),
                       let groupID = expense.groupID,
@@ -59,6 +63,8 @@ extension ExpenseFormModel {
         currencyCode = expense.total.currencyCode
         title = expense.title
         category = expense.category
+        // the stored category was chosen already, so a title that is only looked at is not read again
+        categoryTitle = expense.title.trimmingCharacters(in: .whitespacesAndNewlines)
         date = expense.date
         note = expense.note
         payer = PayerState(payers: expense.payers, locale: locale)

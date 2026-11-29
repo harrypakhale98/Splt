@@ -26,6 +26,8 @@ struct PendingPayment: Codable, Hashable, Sendable, Identifiable {
     var resolvedAt: Date?
     /// The expense made from it, once split.
     var expenseID: UUID?
+    /// The category worked out from the merchant on this iPhone when it was caught. Nil until then.
+    var category: ExpenseCategory?
 
     var merchantKey: String { MerchantKey.make(merchant) }
 }
@@ -42,6 +44,7 @@ extension PendingPayment {
         status = (try? container.decode(Status.self, forKey: .status)) ?? .pending
         resolvedAt = try? container.decodeIfPresent(Date.self, forKey: .resolvedAt)
         expenseID = try? container.decodeIfPresent(UUID.self, forKey: .expenseID)
+        category = try? container.decodeIfPresent(ExpenseCategory.self, forKey: .category)
     }
 }
 
@@ -116,7 +119,8 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
     /// Adds a payment, or returns the one already caught when the same tap arrives twice.
     @discardableResult
     mutating func capture(
-        merchant: String, amount: Money, date: Date, source: PendingPayment.Source, now: Date
+        merchant: String, amount: Money, date: Date, source: PendingPayment.Source,
+        category: ExpenseCategory? = nil, now: Date
     ) -> (payment: PendingPayment, isNew: Bool) {
         let name = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         let candidate = PendingPayment(
@@ -124,7 +128,8 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
             merchant: name.isEmpty ? String(localized: "Card Payment") : String(name.prefix(80)),
             amount: amount,
             date: date,
-            source: source
+            source: source,
+            category: category
         )
         if let existing = payments.first(where: {
             $0.merchantKey == candidate.merchantKey && $0.amount == amount
@@ -175,6 +180,12 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         merchants[key] = memory
         prune(now: now)
         return justMuted
+    }
+
+    /// Stores the category found for a waiting payment. One already there is kept.
+    mutating func setCategory(_ category: ExpenseCategory, for id: UUID) {
+        guard let index = payments.firstIndex(where: { $0.id == id }), payments[index].category == nil else { return }
+        payments[index].category = category
     }
 
     mutating func setMuted(_ muted: Bool, merchantKey: String) {

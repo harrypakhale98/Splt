@@ -15,7 +15,7 @@ struct PaymentSplitter {
             title: payment.merchant,
             total: payment.amount,
             date: payment.date,
-            category: category ?? PaymentScorer.kind(of: payment).map { ExpenseCategory($0) } ?? .general,
+            category: category ?? PaymentScorer.kind(of: payment) ?? .general,
             payers: [me.id: payment.amount],
             split: Self.definition(for: group, members: members)
         )

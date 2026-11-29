@@ -77,7 +77,14 @@ final class ExpenseFormModel {
     var unmatchedNames: [String] = []
     /// Names in a note that fit more than one person in the group.
     var ambiguousNames: [String] = []
+    /// The latest category the detector found for the title, whether or not it was applied.
     var suggestedCategory: ExpenseCategory?
+    /// The category the detector set by itself. Nil once the person picks one, so it is never overwritten.
+    var autoCategory: ExpenseCategory?
+    /// True once the person chose a category in the sheet. Detection then only offers, never changes it.
+    var categoryPickedByHand = false
+    /// The title the category was last worked out for, so the same title is not read twice.
+    @ObservationIgnored var categoryTitle: String?
     var possibleDuplicates: [Expense] = []
     var isScanning = false
     var scanNotice: String?
@@ -221,6 +228,14 @@ final class ExpenseFormModel {
 
     func clearReceipt() {
         receipt = ReceiptAttachment()
+    }
+
+    /// Makes a change the form made by itself, such as a category found for a prefilled title, without
+    /// it counting as an edit when the form was untouched before.
+    func changeQuietly(_ change: () -> Void) {
+        let wasClean = !isDirty
+        change()
+        if wasClean { snapshot = Snapshot(self) }
     }
 
     /// The values that matter for "discard changes?".

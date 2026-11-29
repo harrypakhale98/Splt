@@ -267,7 +267,8 @@ private struct ExpenseFormScreen: View {
     }
 }
 
-/// The title, centered under the amount on a hairline, with the category suggestion when there is one.
+/// The title, centered under the amount on a hairline, with a category to offer when one was found
+/// but not set, because a category had already been chosen.
 private struct TitleField: View {
     @Bindable var model: ExpenseFormModel
     var focus: FocusState<ExpenseFormField?>.Binding
@@ -279,7 +280,7 @@ private struct TitleField: View {
             : AnyLayout(HStackLayout(spacing: 8))
         layout {
             titleField
-            if let suggestion = model.suggestedCategory, suggestion != model.category {
+            if let suggestion = model.offeredCategory {
                 Button {
                     model.acceptSuggestedCategory()
                 } label: {
@@ -302,7 +303,7 @@ private struct TitleField: View {
     @ViewBuilder
     private var titleField: some View {
         let prompt = Text("What was it for?")
-        let alignment: TextAlignment = model.suggestedCategory == nil && !typeSize.isAccessibilitySize ? .center : .leading
+        let alignment: TextAlignment = model.offeredCategory == nil && !typeSize.isAccessibilitySize ? .center : .leading
         if typeSize.isAccessibilitySize {
             TextField("Title", text: $model.title, prompt: prompt, axis: .vertical)
                 .lineLimit(1...4)

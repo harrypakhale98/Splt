@@ -41,6 +41,11 @@ final class PaymentInbox {
     @ObservationIgnored private var pendingStoreChange: Task<Void, Never>?
     /// Off in tests, so nothing is posted or reloaded.
     @ObservationIgnored var runsEffects = true
+    /// Works out each payment's category on this iPhone: the word table, then the system language model.
+    @ObservationIgnored var categories: any CategorySuggesting = CategorySuggester()
+    /// Payments already looked at, so one the detector can't place is not asked about on every refresh.
+    @ObservationIgnored private var categoryTried: Set<UUID> = []
+    @ObservationIgnored private var categoryFill: Task<Void, Never>?
 
     init(file: PaymentInboxFile = .shared) {
         self.file = file
@@ -56,11 +61,13 @@ final class PaymentInbox {
         state.payment(id: id)
     }
 
+    /// Saves a payment with its category already worked out, so the nudge and a quick split use it.
     @discardableResult
-    func capture(merchant: String, amount: Money, date: Date, source: PendingPayment.Source) -> PendingPayment? {
+    func capture(merchant: String, amount: Money, date: Date, source: PendingPayment.Source) async -> PendingPayment? {
+        let category = await detectCategory(merchant: merchant)
         let now = now()
         guard let result = file.update({
-            $0.capture(merchant: merchant, amount: amount, date: date, source: source, now: now)
+            $0.capture(merchant: merchant, amount: amount, date: date, source: source, category: category, now: now)
         }) else { return nil }
         reload()
         if result.isNew { afterChange(new: result.payment) }
@@ -110,6 +117,38 @@ final class PaymentInbox {
     func refresh() {
         reload()
         afterChange()
+        fillMissingCategories()
+    }
+
+    /// The merchant's category: what you chose for it last time, else what the detector finds.
+    /// Nil for a payment with no merchant name, or when nothing fits.
+    private func detectCategory(merchant: String) async -> ExpenseCategory? {
+        let name = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        // "Card Payment" is the stand-in for a payment with no name, so it says nothing about the kind
+        guard !name.isEmpty, name != String(localized: "Card Payment") else { return nil }
+        if let remembered = state.merchants[MerchantKey.make(name)]?.category { return remembered }
+        return await categories.suggest(title: name, merchant: name).map { ExpenseCategory($0.category) }
+    }
+
+    /// Payments saved by the share extension, or before detection existed, get a category in the background.
+    func fillMissingCategories() {
+        let missing = state.pending.filter { $0.category == nil && !categoryTried.contains($0.id) }.prefix(20)
+        guard !missing.isEmpty, categoryFill == nil else { return }
+        categoryFill = Task { [weak self] in
+            defer { self?.categoryFill = nil }
+            var found: [UUID: ExpenseCategory] = [:]
+            for payment in missing {
+                guard !Task.isCancelled, let self else { return }
+                self.categoryTried.insert(payment.id)
+                if let category = await self.detectCategory(merchant: payment.merchant) { found[payment.id] = category }
+            }
+            guard let self, !found.isEmpty else { return }
+            self.file.update { state in
+                for (id, category) in found { state.setCategory(category, for: id) }
+            }
+            self.reload()
+            self.afterChange()
+        }
     }
 
     /// A trip's dates, an archived or deleted trip or a left group change which payments count and what the

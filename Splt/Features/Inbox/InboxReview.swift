@@ -19,7 +19,7 @@ struct PaymentScorer: Sendable {
     /// The days of a trip that covers the payment. Anything paid on a trip is likely shared.
     var tripRange: Range<Date>?
 
-    static let sharedKinds: Set<ExpenseCategoryHint> = [.food, .drinks, .travel, .lodging, .transport, .entertainment]
+    static let sharedKinds: Set<ExpenseCategory> = [.dining, .drinks, .travel, .lodging, .transport, .fuel, .entertainment]
 
     func priority(of payment: PendingPayment, in state: PaymentInboxState) -> PaymentPriority {
         let memory = state.memory(for: payment)
@@ -31,14 +31,16 @@ struct PaymentScorer: Sendable {
         if units >= big { return .high }
         if let kind = Self.kind(of: payment), Self.sharedKinds.contains(kind), units * 2 >= big {
             // lunch alone is common, dinner and drinks are usually shared
-            let isMeal = kind == .food || kind == .drinks
+            let isMeal = kind == .dining || kind == .drinks
             if !isMeal || calendar.component(.hour, from: payment.date) >= 17 { return .high }
         }
         return .normal
     }
 
-    static func kind(of payment: PendingPayment) -> ExpenseCategoryHint? {
-        KeywordCategorySuggester().suggestNow(title: payment.merchant, merchant: payment.merchant)?.category
+    /// The category found when the payment was caught, or the word table's answer for one caught before that.
+    static func kind(of payment: PendingPayment) -> ExpenseCategory? {
+        payment.category
+            ?? KeywordCategorySuggester().suggestNow(title: payment.merchant, merchant: payment.merchant).map { ExpenseCategory($0.category) }
     }
 
     /// Minor units that count as a big payment: a fixed line for common currencies, or two and a half
@@ -184,7 +186,7 @@ struct InboxReview {
                 payment: payment,
                 priority: scorer.priority(of: payment, in: state),
                 target: picker.target(for: payment, memory: memory),
-                category: memory?.category ?? PaymentScorer.kind(of: payment).map { ExpenseCategory($0) },
+                category: memory?.category ?? PaymentScorer.kind(of: payment),
                 isStale: now.timeIntervalSince(payment.date) > Self.staleAfter,
                 isInActiveTrip: trip != nil && trip?.id == current?.id
             )
