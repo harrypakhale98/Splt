@@ -17,6 +17,12 @@ final class JourneyUITests: XCTestCase {
 
         typeAmount(amount, in: app)
 
+        // Close the pad before the title takes the keyboard. Focus closes it too, but then the pad slides out
+        // while the keyboard slides in and the form scrolls, and that overlap sometimes leaves the app never
+        // reporting idle, so every later step waits a minute for it.
+        element("expense-amount", in: app).tap()
+        XCTAssertTrue(app.buttons["key-0"].waitForNonExistence(timeout: 5), "number pad stayed open")
+
         let titleField = element("expense-title", in: app)
         XCTAssertTrue(titleField.waitForExistence(timeout: 5), "title field missing")
         titleField.tap()
@@ -27,7 +33,10 @@ final class JourneyUITests: XCTestCase {
         if let split {
             let segment = app.segmentedControls["split-method"].buttons[split]
             XCTAssertTrue(segment.waitForExistence(timeout: 5), "\(split) missing from the split control")
+            // the form scrolls back once the keyboard is gone, and a tap before then lands on whatever is passing
+            if !waitUntilHittable(segment, timeout: 5) { reveal(segment, in: app) }
             segment.tap()
+            XCTAssertTrue(segment.isSelected, "\(split) was not picked")
             prepare?()
         }
 

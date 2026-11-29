@@ -1,0 +1,33 @@
+{
+  "configurations" : [
+    {
+      "id" : "6F1C2B0E-4D7A-4E59-9C1B-2A8E3F5D7C01",
+      "name" : "Default",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "defaultTestExecutionTimeAllowance" : 300,
+    "maximumTestExecutionTimeAllowance" : 600,
+    "testTimeoutsEnabled" : true
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:Splt.xcodeproj",
+        "identifier" : "19920EC43439FDAF41F1F604",
+        "name" : "SpltTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Splt.xcodeproj",
+        "identifier" : "022ADBAB17BA8A292126955B",
+        "name" : "SpltUITests"
+      }
+    }
+  ],
+  "version" : 1
+}
