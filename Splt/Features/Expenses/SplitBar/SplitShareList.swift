@@ -8,6 +8,8 @@ struct SplitShareList: View {
     let members: [PersonID]
     let currentPerson: PersonID?
     var onStep: (PersonID, Bool) -> Void
+    /// Takes a person out of the split, offered from a long press and to VoiceOver. Nil where people can't be taken out.
+    var onRemove: ((PersonID) -> Void)?
     /// Fixed hues for people the color book has never seen, as on the bar.
     var hues: [PersonID: Int]?
 
@@ -47,6 +49,19 @@ struct SplitShareList: View {
             case .increment: onStep(segment.id, true)
             case .decrement: onStep(segment.id, false)
             @unknown default: break
+            }
+        }
+        .contentShape(.rect)
+        .contextMenu {
+            if let onRemove {
+                Button("Take \(name) Out of the Split", systemImage: "person.badge.minus", role: .destructive) {
+                    onRemove(segment.id)
+                }
+            }
+        }
+        .accessibilityActions {
+            if let onRemove {
+                Button("Take \(name) Out of the Split") { onRemove(segment.id) }
             }
         }
     }

@@ -1,49 +1,55 @@
 import SpltCore
 import SwiftUI
 
-/// The amount as the big serif figure. Tapping it opens the number pad.
+/// The amount as the big serif figure. Tapping it opens the number pad; tapping the currency symbol
+/// beside it changes the currency.
 struct AmountHero: View {
     let model: ExpenseFormModel
     let keypadOpen: Bool
     var onTap: () -> Void
+    var onCurrency: () -> Void = {}
 
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 56
     @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(spacing: 6) {
-            Button(action: onTap) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if symbolLeads { symbolText }
-                    Text(shown.isEmpty ? AmountKeypad.digit(0, locale: locale) : shown)
-                        .font(Typeface.hero(size: min(size, 80)))
-                        .monospacedDigit()
-                        .foregroundStyle(shown.isEmpty ? Ink.secondary : Ink.text)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.4)
-                        .contentTransition(.numericText())
-                        .motion(Motion.quick, value: model.amountText)
-                        .letterpress()
-                    if !symbolLeads { symbolText }
-                    if keypadOpen {
-                        Rectangle()
-                            .fill(Ink.text)
-                            .frame(width: 2, height: size * 0.6)
-                            .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if symbolLeads { symbolButton }
+                Button(action: onTap) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(shown.isEmpty ? AmountKeypad.digit(0, locale: locale) : shown)
+                            .font(Typeface.hero(size: min(size, 80)))
+                            .monospacedDigit()
+                            .foregroundStyle(shown.isEmpty ? Ink.secondary : Ink.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.4)
+                            .contentTransition(.numericText())
+                            .motion(Motion.quick, value: model.amountText)
+                            .letterpress()
+                        if keypadOpen {
+                            Rectangle()
+                                .fill(Ink.text)
+                                .frame(width: 2, height: size * 0.6)
+                                .accessibilityHidden(true)
+                        }
                     }
+                    .contentShape(.rect)
                 }
-                // long amounts shrink rather than run under the hide button
-                .padding(.horizontal, keypadOpen ? 56 : 0)
-                .frame(maxWidth: .infinity)
-                .contentShape(.rect)
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Amount in \(model.currencyCode)")
+                .accessibilityValue(spokenAmount)
+                .accessibilityHint(keypadOpen ? String(localized: "Use the number pad to change it") : String(localized: "Opens the number pad"))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("expense-amount")
+                if !symbolLeads { symbolButton }
             }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Amount in \(model.currencyCode)")
-            .accessibilityValue(spokenAmount)
-            .accessibilityHint(keypadOpen ? String(localized: "Use the number pad to change it") : String(localized: "Opens the number pad"))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("expense-amount")
+            // long amounts shrink rather than run under the hide button
+            .padding(.horizontal, keypadOpen ? 56 : 0)
+            .frame(maxWidth: .infinity)
+            // the space either side of the figure opens the pad too, as it always has
+            .background { Color.clear.contentShape(.rect).onTapGesture(perform: onTap) }
             .overlay(alignment: .trailing) {
                 if keypadOpen {
                     Button(action: onTap) {
@@ -73,10 +79,25 @@ struct AmountHero: View {
 
     private var symbolLeads: Bool { AmountKeypad.symbolLeads(currencyCode: model.currencyCode, locale: locale) }
 
-    private var symbolText: some View {
+    /// The symbol keeps its place beside the figure; the button is a 44 point square laid over it, so the
+    /// larger target never pushes the amount off centre.
+    private var symbolButton: some View {
         Text(symbol)
             .font(Typeface.hero(size: size * 0.45))
             .foregroundStyle(Ink.secondary)
+            .accessibilityHidden(true)
+            .overlay {
+                Button(action: onCurrency) {
+                    Color.clear
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Currency")
+                .accessibilityValue(model.currencyCode)
+                .accessibilityHint("Choose the currency")
+                .accessibilityIdentifier("expense-currency")
+            }
     }
 
     /// The amount as money, which VoiceOver reads as dollars and cents, or what is typed so far.

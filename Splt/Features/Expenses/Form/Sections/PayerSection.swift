@@ -49,9 +49,8 @@ struct PayerSection: View {
                     }
                 }
             }
-        } header: {
-            SectionHeader("Paid by")
         }
+        // no header: the first row already says "Paid by"
         .raisedSection()
     }
 }

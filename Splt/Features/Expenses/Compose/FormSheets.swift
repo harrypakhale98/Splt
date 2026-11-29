@@ -42,6 +42,8 @@ struct FormSheetContent: View {
             MoreOptionsSheet(model: model).navigationTitle("More Options")
         case .items:
             Form { ItemizedSplitEditor(model: model) }.paperBackground().navigationTitle("Items")
+        case .people:
+            PeopleSheet(model: model).navigationTitle("People")
         }
     }
 
@@ -51,7 +53,7 @@ struct FormSheetContent: View {
         case .date: [.medium, .large]
         case .note: [.medium]
         case .receipt: [.medium, .large]
-        case .repeating, .items: [.medium, .large]
+        case .repeating, .items, .people: [.medium, .large]
         case .currency, .more: [.large]
         }
     }
@@ -183,11 +185,65 @@ private struct ReceiptSheet: View {
 private struct MoreOptionsSheet: View {
     @Bindable var model: ExpenseFormModel
 
+    /// What people come here for first, the currency, a note, the receipt and repeating, sits at the top;
+    /// who paid and the split, which the main screen already shows, follow in full.
     var body: some View {
         Form {
+            DetailsSection(model: model)
+            if FormChipsRow.showsRepeat(for: model) {
+                RepeatSection(model: model)
+            }
             PayerSection(model: model)
             SplitSection(model: model)
-            NotesSection(model: model)
+        }
+        .paperBackground()
+    }
+}
+
+/// Everyone in the group with a switch for whether they are in the split, and Everyone or None at the top.
+/// It is the one place to take someone out, whatever the bar looks like.
+private struct PeopleSheet: View {
+    let model: ExpenseFormModel
+
+    private var allIn: Bool { model.participants.count == model.members.count }
+
+    var body: some View {
+        let ids = model.members.map(\.id)
+        Form {
+            Section {
+                RaisedRows {
+                    ForEach(model.members) { person in
+                        let name = model.displayName(for: person.id)
+                        Toggle(isOn: Binding(
+                            get: { model.participants.contains(person.id) },
+                            set: { _ in
+                                Haptics.play(.tick)
+                                model.toggleParticipant(person.id)
+                            }
+                        )) {
+                            HStack(spacing: 12) {
+                                AvatarView(person: person, members: ids, size: 28)
+                                Text(name)
+                            }
+                        }
+                        .tint(Ink.switchOn)
+                        .accessibilityLabel(name)
+                    }
+                }
+            } header: {
+                HStack(alignment: .firstTextBaseline) {
+                    SectionHeader("In the split")
+                    Spacer()
+                    Button(allIn ? "None" : "Everyone") {
+                        Haptics.play(.tick)
+                        if allIn { model.participants = [] } else { model.selectEveryone() }
+                    }
+                    .headerActionStyle()
+                    .accessibilityIdentifier("people-everyone")
+                }
+                .padding(.horizontal, Depth.pageMargin + 4)
+            }
+            .raisedSection()
         }
         .paperBackground()
     }

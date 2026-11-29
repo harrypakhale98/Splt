@@ -26,8 +26,14 @@ struct FlowLayout: Layout {
         var rowHeight: CGFloat = 0
         var usedWidth: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
-            if x > 0, x + size.width > width {
+            // each view at its natural width, so one with a flexible part (an underline) doesn't claim a whole row;
+            // only a view wider than the row is offered the row's width, to wrap its text
+            var size = subview.sizeThatFits(.unspecified)
+            if width.isFinite, size.width > width {
+                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            }
+            // placing happens in the width this reported, so a rounding difference must not push the last view down a row
+            if x > 0, x + size.width > width + 0.5 {
                 x = 0
                 y += rowHeight + spacing
                 rowHeight = 0
