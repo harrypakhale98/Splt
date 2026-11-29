@@ -5,6 +5,7 @@ struct SplitSection: View {
     @Bindable var model: ExpenseFormModel
 
     var body: some View {
+        // no header: the first row already says "Split"
         Section {
             RaisedRows {
                 // Through the model, so the split is carried over as it is from the switcher, and with its animation.
@@ -26,8 +27,6 @@ struct SplitSection: View {
                     }
                 }
             }
-        } header: {
-            SectionHeader("Split")
         } footer: {
             Text(model.split.method.explanation).foregroundStyle(Ink.secondary)
         }

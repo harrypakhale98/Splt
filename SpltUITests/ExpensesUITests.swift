@@ -18,14 +18,45 @@ final class ExpensesUITests: XCTestCase {
     }
 
     @MainActor
-    func testDescribePillIconButtonsHaveNames() {
+    func testFillInMenuOffersReceipts() {
         let app = launchInGroup(named: "Road Trip", member: "Alex")
 
         app.buttons["Add Expense"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["New Expense"].waitForExistence(timeout: 5))
 
+        let fill = field("expense-fill", in: app)
+        XCTAssertTrue(fill.waitForExistence(timeout: 5))
+        fill.tap()
         XCTAssertTrue(app.buttons["Scan Receipt"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Choose Receipt Photo"].exists)
+    }
+
+    @MainActor
+    func testEditPeopleTakesSomeoneOutAndTheChipAddsThemBack() {
+        let app = launchInGroup(named: "Road Trip", member: "Alex")
+
+        app.buttons["Add Expense"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["New Expense"].waitForExistence(timeout: 5))
+        typeAmount("40", in: app)
+
+        let edit = field("split-edit-people", in: app)
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        reveal(edit, in: app)
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["People"].waitForExistence(timeout: 5))
+        let alex = app.switches["Alex"]
+        XCTAssertTrue(alex.waitForExistence(timeout: 5), visibleControls(in: app))
+        // the row's middle is its name; the switch itself sits at the trailing edge
+        let knob = alex.switches.firstMatch
+        if knob.exists { knob.tap() } else { alex.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+        XCTAssertEqual(alex.value as? String, "0", "Alex should be out of the split")
+        app.navigationBars["People"].buttons["Done"].tap()
+
+        let addBack = app.buttons["Add Alex"]
+        XCTAssertTrue(addBack.waitForExistence(timeout: 5), "Alex should be offered back under the bar: " + visibleControls(in: app))
+        reveal(addBack, in: app)
+        addBack.tap()
+        XCTAssertTrue(addBack.waitForNonExistence(timeout: 5))
     }
 
     @MainActor
@@ -109,13 +140,12 @@ final class ExpensesUITests: XCTestCase {
         app.buttons["Add Expense"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["New Expense"].waitForExistence(timeout: 5))
 
-        let describe = field("expense-describe", in: app)
-        XCTAssertTrue(describe.waitForExistence(timeout: 5))
-        // below the number pad on a short screen such as iPhone Duo's
-        reveal(describe, in: app)
-        describe.tap()
-        describe.typeText("Pizza 30 with Alex, I paid")
-        app.buttons["Fill In"].tap()
+        // the title doubles as "Describe it": leaving the field fills in the rest
+        let title = field("expense-title", in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("Pizza 30 with Alex, I paid")
+        title.typeText("\n")
 
         let amount = field("expense-amount", in: app)
         // the value is read with its currency, such as $30.00

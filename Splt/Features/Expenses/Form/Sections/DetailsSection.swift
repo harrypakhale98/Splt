@@ -1,19 +1,31 @@
 import SwiftUI
 import UIKit
 
-struct NotesSection: View {
+/// The extras of an expense in one card at the top of More: its currency, a note and the receipt.
+struct DetailsSection: View {
     @Bindable var model: ExpenseFormModel
 
     var body: some View {
         Section {
             RaisedRows {
+                NavigationLink {
+                    ExpenseCurrencyPicker(
+                        selection: Binding(get: { model.currencyCode }, set: { model.changeCurrency(to: $0) }),
+                        groupCurrencyCode: model.groupCurrencyCode
+                    )
+                    .navigationTitle("Currency")
+                } label: {
+                    LabeledContent("Currency", value: model.currencyCode)
+                }
+                .accessibilityIdentifier("more-currency")
+
                 TextField("Notes", text: $model.note, prompt: Text("Add a note"), axis: .vertical)
                     .lineLimit(1...6)
 
                 if model.canAttachReceipt {
                     if !model.receipt.isEmpty {
                         ReceiptAttachmentRow(model: model)
-                    } else if model.isEditing {
+                    } else {
                         ReceiptActions(model: model)
                             .labelStyle(.titleAndIcon)
                     }
@@ -27,7 +39,7 @@ struct NotesSection: View {
                 }
             }
         } header: {
-            SectionHeader(model.canAttachReceipt ? "Notes and receipt" : "Notes")
+            SectionHeader("Details")
         }
         .raisedSection()
     }

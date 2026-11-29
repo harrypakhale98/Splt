@@ -5,10 +5,14 @@ struct PersonSelection: Identifiable {
     let id: PersonID
 }
 
-/// The method switcher, the Split Bar and a way to read it as a list.
+/// Who is in the split and how it is divided: the method switcher, the Split Bar (or a list), and
+/// under it the people left out, each a tap away from joining. "Edit people" opens a picker with
+/// everyone, which is how someone comes out however narrow their part of the bar is. Tapping someone
+/// on the bar still opens Fine Tune.
 struct SplitBarSection: View {
     @Bindable var model: ExpenseFormModel
     var onFineTune: (PersonID) -> Void
+    var onEditPeople: () -> Void
     var onInteract: () -> Void
 
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -19,17 +23,27 @@ struct SplitBarSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 SectionHeader("Split")
                 Spacer()
-                if model.barData != nil {
-                    Button(showsList ? "Bar" : "List") {
-                        Motion.perform(Motion.smooth) { listOverride = !showsList }
+                // in Items the people come from the items, so there is no one to add or take out here
+                if !isItemized {
+                    Button("Edit people") {
+                        onInteract()
+                        onEditPeople()
                     }
-                    .font(.subheadline)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(.rect)
+                    .headerActionStyle()
+                    .accessibilityIdentifier("split-edit-people")
+                }
+                if model.barData != nil {
+                    Button {
+                        Motion.perform(Motion.smooth) { listOverride = !showsList }
+                    } label: {
+                        Image(systemName: showsList ? "rectangle.split.3x1" : "list.bullet")
+                    }
+                    .headerActionStyle()
                     .accessibilityLabel(showsList ? "Show as Bar" : "Show as List")
+                    .accessibilityInputLabels(showsList ? ["Bar", "Show as Bar"] : ["List", "Show as List"])
                 }
             }
 
@@ -42,9 +56,11 @@ struct SplitBarSection: View {
             if let data = model.barData {
                 let members = model.members.map(\.id)
                 if showsList {
-                    SplitShareList(data: data, members: members, currentPerson: model.me?.id) { person, increase in
-                        model.adjustShare(of: person, increase: increase)
-                    }
+                    SplitShareList(
+                        data: data, members: members, currentPerson: model.me?.id,
+                        onStep: { person, increase in model.adjustShare(of: person, increase: increase) },
+                        onRemove: isItemized ? nil : { person in takeOut(person) }
+                    )
                 } else {
                     SplitBarView(
                         data: data, members: members, currentPerson: model.me?.id, stepHint: model.barStepDescription,
@@ -59,18 +75,33 @@ struct SplitBarSection: View {
                     caption(data)
                 }
             } else {
-                Text(model.split.method == .itemized
+                Text(isItemized
                      ? "Assign items to people and the bar fills in."
                      : "Choose at least one person to split with.")
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
                     .frame(maxWidth: .infinity, minHeight: 56)
             }
+
+            if !isItemized {
+                LeftOutPeople(model: model) { person in
+                    model.toggleParticipant(person)
+                    onInteract()
+                }
+            }
         }
     }
 
+    private var isItemized: Bool { model.split.method == .itemized }
+
     private var showsList: Bool {
         listOverride ?? (voiceOver || typeSize.isAccessibilitySize)
+    }
+
+    private func takeOut(_ person: PersonID) {
+        Haptics.play(.tick)
+        Motion.perform(Motion.snappy) { model.toggleParticipant(person) }
+        onInteract()
     }
 
     @ViewBuilder
@@ -88,5 +119,82 @@ struct SplitBarSection: View {
                 .foregroundStyle(Ink.secondary)
                 .motionTransition(.opacity)
         }
+    }
+}
+
+/// The group's people who are not in the split, wrapping onto more lines rather than scrolling
+/// sideways. Tap one to add them. Hidden while everyone is in.
+private struct LeftOutPeople: View {
+    let model: ExpenseFormModel
+    var add: (PersonID) -> Void
+
+    var body: some View {
+        let ids = model.members.map(\.id)
+        let out = model.members.filter { !model.participants.contains($0.id) }
+        if !out.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                // with nobody in, the line above already says to choose
+                if !model.participants.isEmpty {
+                    Text("Not in the split")
+                        .sectionHeaderStyle()
+                        .padding(.top, 8)
+                }
+                FlowLayout(spacing: 16) {
+                    ForEach(out) { person in
+                        AddPersonChip(person: person, name: model.displayName(for: person.id), members: ids) {
+                            add(person.id)
+                        }
+                    }
+                }
+            }
+            .motionTransition(.opacity)
+        }
+    }
+}
+
+/// Someone left out of the split, dimmed, with a plus to say a tap adds them. Unlike `PersonToggle` it
+/// keeps no room for a check, so a row of these sits evenly.
+private struct AddPersonChip: View {
+    let person: Person
+    let name: String
+    let members: [PersonID]
+    var action: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.play(.tick)
+            action()
+        } label: {
+            HStack(spacing: 6) {
+                AvatarView(person: person, members: members, size: 24)
+                    .opacity(0.4)
+                Text(name)
+                    .font(.subheadline)
+                    .foregroundStyle(Ink.secondary)
+                    .lineLimit(1)
+                Image(systemName: "plus")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Ink.secondary)
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+            .accessibilityElement(children: .ignore)
+        }
+        .buttonStyle(.plain)
+        // read as what a tap does; Voice Control also answers to the name shown
+        .accessibilityLabel(Text("Add \(name)"))
+        .accessibilityInputLabels([Text("Add \(name)"), Text(name)])
+    }
+}
+
+extension View {
+    /// A section header's action, at the header's size so it never outweighs the label beside it.
+    /// Use it for every text or icon button that sits in a section header.
+    func headerActionStyle() -> some View {
+        font(.footnote.weight(.medium))
+            .foregroundStyle(Ink.text)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+            .buttonStyle(.plain)
     }
 }

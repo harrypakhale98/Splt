@@ -5,45 +5,49 @@ enum FormSheet: String, Identifiable {
     case category, date, note, receipt, repeating, currency, more
     /// The receipt items alone, opened from the items tray.
     case items
+    /// Who is in the split, opened from "Edit people".
+    case people
 
     var id: String { rawValue }
 }
 
-/// The row of plain options under the split: each opens a small sheet.
+/// The options under the split: category, date and More. Currency, note, receipt and repeat live in
+/// More, and join the row only once they are set, so the row fits on screen until there is
+/// something to show. It wraps rather than scrolling sideways.
 struct FormChipsRow: View {
     let model: ExpenseFormModel
     var open: (FormSheet) -> Void
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 20) {
-                chip(.category, model.category.title, model.category.symbolName, isAutomatic: model.category == model.autoCategory)
-                if !model.isEditingRecurring {
-                    chip(.date, dateText, "calendar")
-                }
-                chip(.currency, model.currencyCode, "coloncurrencysign.circle")
-                chip(.note, model.note.isEmpty ? String(localized: "Note") : String(localized: "Note added"), "note.text")
-                if model.canAttachReceipt {
-                    chip(
-                        .receipt, model.receipt.isEmpty ? String(localized: "Receipt") : String(localized: "Receipt added"),
-                        model.receipt.isEmpty ? "doc.text.viewfinder" : "doc.text.image.fill"
-                    )
-                }
-                if showsRepeat {
-                    chip(.repeating, model.repeatChoice.frequency?.shortTitle ?? String(localized: "Repeat"), "repeat")
-                }
-                chip(.more, String(localized: "More"), "ellipsis")
+        FlowLayout(spacing: 20) {
+            chip(.category, model.category.title, model.category.symbolName, isAutomatic: model.category == model.autoCategory)
+            if !model.isEditingRecurring {
+                chip(.date, dateText, "calendar")
             }
-            .padding(.horizontal, 20)
+            if model.currencyCode != model.groupCurrencyCode {
+                chip(.currency, model.currencyCode, "coloncurrencysign.circle")
+            }
+            if !model.note.isEmpty {
+                chip(.note, String(localized: "Note added"), "note.text")
+            }
+            if model.canAttachReceipt, !model.receipt.isEmpty {
+                chip(.receipt, String(localized: "Receipt added"), "doc.text.image.fill")
+            }
+            if let frequency = model.repeatChoice.frequency, showsRepeat {
+                chip(.repeating, frequency.shortTitle, "repeat")
+            }
+            chip(.more, String(localized: "More"), "ellipsis")
         }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var showsRepeat: Bool {
+    /// Repeat is offered for a new expense and for a recurring one being edited.
+    static func showsRepeat(for model: ExpenseFormModel) -> Bool {
         if case .add = model.mode { return true }
         return model.isEditingRecurring
     }
+
+    private var showsRepeat: Bool { Self.showsRepeat(for: model) }
 
     private var dateText: String {
         if Calendar.current.isDateInToday(model.date) { return String(localized: "Today") }

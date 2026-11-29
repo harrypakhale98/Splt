@@ -73,6 +73,21 @@ final class ExpenseFormModel {
 
     var describeText = ""
     var isReading = false
+    /// How many reads are running, so one finishing does not hide the spinner of another.
+    @ObservationIgnored var readers = 0
+    /// The fill from the title running now, so Save can wait for it. See `describeFromTitle()`.
+    @ObservationIgnored var titleFillTask: Task<Void, Never>?
+    /// The title last filled from, so leaving the field again with the same text never fills twice.
+    @ObservationIgnored var lastDescribedTitle: String?
+    /// Counts fills that changed the form, so Save can tell one just landed and let the person check it.
+    @ObservationIgnored var fillCount = 0
+    /// Who is in, who paid and the split as the form set them itself: on opening, on a group switch or by a
+    /// fill. When they differ from this, the person changed them by hand, and a fill leaves them alone.
+    @ObservationIgnored var autoPeople: PeopleChoice?
+    /// What the last fill changed, for its Undo. Nil when it changed nothing or was undone.
+    @ObservationIgnored var fillUndo: FillUndo?
+    /// The form as the last fill left it; its notice shows only while the form still matches.
+    @ObservationIgnored var fillMark: FillMark?
     var filledNotice: String?
     var unmatchedNames: [String] = []
     /// Names in a note that fit more than one person in the group.
@@ -102,6 +117,7 @@ final class ExpenseFormModel {
         self.date = dependencies.now()
         load()
         snapshot = Snapshot(self)
+        autoPeople = PeopleChoice(self)
     }
 
     // MARK: Derived values
