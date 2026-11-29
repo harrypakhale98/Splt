@@ -15,6 +15,7 @@
   },
   "testTargets" : [
     {
+      "parallelizable" : false,
       "target" : {
         "containerPath" : "container:Splt.xcodeproj",
         "identifier" : "19920EC43439FDAF41F1F604",
@@ -22,6 +23,7 @@
       }
     },
     {
+      "parallelizable" : false,
       "target" : {
         "containerPath" : "container:Splt.xcodeproj",
         "identifier" : "022ADBAB17BA8A292126955B",
