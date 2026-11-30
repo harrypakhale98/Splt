@@ -1,11 +1,10 @@
-import PhotosUI
 import SpltCore
 import SwiftUI
 
 /// The title, centered under the amount on a hairline. On a new expense it is also "Describe it":
 /// type, dictate or paste something like "Dinner 60 with Maya" and leaving the field fills in the
-/// rest. One button beside it dictates, pastes or reads a receipt. A category found for the title
-/// but not set is offered beside it.
+/// rest. One button beside it dictates or pastes; receipts have their own chip under the split. A
+/// category found for the title but not set is offered beside it.
 struct TitleField: View {
     @Bindable var model: ExpenseFormModel
     var focus: FocusState<ExpenseFormField?>.Binding
@@ -13,9 +12,6 @@ struct TitleField: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
     @State private var dictation = DictationController()
-    @State private var showsScanner = false
-    @State private var showsPhotos = false
-    @State private var pickedPhoto: PhotosPickerItem?
 
     private var isAdding: Bool {
         if case .add = model.mode { return true }
@@ -39,22 +35,6 @@ struct TitleField: View {
         .onDisappear { dictation.cancel() }
         .onChange(of: model.filledNotice) { _, notice in
             if let notice { AccessibilityNotification.Announcement(notice).post() }
-        }
-        .fullScreenCover(isPresented: $showsScanner) {
-            DocumentCameraView(
-                onFinish: { pages in
-                    showsScanner = false
-                    Task { await model.importReceipt(pageImages: pages) }
-                },
-                onCancel: { showsScanner = false }
-            )
-            .ignoresSafeArea()
-        }
-        .photosPicker(isPresented: $showsPhotos, selection: $pickedPhoto, matching: .images)
-        .onChange(of: pickedPhoto) { _, item in
-            guard let item else { return }
-            pickedPhoto = nil
-            Task { await model.importReceipt { try? await item.loadTransferable(type: Data.self) } }
         }
     }
 
@@ -140,11 +120,11 @@ struct TitleField: View {
         }
     }
 
-    /// One button for every way to fill the form without typing: dictate, paste or read a receipt.
+    /// One button for the ways to fill the form without typing: dictate, or paste a description or bank text.
     @ViewBuilder
     private var fillButton: some View {
         Group {
-            if model.isReading || model.isScanning {
+            if model.isReading {
                 ProgressView()
             } else if dictation.isListening {
                 // the words heard so far fill the title, so this stays until the person stops
@@ -162,19 +142,11 @@ struct TitleField: View {
                         guard let text = strings.first else { return }
                         Task { @MainActor in await model.fill(fromPasted: text) }
                     }
-                    if model.canAttachReceipt {
-                        Section {
-                            if DocumentCameraView.isSupported {
-                                Button("Scan Receipt", systemImage: "doc.viewfinder") { showsScanner = true }
-                            }
-                            Button("Choose Receipt Photo", systemImage: "photo.on.rectangle") { showsPhotos = true }
-                        }
-                    }
                 } label: {
                     Image(systemName: "wand.and.sparkles")
                 }
                 .accessibilityLabel("Fill In")
-                .accessibilityHint("Dictate, paste or scan a receipt to fill in the form")
+                .accessibilityHint("Dictate or paste to fill in the form")
                 .accessibilityIdentifier("expense-fill")
             }
         }

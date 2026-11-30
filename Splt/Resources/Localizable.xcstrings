@@ -1567,7 +1567,7 @@
     "Dictate" : {
 
     },
-    "Dictate, paste or scan a receipt to fill in the form" : {
+    "Dictate or paste to fill in the form" : {
 
     },
     "Dictation could not start. You can type instead." : {
@@ -3203,6 +3203,9 @@
 
     },
     "Scan Code" : {
+
+    },
+    "Scan a receipt or choose a photo of one, to split it by item" : {
 
     },
     "Scan Receipt" : {
