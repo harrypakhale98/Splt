@@ -106,8 +106,6 @@ struct SettingsSections: View {
                     .foregroundStyle(Ink.text)
                 Link("Privacy Policy", destination: AppInfo.privacyURL)
                     .foregroundStyle(Ink.text)
-                Link("Source Code", destination: AppInfo.sourceCodeURL)
-                    .foregroundStyle(Ink.text)
                 Button("Show Welcome Tour") {
                     router.showWelcomeTour()
                 }

@@ -3534,18 +3534,6 @@
     "Something went wrong. Please try again." : {
 
     },
-    "Source Code" : {
-      "comment" : "Link to the source code",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Source Code"
-          }
-        }
-      }
-    },
     "Spending" : {
 
     },
