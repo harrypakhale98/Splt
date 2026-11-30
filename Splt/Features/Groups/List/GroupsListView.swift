@@ -120,7 +120,9 @@ private struct GroupsListContent: View {
                 systemImage: "person.3",
                 description: "Create a group for a trip, a home or a night out.",
                 actionTitle: "Create Group",
-                action: { router.present(.newGroup) }
+                action: { router.present(.newGroup) },
+                secondaryTitle: "Import from Splitwise",
+                secondaryAction: { router.present(.importSplitwise) }
             )
         } else if model.isSearching && !model.hasResults {
             EmptyStateView.search(query: model.query)

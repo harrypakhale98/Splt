@@ -7,6 +7,9 @@ struct EmptyStateView: View {
     let description: LocalizedStringKey
     var actionTitle: LocalizedStringKey?
     var action: (() -> Void)?
+    /// A quieter second choice under the main button, such as importing instead of starting fresh.
+    var secondaryTitle: LocalizedStringKey?
+    var secondaryAction: (() -> Void)?
 
     var body: some View {
         ContentUnavailableView {
@@ -25,6 +28,11 @@ struct EmptyStateView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .frame(minWidth: 240)
                     .padding(.horizontal, Depth.pageMargin)
+            }
+            if let secondaryTitle, let secondaryAction {
+                Button(secondaryTitle, action: secondaryAction)
+                    .buttonStyle(.borderless)
+                    .tint(Ink.text)
             }
         }
         // this view doesn't scroll, so larger text would push the button under the tab bar

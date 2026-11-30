@@ -42,6 +42,7 @@ private struct RootTabs: View {
         .expiresReminders()
         .foldsItemClaims()
         .settleUndoBanner()
+        .asksForReviewWhenDue()
         .sheet(item: $router.sheet, onDismiss: router.sheetDidDismiss) { sheet in
             switch sheet {
             case .newGroup:
@@ -52,6 +53,16 @@ private struct RootTabs: View {
                 AddFriendView()
             case .account:
                 AccountView()
+            case .importSplitwise:
+                // the import opens the new group itself, which closes this sheet
+                NavigationStack {
+                    SplitwiseImportView()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Cancel", role: .cancel) { router.sheet = nil }
+                            }
+                        }
+                }
             case .reviewReply:
                 if let services, let packed = router.pendingReply {
                     // a second reply opened while one shows replaces it

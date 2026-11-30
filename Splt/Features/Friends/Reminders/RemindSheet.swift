@@ -23,8 +23,8 @@ struct RemindSheet: View {
 
     private var message: String {
         let text = ReminderMessage.shareText(friendName: friend.name, amounts: owed, groupNames: groupNames, locale: locale)
-        guard let line = AccountProfile.shared.paymentLine else { return text }
-        return text + "\n\n" + line
+        guard let line = AccountProfile.shared.paymentLine else { return AppStoreLink.signed(text) }
+        return AppStoreLink.signed(text + "\n\n" + line)
     }
 
     var body: some View {
