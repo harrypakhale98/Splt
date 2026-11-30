@@ -18,15 +18,17 @@ final class ExpensesUITests: XCTestCase {
     }
 
     @MainActor
-    func testFillInMenuOffersReceipts() {
+    func testReceiptChipOffersScanAndPhoto() {
         let app = launchInGroup(named: "Road Trip", member: "Alex")
 
         app.buttons["Add Expense"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["New Expense"].waitForExistence(timeout: 5))
 
-        let fill = field("expense-fill", in: app)
-        XCTAssertTrue(fill.waitForExistence(timeout: 5))
-        fill.tap()
+        let receipt = field("chip-receipt", in: app)
+        XCTAssertTrue(receipt.waitForExistence(timeout: 5))
+        // under the split, below the number pad on a short screen
+        reveal(receipt, in: app)
+        receipt.tap()
         XCTAssertTrue(app.buttons["Scan Receipt"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Choose Receipt Photo"].exists)
     }

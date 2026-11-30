@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// Lays views out in rows, wrapping to a new row when one is full. Used for people chips.
+/// Lays views out in rows, wrapping to a new row when one is full. Used for people chips and the
+/// options under the split. `alignment` places each row, so a centered block stays centered when it wraps.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    var alignment: HorizontalAlignment = .leading
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
@@ -11,9 +13,14 @@ struct FlowLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let rows = arrange(width: bounds.width, subviews: subviews)
+        // how far each row moves in: nothing for leading, half its spare room for center, all of it for trailing
+        var rowEnds: [CGFloat: CGFloat] = [:]
+        for frame in rows.frames { rowEnds[frame.minY] = max(rowEnds[frame.minY] ?? 0, frame.maxX) }
+        let share: CGFloat = alignment == .center ? 0.5 : alignment == .trailing ? 1 : 0
         for (index, frame) in rows.frames.enumerated() {
+            let inset = max(bounds.width - (rowEnds[frame.minY] ?? frame.maxX), 0) * share
             subviews[index].place(
-                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                at: CGPoint(x: bounds.minX + inset + frame.minX, y: bounds.minY + frame.minY),
                 proposal: ProposedViewSize(frame.size)
             )
         }
