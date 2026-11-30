@@ -176,8 +176,8 @@
 			isa = PBXGroup;
 			children = (
 				25816D36B1DC00496B3F2DF0 /* Packages */,
-				BE442D9FA124502E3519A30B /* Shared */,
 				84C353BD83172D3540F647C5 /* Shared */,
+				BE442D9FA124502E3519A30B /* Shared */,
 				91AB7BEAAEAA8000769548EE /* Splt */,
 				73F0F7C09D7691A633081478 /* SpltShare */,
 				FDABB17870C7B5C7334A5750 /* SpltTests */,
@@ -518,6 +518,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Scan receipts and invite codes, and take group photos.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Splt uses Face ID to keep your groups and expenses private.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Dictate expenses by voice.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save a trip recap or receipt image you share to your photo library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -622,7 +623,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = DUHVN68KBA;
@@ -722,7 +723,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = DUHVN68KBA;
@@ -774,6 +775,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Scan receipts and invite codes, and take group photos.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Splt uses Face ID to keep your groups and expenses private.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Dictate expenses by voice.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save a trip recap or receipt image you share to your photo library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

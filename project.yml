@@ -11,7 +11,7 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: "26.0"
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "1.2"
-    CURRENT_PROJECT_VERSION: "11"
+    CURRENT_PROJECT_VERSION: "12"
     DEVELOPMENT_TEAM: DUHVN68KBA
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     DEAD_CODE_STRIPPING: YES
@@ -82,6 +82,7 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Dictate expenses by voice.
         INFOPLIST_KEY_NSCameraUsageDescription: Scan receipts and invite codes, and take group photos.
         INFOPLIST_KEY_NSFaceIDUsageDescription: Splt uses Face ID to keep your groups and expenses private.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Save a trip recap or receipt image you share to your photo library.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
