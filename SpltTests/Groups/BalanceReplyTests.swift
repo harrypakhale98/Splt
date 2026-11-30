@@ -449,6 +449,27 @@ struct ReplyReviewModelTests {
         #expect(model.state == .problem(.notInExpense(name: "Sam")))
     }
 
+    @Test func refusesPicksSentAsYou() throws {
+        let (fixture, store, token, _) = try pickSetUp()
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 0, items: [0]), token: token)
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
+        #expect(model.state == .problem(.picksInApp(name: fixture.me.name, isYou: true)))
+        #expect(model.add() == nil)
+    }
+
+    @Test func refusesPicksSentAsSomeoneOnSplt() throws {
+        let (fixture, store, token, expense) = try pickSetUp()
+        // Sam has joined with iCloud, so Sam picks in the app
+        var sam = fixture.sam
+        sam.claimedByCloudUserID = "_cloudUserSam"
+        try fixture.services.people.update(sam)
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
+        #expect(model.state == .problem(.picksInApp(name: "Sam", isYou: false)))
+        #expect(model.add() == nil)
+        #expect(try fixture.services.claims.claims(on: expense.id).isEmpty)
+    }
+
     @Test func aNewListOfExpensesGetsANewCode() throws {
         let (fixture, store, token, expense) = try pickSetUp()
         let people = [fixture.me.id, fixture.sam.id, fixture.priya.id]

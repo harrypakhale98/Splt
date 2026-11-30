@@ -57,6 +57,9 @@ final class ReplyReviewModel {
         case receiptChanged(groupName: String)
         /// The person isn't in the expense, so they have nothing to pick, as in the app.
         case notInExpense(name: String)
+        /// Picks that name you, or someone on Splt, who pick their own items in the app. Only a friend
+        /// without the app picks from a link, so these didn't come from the person they name.
+        case picksInApp(name: String, isYou: Bool)
     }
 
     enum State: Equatable {
@@ -183,6 +186,10 @@ final class ReplyReviewModel {
         case .items(let place, let itemPlaces):
             if !members.contains(author.id) {
                 return .problem(.personLeft(name: author.name, groupName: groupName))
+            }
+            // a link's picks are for friends without the app; anyone on Splt picks in the app, as themselves
+            if author.id == me || author.claimedByCloudUserID != nil {
+                return .problem(.picksInApp(name: author.name, isYou: author.id == me))
             }
             // the numbers point into the list this phone kept when it made the link
             guard let listed = entry.listed, listed.indices.contains(place),

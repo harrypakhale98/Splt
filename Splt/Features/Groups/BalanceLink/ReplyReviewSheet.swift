@@ -294,6 +294,16 @@ struct ReplyReviewSheet: View {
                 title: "Not in This Expense", systemImage: "person.crop.circle.badge.questionmark",
                 description: "\(name) isn't part of this expense, so there's nothing for them to pick."
             )
+        case .picksInApp(_, isYou: true):
+            EmptyStateView(
+                title: "Pick in Splt", systemImage: "checklist",
+                description: "These picks name you. Pick your own items on the expense in Splt instead."
+            )
+        case .picksInApp(let name, isYou: false):
+            EmptyStateView(
+                title: "Pick in Splt", systemImage: "checklist",
+                description: "\(name) uses Splt, so they pick their own items in the app. Picks from a link are for friends without it."
+            )
         }
     }
 
