@@ -18,3 +18,13 @@ Packages/*/.build/
 *.ipa
 *.dSYM.zip
 *.dSYM
+
+# Signing keys and secrets, never committed
+*.p8
+*.p12
+*.cer
+*.pem
+*.mobileprovision
+AuthKey_*
+.env
+.env.*

@@ -67,6 +67,7 @@ extension SyncStoreAdapter {
                         report.requeue.append(record.recordID)
                         continue
                     }
+                    keepWhoTheyAre(&payload, local: local, record: record)
                 }
             }
             if try hasPhotoTheServerLacks(payload, record) { photosToSend.insert(payloads.count) }
@@ -162,6 +163,22 @@ extension SyncStoreAdapter {
         if CloudIdentity.personID(forUserRecordName: author).rawValue == person { return true }
         // someone who joined in place of a person added by name keeps that person's id
         return try PersonRecord.find(recordName: person.uuidString, in: tracker.context)?.claimedByCloudUserID == author
+    }
+
+    /// Anyone in a group can rewrite a person in it, which is how a name added by hand gets fixed. Which
+    /// iCloud user a person is, once known, only that user changes: otherwise a member could make
+    /// themselves someone else, and write item claims in their name. A change from anyone else keeps
+    /// what this device already had. (The phone or email "Pay with" uses is never taken from a record.)
+    private func keepWhoTheyAre(_ payload: inout SyncPayload, local: PersonRecord, record: CKRecord) {
+        guard !isFromMe(record), let author = lastModifier(record) else { return }
+        let isThemselves = local.claimedByCloudUserID == author
+            || CloudIdentity.personID(forUserRecordName: author).rawValue.uuidString == payload.recordName.uppercased()
+            // someone joining in place of a person added by name says so in this same record
+            || (local.claimedByCloudUserID == nil && payload.fields.string("claimedByCloudUserID") == author)
+        guard !isThemselves else { return }
+        if let claimed = local.claimedByCloudUserID, payload.fields.string("claimedByCloudUserID") != claimed {
+            payload.fields.set("claimedByCloudUserID", claimed)
+        }
     }
 
     /// Zones are looked up by name alone, and anyone can create a zone with any name and share it.
