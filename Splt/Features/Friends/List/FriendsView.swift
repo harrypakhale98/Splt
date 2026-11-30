@@ -57,9 +57,9 @@ private struct FriendsContent: View {
                     .listRowSeparator(.hidden)
                 }
             }
-            section("Owes you", sections.owesYou)
-            section("You owe", sections.youOwe)
-            section("Both ways", sections.mixed)
+            section("Owes you", sections.owesYou, titled: sections.titlesOpen)
+            section("You owe", sections.youOwe, titled: sections.titlesOpen)
+            section("Both ways", sections.mixed, titled: sections.titlesOpen)
             settledSection(sections)
             if model.query.isEmpty, !model.hiddenSummaries.isEmpty {
                 Section {
@@ -127,12 +127,19 @@ private struct FriendsContent: View {
     }
 
     @ViewBuilder
-    private func section(_ title: LocalizedStringKey, _ summaries: [FriendSummary]) -> some View {
+    private func section(_ title: LocalizedStringKey, _ summaries: [FriendSummary], titled: Bool) -> some View {
         if !summaries.isEmpty {
-            Section {
-                rows(summaries)
-            } header: {
-                SectionHeader(title)
+            if titled {
+                Section {
+                    rows(summaries)
+                } header: {
+                    SectionHeader(title)
+                }
+            } else {
+                // the hero and the rows already say it, so no header repeats it, as on Groups
+                Section {
+                    rows(summaries)
+                }
             }
         }
     }
@@ -147,13 +154,8 @@ private struct FriendsContent: View {
             } header: {
                 FoldingSectionHeader("Settled up", count: sections.settled.count, isExpanded: $showsSettled)
             }
-        } else if sections.count > sections.settled.count {
-            section("Settled up", sections.settled)
-        } else if !sections.settled.isEmpty {
-            // with nothing above them the hero already says they are settled, so no header repeats it
-            Section {
-                rows(sections.settled)
-            }
+        } else {
+            section("Settled up", sections.settled, titled: sections.titlesSettled)
         }
     }
 
