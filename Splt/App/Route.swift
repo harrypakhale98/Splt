@@ -19,8 +19,8 @@ enum AppSheet: String, Identifiable, Hashable, Sendable {
     case newGroup
     case newFriend
     case account
-    /// Importing a Splitwise CSV export, offered on the empty Groups screen and at the end of the tour.
-    case importSplitwise
+    /// Importing a group's CSV export, offered on the empty Groups screen and at the end of the tour.
+    case importGroup
     /// A reply from a balance link, waiting in `Router.pendingReply`.
     case reviewReply
 

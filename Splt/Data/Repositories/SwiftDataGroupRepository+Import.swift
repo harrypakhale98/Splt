@@ -3,12 +3,12 @@ import SpltCore
 import SwiftData
 
 extension SwiftDataGroupRepository {
-    func importSplitwiseCSV(_ text: String, into group: GroupID) throws -> ImportSummary {
+    func importGroupCSV(_ text: String, into group: GroupID) throws -> ImportSummary {
         guard let record = try env.groupRecord(group) else { throw DataError.notFound("group \(group)") }
         let existing = try SwiftDataPersonRepository(env).people(ids: SplitGroup(record).memberIDs)
         var known: [String: PersonID] = [:]
         for person in existing { known[person.name] = person.id }
-        let parsed = try SplitwiseCSVImporter.parse(text, groupID: group, knownPeople: known)
+        let parsed = try GroupCSVImporter.parse(text, groupID: group, knownPeople: known)
 
         do {
             let existingIDs = Set(existing.map(\.id))

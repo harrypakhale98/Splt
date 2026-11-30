@@ -1,14 +1,14 @@
 import Foundation
 import SpltCore
 
-/// Reads a CSV exported from Splitwise and rebuilds the expenses and settlements in it.
+/// Reads a group's CSV export and rebuilds the expenses and settlements in it.
 ///
 /// Each row holds the cost and, per member, what that person paid minus what they owe. The
 /// importer works back from that. With one payer, shares are exact, or an equal split when
 /// they are equal. With several payers it assumes an equal split among everyone with a
 /// non zero balance, and when that does not fit it keeps what each person paid or owes on
 /// balance. Rows it cannot rebuild are skipped and reported as warnings.
-enum SplitwiseCSVImporter {
+enum GroupCSVImporter {
     private static let fixedColumns = ["date", "description", "category", "cost", "currency"]
     /// More than any real expense, and small enough that sums of a file cannot overflow.
     private static let largestAmount: Int64 = 1_000_000_000_000_000
@@ -18,7 +18,7 @@ enum SplitwiseCSVImporter {
         groupID: GroupID,
         knownPeople: [String: PersonID] = [:],
         timeZone: TimeZone = .current
-    ) throws -> SplitwiseImport {
+    ) throws -> GroupCSVImport {
         let rows = CSVText.rows(text)
         guard let header = rows.first else { throw DataError.unreadableCSV("The file is empty.") }
         let calendar = calendar(timeZone)
@@ -28,7 +28,7 @@ enum SplitwiseCSVImporter {
         case .success(let named):
             columns = named
         case .failure(let error):
-            // The names are in the language of the Splitwise account, the order is not. Without
+            // The names are in the language of the exporting account, the order is not. Without
             // the English names, a file with enough columns and a date in the first is read by position.
             guard header.count > fixedColumns.count,
                   rows.dropFirst().contains(where: { date(($0.first ?? "").trimmingCharacters(in: .whitespaces), calendar: calendar) != nil })
@@ -48,7 +48,7 @@ enum SplitwiseCSVImporter {
             members[name] = known[normalized(name)] ?? PersonID()
         }
 
-        var result = SplitwiseImport(
+        var result = GroupCSVImport(
             memberNames: memberOrder.map(\.name), members: members, expenses: [], payments: [], warnings: []
         )
 
@@ -96,7 +96,7 @@ enum SplitwiseCSVImporter {
                 continue
             }
             guard let expense = expense(
-                title: description, category: SplitwiseCategoryMap.category(for: category),
+                title: description, category: ImportCategoryMap.category(for: category),
                 cost: cost, date: date, nets: nets, groupID: groupID
             ) else { skip("The amounts cannot be matched to payers and shares."); continue }
             result.expenses.append(expense)
@@ -183,7 +183,7 @@ enum SplitwiseCSVImporter {
         return (paid, shares)
     }
 
-    /// Where the fixed columns are. The defaults are the order Splitwise writes them in.
+    /// Where the fixed columns are. The defaults are the usual export order.
     struct Columns {
         var date = 0, description = 1, category = 2, cost = 3, currency = 4
         var firstMember: Int { max(date, description, category, cost, currency) + 1 }

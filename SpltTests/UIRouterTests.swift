@@ -36,17 +36,17 @@ struct UIRouterTests {
 
     @Test func importAskedForByTheTourOpensOnceTheTourCloses() {
         let router = Router(showsOnboarding: true)
-        router.presentAfterTour(.importSplitwise)
+        router.presentAfterTour(.importGroup)
         #expect(router.sheet == nil)
         router.showsOnboarding = false
         router.onboardingDidDismiss()
-        #expect(router.sheet == .importSplitwise)
+        #expect(router.sheet == .importGroup)
         #expect(router.sheetAfterTour == nil)
     }
 
     @Test func aSheetAskedForByTheTourWaitsBehindTypedWork() {
         let router = Router(showsOnboarding: true)
-        router.presentAfterTour(.importSplitwise)
+        router.presentAfterTour(.importGroup)
         router.hasUnsavedForm = true
         router.onboardingDidDismiss()
         #expect(router.sheet == nil)

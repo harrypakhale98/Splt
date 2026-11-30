@@ -2,8 +2,8 @@ import CryptoKit
 import Foundation
 import SpltCore
 
-/// Reading, naming and fingerprinting a Splitwise export before anything is imported.
-enum SplitwiseFile {
+/// Reading, naming and fingerprinting a CSV export before anything is imported.
+enum ImportFile {
     private static let maximumBytes = 20_000_000
 
     struct Unreadable: Error {}
@@ -52,7 +52,7 @@ enum SplitwiseFile {
         let parts = name.split(separator: " ", omittingEmptySubsequences: true)
         if let last = parts.last, isDate(String(last)) { name = parts.dropLast().joined(separator: " ") }
         let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? String(localized: "Splitwise Import") : cleaned
+        return cleaned.isEmpty ? String(localized: "Imported Group") : cleaned
     }
 
     private static func isDate(_ text: String) -> Bool {
@@ -61,11 +61,11 @@ enum SplitwiseFile {
     }
 
     /// The file with the member columns renamed, so the importer matches them to the chosen people.
-    /// `names` maps a Splitwise member name to the name to write. Returns nil if there is no header.
+    /// `names` maps a member name in the file to the name to write. Returns nil if there is no header.
     static func renamingMembers(in text: String, to names: [String: String]) -> String? {
         var rows = CSVText.rows(text)
         guard var header = rows.first else { return nil }
-        guard let first = SplitwiseCSVImporter.columns(in: header)?.firstMember else { return nil }
+        guard let first = GroupCSVImporter.columns(in: header)?.firstMember else { return nil }
         for column in first..<max(header.count, first) {
             let key = CSVText.restored(header[column].trimmingCharacters(in: .whitespacesAndNewlines))
             if let replacement = names[key] { header[column] = replacement }
@@ -76,8 +76,8 @@ enum SplitwiseFile {
 }
 
 /// Remembers which file made which group, so the same file is never imported twice.
-struct SplitwiseImportHistory {
-    private static let key = "splitwise.imports"
+struct GroupImportHistory {
+    private static let key = "groupImport.history"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {

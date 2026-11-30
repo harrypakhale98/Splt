@@ -28,7 +28,7 @@ protocol GroupRepository {
     func recurringExpenseTitle(involving person: PersonID, in group: GroupID) throws -> String?
     func balances(for group: GroupID) throws -> GroupBalances
     func export(group: GroupID, format: ExportFormat) throws -> Data
-    /// Adds the expenses and settlements from a Splitwise CSV export. Members the group does not
+    /// Adds the expenses and settlements from a group's CSV export. Members the group does not
     /// have yet are created as placeholders. Rows that cannot be rebuilt are reported, not stored.
-    func importSplitwiseCSV(_ text: String, into group: GroupID) throws -> ImportSummary
+    func importGroupCSV(_ text: String, into group: GroupID) throws -> ImportSummary
 }

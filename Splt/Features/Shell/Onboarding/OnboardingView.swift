@@ -44,7 +44,7 @@ struct OnboardingView: View {
                     if page.isLast {
                         // someone moving over brings their groups instead of starting empty
                         Button(action: importInstead) {
-                            Text("Import from Splitwise")
+                            Text("Import")
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .contentShape(Rectangle())
                         }
@@ -99,7 +99,7 @@ struct OnboardingView: View {
 
     /// Ends the tour and opens the import once the tour has closed.
     private func importInstead() {
-        router?.presentAfterTour(.importSplitwise)
+        router?.presentAfterTour(.importGroup)
         finish()
     }
 

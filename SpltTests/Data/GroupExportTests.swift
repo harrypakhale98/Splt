@@ -26,7 +26,7 @@ struct GroupExportTests {
         #expect(!GroupCSVExporter.text(for: snapshot, timeZone: utc).contains(GroupCSVExporter.paymentCategory + ","))
     }
 
-    @Test func csvStartsWithTheSplitwiseHeader() throws {
+    @Test func csvStartsWithTheExportHeader() throws {
         let fixture = try populated()
         let text = String(decoding: try fixture.services.groups.export(group: fixture.group.id, format: .csv), as: UTF8.self)
         #expect(text.hasPrefix("Date,Description,Category,Cost,Currency,Me,Sam,Priya\n"))
@@ -88,7 +88,7 @@ struct GroupExportTests {
         let sourceBalances = try source.services.groups.balances(for: source.group.id)
 
         let target = try Fixture()
-        let summary = try target.services.groups.importSplitwiseCSV(csv, into: target.group.id)
+        let summary = try target.services.groups.importGroupCSV(csv, into: target.group.id)
         #expect(summary.expensesAdded == 2)
         #expect(summary.paymentsAdded == 1)
         #expect(summary.peopleAdded == 0)
@@ -108,7 +108,7 @@ struct GroupExportTests {
         Date,Description,Category,Cost,Currency,Me,Zed
         2025-03-14,Lunch,Dining out,20.00,USD,10.00,-10.00
         """
-        let summary = try fixture.services.groups.importSplitwiseCSV(csv, into: fixture.group.id)
+        let summary = try fixture.services.groups.importGroupCSV(csv, into: fixture.group.id)
         #expect(summary.peopleAdded == 1)
         let zed = try #require(try fixture.services.people.allPeople().first { $0.name == "Zed" })
         #expect(zed.kind == .placeholder)
@@ -122,7 +122,7 @@ struct GroupExportTests {
     @Test func importOfABadFileChangesNothing() throws {
         let fixture = try Fixture()
         #expect(throws: DataError.self) {
-            try fixture.services.groups.importSplitwiseCSV("nonsense", into: fixture.group.id)
+            try fixture.services.groups.importGroupCSV("nonsense", into: fixture.group.id)
         }
         #expect(try fixture.services.expenses.expenses(in: fixture.group.id).isEmpty)
     }

@@ -11,7 +11,7 @@ enum GroupErrorMessage {
         case .memberOnRecurringExpense(let title):
             return String(localized: "This person is part of the recurring expense “\(title)”. Change or delete it first.")
         case .unreadableCSV(let detail):
-            return String(localized: "This doesn't look like a Splitwise CSV export. \(detail)")
+            return String(localized: "This doesn't look like a CSV export Splt can read. \(detail)")
         case .notFound:
             return String(localized: "That group is no longer available.")
         default:

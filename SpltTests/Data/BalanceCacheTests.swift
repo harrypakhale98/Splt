@@ -222,7 +222,7 @@ struct BalanceCacheAgreementTests {
         2025-03-14,Lunch,Dining out,20.00,USD,10.00,-10.00
         2025-03-15,Sam paid Me,Payment,5.00,USD,-5.00,5.00
         """
-        _ = try fixture.services.groups.importSplitwiseCSV(csv, into: fixture.group.id)
+        _ = try fixture.services.groups.importGroupCSV(csv, into: fixture.group.id)
         try expectAgreement(fixture.services)
     }
 

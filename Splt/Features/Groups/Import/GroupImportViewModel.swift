@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SpltCore
 
-/// Who a Splitwise member becomes in Splt.
+/// Who a member of the imported file becomes in Splt.
 struct MemberMapping: Identifiable, Equatable, Sendable {
     enum Choice: Hashable, Sendable {
         case newPerson
@@ -16,7 +16,7 @@ struct MemberMapping: Identifiable, Equatable, Sendable {
 }
 
 /// What the file holds, for the preview step.
-struct SplitwiseImportPreview: Equatable, Sendable {
+struct GroupImportPreview: Equatable, Sendable {
     var expenseCount: Int
     var paymentCount: Int
     /// What was spent, one amount per currency.
@@ -25,11 +25,11 @@ struct SplitwiseImportPreview: Equatable, Sendable {
     var warnings: [ImportWarning]
 }
 
-/// The steps of importing a Splitwise export: read the file, preview it, match people, import.
+/// The steps of importing a CSV export: read the file, preview it, match people, import.
 /// Nothing is written until `performImport()`, and a failed import removes what it started.
 @MainActor
 @Observable
-final class SplitwiseImportViewModel {
+final class GroupImportViewModel {
     enum Step {
         case instructions
         case preview
@@ -40,7 +40,7 @@ final class SplitwiseImportViewModel {
     var currencyCode: String
     var errorMessage: String?
     private(set) var mappings: [MemberMapping] = []
-    private(set) var preview: SplitwiseImportPreview?
+    private(set) var preview: GroupImportPreview?
     /// Set when this exact file was imported before and that group still exists.
     private(set) var existingGroupID: GroupID?
     private(set) var isImporting = false
@@ -49,11 +49,11 @@ final class SplitwiseImportViewModel {
 
     @ObservationIgnored private let groups: any GroupRepository
     @ObservationIgnored private let people: any PersonRepository
-    @ObservationIgnored private let history: SplitwiseImportHistory
+    @ObservationIgnored private let history: GroupImportHistory
     @ObservationIgnored private var text = ""
     @ObservationIgnored private var fingerprint = ""
 
-    init(services: DataServices, history: SplitwiseImportHistory = SplitwiseImportHistory(), defaultCurrencyCode: String) {
+    init(services: DataServices, history: GroupImportHistory = GroupImportHistory(), defaultCurrencyCode: String) {
         groups = services.groups
         people = services.people
         self.history = history
@@ -66,29 +66,29 @@ final class SplitwiseImportViewModel {
     @discardableResult
     func loadFile(at url: URL) -> Bool {
         do {
-            return load(text: try SplitwiseFile.read(url), fileName: url.lastPathComponent)
+            return load(text: try ImportFile.read(url), fileName: url.lastPathComponent)
         } catch {
-            errorMessage = String(localized: "Splt couldn't open that file. Choose a CSV exported from Splitwise.")
+            errorMessage = String(localized: "Splt couldn't open that file. Choose the CSV export of a group.")
             return false
         }
     }
 
     @discardableResult
     func load(text raw: String, fileName: String) -> Bool {
-        let cleaned = SplitwiseFile.normalized(raw)
+        let cleaned = ImportFile.normalized(raw)
         do {
-            let parsed = try SplitwiseCSVImporter.parse(cleaned, groupID: GroupID())
+            let parsed = try GroupCSVImporter.parse(cleaned, groupID: GroupID())
             guard !parsed.expenses.isEmpty || !parsed.payments.isEmpty else {
                 errorMessage = String(localized: "The file has no expenses or payments that Splt can import.")
                 return false
             }
             candidates = sortedCandidates()
             text = cleaned
-            fingerprint = SplitwiseFile.fingerprint(cleaned)
-            groupName = SplitwiseFile.groupName(fromFileName: fileName)
+            fingerprint = ImportFile.fingerprint(cleaned)
+            groupName = ImportFile.groupName(fromFileName: fileName)
             currencyCode = Self.commonCurrency(in: parsed) ?? currencyCode
             mappings = parsed.memberNames.map { MemberMapping(name: $0, choice: autoChoice(for: $0)) }
-            preview = SplitwiseImportPreview(
+            preview = GroupImportPreview(
                 expenseCount: parsed.expenses.count,
                 paymentCount: parsed.payments.count,
                 totals: MoneyTotals.sum(parsed.expenses.map(\.total)),
@@ -114,7 +114,7 @@ final class SplitwiseImportViewModel {
         mappings = []
     }
 
-    private static func commonCurrency(in parsed: SplitwiseImport) -> String? {
+    private static func commonCurrency(in parsed: GroupCSVImport) -> String? {
         let codes = parsed.expenses.map(\.total.currencyCode) + parsed.payments.map(\.amount.currencyCode)
         let counts = Dictionary(codes.map { ($0, 1) }, uniquingKeysWith: +)
         return counts.max { lhs, rhs in
@@ -198,7 +198,7 @@ final class SplitwiseImportViewModel {
             for mapping in mappings {
                 if case .existing(let id) = mapping.choice, !memberIDs.contains(id) { memberIDs.append(id) }
             }
-            guard let renamed = SplitwiseFile.renamingMembers(in: text, to: resolvedNames(me: me)) else {
+            guard let renamed = ImportFile.renamingMembers(in: text, to: resolvedNames(me: me)) else {
                 throw DataError.unreadableCSV("The header could not be read.")
             }
             let name = groupName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -210,7 +210,7 @@ final class SplitwiseImportViewModel {
             )
             try groups.create(group)
             created = group.id
-            let summary = try groups.importSplitwiseCSV(renamed, into: group.id)
+            let summary = try groups.importGroupCSV(renamed, into: group.id)
             guard summary.expensesAdded + summary.paymentsAdded > 0 else {
                 throw DataError.unreadableCSV("Nothing in the file could be imported.")
             }
@@ -224,8 +224,8 @@ final class SplitwiseImportViewModel {
         }
     }
 
-    /// The name each Splitwise member gets in the file handed to the importer. Matched people keep
-    /// their own names. New people keep the Splitwise name unless it would be taken for someone in the group.
+    /// The name each member of the file gets in the file handed to the importer. Matched people keep
+    /// their own names. New people keep the name from the file unless it would be taken for someone in the group.
     func resolvedNames(me: Person) -> [String: String] {
         var used: Set<String> = [Self.key(me.name)]
         var result: [String: String] = [:]
@@ -240,7 +240,7 @@ final class SplitwiseImportViewModel {
             var attempt = 1
             while used.contains(Self.key(candidate)) {
                 attempt += 1
-                candidate = attempt == 2 ? "\(mapping.name) (Splitwise)" : "\(mapping.name) (Splitwise \(attempt - 1))"
+                candidate = attempt == 2 ? "\(mapping.name) (imported)" : "\(mapping.name) (imported \(attempt - 1))"
             }
             used.insert(Self.key(candidate))
             result[mapping.name] = candidate

@@ -121,8 +121,8 @@ private struct GroupsListContent: View {
                 description: "Create a group for a trip, a home or a night out.",
                 actionTitle: "Create Group",
                 action: { router.present(.newGroup) },
-                secondaryTitle: "Import from Splitwise",
-                secondaryAction: { router.present(.importSplitwise) }
+                secondaryTitle: "Import",
+                secondaryAction: { router.present(.importGroup) }
             )
         } else if model.isSearching && !model.hasResults {
             EmptyStateView.search(query: model.query)

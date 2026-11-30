@@ -3,10 +3,10 @@ import SpltCore
 import Testing
 @testable import Splt
 
-@Suite("Splitwise import edge cases")
-struct SplitwiseImportEdgeCaseTests {
-    private func parse(_ row: String) throws -> SplitwiseImport {
-        try SplitwiseCSVImporter.parse(
+@Suite("Group import edge cases")
+struct GroupImportEdgeCaseTests {
+    private func parse(_ row: String) throws -> GroupCSVImport {
+        try GroupCSVImporter.parse(
             "Date,Description,Category,Cost,Currency,Ana,Ben\n\(row)\n", groupID: GroupID(), timeZone: TimeZone(identifier: "UTC")!
         )
     }
@@ -47,20 +47,20 @@ struct SplitwiseImportEdgeCaseTests {
     }
 
     @Test func categoriesMatchWordsNotInsideThem() {
-        #expect(SplitwiseCategoryMap.category(for: "Childcare") == .general)
-        #expect(SplitwiseCategoryMap.category(for: "Gas/fuel") == .fuel)
-        #expect(SplitwiseCategoryMap.category(for: "Bus/train") == .transport)
-        #expect(SplitwiseCategoryMap.category(for: "Heat/gas") == .utilities)
-        #expect(SplitwiseCategoryMap.category(for: "TV/Phone/Internet") == .utilities)
-        #expect(SplitwiseCategoryMap.category(for: "Household supplies") == .home)
-        #expect(SplitwiseCategoryMap.category(for: "Medical expenses") == .health)
+        #expect(ImportCategoryMap.category(for: "Childcare") == .general)
+        #expect(ImportCategoryMap.category(for: "Gas/fuel") == .fuel)
+        #expect(ImportCategoryMap.category(for: "Bus/train") == .transport)
+        #expect(ImportCategoryMap.category(for: "Heat/gas") == .utilities)
+        #expect(ImportCategoryMap.category(for: "TV/Phone/Internet") == .utilities)
+        #expect(ImportCategoryMap.category(for: "Household supplies") == .home)
+        #expect(ImportCategoryMap.category(for: "Medical expenses") == .health)
     }
 
     @Test func readsUTF16WithAByteOrderMark() throws {
         var little = Data([0xFF, 0xFE])
         little.append(try #require("Date,Ana\n".data(using: .utf16LittleEndian)))
-        #expect(SplitwiseFile.normalized(try SplitwiseFile.text(from: little)) == "Date,Ana")
-        #expect(throws: SplitwiseFile.Unreadable.self) { try SplitwiseFile.text(from: Data([0x41, 0x00, 0x42])) }
+        #expect(ImportFile.normalized(try ImportFile.text(from: little)) == "Date,Ana")
+        #expect(throws: ImportFile.Unreadable.self) { try ImportFile.text(from: Data([0x41, 0x00, 0x42])) }
     }
 
     @Test func aHugeFileIsRefusedBeforeItIsRead() throws {
@@ -70,6 +70,6 @@ struct SplitwiseImportEdgeCaseTests {
         let handle = try FileHandle(forWritingTo: url)
         try handle.truncate(atOffset: 20_000_001)
         try handle.close()
-        #expect(throws: SplitwiseFile.Unreadable.self) { try SplitwiseFile.read(url) }
+        #expect(throws: ImportFile.Unreadable.self) { try ImportFile.read(url) }
     }
 }

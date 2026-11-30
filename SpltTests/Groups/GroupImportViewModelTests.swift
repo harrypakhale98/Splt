@@ -4,8 +4,8 @@ import Testing
 @testable import Splt
 
 @MainActor
-@Suite("Splitwise import flow")
-struct SplitwiseImportViewModelTests {
+@Suite("Group import flow")
+struct GroupImportViewModelTests {
     private let fileName = "Weekend Trip_2025-03-14_export.csv"
 
     private let csv = """
@@ -17,14 +17,14 @@ struct SplitwiseImportViewModelTests {
         ,Total balance,,,USD,11.00,-2.00,-9.00
         """
 
-    private func isolatedHistory() -> SplitwiseImportHistory {
-        SplitwiseImportHistory(defaults: UserDefaults(suiteName: "splt.tests.\(UUID().uuidString)")!)
+    private func isolatedHistory() -> GroupImportHistory {
+        GroupImportHistory(defaults: UserDefaults(suiteName: "splt.tests.\(UUID().uuidString)")!)
     }
 
     private func makeModel(
-        _ fixture: Fixture, history: SplitwiseImportHistory? = nil
-    ) -> SplitwiseImportViewModel {
-        SplitwiseImportViewModel(
+        _ fixture: Fixture, history: GroupImportHistory? = nil
+    ) -> GroupImportViewModel {
+        GroupImportViewModel(
             services: fixture.services, history: history ?? isolatedHistory(), defaultCurrencyCode: "EUR"
         )
     }
@@ -138,8 +138,8 @@ struct SplitwiseImportViewModelTests {
     }
 
     @Test func unreadableBytesAreRejected() {
-        #expect(throws: SplitwiseFile.Unreadable.self) { try SplitwiseFile.text(from: Data([0x00, 0x01, 0x02])) }
-        #expect((try? SplitwiseFile.text(from: Data("caf\u{E9}".utf8))) == "caf\u{E9}")
+        #expect(throws: ImportFile.Unreadable.self) { try ImportFile.text(from: Data([0x00, 0x01, 0x02])) }
+        #expect((try? ImportFile.text(from: Data("caf\u{E9}".utf8))) == "caf\u{E9}")
     }
 
     // MARK: Importing
@@ -186,7 +186,7 @@ struct SplitwiseImportViewModelTests {
         #expect(imported.count == 1)
     }
 
-    @Test func aSplitwiseMemberCanBeMatchedToADifferentFriend() throws {
+    @Test func anImportedMemberCanBeMatchedToADifferentFriend() throws {
         let fixture = try Fixture()
         let model = makeModel(fixture)
         model.load(text: csv, fileName: fileName)
@@ -206,13 +206,13 @@ struct SplitwiseImportViewModelTests {
         model.load(text: csv, fileName: fileName)
         model.setChoice(.existing(fixture.sam.id), for: "Alex")
         model.setChoice(.newPerson, for: "Sam")
-        #expect(model.resolvedNames(me: fixture.me)["Sam"] == "Sam (Splitwise)")
+        #expect(model.resolvedNames(me: fixture.me)["Sam"] == "Sam (imported)")
         #expect(model.resolvedNames(me: fixture.me)["Alex"] == "Sam")
 
         let id = try #require(model.performImport())
         let balances = try fixture.services.groups.balances(for: id)
         #expect(balances.net(for: fixture.sam.id) == [usdAmount(-900)])
-        let stranger = try #require(try fixture.services.people.allPeople().first { $0.name == "Sam (Splitwise)" })
+        let stranger = try #require(try fixture.services.people.allPeople().first { $0.name == "Sam (imported)" })
         #expect(balances.net(for: stranger.id) == [usdAmount(-200)])
     }
 
@@ -252,7 +252,7 @@ struct SplitwiseImportViewModelTests {
 
     @Test func importingWorksWithoutAnExistingProfile() throws {
         let services = try DataServices.inMemory()
-        let model = SplitwiseImportViewModel(services: services, history: isolatedHistory(), defaultCurrencyCode: "USD")
+        let model = GroupImportViewModel(services: services, history: isolatedHistory(), defaultCurrencyCode: "USD")
         model.load(text: csv, fileName: fileName)
         let id = try #require(model.performImport())
         let me = try #require(try services.people.me())
@@ -317,39 +317,39 @@ struct SplitwiseImportViewModelTests {
     }
 }
 
-@Suite("Splitwise files")
-struct SplitwiseFileTests {
+@Suite("Import files")
+struct ImportFileTests {
     @Test func groupNamesComeFromTheFileName() {
-        #expect(SplitwiseFile.groupName(fromFileName: "Weekend Trip_2025-03-14_export.csv") == "Weekend Trip")
-        #expect(SplitwiseFile.groupName(fromFileName: "Flat_4B_2025-03-14_export.csv") == "Flat 4B")
-        #expect(SplitwiseFile.groupName(fromFileName: "Lisbon.csv") == "Lisbon")
-        #expect(SplitwiseFile.groupName(fromFileName: "_export.csv") == "Splitwise Import")
-        #expect(SplitwiseFile.groupName(fromFileName: "") == "Splitwise Import")
+        #expect(ImportFile.groupName(fromFileName: "Weekend Trip_2025-03-14_export.csv") == "Weekend Trip")
+        #expect(ImportFile.groupName(fromFileName: "Flat_4B_2025-03-14_export.csv") == "Flat 4B")
+        #expect(ImportFile.groupName(fromFileName: "Lisbon.csv") == "Lisbon")
+        #expect(ImportFile.groupName(fromFileName: "_export.csv") == "Imported Group")
+        #expect(ImportFile.groupName(fromFileName: "") == "Imported Group")
     }
 
     @Test func fingerprintsIgnoreLineEndingsAndTheByteOrderMark() {
         let text = "a,b\n1,2\n"
-        #expect(SplitwiseFile.fingerprint(text) == SplitwiseFile.fingerprint("\u{FEFF}a,b\r\n1,2\r\n"))
-        #expect(SplitwiseFile.fingerprint(text) != SplitwiseFile.fingerprint("a,b\n1,3\n"))
+        #expect(ImportFile.fingerprint(text) == ImportFile.fingerprint("\u{FEFF}a,b\r\n1,2\r\n"))
+        #expect(ImportFile.fingerprint(text) != ImportFile.fingerprint("a,b\n1,3\n"))
     }
 
     @Test func renamingChangesOnlyTheMemberColumns() throws {
         let text = "Date,Description,Category,Cost,Currency,Ana,Ben\n2025-03-14,\"Sam, Ana\",General,10.00,USD,5.00,-5.00\n"
-        let renamed = try #require(SplitwiseFile.renamingMembers(in: text, to: ["Ana": "Anastasia", "Ben": "Ben"]))
+        let renamed = try #require(ImportFile.renamingMembers(in: text, to: ["Ana": "Anastasia", "Ben": "Ben"]))
         let rows = CSVText.rows(renamed)
         #expect(rows[0] == ["Date", "Description", "Category", "Cost", "Currency", "Anastasia", "Ben"])
         #expect(rows[1][1] == "Sam, Ana")
-        #expect(SplitwiseFile.renamingMembers(in: "no header here", to: [:]) == nil)
+        #expect(ImportFile.renamingMembers(in: "no header here", to: [:]) == nil)
     }
 
     @Test func renamingFindsTheMembersOfAHeaderInAnotherLanguage() throws {
         let text = "Fecha,Descripción,Categoría,Coste,Moneda,Ana,Ben\n2025-03-14,Cena,General,10.00,USD,5.00,-5.00\n"
-        let renamed = try #require(SplitwiseFile.renamingMembers(in: text, to: ["Ana": "Anastasia"]))
+        let renamed = try #require(ImportFile.renamingMembers(in: text, to: ["Ana": "Anastasia"]))
         #expect(CSVText.rows(renamed)[0] == ["Fecha", "Descripción", "Categoría", "Coste", "Moneda", "Anastasia", "Ben"])
     }
 
     @Test func historyRemembersFiles() {
-        let history = SplitwiseImportHistory(defaults: UserDefaults(suiteName: "splt.tests.\(UUID().uuidString)")!)
+        let history = GroupImportHistory(defaults: UserDefaults(suiteName: "splt.tests.\(UUID().uuidString)")!)
         let id = GroupID()
         #expect(history.groupID(forFingerprint: "abc") == nil)
         history.record(fingerprint: "abc", groupID: id)
