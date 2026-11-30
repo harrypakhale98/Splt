@@ -4,14 +4,14 @@
 
 Split costs with friends and groups on iPhone.
 
-Splt is free forever. No ads, no accounts, no limits and no subscription. Groups sync through your own iCloud, and the smart features run on the device. There is no Splt server.
+Splt is free forever: no daily limit on expenses, no ads, no account and no subscription. Groups sync through your own iCloud, and the smart features run on the device. There is no Splt server.
 
 <table>
   <tr>
-    <td><img src="website/images/groups-dark.png" width="180" alt="The Groups tab in dark mode, showing your overall balance and a plain list of groups"></td>
-    <td><img src="website/images/balance-orbit.png" width="180" alt="The balance orbit for a trip group, with thin colored ribbons between six people"></td>
-    <td><img src="website/images/split-bar.png" width="180" alt="The add expense sheet with an amount, the people in the expense and the split bar"></td>
-    <td><img src="website/images/settle-up.png" width="180" alt="The settle up sheet with one total and a plain list of who pays whom"></td>
+    <td><img src="website/images/shots/1-groups.webp" width="180" alt="Groups: your overall balance across every group, then a trip you owe in and a flat you're owed in"></td>
+    <td><img src="website/images/shots/2-orbit.webp" width="180" alt="A trip's balances as an orbit: six people in a ring, with lines for who owes whom"></td>
+    <td><img src="website/images/shots/3-split-bar.webp" width="180" alt="A new expense split equally between six people on a bar of their colors, with handles to drag"></td>
+    <td><img src="website/images/shots/6-settle.webp" width="180" alt="Settle Up: one total and the fewest payments that settle the whole group"></td>
   </tr>
   <tr>
     <td align="center">Groups</td>

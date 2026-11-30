@@ -59,9 +59,11 @@ await check("the script never writes HTML", () => {
 });
 
 await check("the stylesheet loads nothing from other hosts", () => {
-  const css = readFileSync(join(here, "..", "balance.css"), "utf8");
-  assert.ok(!/url\(\s*["']?(https?:|\/\/)/.test(css));
-  assert.ok(!/@import/.test(css));
+  for (const file of [join(here, "..", "balance.css"), join(here, "..", "..", "assets", "ink.css")]) {
+    const css = readFileSync(file, "utf8");
+    assert.ok(!/url\(\s*["']?(https?:|\/\/)/.test(css), file);
+    assert.ok(!/@import/.test(css), file);
+  }
 });
 
 // MARK: Decoding

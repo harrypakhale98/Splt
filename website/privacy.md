@@ -1,6 +1,12 @@
+---
+title: Privacy
+description: Splt does not collect your data. There is no Splt server, no account and no analytics. Your groups stay on your device and in your own iCloud.
+permalink: /privacy
+---
 # Privacy
 
 Last updated: November 2026
+{: .updated}
 
 Splt does not collect your data. There is no Splt server, no account and no analytics. The one outside service it talks to is a free exchange rate lookup, described below.
 
@@ -33,7 +39,7 @@ When an expense is in another currency than its group, Splt can look up a rate f
 - **Camera.** Receipts are scanned on the device with Apple's frameworks, and the text is read there too. A receipt photo you keep with an expense syncs through iCloud with that expense, so your other devices and everyone in a shared group can see it. A group's cover photo syncs the same way. With iCloud off, photos stay on the device.
 - **Photos and files.** When you attach a receipt from your photo library or import a CSV file from another app, the system picker hands Splt only the photo or file you choose.
 - **Microphone and speech.** Voice entry is turned into text on the device.
-- **Face ID.** The lock is off until you turn it on in Account. iOS checks your face or passcode and tells Splt only whether it matched. Splt never sees or stores your face data.
+- **Face ID.** The lock is off until you turn on Require Face ID in Account. iOS checks your face or passcode and tells Splt only whether it matched. Splt never sees or stores your face data.
 - **Smart entry and suggestions.** These use Apple's on-device language model when it is available.
 - **Catch Payments.** If you set up a Shortcuts automation, Wallet, a bank text or an email hands Splt a shop name and an amount. A screenshot you share to Splt is read on the device for the same two things. They wait in To Split in one file on this iPhone, shared only with Splt's own widgets and share extension. They never sync, and Splt never keeps the text or the screenshot. Only an expense you choose to make from one syncs like any other expense. Payments you split or mark as yours are forgotten after 30 days, and waiting ones after 90. Splt never asks for a bank login. On the Lock Screen, the To Split widget shows only how many payments are waiting, and the controls show nothing. The Home Screen To Split widget also lists the newest payments with their shop, amount and the group Splt suggests, which iOS hides while the iPhone is locked. While the Face ID lock is on, it shows only the count. All of it is worked out on your device.
 - **Translation.** Comments are translated with Apple's system translation.
@@ -52,7 +58,7 @@ Back Up Everything, in Account, makes one file with your groups, people, expense
 
 ## Balance links
 
-Share as a Link, in a group's share menu, makes a web link for a friend without an iPhone. The group's name, trip dates, people's names and colours, who pays whom and, if you leave Recent expenses on, up to the latest fifty expenses with each person's share, and the items of any bill split by item with who is on each, are packed into the link itself. When replies are on, it also marks which people use Splt, so the page asks them to pick their items in the app, after the "#". Browsers never send that part to a server, so the page on this website reads it in the browser and nothing is uploaded. The page loads nothing from any other site and runs no analytics. The link holds no contact details, no account and no identifiers. It is a snapshot that never changes, and it can't be taken back: anyone who has it can see those names and amounts, so send it only to the people in the group. The page remembers which person you chose, in your browser only.
+Share as a Link, in a group's share menu, makes a web link for a friend without an iPhone. The group's name, trip dates, people's names and colors, who pays whom and, if you leave Recent Expenses on, up to the latest fifty expenses with each person's share, and the items of any bill split by item with who is on each, are packed into the link itself, after the "#". When Let Them Send Expenses Back is on, it also marks which people use Splt, so the page asks them to pick their items in the app. Browsers never send that part to a server, so the page on this website reads it in the browser and nothing is uploaded. The page loads nothing from any other site and runs no analytics. The link holds no contact details, no account and no identifiers. It is a snapshot that never changes, and it can't be taken back: anyone who has it can see those names and amounts, so send it only to the people in the group. The page remembers which person you chose, in your browser only.
 
 If you leave Let Them Send Expenses Back on, the link also carries a random reply code. It names no person or group; only your iPhone knows which group, people and expenses it stands for, and it forgets after six months. A friend can then fill in an expense or a payment on the page, or pick the items they had on a bill split by item, and the page packs it into a new link the same way, in their browser. Nothing is uploaded: the friend sends that link to you however they like. When you open it, Splt shows what it says and changes nothing until you tap the button to add it. Picks are saved the way Pick Your Items saves your own. Turning the switch off leaves the code out, and the page then offers no form.
 
@@ -60,13 +66,17 @@ If you leave Let Them Send Expenses Back on, the link also carries a random repl
 
 Deleting a group in the app removes it from your devices and your iCloud. Its receipt photos are removed from a device the next time Splt opens there. If you own a shared group, it is removed for everyone in it. To clear everything Splt has stored in iCloud, open Settings, then your name, then iCloud, then Manage Account Storage, choose Splt and delete its data. Your groups then stay on your devices as local copies. Versions after 1.0.0 do not upload them again. Deleting the app removes what it stored on the device.
 
+## This website
+
+splt-app.com has no analytics, cookies or trackers, and its pages load nothing from other sites. It is hosted on GitHub Pages, which, like any web host, sees your IP address when you visit.
+
 ## Children
 
 Splt has no accounts and collects nothing, so there is nothing about children to collect.
 
 ## Changes
 
-If this ever changes, the change will be in this file with a new date, and in the project history on GitHub.
+If this ever changes, the change will be on this page with a new date, and in the project history on GitHub.
 
 ## Contact
 

@@ -1,6 +1,11 @@
+---
+title: Support
+description: Help with Splt, and answers about sharing groups, friends without an iPhone, importing, backups, catching card payments and deleting your data.
+permalink: /support
+---
 # Support
 
-The fastest way to get help is a GitHub issue: [open one here](https://github.com/harrypakhale98/Splt/issues/new/choose). Say what you did, what you expected and what happened. Leave out names and amounts you would rather keep private. The version number is in Account, under About.
+The fastest way to get help is to [open a GitHub issue](https://github.com/harrypakhale98/Splt/issues/new/choose). Say what you did, what you expected and what happened. Leave out names and amounts you would rather keep private. The version number is in Account, under About.
 
 To report a security problem, please do not use an issue. Follow [SECURITY.md](https://github.com/harrypakhale98/Splt/blob/main/SECURITY.md) instead.
 
@@ -8,11 +13,11 @@ To report a security problem, please do not use an issue. Follow [SECURITY.md](h
 
 ### Is Splt really free?
 
-Yes. There are no ads, no limits and no subscription, and that will not change. The source code is public, so you can read how it works.
+Yes. Every feature is free, and it stays free: no daily limit on expenses, no ads, no account and no subscription. The source code is public, so you can read how it works.
 
 ### Do I need an account?
 
-No. Your Apple Account is your identity and there is nothing to sign up for. You can use Splt without iCloud, but then groups stay on your device and cannot be shared.
+No. Your Apple Account is your identity and there is nothing to sign up for. You can use Splt without iCloud, but then groups stay on your device and cannot be shared with other Splt users.
 
 ### Do my friends need Splt?
 
@@ -20,13 +25,21 @@ To share a group and see the same data, yes, and they need iCloud. You can also 
 
 A friend without an iPhone can still follow along. Open the group's share menu and choose Share as a Link. The link opens in any browser and shows who pays whom and the recent expenses. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link, and nothing changes until you check it in Splt.
 
+### Can friends on Android follow along?
+
+Yes. Open the group's share menu and choose Share as a Link. The link opens in any browser, on any phone or computer, and nothing needs to be installed.
+
+### Is there an iPad, Mac or Android app?
+
+Splt is made for iPhone. Friends on any phone can follow a group with a balance link.
+
 ### Where is my data?
 
 On your device and in your own iCloud. There is no Splt server, and the developer cannot see your groups. Read the [privacy page](privacy) for the details.
 
 ### Why is sync not working?
 
-Open Account in Splt to see the sync status. Check that you are signed in to iCloud on your device and that you have free iCloud storage. A group someone else shared uses their iCloud storage, not yours. Splt keeps changes on the device and uploads them when it can. Sync does not run in the iOS Simulator.
+Open Account in Splt to see the sync status. Check that you are signed in to iCloud on your device and that you have free iCloud storage. A group someone else shared uses their iCloud storage, not yours. Splt keeps changes on the device and uploads them when it can.
 
 ### How do I catch card payments?
 
@@ -35,6 +48,10 @@ Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts au
 ### Can I bring my groups from another app?
 
 Yes, if it exports a group as a CSV file. Export the group from that app, save the file to Files, then open Account and choose Import, or tap Import on the Groups screen when you have no groups yet. Splt shows what the file holds and lets you match each person to someone you already split with before anything is added.
+
+### How do I lock Splt?
+
+Open Account and turn on Require Face ID. Splt then asks for Face ID each time it opens, and keeps names and amounts out of notifications, widgets and Spotlight.
 
 ### Can I move my data out?
 
@@ -53,3 +70,7 @@ Open Account, then Restore from Backup, and pick the file, or tap the file in th
 - Every other group comes back as your own new group and syncs to your iCloud. If it was shared, invite the others again. You stay you, and everyone else comes back as a person you added by name, whom you can claim once they join.
 - Restoring the same backup again adds nothing.
 - A damaged file, or one from a newer version of Splt, is refused and nothing changes. Update Splt and try again.
+
+### How do I delete my data?
+
+Delete a group in its Group Settings. To clear everything Splt has stored in iCloud, see [Deleting your data](privacy#deleting-your-data).
