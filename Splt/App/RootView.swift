@@ -53,10 +53,10 @@ private struct RootTabs: View {
                 AddFriendView()
             case .account:
                 AccountView()
-            case .importSplitwise:
+            case .importGroup:
                 // the import opens the new group itself, which closes this sheet
                 NavigationStack {
-                    SplitwiseImportView()
+                    GroupImportView()
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("Cancel", role: .cancel) { router.sheet = nil }

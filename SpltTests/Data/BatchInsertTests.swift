@@ -70,7 +70,7 @@ struct BatchInsertTests {
         let fixture = try Fixture()
         var rows = ["Date,Description,Category,Cost,Currency,Me,Sam"]
         for day in 1...28 { rows.append("2025-02-\(String(format: "%02d", day)),Meal \(day),Dining out,20.00,USD,10.00,-10.00") }
-        let summary = try fixture.services.groups.importSplitwiseCSV(rows.joined(separator: "\n"), into: fixture.group.id)
+        let summary = try fixture.services.groups.importGroupCSV(rows.joined(separator: "\n"), into: fixture.group.id)
         #expect(summary.expensesAdded == 28)
         let entries = try fixture.services.activity.entries(in: fixture.group.id, limit: 100)
         #expect(entries.filter { $0.event.kind == .expensesImported }.count == 1)

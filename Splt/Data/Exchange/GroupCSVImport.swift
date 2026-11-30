@@ -6,8 +6,8 @@ struct ImportWarning: Hashable, Sendable {
     var message: String
 }
 
-/// What a Splitwise CSV file contains once read.
-struct SplitwiseImport: Sendable {
+/// What a group's CSV export contains once read.
+struct GroupCSVImport: Sendable {
     /// Member names in column order.
     var memberNames: [String]
     /// The person for each member name. Names that matched a known person reuse their id.

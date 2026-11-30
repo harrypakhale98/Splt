@@ -86,8 +86,8 @@ struct SettingsSections: View {
                     PaymentCaptureSetupView()
                 }
                 .accessibilityIdentifier("account.catchPayments")
-                NavigationLink("Import from Splitwise") {
-                    SplitwiseImportView()
+                NavigationLink("Import") {
+                    GroupImportView()
                 }
             }
         } header: {

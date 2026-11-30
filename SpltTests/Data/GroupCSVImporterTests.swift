@@ -3,14 +3,14 @@ import SpltCore
 import Testing
 @testable import Splt
 
-@Suite("Splitwise CSV importer")
-struct SplitwiseCSVImporterTests {
+@Suite("Group CSV importer")
+struct GroupCSVImporterTests {
     private let group = GroupID()
     private let utc = TimeZone(identifier: "UTC")!
 
-    private func parse(_ rows: [String], known: [String: PersonID] = [:]) throws -> SplitwiseImport {
+    private func parse(_ rows: [String], known: [String: PersonID] = [:]) throws -> GroupCSVImport {
         let text = (["Date,Description,Category,Cost,Currency,Ana,Ben,Cy"] + rows).joined(separator: "\n")
-        return try SplitwiseCSVImporter.parse(text, groupID: group, knownPeople: known, timeZone: utc)
+        return try GroupCSVImporter.parse(text, groupID: group, knownPeople: known, timeZone: utc)
     }
 
     @Test func readsTheMemberColumns() throws {
@@ -161,10 +161,10 @@ struct SplitwiseCSVImporterTests {
 
     @Test func missingHeaderColumnsAreAnError() {
         #expect(throws: DataError.self) {
-            try SplitwiseCSVImporter.parse("Date,Description,Cost\n", groupID: group, timeZone: utc)
+            try GroupCSVImporter.parse("Date,Description,Cost\n", groupID: group, timeZone: utc)
         }
         #expect(throws: DataError.self) {
-            try SplitwiseCSVImporter.parse("", groupID: group, timeZone: utc)
+            try GroupCSVImporter.parse("", groupID: group, timeZone: utc)
         }
     }
 
@@ -175,7 +175,7 @@ struct SplitwiseCSVImporterTests {
             "",
             ",Saldo total,,,USD,20.00,-10.00,-10.00"
         ].joined(separator: "\n")
-        let result = try SplitwiseCSVImporter.parse(text, groupID: group, timeZone: utc)
+        let result = try GroupCSVImporter.parse(text, groupID: group, timeZone: utc)
         #expect(result.memberNames == ["Ana", "Ben", "Cy"])
         #expect(result.warnings.isEmpty)
         let expense = try #require(result.expenses.first)
@@ -188,25 +188,25 @@ struct SplitwiseCSVImporterTests {
     @Test func otherTablesAreStillRefused() {
         // enough columns, but nothing in the first one is a date
         #expect(throws: DataError.unreadableCSV("The header has no date column.")) {
-            try SplitwiseCSVImporter.parse("a,b,c,d,e,f,g\n1,2,3,4,5,6,7\n", groupID: group, timeZone: utc)
+            try GroupCSVImporter.parse("a,b,c,d,e,f,g\n1,2,3,4,5,6,7\n", groupID: group, timeZone: utc)
         }
         #expect(throws: DataError.self) {
-            try SplitwiseCSVImporter.parse("Fecha,Descripción,Categoría,Coste,Moneda,Ana\n", groupID: group, timeZone: utc)
+            try GroupCSVImporter.parse("Fecha,Descripción,Categoría,Coste,Moneda,Ana\n", groupID: group, timeZone: utc)
         }
         // too few columns to hold a member
         #expect(throws: DataError.self) {
-            try SplitwiseCSVImporter.parse("Fecha,Descripción,Categoría,Coste,Moneda\n2025-03-14,Cena,x,30.00,USD\n", groupID: group, timeZone: utc)
+            try GroupCSVImporter.parse("Fecha,Descripción,Categoría,Coste,Moneda\n2025-03-14,Cena,x,30.00,USD\n", groupID: group, timeZone: utc)
         }
     }
 
-    @Test func mapsSplitwiseCategoryNames() {
-        #expect(SplitwiseCategoryMap.category(for: "Dining out") == .dining)
-        #expect(SplitwiseCategoryMap.category(for: "Groceries") == .groceries)
-        #expect(SplitwiseCategoryMap.category(for: "Gas/fuel") == .fuel)
-        #expect(SplitwiseCategoryMap.category(for: "Taxi") == .transport)
-        #expect(SplitwiseCategoryMap.category(for: "Rent") == .rent)
-        #expect(SplitwiseCategoryMap.category(for: "Electricity") == .utilities)
-        #expect(SplitwiseCategoryMap.category(for: "Something else") == .general)
-        #expect(SplitwiseCategoryMap.category(for: "health") == .health)
+    @Test func mapsImportedCategoryNames() {
+        #expect(ImportCategoryMap.category(for: "Dining out") == .dining)
+        #expect(ImportCategoryMap.category(for: "Groceries") == .groceries)
+        #expect(ImportCategoryMap.category(for: "Gas/fuel") == .fuel)
+        #expect(ImportCategoryMap.category(for: "Taxi") == .transport)
+        #expect(ImportCategoryMap.category(for: "Rent") == .rent)
+        #expect(ImportCategoryMap.category(for: "Electricity") == .utilities)
+        #expect(ImportCategoryMap.category(for: "Something else") == .general)
+        #expect(ImportCategoryMap.category(for: "health") == .health)
     }
 }

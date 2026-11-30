@@ -1839,7 +1839,7 @@
     "Export" : {
 
     },
-    "Export from Splitwise" : {
+    "Export Your Group" : {
 
     },
     "Exported %@. Currency: %@" : {
@@ -2104,7 +2104,7 @@
     "Import" : {
 
     },
-    "Import from Splitwise" : {
+    "Imported Group" : {
 
     },
     "Importing it again would add every expense twice, so it is turned off." : {
@@ -2342,7 +2342,7 @@
     "Marks a payment in To Split as yours alone." : {
 
     },
-    "Match each Splitwise member to someone you already split with, or add them as a new person." : {
+    "Match each person in the file to someone you already split with, or add them as a new person." : {
 
     },
     "Match people" : {
@@ -2727,10 +2727,10 @@
     "Open Splt to see your balance." : {
 
     },
-    "Open This on the Other iPhone" : {
+    "Open the app you used before, on the web." : {
 
     },
-    "Open your Splitwise account on the web." : {
+    "Open This on the Other iPhone" : {
 
     },
     "Opens Splt ready to settle up with a friend." : {
@@ -3597,9 +3597,6 @@
     "Split with %@" : {
 
     },
-    "Splitwise Import" : {
-
-    },
     "Splt" : {
 
     },
@@ -3627,7 +3624,7 @@
     "Splt couldn't open its data." : {
 
     },
-    "Splt couldn't open that file. Choose a CSV exported from Splitwise." : {
+    "Splt couldn't open that file. Choose the CSV export of a group." : {
 
     },
     "Splt couldn't prepare the export. Try again." : {
@@ -3924,6 +3921,9 @@
     "This Can't Be Split" : {
 
     },
+    "This doesn't look like a CSV export Splt can read. %@" : {
+
+    },
     "This expense in %@ was edited or deleted after the link was made. Share a new link so they can pick again." : {
 
     },
@@ -3943,9 +3943,6 @@
 
     },
     "This copy was built without iCloud, so your groups stay on this device." : {
-
-    },
-    "This doesn't look like a Splitwise CSV export. %@" : {
 
     },
     "This expense does not add up. Check the amounts and try again." : {

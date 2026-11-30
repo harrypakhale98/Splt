@@ -1,7 +1,7 @@
 import SpltCore
 
-/// Maps the category names Splitwise exports onto Splt's categories.
-enum SplitwiseCategoryMap {
+/// Maps the category names in an imported CSV onto Splt's categories.
+enum ImportCategoryMap {
     private static let rules: [(keywords: [String], category: ExpenseCategory)] = [
         (["grocer"], .groceries),
         (["liquor", "bar", "drink"], .drinks),

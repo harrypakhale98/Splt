@@ -2,8 +2,8 @@ import SpltCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Imports a Splitwise CSV export as a new group. Settings pushes it.
-struct SplitwiseImportView: View {
+/// Imports a group's CSV export as a new group. Settings pushes it, and the empty Groups screen and the tour open it as a sheet.
+struct GroupImportView: View {
     /// Called with the new group. Without it the group opens in the Groups tab.
     var onImported: ((GroupID) -> Void)?
 
@@ -11,20 +11,20 @@ struct SplitwiseImportView: View {
 
     var body: some View {
         if let services {
-            SplitwiseImportContent(services: services, onImported: onImported)
+            GroupImportContent(services: services, onImported: onImported)
         } else {
             EmptyStateView.dataUnavailable
-            .navigationTitle("Import from Splitwise")
+            .navigationTitle("Import")
             .navigationBarTitleDisplayMode(.inline)
         }
     }
 }
 
-private struct SplitwiseImportContent: View {
+private struct GroupImportContent: View {
     let onImported: ((GroupID) -> Void)?
 
     @Environment(Router.self) private var router
-    @State private var model: SplitwiseImportViewModel
+    @State private var model: GroupImportViewModel
     @State private var showsPicker = false
     @State private var importCount = 0
 
@@ -32,7 +32,7 @@ private struct SplitwiseImportContent: View {
         self.onImported = onImported
         let currency = UserDefaults.standard.string(forKey: Preferences.Key.defaultCurrency)
             ?? Preferences.systemCurrencyCode
-        _model = State(initialValue: SplitwiseImportViewModel(services: services, defaultCurrencyCode: currency))
+        _model = State(initialValue: GroupImportViewModel(services: services, defaultCurrencyCode: currency))
     }
 
     var body: some View {
@@ -45,7 +45,7 @@ private struct SplitwiseImportContent: View {
             }
         }
         .paperBackground()
-        .navigationTitle("Import from Splitwise")
+        .navigationTitle("Import")
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(
             isPresented: $showsPicker,
@@ -56,7 +56,7 @@ private struct SplitwiseImportContent: View {
             case .success(let urls):
                 if let url = urls.first { model.loadFile(at: url) }
             case .failure:
-                model.errorMessage = String(localized: "Splt couldn't open that file. Choose a CSV exported from Splitwise.")
+                model.errorMessage = String(localized: "Splt couldn't open that file. Choose the CSV export of a group.")
             }
         }
         .alert("Couldn't Import", isPresented: errorBinding) {
@@ -73,13 +73,13 @@ private struct SplitwiseImportContent: View {
         List {
             Section {
                 RaisedRows {
-                    step(1, "Open your Splitwise account on the web.")
+                    step(1, "Open the app you used before, on the web.")
                     step(2, "Choose Export.")
                     step(3, "Pick CSV and save the file to Files.")
                     step(4, "Come back here and choose the file.")
                 }
             } header: {
-                SectionHeader("Export from Splitwise")
+                SectionHeader("Export Your Group")
                     .padding(.horizontal, Depth.pageMargin + 4)
             } footer: {
                 Text("The file is read on this device and nothing is uploaded.")
@@ -230,7 +230,7 @@ private struct SplitwiseImportContent: View {
                     Text(problem)
                         .foregroundStyle(Ink.owe)
                 } else {
-                    Text("Match each Splitwise member to someone you already split with, or add them as a new person.")
+                    Text("Match each person in the file to someone you already split with, or add them as a new person.")
                 }
             }
             .padding(.horizontal, Depth.pageMargin + 4)
@@ -261,7 +261,7 @@ private struct SplitwiseImportContent: View {
 
 #if DEBUG
 #Preview {
-    NavigationStack { SplitwiseImportView() }
+    NavigationStack { GroupImportView() }
         .environment(Router())
         .environment(\.dataServices, SampleData.previewServices())
 }

@@ -1,7 +1,7 @@
 import Foundation
 import SpltCore
 
-/// Writes a group in the layout Splitwise uses: Date, Description, Category, Cost, Currency, then one
+/// Writes a group in the common CSV export layout: Date, Description, Category, Cost, Currency, then one
 /// column per member holding what that person paid minus what they owe for the row.
 /// Settlements are rows with the category "Payment". A "Total balance" row closes each currency.
 enum GroupCSVExporter {
