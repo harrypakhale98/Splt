@@ -43,11 +43,11 @@ Open Account in Splt to see the sync status. Check that you are signed in to iCl
 
 ### How do I catch card payments?
 
-Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts automation for Wallet, or Log Payment from a bank text or email, hands Splt a shop name and an amount. You can also share a screenshot to Splt. Each one waits in To Split at the top of Activity: swipe right to split it into the suggested group, swipe left for Mine, or tap it to open the filled-in form. Nothing is split until you choose. Payments stay on your iPhone and never sync, and Splt never asks for a bank login.
+Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts automation for Wallet, or one for a bank text or email with Splt's Log Payment from Text action, hands Splt a shop name and an amount. You can also share a screenshot to Splt. Each one waits in To Split at the top of Activity: swipe right to split it into the suggested group, swipe left for Mine, or tap it to open the filled-in form. Nothing is split until you choose. Payments stay on your iPhone and never sync, and Splt never asks for a bank login.
 
 ### Can I bring my groups from another app?
 
-Yes, if it exports a group as a CSV file. Export the group from that app, save the file to Files, then open Account and choose Import, or tap Import on the Groups screen when you have no groups yet. Splt shows what the file holds and lets you match each person to someone you already split with before anything is added.
+Yes, if it exports a group as a CSV file. Export the group from that app, save the file to Files, then open Account and choose Import. You can also tap Import at the end of the welcome tour, or on the Groups screen when you have no groups yet. Splt shows what the file holds and lets you match each person to someone you already split with before anything is added.
 
 ### How do I lock Splt?
 

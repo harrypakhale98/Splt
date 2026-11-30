@@ -37,7 +37,7 @@ When an expense is in another currency than its group, Splt can look up a rate f
 ## Features that use the device
 
 - **Camera.** Receipts are scanned on the device with Apple's frameworks, and the text is read there too. A receipt photo you keep with an expense syncs through iCloud with that expense, so your other devices and everyone in a shared group can see it. A group's cover photo syncs the same way. With iCloud off, photos stay on the device.
-- **Photos and files.** When you attach a receipt from your photo library or import a CSV file from another app, the system picker hands Splt only the photo or file you choose.
+- **Photos and files.** When you attach a receipt from your photo library or import a CSV file from another app, the system picker hands Splt only the photo or file you choose. When you save a trip recap or a receipt image from the share sheet, iOS asks whether Splt may add photos to your library. That lets Splt add the image, not see the photos already there.
 - **Microphone and speech.** Voice entry is turned into text on the device.
 - **Face ID.** The lock is off until you turn on Require Face ID in Account. iOS checks your face or passcode and tells Splt only whether it matched. Splt never sees or stores your face data.
 - **Smart entry and suggestions.** These use Apple's on-device language model when it is available.

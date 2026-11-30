@@ -102,6 +102,10 @@ struct SettingsSections: View {
                 LabeledContent("License") {
                     Text("All rights reserved")
                 }
+                Link("Support", destination: AppInfo.supportURL)
+                    .foregroundStyle(Ink.text)
+                Link("Privacy Policy", destination: AppInfo.privacyURL)
+                    .foregroundStyle(Ink.text)
                 Link("Source Code", destination: AppInfo.sourceCodeURL)
                     .foregroundStyle(Ink.text)
                 Button("Show Welcome Tour") {

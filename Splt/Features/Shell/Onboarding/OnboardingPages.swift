@@ -37,7 +37,7 @@ struct OnboardingWelcomePage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 ShareStrip(colors: (0..<5).map { PersonPalette.color(at: $0 * 2) }, height: 4)
-                Text("Split bills with friends")
+                Text("Split costs with anyone")
                     .font(Typeface.display)
                     .foregroundStyle(Ink.text)
                     .accessibilityAddTraits(.isHeader)
