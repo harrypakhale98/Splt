@@ -488,6 +488,10 @@ struct ReplyLinkRoutingTests {
         #expect(DeepLink(url: try #require(URL(string: "splt://reply"))) == nil)
         #expect(DeepLink(url: try #require(URL(string: "splt://reply?d="))) == nil)
 
+        // a reply comes from someone else, so any character in it must still make a link
+        let awkward = "a b&c#d%e=f?"
+        #expect(DeepLink(url: DeepLink.reply(awkward).url) == .reply(awkward))
+
         let router = Router()
         #expect(router.open(url))
         #expect(router.sheet == .reviewReply)
