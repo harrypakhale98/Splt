@@ -37,29 +37,42 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         return nil
     }
 
+    // The completion-handler forms, not the async ones: an async delegate method here runs off the
+    // main thread, and the handler Swift then calls for it makes UIKit update the app's snapshot
+    // there, which aborts the app when a tap launches it.
+
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound])
     }
 
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-    ) async {
-        let request = response.notification.request
-        if request.content.categoryIdentifier.hasPrefix(PaymentNotifier.categoryPrefix) {
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let tap = Tap(response)
+        let done = UncheckedCompletion(completionHandler)
+        Task { @MainActor in
+            self.respond(to: tap)
+            done.call()
+        }
+    }
+
+    private func respond(to tap: Tap) {
+        if let payment = tap.payment {
             // a payment's buttons can finish without opening the app
-            let info = request.content.userInfo
-            let paymentID = info[PaymentNotifier.paymentKey] as? String
-            let groupID = info[PaymentNotifier.groupKey] as? String
-            let action = response.actionIdentifier
-            if let url = await PaymentNotificationActions.handle(action: action, paymentID: paymentID, groupID: groupID) {
-                await handle(url)
+            if let url = PaymentNotificationActions.handle(
+                action: tap.action, paymentID: payment.paymentID, groupID: payment.groupID
+            ) {
+                handle(url)
             }
             return
         }
-        guard let url = Self.destination(identifier: request.identifier, userInfo: request.content.userInfo) else { return }
-        await handle(url)
+        if let url = tap.destination {
+            handle(url)
+        }
     }
 
     private func handle(_ url: URL) {
@@ -68,6 +81,45 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         } else {
             pending = url
         }
+    }
+}
+
+/// What a tapped notification asked for, read off the response before leaving the thread it came on.
+private struct Tap: Sendable {
+    struct Payment: Sendable {
+        let paymentID: String?
+        let groupID: String?
+    }
+
+    let action: String
+    /// Set for a payment notification, whose buttons are handled in place.
+    let payment: Payment?
+    /// The screen any other notification opens.
+    let destination: URL?
+
+    init(_ response: UNNotificationResponse) {
+        let request = response.notification.request
+        let info = request.content.userInfo
+        action = response.actionIdentifier
+        if request.content.categoryIdentifier.hasPrefix(PaymentNotifier.categoryPrefix) {
+            payment = Payment(
+                paymentID: info[PaymentNotifier.paymentKey] as? String,
+                groupID: info[PaymentNotifier.groupKey] as? String
+            )
+            destination = nil
+        } else {
+            payment = nil
+            destination = NotificationCoordinator.destination(identifier: request.identifier, userInfo: info)
+        }
+    }
+}
+
+/// The system's completion handler, carried to the main actor and called there.
+private struct UncheckedCompletion: @unchecked Sendable {
+    let call: () -> Void
+
+    init(_ call: @escaping () -> Void) {
+        self.call = call
     }
 }
 
