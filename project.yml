@@ -124,6 +124,8 @@ targets:
         type: syncedFolder
       - path: Shared/Inbox
         type: syncedFolder
+      - path: Shared/Design
+        type: syncedFolder
     dependencies:
       - package: SpltKit
         product: SpltCore

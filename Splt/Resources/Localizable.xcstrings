@@ -2260,7 +2260,7 @@
     "Let Them Send Expenses Back" : {
 
     },
-    "Let's split costs on Splt. It is free, with no ads. Add me: %@" : {
+    "Let's split costs on Splt. It's free, with no ads. Add me: %@" : {
 
     },
     "License" : {
@@ -3187,9 +3187,6 @@
     "Resume" : {
 
     },
-    "Retry" : {
-
-    },
     "Revolut" : {
 
     },
@@ -3601,6 +3598,9 @@
 
     },
     "Splt asks for %@ when you open it, and again if you have been away for more than %lld seconds." : {
+
+    },
+    "Splt Backup" : {
 
     },
     "Splt can catch payments as you make them and keep them in To Split until you decide. They stay on this iPhone, and Splt never asks for your bank login." : {
@@ -4258,9 +4258,6 @@
 
     },
     "Who paid the most" : {
-
-    },
-    "Who pays whom" : {
 
     },
     "Who's in" : {

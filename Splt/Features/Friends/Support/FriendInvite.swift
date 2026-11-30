@@ -35,6 +35,6 @@ struct FriendInvite: Hashable, Sendable {
 
     /// The text that goes with the link when it is shared.
     var shareMessage: String {
-        String(localized: "Let's split costs on Splt. It is free, with no ads. Add me: \(url.absoluteString)")
+        String(localized: "Let's split costs on Splt. It's free, with no ads. Add me: \(url.absoluteString)")
     }
 }

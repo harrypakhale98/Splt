@@ -80,6 +80,16 @@
 			path = Inbox;
 			sourceTree = "<group>";
 		};
+		56BCBB8C84F75A7FA4AD8FE6 /* Design */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			name = Design;
+			path = Design;
+			sourceTree = "<group>";
+		};
 		70A7678024BEEBDD640C136B /* SpltWidgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			explicitFileTypes = {
@@ -202,6 +212,7 @@
 		84C353BD83172D3540F647C5 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				56BCBB8C84F75A7FA4AD8FE6 /* Design */,
 				2B39A14E9FF9F0229F06CBE7 /* Inbox */,
 			);
 			path = Shared;
@@ -318,6 +329,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				56BCBB8C84F75A7FA4AD8FE6 /* Design */,
 				2B39A14E9FF9F0229F06CBE7 /* Inbox */,
 				73F0F7C09D7691A633081478 /* SpltShare */,
 			);

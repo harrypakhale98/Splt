@@ -85,7 +85,8 @@ struct ReplyReviewSheet: View {
         }
         .listStyle(.plain)
         .listRowSeparatorTint(Ink.hairline)
-        .safeAreaInset(edge: .bottom) {
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
+        .safeAreaBar(edge: .bottom) {
             Button(addLabel(proposal)) {
                 if let group = model.add() {
                     router.open(.group(group.rawValue))

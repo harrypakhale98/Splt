@@ -40,7 +40,7 @@ struct ShareBalanceLinkView: View {
                 Section {
                     RaisedRows {
                         HStack {
-                            Text("Who pays whom")
+                            Text("Who owes whom")
                             Spacer()
                             Image(systemName: "checkmark")
                                 .foregroundStyle(Ink.secondary)
@@ -60,6 +60,8 @@ struct ShareBalanceLinkView: View {
                 .raisedSection()
             }
             .paperBackground()
+            // the footer fades under Share Link rather than meeting a hard edge
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .navigationTitle("Share as a Link")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -67,7 +69,7 @@ struct ShareBalanceLinkView: View {
                     Button("Close", role: .close) { dismiss() }
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaBar(edge: .bottom) {
                 Group {
                     if let link {
                         ShareLink(
@@ -100,16 +102,14 @@ struct ShareBalanceLinkView: View {
 
     private var preview: some View {
         HStack(spacing: 12) {
-            BrandDiscs()
-                .frame(width: 32, height: 32)
-                .background(Ink.paper, in: .rect(cornerRadius: Depth.thumbnailRadius))
-                .accessibilityHidden(true)
+            // the group as it shows in your list of groups
+            GroupGlyph(symbol: group.symbol, cover: group.shownCoverFileName, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(group.name) · balances")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.headline)
                     .lineLimit(1)
                 Text("Opens in any browser, as of \(now.formatted(date: .omitted, time: .shortened))")
-                    .font(.footnote)
+                    .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
             }
         }
@@ -124,17 +124,6 @@ struct ShareBalanceLinkView: View {
         } else {
             "This group has too many people to fit in a link."
         }
-    }
-}
-
-/// The app icon's two overlapping discs, coral and teal, small.
-private struct BrandDiscs: View {
-    var body: some View {
-        HStack(spacing: -4) {
-            Circle().fill(Color(red: 0xD9 / 255, green: 0x69 / 255, blue: 0x4F / 255))
-            Circle().fill(Color(red: 0x3D / 255, green: 0x8C / 255, blue: 0x86 / 255)).opacity(0.9)
-        }
-        .frame(width: 22, height: 13)
     }
 }
 
