@@ -27,6 +27,8 @@ protocol GroupRepository {
     /// The title of a recurring expense in the group that would still include the person, if any.
     func recurringExpenseTitle(involving person: PersonID, in group: GroupID) throws -> String?
     func balances(for group: GroupID) throws -> GroupBalances
+    /// The date of the group's newest expense or payment, or nil when it has neither.
+    func latestEntryDate(in group: GroupID) throws -> Date?
     func export(group: GroupID, format: ExportFormat) throws -> Data
     /// Adds the expenses and settlements from a group's CSV export. Members the group does not
     /// have yet are created as placeholders. Rows that cannot be rebuilt are reported, not stored.

@@ -51,7 +51,7 @@ struct StoresTests {
         #expect(summary.memberCount == 3)
         #expect(summary.myBalance == [usdAmount(2000)])
         #expect(!summary.isSettled)
-        #expect(summary.lastActivity != nil)
+        #expect(summary.lastEntryDate == fixture.clock.start)
     }
 
     @Test func groupsStoreKeepsEachGroupsBalanceApart() throws {

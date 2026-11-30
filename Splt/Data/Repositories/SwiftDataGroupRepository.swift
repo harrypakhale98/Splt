@@ -116,6 +116,24 @@ final class SwiftDataGroupRepository: GroupRepository {
         )
     }
 
+    func latestEntryDate(in group: GroupID) throws -> Date? {
+        let gid: UUID? = group.rawValue
+        var expenses = FetchDescriptor<ExpenseRecord>(
+            predicate: #Predicate { $0.groupID == gid && $0.deletedAt == nil },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        expenses.fetchLimit = 1
+        expenses.propertiesToFetch = [\.date]
+        var payments = FetchDescriptor<PaymentRecord>(
+            predicate: #Predicate { $0.groupID == gid && $0.deletedAt == nil },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        payments.fetchLimit = 1
+        payments.propertiesToFetch = [\.date]
+        let dates = try env.context.fetch(expenses).map(\.date) + env.context.fetch(payments).map(\.date)
+        return dates.max()
+    }
+
     func export(group: GroupID, format: ExportFormat) throws -> Data {
         guard let record = try env.groupRecord(group) else { throw DataError.notFound("group \(group)") }
         let value = SplitGroup(record)

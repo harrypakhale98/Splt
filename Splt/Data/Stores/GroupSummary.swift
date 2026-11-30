@@ -7,7 +7,9 @@ struct GroupSummary: Hashable, Sendable, Identifiable {
     var memberCount: Int
     /// Your net balance, one amount per currency. Positive means the group owes you.
     var myBalance: [Money]
-    var lastActivity: Date?
+    /// When money last moved in the group: its newest expense or payment date, or, in a group with
+    /// neither yet, its newest activity. An old trip imported today counts from the trip, not the import.
+    var lastEntryDate: Date?
     /// True when your net is even but the group settles pair by pair and you still owe or are owed.
     var hasPairDebts = false
 

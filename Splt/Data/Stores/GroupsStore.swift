@@ -41,7 +41,8 @@ final class GroupsStore {
                     group: group,
                     memberCount: group.memberIDs.count,
                     myBalance: mine,
-                    lastActivity: try activity.entries(in: group.id, limit: 1).first?.createdAt,
+                    lastEntryDate: try groups.latestEntryDate(in: group.id)
+                        ?? activity.entries(in: group.id, limit: 1).first?.createdAt,
                     hasPairDebts: me.map { mine.isEmpty && !balances.isSquare($0) } ?? false
                 )
             }
