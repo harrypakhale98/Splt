@@ -92,7 +92,8 @@ struct ShareBalanceLinkView: View {
             guard replyToken == nil else { return }
             replyToken = BalanceReplyStore().token(
                 for: group.id,
-                people: BalanceSnapshot.memberOrder(group: group, expenses: expenses, balances: balances)
+                people: BalanceSnapshot.memberOrder(group: group, expenses: expenses, balances: balances),
+                listed: BalanceSnapshot.listedExpenses(expenses)
             )
         }
     }
@@ -117,7 +118,7 @@ struct ShareBalanceLinkView: View {
 
     private func footer(fits: Bool) -> LocalizedStringKey {
         if fits, allowsReplies {
-            "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts, and can send you an expense or a payment as a link, which you check on this iPhone before it's added."
+            "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts, and can send you an expense, a payment or their item picks as a link, which you check on this iPhone before it's added."
         } else if fits {
             "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts."
         } else {

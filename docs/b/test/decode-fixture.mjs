@@ -282,6 +282,65 @@ await check("a payment names who paid and who was paid", async () => {
   assert.deepEqual(Array.from(back.names.keys()), [0, 1]);
 });
 
+await check("reads the items of a receipt the app split by item", async () => {
+  const snapshot = await page$.decodeFragment(fragmentOf("fixture-items.txt"));
+  assert.equal(snapshot.reply, "Qm9vdHN0cmFwUmVwbHlDb2Rl");
+  const items = snapshot.expenses[0].items;
+  assert.deepEqual(Array.from(items, (item) => item.name), ["Bacalhau", "Vinho <i>", "Pastéis"]);
+  assert.deepEqual(Array.from(items, (item) => item.amount), [3600, 4800, 1200]);
+  assert.deepEqual(Array.from(items[0].people), [0, 1]);
+  assert.equal(snapshot.expenses[1].items, undefined);
+  // as in the app: someone in the expense can pick, the person who shared it and outsiders can't
+  assert.equal(page$.canPick(snapshot, snapshot.expenses[0], 1), true);
+  assert.equal(page$.canPick(snapshot, snapshot.expenses[0], 0), false);
+  assert.equal(page$.canPick(snapshot, snapshot.expenses[1], 1), false);
+});
+
+await check("picks go out and come back the same", async () => {
+  const snapshot = await page$.decodeFragment(fragmentOf("fixture-items.txt"));
+  const reply = page$.buildReply(snapshot, 1, { kind: "i", expense: 0, items: [0, 2] }, Date.UTC(2026, 10, 11, 21));
+  const payload = await page$.encodeReply(reply);
+  const back = await page$.decodeReply(payload);
+  assert.equal(back.kind, "i");
+  assert.equal(back.expense, 0);
+  assert.deepEqual(Array.from(back.items), [0, 2]);
+  assert.equal(back.title, "Dinner at Taberna");
+  assert.deepEqual(Array.from(back.labels), ["Bacalhau", "Pastéis"]);
+  assert.equal(page$.replyMoney(back), "€48.00");
+  writeFileSync(join(here, "reply-items-fixture.txt"), page$.replyLink(payload) + "\n");
+});
+
+await check("refuses broken receipts and picks calmly", async () => {
+  const small = await page$.decodeFragment(fragmentOf("fixture.txt"));
+  assert.equal(small.expenses[0].items, undefined);
+  const withExpenses = { ...valid, e: [["Lunch", "2026-11-01", 0, 1000, [[0, 1000]], [[0, 1000]]]] };
+  assert.equal((await page$.decodeFragment(pack({ ...withExpenses, i: [[0, [["Soup", 1000, [0]]]]] }))).expenses[0].items.length, 1);
+  const receipts = {
+    "no expenses": { ...valid, i: [[0, [["Soup", 1000, [0]]]]] },
+    "past the list": { ...withExpenses, i: [[1, [["Soup", 1000, [0]]]]] },
+    "twice": { ...withExpenses, i: [[0, [["Soup", 1000, [0]]]], [0, [["Soup", 1000, [0]]]]] },
+    "no items": { ...withExpenses, i: [[0, []]] },
+    "nobody we know": { ...withExpenses, i: [[0, [["Soup", 1000, [9]]]]] },
+    "blank name": { ...withExpenses, i: [[0, [[" ", 1000, [0]]]]] }
+  };
+  for (const [name, raw] of Object.entries(receipts)) assert.equal(await problem(pack(raw)), "broken", name);
+
+  const good = { v: 1, r: token, g: "Flat", a: 1, t: 1794336000, u: [[1, "B"]], c: ["EUR", 2], m: 500, k: "i", x: 0, i: [0, 2] };
+  assert.equal((await page$.decodeReply(pack(good))).items.length, 2);
+  assert.equal((await page$.decodeReply(pack({ ...good, m: -300 }))).amount, -300);
+  const picks = {
+    "no items": { ...good, i: [] },
+    "an item twice": { ...good, i: [1, 1] },
+    "past the receipt": { ...good, i: [100] },
+    "past the list": { ...good, x: 50 },
+    "labels as text": { ...good, l: "Soup" }
+  };
+  for (const [name, raw] of Object.entries(picks)) {
+    const kind = await page$.decodeReply(pack(raw)).then(() => "opened", (error) => error.kind);
+    assert.equal(kind, "broken", name);
+  }
+});
+
 await check("refuses broken and hostile replies calmly", async () => {
   const good = { v: 1, r: token, g: "Flat", a: 1, t: 1794336000, u: [[0, "A"], [1, "B"]], c: ["EUR", 2], m: 500, k: "p", f: 1, o: 0 };
   assert.equal((await page$.decodeReply(pack(good))).amount, 500);

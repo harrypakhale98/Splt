@@ -15,6 +15,15 @@ struct BalanceReplyStore {
         var createdAt: Date
         /// Replies already added, by `BalanceReply.id(ofFragment:)`.
         var added: [String] = []
+        /// The expenses the link listed, in its order. Nil for codes made before links carried items.
+        var listed: [Listed]? = nil
+    }
+
+    /// One expense a link listed, and its items in the receipt's order, so picks sent back by
+    /// number find the same items.
+    struct Listed: Codable, Equatable, Sendable {
+        var expense: UUID
+        var items: [UUID]
     }
 
     /// How long a link can still be answered.
@@ -40,18 +49,21 @@ struct BalanceReplyStore {
     }
 
     /// The code for a link to this group numbered this way. A link shared again unchanged keeps its
-    /// code, so opening the share sheet over and over doesn't fill the list.
+    /// code, so opening the share sheet over and over doesn't fill the list. A different list of
+    /// expenses gets a new code, since an older link's numbers would point at other items.
     @discardableResult
-    func token(for group: GroupID, people: [PersonID]) -> String {
+    func token(for group: GroupID, people: [PersonID], listed: [Listed] = []) -> String {
         var entries = live()
         let ids = people.map(\.rawValue)
-        if let index = entries.firstIndex(where: { $0.group == group.rawValue && $0.people == ids }) {
+        if let index = entries.firstIndex(where: {
+            $0.group == group.rawValue && $0.people == ids && ($0.listed ?? []) == listed
+        }) {
             entries[index].createdAt = now()
             save(entries)
             return entries[index].token
         }
         let token = Self.makeToken()
-        entries.append(Entry(token: token, group: group.rawValue, people: ids, createdAt: now()))
+        entries.append(Entry(token: token, group: group.rawValue, people: ids, createdAt: now(), listed: listed))
         save(entries)
         return token
     }

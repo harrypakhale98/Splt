@@ -372,6 +372,9 @@
     "%@ isn't on this iPhone anymore." : {
 
     },
+    "%@ isn't part of this expense, so there's nothing for them to pick." : {
+
+    },
     "%@ joined %@" : {
       "localizations" : {
         "en" : {
@@ -528,6 +531,12 @@
 
     },
     "%@ percent" : {
+
+    },
+    "%@ picked %lld items" : {
+
+    },
+    "%@ picked 1 item" : {
 
     },
     "%@ recorded a payment" : {
@@ -1210,6 +1219,9 @@
 
     },
     "By month · your share" : {
+
+    },
+    "Check Picks" : {
 
     },
     "CSV" : {
@@ -2562,6 +2574,9 @@
     "None" : {
 
     },
+    "Not in This Expense" : {
+
+    },
     "Not Now" : {
 
     },
@@ -3184,6 +3199,9 @@
     "Save" : {
 
     },
+    "Save %@'s Picks" : {
+
+    },
     "Save Anyway" : {
 
     },
@@ -3735,6 +3753,12 @@
     "Tax, tip and discount" : {
 
     },
+    "Tax, tip and discount follow their items. %@ updates the split from everyone's picks." : {
+
+    },
+    "Tax, tip and discount follow their items. Saving updates the split." : {
+
+    },
     "Tax, tip and discount follow your items." : {
 
     },
@@ -3837,7 +3861,7 @@
     "The link is made for %@, so joining keeps everything already added for %@." : {
 
     },
-    "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts, and can send you an expense or a payment as a link, which you check on this iPhone before it's added." : {
+    "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts, and can send you an expense, a payment or their item picks as a link, which you check on this iPhone before it's added." : {
 
     },
     "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts." : {
@@ -3856,6 +3880,9 @@
 
     },
     "The recap appears once the group has expenses." : {
+
+    },
+    "The Receipt Changed" : {
 
     },
     "The receipt is attached, but no items could be read. Add them by hand." : {
@@ -3886,6 +3913,9 @@
 
     },
     "This Can't Be Split" : {
+
+    },
+    "This expense in %@ was edited or deleted after the link was made. Share a new link so they can pick again." : {
 
     },
     "This Link Doesn't Open" : {

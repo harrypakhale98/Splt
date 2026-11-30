@@ -21,11 +21,18 @@ import SpltCore
 /// - `j` an invite (optional): `[iCloud invite link, the invited member, that member's id]`
 /// - `k` an invite for everyone not on Splt yet (optional): `[iCloud invite link, [[member, id]]]`
 /// - `r` a reply code (optional): a random string the sharing phone remembers, so the page can offer
-///   to send an expense or a payment back. See `BalanceReply`. It carries no id either.
+///   to send an expense, a payment or item picks back. See `BalanceReply`. It carries no id either.
+/// - `i` the items of expenses split by item (optional): `[[expense, [[name, amount, [person]]]]]`, where
+///   expense is a place in `e`, the items keep the receipt's order and the people are who the split puts
+///   on each item. With a reply code, the page lets someone in the expense pick the items they had,
+///   starting from the ones they're on, as Pick Your Items does in the app.
 struct BalanceSnapshot: Equatable, Sendable {
     static let version = 1
-    /// The most recent expenses a link carries.
-    static let expenseLimit = 10
+    /// The most recent expenses a link carries. The page reads at most this many, and the oldest are
+    /// dropped first when the link would be too long.
+    static let expenseLimit = 50
+    /// The most items a receipt carries, the most the page reads.
+    static let itemLimit = 100
     static let nameLimit = 40
     static let titleLimit = 60
 
@@ -84,6 +91,20 @@ struct BalanceSnapshot: Equatable, Sendable {
         var personID: UUID
     }
 
+    /// The items of one expense split by item, in the receipt's order.
+    struct Receipt: Equatable, Sendable {
+        /// The expense's place in `expenses`.
+        var expense: Int
+        var items: [Item]
+    }
+
+    struct Item: Equatable, Sendable {
+        var name: String
+        var amount: Int64
+        /// Who the split puts on the item, in member numbers.
+        var people: [Int] = []
+    }
+
     struct ExpenseLine: Equatable, Sendable {
         var title: String
         var day: String
@@ -107,9 +128,11 @@ struct BalanceSnapshot: Equatable, Sendable {
     var join: Join? = nil
     /// Set only on an invite link for everyone not on Splt yet.
     var groupJoin: GroupJoin? = nil
-    /// Set when the friend may send an expense or a payment back. The sharing phone keeps what it
+    /// Set when the friend may send an expense, a payment or item picks back. The sharing phone keeps what it
     /// stands for in `BalanceReplyStore`.
     var replyToken: String? = nil
+    /// The items of the expenses split by item. Nil when there are none or expenses are left out.
+    var receipts: [Receipt]? = nil
 
     /// What a reply code looks like: base64url, long enough that nobody guesses one.
     static func isReplyToken(_ text: String) -> Bool {
@@ -138,6 +161,7 @@ extension BalanceSnapshot {
         let recent = Self.recent(live, includesExpenses: includesExpenses)
         let debts = balances?.suggestedSettlements ?? []
         let shares = Self.shares(of: recent)
+        let listed = recent.filter { shares[$0.id] != nil }
         let order = Self.memberOrder(group: group, debts: debts, recent: recent, shares: shares)
         let index = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
         let current = Set(group.memberIDs)
@@ -170,7 +194,7 @@ extension BalanceSnapshot {
             guard let from = index[debt.debtor], let to = index[debt.creditor] else { return nil }
             return Transfer(from: from, to: to, amount: debt.amount.minorUnits, currency: currency(debt.amount.currencyCode))
         }
-        let lines = recent.compactMap { expense -> ExpenseLine? in
+        let lines = listed.compactMap { expense -> ExpenseLine? in
             guard let split = shares[expense.id] else { return nil }
             func parts(_ amounts: [PersonID: Money]) -> [Part] {
                 amounts.compactMap { id, money in index[id].map { Part(person: $0, amount: money.minorUnits) } }
@@ -207,8 +231,37 @@ extension BalanceSnapshot {
                 let seats = invite.people.compactMap { id in index[id].map { Seat(person: $0, personID: id.rawValue) } }
                 return seats.isEmpty ? nil : GroupJoin(shareURL: invite.shareURL, seats: seats)
             },
-            replyToken: replyToken
+            replyToken: replyToken,
+            receipts: includesExpenses ? Self.receipts(of: listed, index: index) : nil
         )
+    }
+
+    /// The items of each expense split by item, by its place in the link's list.
+    private static func receipts(of listed: [Expense], index: [PersonID: Int]) -> [Receipt]? {
+        let found = listed.enumerated().compactMap { place, expense -> Receipt? in
+            guard case .itemized(let split) = expense.split, !split.items.isEmpty else { return nil }
+            let items = split.items.prefix(itemLimit).map { item in
+                Item(
+                    name: clipped(item.name, limit: titleLimit, fallback: String(localized: "Item")),
+                    amount: item.amount.minorUnits,
+                    people: item.assignees.compactMap { index[$0] }.sorted()
+                )
+            }
+            return Receipt(expense: place, items: Array(items))
+        }
+        return found.isEmpty ? nil : found
+    }
+
+    /// The expenses a link lists, in its order, with the ids of each one's items. The sharing phone
+    /// keeps these next to the reply code, so a pick sent back by number finds the right items.
+    static func listedExpenses(_ expenses: [Expense], includesExpenses: Bool = true) -> [BalanceReplyStore.Listed] {
+        let recent = recent(expenses.filter { !$0.isDeleted }, includesExpenses: includesExpenses)
+        let shares = shares(of: recent)
+        return recent.filter { shares[$0.id] != nil }.map { expense in
+            var items: [UUID] = []
+            if case .itemized(let split) = expense.split { items = split.items.prefix(itemLimit).map(\.id) }
+            return BalanceReplyStore.Listed(expense: expense.id.rawValue, items: items)
+        }
     }
 
     /// The people a link numbers, in the order it numbers them: the group's members, then anyone in a
@@ -272,7 +325,7 @@ extension BalanceSnapshot {
 
 extension BalanceSnapshot: Codable {
     private enum Key: String, CodingKey {
-        case v, n, d, c, m, x, e, s, t, j, k, r
+        case v, n, d, c, m, x, e, s, t, j, k, r, i
     }
 
     enum FormatError: Error, Equatable {
@@ -344,6 +397,20 @@ extension BalanceSnapshot: Codable {
             }
         }
         try root.encodeIfPresent(replyToken, forKey: .r)
+        if let receipts, !receipts.isEmpty {
+            var receiptList = root.nestedUnkeyedContainer(forKey: .i)
+            for receipt in receipts {
+                var entry = receiptList.nestedUnkeyedContainer()
+                try entry.encode(receipt.expense)
+                var itemList = entry.nestedUnkeyedContainer()
+                for item in receipt.items {
+                    var pair = itemList.nestedUnkeyedContainer()
+                    try pair.encode(item.name)
+                    try pair.encode(item.amount)
+                    try pair.encode(item.people)
+                }
+            }
+        }
     }
 
     init(from decoder: any Decoder) throws {
@@ -434,6 +501,27 @@ extension BalanceSnapshot: Codable {
             groupJoin = nil
         }
         replyToken = try root.decodeIfPresent(String.self, forKey: .r)
+        if root.contains(.i) {
+            var found: [Receipt] = []
+            var receiptList = try root.nestedUnkeyedContainer(forKey: .i)
+            while !receiptList.isAtEnd {
+                var entry = try receiptList.nestedUnkeyedContainer()
+                let expense = try entry.decode(Int.self)
+                var items: [Item] = []
+                var itemList = try entry.nestedUnkeyedContainer()
+                while !itemList.isAtEnd {
+                    var pair = try itemList.nestedUnkeyedContainer()
+                    items.append(Item(
+                        name: try pair.decode(String.self), amount: try pair.decode(Int64.self),
+                        people: try pair.decode([Int].self)
+                    ))
+                }
+                found.append(Receipt(expense: expense, items: items))
+            }
+            receipts = found
+        } else {
+            receipts = nil
+        }
         try validate()
     }
 
@@ -460,6 +548,13 @@ extension BalanceSnapshot: Codable {
             else { throw FormatError.invalid("join") }
         }
         if let replyToken, !Self.isReplyToken(replyToken) { throw FormatError.invalid("reply") }
+        if let receipts {
+            let listed = (expenses ?? []).indices
+            guard Set(receipts.map(\.expense)).count == receipts.count,
+                  receipts.allSatisfy({ listed.contains($0.expense) && (1...Self.itemLimit).contains($0.items.count) }),
+                  receipts.allSatisfy({ $0.items.allSatisfy { $0.people.allSatisfy(people.contains) } })
+            else { throw FormatError.invalid("receipt") }
+        }
     }
 }
 

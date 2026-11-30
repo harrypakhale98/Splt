@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import SpltCore
 
-/// Reads a reply from a balance link and turns it into the expense or payment it asks for, with the
-/// group's real people, so the review sheet can show it before anything is saved.
+/// Reads a reply from a balance link and turns it into the expense, payment or item picks it asks for,
+/// with the group's real people, so the review sheet can show it before anything is saved.
 @MainActor
 @Observable
 final class ReplyReviewModel {
@@ -20,6 +20,9 @@ final class ReplyReviewModel {
             /// Shares in the group's member order.
             case expense(Expense, payer: Person, shares: [ShareLine])
             case payment(Payment, from: Person, to: Person)
+            /// Someone's picks on a receipt, saved as Pick Your Items saves them. `creator` is who
+            /// updates the split from everyone's picks, or nil when that is you.
+            case picks(Expense, picker: Person, items: [SplitItem], creator: String?)
         }
 
         var group: SplitGroup
@@ -50,6 +53,10 @@ final class ReplyReviewModel {
         case personMissing(name: String, groupName: String)
         case personLeft(name: String, groupName: String)
         case cannotSplit
+        /// The receipt was deleted, or its items changed, after the link was made.
+        case receiptChanged(groupName: String)
+        /// The person isn't in the expense, so they have nothing to pick, as in the app.
+        case notInExpense(name: String)
     }
 
     enum State: Equatable {
@@ -82,6 +89,8 @@ final class ReplyReviewModel {
             switch proposal.item {
             case .expense(let expense, _, _): try services.expenses.add(expense)
             case .payment(let payment, _, _): try services.payments.record(payment)
+            case .picks(let expense, let picker, let items, _):
+                try services.claims.setPicks(Set(items.map(\.id)), on: expense.id, for: picker.id)
             }
         } catch {
             errorMessage = String(localized: "It couldn't be saved. Try again.")
@@ -169,6 +178,29 @@ final class ReplyReviewModel {
             return .ready(Proposal(
                 group: group, author: author, me: me,
                 item: .payment(payment, from: from, to: to),
+                sentAt: reply.createdAt
+            ))
+        case .items(let place, let itemPlaces):
+            if !members.contains(author.id) {
+                return .problem(.personLeft(name: author.name, groupName: groupName))
+            }
+            // the numbers point into the list this phone kept when it made the link
+            guard let listed = entry.listed, listed.indices.contains(place),
+                  let expense = try? services.expenses.expense(id: ExpenseID(rawValue: listed[place].expense)),
+                  !expense.isDeleted, case .itemized(let split) = expense.split,
+                  itemPlaces.allSatisfy(listed[place].items.indices.contains)
+            else { return .problem(.receiptChanged(groupName: groupName)) }
+            let byID = Dictionary(split.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let items = itemPlaces.compactMap { byID[listed[place].items[$0]] }
+            guard items.count == itemPlaces.count else { return .problem(.receiptChanged(groupName: groupName)) }
+            guard expense.participants.contains(author.id) else { return .problem(.notInExpense(name: author.name)) }
+            let details = try? services.expenses.details(id: expense.id)
+            let creator: String? = details?.createdBy.flatMap { creator in
+                creator == me ? nil : ((try? services.people.people(ids: [creator]))?.first?.name ?? String(localized: "Someone"))
+            }
+            return .ready(Proposal(
+                group: group, author: author, me: me,
+                item: .picks(expense, picker: author, items: items, creator: creator),
                 sentAt: reply.createdAt
             ))
         }

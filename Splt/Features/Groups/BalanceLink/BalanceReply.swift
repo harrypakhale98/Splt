@@ -2,8 +2,8 @@ import CryptoKit
 import Foundation
 import SpltCore
 
-/// What a friend without the app sends back from a balance link: one expense or one payment for the
-/// person who shared the link to check and add.
+/// What a friend without the app sends back from a balance link: one expense, one payment, or the
+/// items they had on a receipt, for the person who shared the link to check and add.
 ///
 /// The web page at `docs/b/` writes it into a link the same way the app writes a balance link: compact
 /// JSON, raw deflate, base64url, after `#r.` on the page or after `d=` in `splt://reply`. People are the
@@ -18,6 +18,10 @@ import SpltCore
 /// - `c` currency `[code, minor unit digits]`, `m` the amount in minor units, always positive
 /// - `k` `"e"` for an expense: `n` title, `d` day as `yyyy-MM-dd`, `p` who paid, `w` who shares it equally
 /// - `k` `"p"` for a payment: `f` who paid, `o` who was paid
+/// - `k` `"i"` for item picks, as Pick Your Items makes in the app: `x` the expense's place in the
+///   link's list, `i` the places of the items the sender had. They are the sender's own picks, so
+///   `c` is the expense's currency and `m` what the picked items add up to, shown before tax and tip.
+///   An older app reads an unknown kind as unreadable, so this kind needs no new version.
 struct BalanceReply: Equatable, Sendable {
     static let version = 1
     /// The longest reply the app reads, in characters after the `#` or `d=`.
@@ -29,6 +33,8 @@ struct BalanceReply: Equatable, Sendable {
     enum Kind: Equatable, Sendable {
         case expense(title: String, day: String, payer: Int, participants: [Int])
         case payment(from: Int, to: Int)
+        /// The sender's own picks on a receipt the link listed.
+        case items(expense: Int, items: [Int])
     }
 
     enum FormatError: Error, Equatable {
@@ -54,6 +60,7 @@ struct BalanceReply: Equatable, Sendable {
         switch kind {
         case .expense(_, _, let payer, let participants): Set([author, payer] + participants)
         case .payment(let from, let to): [author, from, to]
+        case .items: [author]
         }
     }
 
@@ -113,7 +120,7 @@ extension BalanceReply {
 
 extension BalanceReply: Codable {
     private enum Key: String, CodingKey {
-        case v, r, g, a, t, u, c, m, k, n, d, p, w, f, o
+        case v, r, g, a, t, u, c, m, k, n, d, p, w, f, o, x, i
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -144,6 +151,10 @@ extension BalanceReply: Codable {
             try root.encode("p", forKey: .k)
             try root.encode(from, forKey: .f)
             try root.encode(to, forKey: .o)
+        case .items(let expense, let items):
+            try root.encode("i", forKey: .k)
+            try root.encode(expense, forKey: .x)
+            try root.encode(items, forKey: .i)
         }
     }
 
@@ -178,6 +189,8 @@ extension BalanceReply: Codable {
             )
         case "p":
             kind = .payment(from: try root.decode(Int.self, forKey: .f), to: try root.decode(Int.self, forKey: .o))
+        case "i":
+            kind = .items(expense: try root.decode(Int.self, forKey: .x), items: try root.decode([Int].self, forKey: .i))
         default:
             throw FormatError.invalid("kind")
         }
@@ -198,7 +211,12 @@ extension BalanceReply: Codable {
         else { throw FormatError.invalid("currency") }
         var ceiling = Self.maxAmountMajor
         for _ in 0..<digits { ceiling = ceiling.multipliedReportingOverflow(by: 10).partialValue }
-        guard amount > 0, amount <= ceiling else { throw FormatError.invalid("amount") }
+        if case .items = kind {
+            // a receipt's items can include a discount, so picks may add up to nothing or less
+            guard abs(amount) <= ceiling else { throw FormatError.invalid("amount") }
+        } else {
+            guard amount > 0, amount <= ceiling else { throw FormatError.invalid("amount") }
+        }
         switch kind {
         case .expense(let title, let day, _, let participants):
             guard (1...200).contains(title.count) else { throw FormatError.invalid("title") }
@@ -208,6 +226,11 @@ extension BalanceReply: Codable {
             }
         case .payment(let from, let to):
             guard from != to else { throw FormatError.invalid("payment") }
+        case .items(let expense, let items):
+            let places = 0..<BalanceSnapshot.itemLimit
+            guard (0..<BalanceSnapshot.expenseLimit).contains(expense), !items.isEmpty,
+                  Set(items).count == items.count, items.allSatisfy(places.contains)
+            else { throw FormatError.invalid("items") }
         }
     }
 
