@@ -13,7 +13,7 @@ If you turn iCloud off, Splt keeps working and keeps everything on the device.
 
 ## Who can see a group
 
-You and the people who join that group. There are two ways to invite. Invite with iCloud sends an invitation to the people you choose, and only they can join. Link or QR Code makes a link that anyone who has it can use to join, so send it only to people you trust. You can close the link again in Invite with iCloud, under who can join, which also removes the people who joined through it. People who join can see the group's members, expenses, payments and comments. Everyone in a group can add, change and remove what is in it.
+You and the people who join that group. There are two ways to invite. Invite with iCloud sends an invitation to the people you choose, and only they can join. Link or QR Code makes a link that anyone who has it can use to join, so send it only to people you trust. You can close the link again in Invite with iCloud, under who can join, which also removes the people who joined through it. People who join can see the group's members, expenses, payments, comments, receipt photos and cover photo, and which receipt items each person picked. Everyone in a group can add, change and remove what is in it.
 
 An email address or phone number that you pick from Contacts stays on your device. It is not shared with the group.
 
@@ -21,7 +21,7 @@ An email address or phone number that you pick from Contacts stays on your devic
 
 - It does not track you or use an advertising identifier.
 - It does not include ads, analytics or crash reporting from other companies.
-- It does not send your groups, people, amounts or notes anywhere except your own iCloud.
+- It does not send your groups, people, amounts, notes or photos anywhere but iCloud, and from there only to your own devices and the people in that group.
 - It does not read your contacts. When you add someone from Contacts, the system picker hands Splt only the people you choose.
 
 ## Exchange rates
@@ -30,8 +30,8 @@ When an expense is in another currency than its group, Splt can look up a rate f
 
 ## Features that use the device
 
-- **Camera.** Receipts are scanned on the device with Apple's frameworks. A receipt photo you keep stays on the device that scanned it and that device's backup. Only its file name syncs.
-- **Photos and files.** When you attach a receipt from your photo library or import a Splitwise file, the system picker hands Splt only the photo or file you choose.
+- **Camera.** Receipts are scanned on the device with Apple's frameworks, and the text is read there too. A receipt photo you keep with an expense syncs through iCloud with that expense, so your other devices and everyone in a shared group can see it. A group's cover photo syncs the same way. With iCloud off, photos stay on the device.
+- **Photos and files.** When you attach a receipt from your photo library or import a CSV file from another app, the system picker hands Splt only the photo or file you choose.
 - **Microphone and speech.** Voice entry is turned into text on the device.
 - **Face ID.** The lock is off until you turn it on in Account. iOS checks your face or passcode and tells Splt only whether it matched. Splt never sees or stores your face data.
 - **Smart entry and suggestions.** These use Apple's on-device language model when it is available.
