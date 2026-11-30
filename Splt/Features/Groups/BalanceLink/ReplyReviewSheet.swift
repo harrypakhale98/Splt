@@ -1,8 +1,9 @@
 import SpltCore
 import SwiftUI
 
-/// Shows an expense or a payment a friend sent back from a balance link, laid out like the expense
-/// screen, so you can check it before it goes into the group. Nothing is added until you tap Add.
+/// Shows an expense, a payment or item picks a friend sent back from a balance link, laid out like the
+/// expense screen, so you can check it before it goes into the group. Nothing is added until you tap
+/// the button at the bottom.
 struct ReplyReviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Router.self) private var router
@@ -37,7 +38,11 @@ struct ReplyReviewSheet: View {
     private var title: LocalizedStringKey {
         switch model.state {
         case .ready(let proposal):
-            if case .payment = proposal.item { "Check Payment" } else { "Check Expense" }
+            switch proposal.item {
+            case .payment: "Check Payment"
+            case .picks: "Check Picks"
+            case .expense: "Check Expense"
+            }
         default:
             "Balance Link"
         }
@@ -69,6 +74,9 @@ struct ReplyReviewSheet: View {
             if case .expense(let expense, _, let shares) = proposal.item {
                 splitSection(expense, shares: shares, group: proposal.group)
             }
+            if case .picks(_, let picker, let items, let creator) = proposal.item {
+                picksSection(picker: picker, items: items, creator: creator)
+            }
             Text(sentLine(proposal))
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
@@ -97,7 +105,9 @@ struct ReplyReviewSheet: View {
                 Text(headline(proposal))
                     .font(Typeface.heading)
                     .multilineTextAlignment(.center)
-                HeroAmount(amount(proposal), showsSign: false)
+                if case .picks = proposal.item {} else {
+                    HeroAmount(amount(proposal), showsSign: false)
+                }
                 Text(quietLine(proposal))
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
@@ -145,12 +155,42 @@ struct ReplyReviewSheet: View {
         .listRowBackground(Ink.paper)
     }
 
+    /// The items they picked, as the expense screen's Items section lists them.
+    private func picksSection(picker: Person, items: [SplitItem], creator: String?) -> some View {
+        Section {
+            RaisedRows {
+                ForEach(items) { item in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(item.name.isEmpty ? String(localized: "Item") : item.name)
+                        Spacer(minLength: 8)
+                        SignedAmount(money: item.amount).font(Typeface.figure)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        } header: {
+            SectionHeader("Items")
+        } footer: {
+            Group {
+                if let creator {
+                    Text("Tax, tip and discount follow their items. \(creator) updates the split from everyone's picks.")
+                } else {
+                    Text("Tax, tip and discount follow their items. Saving updates the split.")
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(Ink.secondary)
+        }
+        .listRowBackground(Ink.paper)
+    }
+
     // MARK: Words
 
     private func amount(_ proposal: ReplyReviewModel.Proposal) -> Money {
         switch proposal.item {
         case .expense(let expense, _, _): expense.total
         case .payment(let payment, _, _): payment.amount
+        case .picks(let expense, _, _, _): expense.total
         }
     }
 
@@ -158,6 +198,7 @@ struct ReplyReviewSheet: View {
         switch proposal.item {
         case .expense(let expense, _, _): expense.title
         case .payment: String(localized: "Payment")
+        case .picks(let expense, _, _, _): expense.title
         }
     }
 
@@ -176,6 +217,11 @@ struct ReplyReviewSheet: View {
                 String(localized: "\(from.name) paid \(to.name)")
             }
             return [who, payment.date.formatted(.dateTime.day().month(.abbreviated).year())].joined(separator: " \u{00B7} ")
+        case .picks(_, let picker, let items, _):
+            let name = proposal.name(of: picker)
+            return items.count == 1
+                ? String(localized: "\(name) picked 1 item")
+                : String(localized: "\(name) picked \(items.count) items")
         }
     }
 
@@ -189,6 +235,7 @@ struct ReplyReviewSheet: View {
         switch proposal.item {
         case .expense: String(localized: "Add to \(proposal.groupName)")
         case .payment: String(localized: "Record Payment")
+        case .picks(_, let picker, _, _): String(localized: "Save \(picker.name)'s Picks")
         }
     }
 
@@ -236,6 +283,16 @@ struct ReplyReviewSheet: View {
             EmptyStateView(
                 title: "This Can't Be Split", systemImage: "divide",
                 description: "The amount doesn't divide between these people. Ask for it to be sent again."
+            )
+        case .receiptChanged(let groupName):
+            EmptyStateView(
+                title: "The Receipt Changed", systemImage: "doc.text.magnifyingglass",
+                description: "This expense in \(groupName) was edited or deleted after the link was made. Share a new link so they can pick again."
+            )
+        case .notInExpense(let name):
+            EmptyStateView(
+                title: "Not in This Expense", systemImage: "person.crop.circle.badge.questionmark",
+                description: "\(name) isn't part of this expense, so there's nothing for them to pick."
             )
         }
     }

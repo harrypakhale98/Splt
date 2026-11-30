@@ -27,8 +27,16 @@ struct BalanceReplyFormatTests {
         )
     }
 
+    static func picks(author: Int = 1, expense: Int = 0, items: [Int] = [0, 1], amount: Int64 = 3000) -> BalanceReply {
+        BalanceReply(
+            token: token, groupName: "Flat", author: author, names: [author: "Sam"],
+            currencyCode: "USD", digits: 2, amount: amount, kind: .items(expense: expense, items: items),
+            createdAt: Date(timeIntervalSince1970: 1_794_427_200)
+        )
+    }
+
     @Test func roundTripsThroughAFragment() throws {
-        for reply in [Self.expense(), Self.payment()] {
+        for reply in [Self.expense(), Self.payment(), Self.picks(), Self.picks(amount: -200)] {
             #expect(try BalanceReply(fragment: try reply.fragment()) == reply)
         }
     }
@@ -51,6 +59,19 @@ struct BalanceReplyFormatTests {
         #expect(BalanceSnapshot.isReplyToken(reply.token))
     }
 
+    /// The page writes this file too: Leo's picks on the first receipt of fixture-items.txt.
+    @Test func readsPicksThePageMade() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "docs/b/test/reply-items-fixture.txt")
+        let link = try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        let range = try #require(link.range(of: "#r."))
+        let reply = try BalanceReply(fragment: String(link[range.upperBound...]))
+        #expect(reply.author == 1)
+        #expect(reply.kind == .items(expense: 0, items: [0, 2]))
+        #expect(reply.money == Money(minorUnits: 4800, currencyCode: "EUR"))
+    }
+
     @Test func refusesRepliesThatDontAddUp() throws {
         let bad: [BalanceReply] = [
             Self.expense(participants: []),
@@ -62,7 +83,11 @@ struct BalanceReplyFormatTests {
             Self.expense(title: "   "),
             Self.expense(day: "2026-02-30"),
             Self.expense(payer: 5_000),
-            Self.payment(from: 1, to: 1)
+            Self.payment(from: 1, to: 1),
+            Self.picks(items: []),
+            Self.picks(items: [2, 2]),
+            Self.picks(items: [BalanceSnapshot.itemLimit]),
+            Self.picks(expense: BalanceSnapshot.expenseLimit)
         ]
         for reply in bad {
             let fragment = try reply.fragment()
@@ -336,6 +361,99 @@ struct ReplyReviewModelTests {
         let (fixture, store, _) = try setUp()
         let model = ReplyReviewModel(fragment: "AAAA", services: fixture.services, store: store)
         #expect(model.state == .problem(.unreadable))
+    }
+
+    // MARK: Item picks
+
+    /// A receipt I added: the salad is mine, the pizza Sam's and mine, the wine Priya's.
+    private func receipt(_ fixture: Fixture) throws -> Expense {
+        let items = [
+            SplitItem(name: "Salad", amount: usdAmount(1000), assignees: [fixture.me.id]),
+            SplitItem(name: "Pizza", amount: usdAmount(2000), assignees: [fixture.me.id, fixture.sam.id]),
+            SplitItem(name: "Wine", amount: usdAmount(500), assignees: [fixture.priya.id])
+        ]
+        let expense = Expense(
+            groupID: fixture.group.id, title: "Dinner", total: usdAmount(3500), date: fixture.clock.start,
+            paidBy: fixture.me.id, split: .itemized(ItemizedSplit(items: items))
+        )
+        try fixture.services.expenses.add(expense)
+        return expense
+    }
+
+    private func pickSetUp() throws -> (Fixture, BalanceReplyStore, String, Expense) {
+        let fixture = try Fixture()
+        let expense = try receipt(fixture)
+        let defaults = UserDefaults(suiteName: "splt.tests.picks.\(UUID().uuidString)")!
+        let store = BalanceReplyStore(defaults: defaults, now: { fixture.clock.start })
+        let token = store.token(
+            for: fixture.group.id, people: [fixture.me.id, fixture.sam.id, fixture.priya.id],
+            listed: BalanceSnapshot.listedExpenses([expense])
+        )
+        return (fixture, store, token, expense)
+    }
+
+    @Test func savesPicksTheWayTheAppDoes() throws {
+        let (fixture, store, token, expense) = try pickSetUp()
+        // Sam had the salad and the pizza
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0, 1]), token: token)
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store, now: fixture.clock.start)
+        guard case .ready(let proposal) = model.state, case .picks(_, let picker, let items, let creator) = proposal.item else {
+            Issue.record("expected picks, got \(model.state)")
+            return
+        }
+        #expect(picker.id == fixture.sam.id)
+        #expect(items.map(\.name) == ["Salad", "Pizza"])
+        #expect(creator == nil)
+        #expect(try fixture.services.claims.claims(on: expense.id).isEmpty)
+
+        #expect(model.add() == fixture.group.id)
+        let claim = try #require(try fixture.services.claims.claims(on: expense.id).first)
+        #expect(claim.personID == fixture.sam.id)
+        // I added the expense, so the picks fold into the split here, as in the app
+        let stored = try #require(try fixture.services.expenses.expense(id: expense.id))
+        guard case .itemized(let split) = stored.split else {
+            Issue.record("expected a split by item")
+            return
+        }
+        #expect(split.items[0].assignees == [fixture.me.id, fixture.sam.id])
+        #expect(split.items[1].assignees == [fixture.me.id, fixture.sam.id])
+        #expect(split.items[2].assignees == [fixture.priya.id])
+    }
+
+    @Test func refusesPicksOnAReceiptThatChanged() throws {
+        let (fixture, store, token, expense) = try pickSetUp()
+        var edited = expense
+        edited.split = .itemized(ItemizedSplit(items: [
+            SplitItem(name: "Everything", amount: usdAmount(3500), assignees: fixture.everyone)
+        ]))
+        try fixture.services.expenses.update(edited)
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
+        #expect(model.state == .problem(.receiptChanged(groupName: "Flat")))
+    }
+
+    @Test func refusesPicksFromSomeoneNotInTheExpense() throws {
+        let fixture = try Fixture()
+        let expense = Expense(
+            groupID: fixture.group.id, title: "Dinner", total: usdAmount(1000), date: fixture.clock.start,
+            paidBy: fixture.me.id,
+            split: .itemized(ItemizedSplit(items: [SplitItem(name: "Soup", amount: usdAmount(1000), assignees: [fixture.me.id])]))
+        )
+        try fixture.services.expenses.add(expense)
+        let store = BalanceReplyStore(defaults: UserDefaults(suiteName: "splt.tests.picks.\(UUID().uuidString)")!)
+        let token = store.token(
+            for: fixture.group.id, people: [fixture.me.id, fixture.sam.id], listed: BalanceSnapshot.listedExpenses([expense])
+        )
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
+        #expect(model.state == .problem(.notInExpense(name: "Sam")))
+    }
+
+    @Test func aNewListOfExpensesGetsANewCode() throws {
+        let (fixture, store, token, expense) = try pickSetUp()
+        let people = [fixture.me.id, fixture.sam.id, fixture.priya.id]
+        #expect(store.token(for: fixture.group.id, people: people, listed: BalanceSnapshot.listedExpenses([expense])) == token)
+        #expect(store.token(for: fixture.group.id, people: people, listed: []) != token)
     }
 }
 

@@ -10,6 +10,9 @@ protocol ItemClaimRepository {
     /// picking at the same time cannot overwrite each other. On the device of the person who
     /// added the expense, the picks are folded into the split straight away.
     func setMyPicks(_ itemIDs: Set<UUID>, on expense: ExpenseID) throws
+    /// Stores someone else's picks, the same way as your own: a friend without the app who picked
+    /// their items on a balance link, once you have checked them.
+    func setPicks(_ itemIDs: Set<UUID>, on expense: ExpenseID, for person: PersonID) throws
     /// Folds claims into the expenses you added, in the given groups or all of them.
     /// Expenses whose split would not change are left untouched. Returns how many changed.
     @discardableResult
@@ -37,10 +40,16 @@ final class SwiftDataItemClaimRepository: ItemClaimRepository {
 
     func setMyPicks(_ itemIDs: Set<UUID>, on expenseID: ExpenseID) throws {
         guard let me = try env.currentUser()?.personID else { throw DataError.notFound("me") }
+        try setPicks(itemIDs, on: expenseID, for: me)
+    }
+
+    func setPicks(_ itemIDs: Set<UUID>, on expenseID: ExpenseID, for person: PersonID) throws {
+        guard let me = try env.currentUser()?.personID else { throw DataError.notFound("me") }
+        let picker = person.rawValue
         guard let record = try env.expenseRecord(expenseID), record.deletedAt == nil else {
             throw DataError.notFound("expense \(expenseID)")
         }
-        let id = ItemClaimRecord.claimID(expenseID: expenseID.rawValue, personID: me.rawValue)
+        let id = ItemClaimRecord.claimID(expenseID: expenseID.rawValue, personID: picker)
         if let claim = try ItemClaimRecord.find(recordName: id.uuidString, in: env.context) {
             let unchanged = Set(claim.itemIDs) == itemIDs && claim.deletedAt == nil
             guard !unchanged else { return }
@@ -52,7 +61,7 @@ final class SwiftDataItemClaimRepository: ItemClaimRepository {
             }
         } else {
             let claim = ItemClaimRecord(
-                groupID: record.groupID, expenseID: expenseID.rawValue, personID: me.rawValue,
+                groupID: record.groupID, expenseID: expenseID.rawValue, personID: picker,
                 itemIDs: Array(itemIDs), createdAt: env.now()
             )
             env.context.insert(claim)

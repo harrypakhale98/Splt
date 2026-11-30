@@ -121,10 +121,12 @@ struct BalanceLinkTests {
         #expect(built.currencies == [.init(code: "EUR", digits: 2)])
     }
 
-    @Test func keepsTheTenLatestExpensesWhenAsked() throws {
+    @Test func keepsTheLatestExpensesWhenAsked() throws {
         let built = snapshot()
         let lines = try #require(built.expenses)
-        #expect(lines.count == 10)
+        // all twelve fit under the limit, newest first
+        #expect(lines.count == 12)
+        #expect(lines.last?.title == "Day 1 dinner")
         #expect(lines.first?.title == "Day 12 dinner")
         #expect(lines.first?.day == "2026-11-12")
         #expect(lines.first?.shares.map(\.amount).reduce(0, +) == lines.first?.total)
@@ -247,6 +249,60 @@ struct BalanceLinkTests {
         }
     }
 
+    /// The fixture with Leo able to pick items on the dinner, for the page's Pick Your Items.
+    static var itemsFixture: BalanceSnapshot {
+        var snapshot = fixture
+        snapshot.replyToken = BalanceReplyFormatTests.token
+        snapshot.receipts = [
+            .init(expense: 0, items: [
+                .init(name: "Bacalhau", amount: 3600, people: [0, 1]),
+                .init(name: "Vinho <i>", amount: 4800, people: [0, 1, 2, 3]),
+                .init(name: "Pastéis", amount: 1200, people: [2])
+            ])
+        ]
+        return snapshot
+    }
+
+    @Test func receiptsGoWithTheirExpenses() throws {
+        let packed = try BalanceLink.fragment(for: Self.itemsFixture)
+        #expect(try BalanceLink.snapshot(fromFragment: packed) == Self.itemsFixture)
+
+        var stray = Self.itemsFixture
+        stray.receipts = [.init(expense: 5, items: [.init(name: "X", amount: 1)])]
+        #expect(throws: BalanceSnapshot.FormatError.invalid("receipt")) {
+            try BalanceLink.snapshot(fromFragment: try BalanceLink.fragment(for: stray))
+        }
+        var nobody = Self.itemsFixture
+        nobody.receipts = [.init(expense: 0, items: [.init(name: "X", amount: 1, people: [9])])]
+        #expect(throws: BalanceSnapshot.FormatError.invalid("receipt")) {
+            try BalanceLink.snapshot(fromFragment: try BalanceLink.fragment(for: nobody))
+        }
+    }
+
+    @Test func aBuiltLinkListsReceiptsInTheStoresOrder() throws {
+        let items = [
+            SplitItem(name: "Soup", amount: Money(minorUnits: 600, currencyCode: "EUR"), assignees: [maya.id]),
+            SplitItem(name: "Fish", amount: Money(minorUnits: 1800, currencyCode: "EUR"), assignees: [maya.id, leo.id])
+        ]
+        let receipt = Expense(
+            groupID: group.id, title: "Lunch", total: Money(minorUnits: 2400, currencyCode: "EUR"),
+            date: utcDate(2026, 11, 12), paidBy: leo.id, split: .itemized(ItemizedSplit(items: items))
+        )
+        let all = expenses + [receipt]
+        let built = BalanceSnapshot(
+            group: group, me: maya.id, people: people, expenses: all, balances: nil,
+            includesExpenses: true, now: utcDate(2026, 11, 13)
+        )
+        let listed = BalanceSnapshot.listedExpenses(all)
+        #expect(listed.count == built.expenses?.count)
+        let place = try #require(built.receipts?.first?.expense)
+        #expect(built.expenses?[place].title == "Lunch")
+        #expect(listed[place].expense == receipt.id.rawValue)
+        #expect(listed[place].items == items.map(\.id))
+        #expect(built.receipts?.first?.items.map(\.name) == ["Soup", "Fish"])
+        #expect(built.receipts?.first?.items.last?.people.count == 2)
+    }
+
     @Test func writesFixturesForTheWebPage() throws {
         let folder = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -256,6 +312,8 @@ struct BalanceLinkTests {
         let large = try BalanceLink.url(for: Self.largeSnapshot(members: 30))
         try (small.absoluteString + "\n").write(to: folder.appending(path: "fixture.txt"), atomically: true, encoding: .utf8)
         try (large.absoluteString + "\n").write(to: folder.appending(path: "fixture-large.txt"), atomically: true, encoding: .utf8)
+        let withItems = try BalanceLink.url(for: Self.itemsFixture)
+        try (withItems.absoluteString + "\n").write(to: folder.appending(path: "fixture-items.txt"), atomically: true, encoding: .utf8)
         #expect(try BalanceLink.snapshot(fromFragment: try #require(small.fragment)) == Self.fixture)
     }
 }

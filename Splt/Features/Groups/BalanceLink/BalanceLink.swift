@@ -36,6 +36,9 @@ enum BalanceLink {
             guard var expenses = snapshot.expenses, !expenses.isEmpty else { throw LinkError.tooLarge }
             expenses.removeLast()
             snapshot.expenses = expenses
+            // a receipt goes with its expense; the places of the ones left don't move
+            let kept = snapshot.receipts?.filter { $0.expense < expenses.count }
+            snapshot.receipts = kept?.isEmpty == false ? kept : nil
         }
     }
 
