@@ -15,6 +15,9 @@ private struct SyncLifecycle: ViewModifier {
 
     @State private var failure: String?
     @State private var asksForNotifications = false
+    /// A join link waiting for the person to say yes. Anyone can send one, so nothing is joined, and
+    /// no name is taken from it, until they do.
+    @State private var confirmingJoin: JoinInvite?
 
     func body(content: Content) -> some View {
         content
@@ -46,12 +49,14 @@ private struct SyncLifecycle: ViewModifier {
             .onChange(of: router.pendingJoin, initial: true) { _, invite in
                 guard let invite else { return }
                 router.pendingJoin = nil
-                // someone who never chose a name joins with the one the group already knows them by, so
-                // "Hana joined Lisbon Trip" says Hana from the first moment, on every device
-                if let name = invite.name, let services {
-                    try? AccountProfile.shared.takeInvitedName(name, people: services.people)
-                }
-                SyncRuntime.shared.receive(ShareInvitation(shareURL: invite.shareURL, claim: invite.joinAs))
+                confirmingJoin = invite
+            }
+            .confirmationDialog("Join This Group?", isPresented: confirmingJoinBinding, titleVisibility: .visible,
+                                presenting: confirmingJoin) { invite in
+                Button("Join Group") { join(invite) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Only join groups from people you know. They'll see your iCloud name, and the group's expenses will appear in Splt.")
             }
             .sheet(item: $router.joinClaim, onDismiss: {
                 if NotificationAsk.shouldAsk() { asksForNotifications = true }
@@ -66,6 +71,20 @@ private struct SyncLifecycle: ViewModifier {
             } message: {
                 Text(failure ?? "")
             }
+    }
+
+    private var confirmingJoinBinding: Binding<Bool> {
+        Binding(get: { confirmingJoin != nil }, set: { if !$0 { confirmingJoin = nil } })
+    }
+
+    private func join(_ invite: JoinInvite) {
+        confirmingJoin = nil
+        // someone who never chose a name joins with the one the group already knows them by, so
+        // "Hana joined Lisbon Trip" says Hana from the first moment, on every device
+        if let name = invite.name, let services {
+            try? AccountProfile.shared.takeInvitedName(name, people: services.people)
+        }
+        SyncRuntime.shared.receive(ShareInvitation(shareURL: invite.shareURL, claim: invite.joinAs))
     }
 
     #if DEBUG

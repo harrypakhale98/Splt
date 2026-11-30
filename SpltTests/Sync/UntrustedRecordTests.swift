@@ -247,6 +247,34 @@ struct UntrustedRecordTests {
         #expect(try victim.device.services.people.me()?.name == "Max")
     }
 
+    /// Anyone can fix a friend's name, but only the friend can change which iCloud user they are.
+    @Test func onlyAFriendCanChangeWhoTheyAre() throws {
+        let victim = try Victim()
+        let bob = Person(name: "Bob", kind: .friend, claimedByCloudUserID: "_bob")
+        try victim.device.services.people.add(bob)
+        try FakeCloud().upload(from: victim.device)
+        var author = "_mallory"
+        victim.adapter.lastModifier = { _ in author }
+
+        // Bob was added with the real date, so these edits come after it
+        var fields = personFields(bob, name: "Bobby")
+        fields.set("claimedByCloudUserID", "_mallory")
+        let forged = victim.crafted(.person, name: bob.id.description, in: victim.sharedZone, at: Date().addingTimeInterval(86_400), fields: fields)
+        try victim.adapter.applyFetched(modifications: [forged], deletions: [])
+        var stored = try #require(try victim.device.services.people.person(id: bob.id))
+        #expect(stored.name == "Bobby")
+        #expect(stored.claimedByCloudUserID == "_bob")
+
+        author = "_bob"
+        var own = personFields(bob, name: "Bob")
+        own.set("claimedByCloudUserID", "_bob2")
+        let mine = victim.crafted(.person, name: bob.id.description, in: victim.sharedZone, at: Date().addingTimeInterval(2 * 86_400), fields: own)
+        try victim.adapter.applyFetched(modifications: [mine], deletions: [])
+        stored = try #require(try victim.device.services.people.person(id: bob.id))
+        #expect(stored.name == "Bob")
+        #expect(stored.claimedByCloudUserID == "_bob2")
+    }
+
     /// Refusing the rename must not leave the two devices sending their own version back and forth for good.
     @Test func aForgedFutureRenameOfYouEndsAfterOneUpload() throws {
         let victim = try Victim()

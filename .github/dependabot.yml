@@ -1,0 +1,10 @@
+# Keeps the pinned GitHub Actions current, so security fixes in them reach CI and the website deploy.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
