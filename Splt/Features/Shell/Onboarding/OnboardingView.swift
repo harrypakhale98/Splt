@@ -43,8 +43,12 @@ struct OnboardingView: View {
                     .accessibilityIdentifier("onboarding.continue")
                     if page.isLast {
                         // someone moving over brings their groups instead of starting empty
-                        Button("Import from Splitwise", action: importInstead)
-                            .buttonStyle(.borderless)
+                        Button(action: importInstead) {
+                            Text("Import from Splitwise")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
                             .tint(Ink.text)
                             .accessibilityIdentifier("onboarding.import")
                     }
