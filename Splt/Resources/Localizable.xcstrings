@@ -2227,6 +2227,12 @@
     "Join as %@?" : {
 
     },
+    "Join Group" : {
+
+    },
+    "Join This Group?" : {
+
+    },
     "Keep Editing" : {
 
     },
@@ -2689,6 +2695,9 @@
 
     },
     "One share" : {
+
+    },
+    "Only join groups from people you know. They'll see your iCloud name, and the group's expenses will appear in Splt." : {
 
     },
     "Only people who haven't joined Splt can be merged." : {
