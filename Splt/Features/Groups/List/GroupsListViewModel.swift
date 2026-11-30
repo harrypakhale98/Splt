@@ -70,7 +70,7 @@ final class GroupsListViewModel {
     static let settledGrace: TimeInterval = 7 * 24 * 60 * 60
 
     private func isResting(_ summary: GroupSummary) -> Bool {
-        guard summary.isSettled, let last = summary.lastActivity else { return false }
+        guard summary.isSettled, let last = summary.lastEntryDate else { return false }
         return now().timeIntervalSince(last) > Self.settledGrace
     }
 

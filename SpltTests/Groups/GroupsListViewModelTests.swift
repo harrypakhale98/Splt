@@ -126,6 +126,29 @@ struct GroupsListViewModelTests {
         #expect(!model.foldsSettled)
     }
 
+    @Test func anOldSettledTripAddedTodayCountsFromItsExpensesNotFromToday() throws {
+        let fixture = try Fixture()
+        fixture.clock.advance(by: GroupsListViewModel.settledGrace * 8)
+        // like an import of a past trip: the rows are new, but the money moved weeks ago
+        try fixture.addExpense(splitBetween: [fixture.me.id], date: fixture.clock.start)
+        let trip = SplitGroup(name: "Lisbon", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        let model = GroupsListViewModel(services: fixture.services, leftGroups: isolatedLeftGroups())
+
+        #expect(model.active.map(\.group.id) == [trip.id])
+        #expect(model.settled.map(\.group.id) == [fixture.group.id])
+        #expect(model.foldsSettled)
+    }
+
+    @Test func aSettledGroupWithARecentExpenseStaysUp() throws {
+        let fixture = try Fixture()
+        fixture.clock.advance(by: GroupsListViewModel.settledGrace * 8)
+        try fixture.addExpense(splitBetween: [fixture.me.id], date: fixture.clock.now())
+        let model = GroupsListViewModel(services: fixture.services, leftGroups: isolatedLeftGroups())
+        #expect(model.active.map(\.group.id) == [fixture.group.id])
+        #expect(model.settled.isEmpty)
+    }
+
     @Test func aGroupWithABalanceStaysUpHoweverQuiet() throws {
         let fixture = try Fixture()
         try fixture.addExpense(cents: 3000)
