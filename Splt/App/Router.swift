@@ -31,6 +31,9 @@ final class Router {
     /// The welcome tour, shown on first launch and from Account.
     var showsOnboarding = false
     private var showsTourAfterSheet = false
+    /// A sheet the tour asked for on its way out, opened once the tour has closed, since a sheet
+    /// can't open while the full screen cover is still going.
+    private(set) var sheetAfterTour: AppSheet?
     /// An invite that was opened from a link or a scan, waiting for the add friend sheet to confirm it.
     var pendingInvite: FriendInvite?
     /// A reply from a balance link, still packed, for the review sheet.
@@ -109,8 +112,20 @@ final class Router {
     /// The tour is done. A backup opened while it showed, such as the file that launched Splt the
     /// first time, opens now.
     func onboardingDidDismiss() {
+        if let next = sheetAfterTour {
+            sheetAfterTour = nil
+            if sheet == nil, !hasUnsavedForm {
+                sheet = next
+                return
+            }
+        }
         guard openedBackup != nil, !hasUnsavedForm, sheet == nil else { return }
         openAccount()
+    }
+
+    /// Opens a sheet as soon as the tour has finished closing. Call it right before dismissing the tour.
+    func presentAfterTour(_ sheet: AppSheet) {
+        sheetAfterTour = sheet
     }
 
     @discardableResult

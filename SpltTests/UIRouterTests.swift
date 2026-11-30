@@ -34,6 +34,25 @@ struct UIRouterTests {
         #expect(router.showsOnboarding)
     }
 
+    @Test func importAskedForByTheTourOpensOnceTheTourCloses() {
+        let router = Router(showsOnboarding: true)
+        router.presentAfterTour(.importSplitwise)
+        #expect(router.sheet == nil)
+        router.showsOnboarding = false
+        router.onboardingDidDismiss()
+        #expect(router.sheet == .importSplitwise)
+        #expect(router.sheetAfterTour == nil)
+    }
+
+    @Test func aSheetAskedForByTheTourWaitsBehindTypedWork() {
+        let router = Router(showsOnboarding: true)
+        router.presentAfterTour(.importSplitwise)
+        router.hasUnsavedForm = true
+        router.onboardingDidDismiss()
+        #expect(router.sheet == nil)
+        #expect(router.sheetAfterTour == nil)
+    }
+
     @Test func spotlightResultsOpenTheirGroupOrFriend() {
         func activity(_ identifier: String) -> NSUserActivity {
             let activity = NSUserActivity(activityType: CSSearchableItemActionType)

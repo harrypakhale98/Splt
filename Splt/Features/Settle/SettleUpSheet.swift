@@ -177,7 +177,10 @@ private struct SettleUpContent: View {
     }
 
     private func finish() {
-        if let receipt = model.receipt { undoCenter?.show(receipt) }
+        if let receipt = model.receipt {
+            undoCenter?.show(receipt)
+            ReviewPrompt.shared.settleRecorded()
+        }
         dismiss()
     }
 }

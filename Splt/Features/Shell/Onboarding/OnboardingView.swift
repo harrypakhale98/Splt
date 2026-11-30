@@ -35,13 +35,22 @@ struct OnboardingView: View {
         pageView(page)
             .accessibilityIdentifier(page.identifier)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                Button { advance(from: page) } label: {
-                    Text(page.isLast ? "Start Splitting" : "Continue")
+                VStack(spacing: 12) {
+                    Button { advance(from: page) } label: {
+                        Text(page.isLast ? "Start Splitting" : "Continue")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("onboarding.continue")
+                    if page.isLast {
+                        // someone moving over brings their groups instead of starting empty
+                        Button("Import from Splitwise", action: importInstead)
+                            .buttonStyle(.borderless)
+                            .tint(Ink.text)
+                            .accessibilityIdentifier("onboarding.import")
+                    }
                 }
-                .buttonStyle(PrimaryButtonStyle())
                 .padding(.horizontal, OnboardingLayout.margin)
                 .padding(.vertical, 16)
-                .accessibilityIdentifier("onboarding.continue")
             }
             .toolbar {
                 if page.showsSkip {
@@ -82,6 +91,12 @@ struct OnboardingView: View {
         if let name = invite.name, !profile.hasChosenName { profile.displayName = name }
         finish()
         router?.open(.join(invite))
+    }
+
+    /// Ends the tour and opens the import once the tour has closed.
+    private func importInstead() {
+        router?.presentAfterTour(.importSplitwise)
+        finish()
     }
 
     private func finish() {

@@ -296,6 +296,7 @@ private struct ExpenseFormScreen: View {
     private func save() {
         do {
             let saved = try model.save()
+            if !model.isEditing { ReviewPrompt.shared.expenseAdded() }
             onSaved?(saved)
             dismiss()
         } catch {

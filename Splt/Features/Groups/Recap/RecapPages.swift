@@ -459,7 +459,7 @@ struct RecapShareCard: View {
             }
             Spacer(minLength: 0)
             // the mark keeps its line even when everything above is long
-            Text("Splt")
+            Text("Made with Splt")
                 .font(.caption)
                 .foregroundStyle(Ink.secondary)
                 .layoutPriority(1)
