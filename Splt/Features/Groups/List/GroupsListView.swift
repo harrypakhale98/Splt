@@ -56,7 +56,14 @@ private struct GroupsListContent: View {
                     }
                 }
             }
-            if !model.settled.isEmpty {
+            if !model.settled.isEmpty && model.active.isEmpty {
+                // with nothing above them the hero already says they are settled, so no header repeats it
+                Section {
+                    ForEach(model.settled) { summary in
+                        row(summary)
+                    }
+                }
+            } else if !model.settled.isEmpty {
                 Section {
                     if showsSettled || !model.foldsSettled {
                         ForEach(model.settled) { summary in

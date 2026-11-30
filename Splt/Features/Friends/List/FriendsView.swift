@@ -147,8 +147,13 @@ private struct FriendsContent: View {
             } header: {
                 FoldingSectionHeader("Settled up", count: sections.settled.count, isExpanded: $showsSettled)
             }
-        } else {
+        } else if sections.count > sections.settled.count {
             section("Settled up", sections.settled)
+        } else if !sections.settled.isEmpty {
+            // with nothing above them the hero already says they are settled, so no header repeats it
+            Section {
+                rows(sections.settled)
+            }
         }
     }
 
