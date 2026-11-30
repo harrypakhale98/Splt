@@ -91,7 +91,7 @@ struct SettingsSections: View {
                 }
             }
         } header: {
-            SectionHeader("Import")
+            SectionHeader("Data")
         }
 
         BackupSection()

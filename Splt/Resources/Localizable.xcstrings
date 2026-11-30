@@ -1512,6 +1512,9 @@
     "Dark" : {
 
     },
+    "Data" : {
+
+    },
     "Date" : {
 
     },
@@ -2325,6 +2328,9 @@
 
     },
     "Made with Splt" : {
+
+    },
+    "Made with Splt: %@" : {
 
     },
     "Make Backup" : {
@@ -3349,9 +3355,6 @@
 
     },
     "Sent by %@ from a balance link on %@. Nothing is added until you tap below, and you can edit or delete it afterwards." : {
-
-    },
-    "Sent with Splt: %@" : {
 
     },
     "Sent. %@ will see it in Splt." : {

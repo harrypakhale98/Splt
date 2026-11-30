@@ -294,6 +294,12 @@ await check("reads the items of a receipt the app split by item", async () => {
   assert.equal(page$.canPick(snapshot, snapshot.expenses[0], 1), true);
   assert.equal(page$.canPick(snapshot, snapshot.expenses[0], 0), false);
   assert.equal(page$.canPick(snapshot, snapshot.expenses[1], 1), false);
+  // Priya uses Splt, so she picks in the app; Zoë left the group
+  assert.equal(snapshot.members[2].splt, true);
+  assert.equal(page$.canPick(snapshot, snapshot.expenses[0], 2), false);
+  assert.equal(page$.picksInApp(snapshot, snapshot.expenses[0], 2), true);
+  assert.equal(page$.canPick(snapshot, snapshot.expenses[0], 3), false);
+  assert.equal(page$.picksInApp(snapshot, snapshot.expenses[0], 3), false);
 });
 
 await check("picks go out and come back the same", async () => {
@@ -321,7 +327,9 @@ await check("refuses broken receipts and picks calmly", async () => {
     "twice": { ...withExpenses, i: [[0, [["Soup", 1000, [0]]]], [0, [["Soup", 1000, [0]]]]] },
     "no items": { ...withExpenses, i: [[0, []]] },
     "nobody we know": { ...withExpenses, i: [[0, [["Soup", 1000, [9]]]]] },
-    "blank name": { ...withExpenses, i: [[0, [[" ", 1000, [0]]]]] }
+    "blank name": { ...withExpenses, i: [[0, [[" ", 1000, [0]]]]] },
+    "on Splt, nobody we know": { ...withExpenses, a: [7] },
+    "on Splt, not a list": { ...withExpenses, a: 1 }
   };
   for (const [name, raw] of Object.entries(receipts)) assert.equal(await problem(pack(raw)), "broken", name);
 

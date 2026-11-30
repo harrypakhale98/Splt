@@ -30,14 +30,10 @@ struct EmptyStateView: View {
                     .padding(.horizontal, Depth.pageMargin)
             }
             if let secondaryTitle, let secondaryAction {
-                Button(action: secondaryAction) {
-                    // a text button still gets a full size target
-                    Text(secondaryTitle)
-                        .frame(minWidth: 240, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .tint(Ink.text)
+                Button(secondaryTitle, action: secondaryAction)
+                    .buttonStyle(QuietButtonStyle())
+                    .frame(minWidth: 240)
+                    .padding(.horizontal, Depth.pageMargin)
             }
         }
         // this view doesn't scroll, so larger text would push the button under the tab bar
