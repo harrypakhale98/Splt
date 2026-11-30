@@ -8,9 +8,11 @@ struct FriendSections: Equatable, Sendable {
     /// Owes you in one currency and is owed in another.
     var mixed: [FriendSummary] = []
     var settled: [FriendSummary] = []
+    private var isSearching = false
 
     init(summaries: [FriendSummary], leftOut: Set<PersonID> = [], query: String = "") {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        isSearching = !words.isEmpty
         for summary in summaries where !leftOut.contains(summary.id) {
             guard words.allSatisfy({ Self.matches(summary.person.name, $0) }) else { continue }
             switch Self.direction(of: summary.balance) {
@@ -24,6 +26,10 @@ struct FriendSections: Equatable, Sendable {
 
     var isEmpty: Bool { owesYou.isEmpty && youOwe.isEmpty && mixed.isEmpty && settled.isEmpty }
     var count: Int { owesYou.count + youOwe.count + mixed.count + settled.count }
+
+    /// Settled friends fold away under their header while others still owe or are owed. A search
+    /// shows them, and so does having no one else to show.
+    var foldsSettled: Bool { !settled.isEmpty && !isSearching && count > settled.count }
 
     enum Direction: Equatable, Sendable {
         case owed

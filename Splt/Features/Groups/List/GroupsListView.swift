@@ -31,6 +31,7 @@ private struct GroupsListContent: View {
     @State private var model: GroupsListViewModel
     @State private var pendingDelete: SplitGroup?
     @State private var settingsGroup: SplitGroup?
+    @AppStorage("groups.showsSettled") private var showsSettled = false
 
     init(services: DataServices) {
         _model = State(initialValue: GroupsListViewModel(services: services))
@@ -52,6 +53,21 @@ private struct GroupsListContent: View {
                 Section {
                     ForEach(model.active) { summary in
                         row(summary)
+                    }
+                }
+            }
+            if !model.settled.isEmpty {
+                Section {
+                    if showsSettled || !model.foldsSettled {
+                        ForEach(model.settled) { summary in
+                            row(summary)
+                        }
+                    }
+                } header: {
+                    if model.foldsSettled {
+                        FoldingSectionHeader("Settled up", count: model.settled.count, isExpanded: $showsSettled)
+                    } else {
+                        SectionHeader("Settled up")
                     }
                 }
             }

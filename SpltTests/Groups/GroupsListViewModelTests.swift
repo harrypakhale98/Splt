@@ -112,6 +112,55 @@ struct GroupsListViewModelTests {
         #expect(fixture.services.friendsStore.totals == model.totals)
     }
 
+    @Test func aSettledGroupMovesDownOnceQuietForAWeek() throws {
+        let fixture = try Fixture()
+        let model = GroupsListViewModel(services: fixture.services, leftGroups: isolatedLeftGroups())
+        // just made, with nothing in it yet
+        #expect(model.active.map(\.group.id) == [fixture.group.id])
+        #expect(model.settled.isEmpty)
+
+        fixture.clock.advance(by: GroupsListViewModel.settledGrace + 60)
+        #expect(model.active.isEmpty)
+        #expect(model.settled.map(\.group.id) == [fixture.group.id])
+        // nothing else is open, so there is nothing to fold it under
+        #expect(!model.foldsSettled)
+    }
+
+    @Test func aGroupWithABalanceStaysUpHoweverQuiet() throws {
+        let fixture = try Fixture()
+        try fixture.addExpense(cents: 3000)
+        fixture.clock.advance(by: GroupsListViewModel.settledGrace * 4)
+        let model = GroupsListViewModel(services: fixture.services, leftGroups: isolatedLeftGroups())
+        #expect(model.active.map(\.group.id) == [fixture.group.id])
+        #expect(model.settled.isEmpty)
+    }
+
+    @Test func settledGroupsFoldWhileOthersAreOpenButNotWhileSearching() throws {
+        let fixture = try Fixture()
+        fixture.clock.advance(by: GroupsListViewModel.settledGrace + 60)
+        let trip = SplitGroup(name: "Lisbon", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        let model = GroupsListViewModel(services: fixture.services, leftGroups: isolatedLeftGroups())
+
+        #expect(model.active.map(\.group.id) == [trip.id])
+        #expect(model.settled.map(\.group.id) == [fixture.group.id])
+        #expect(model.foldsSettled)
+
+        model.query = "flat"
+        #expect(model.active.isEmpty)
+        #expect(model.settled.map(\.group.id) == [fixture.group.id])
+        #expect(!model.foldsSettled)
+    }
+
+    @Test func archivingASettledGroupMovesItToArchived() throws {
+        let fixture = try Fixture()
+        fixture.clock.advance(by: GroupsListViewModel.settledGrace + 60)
+        let model = GroupsListViewModel(services: fixture.services, leftGroups: isolatedLeftGroups())
+        model.archive(fixture.group.id)
+        #expect(model.settled.isEmpty)
+        #expect(model.archived.map(\.group.id) == [fixture.group.id])
+    }
+
     @Test func aGroupYouJoinedIsNotDeletedFromTheList() async throws {
         let fixture = try Fixture()
         let model = GroupsListViewModel(services: fixture.services, leftGroups: isolatedLeftGroups())
