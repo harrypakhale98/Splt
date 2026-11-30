@@ -1,7 +1,7 @@
 // Checks the balance link page against links the app produced.
 //
-//   node docs/b/test/decode-fixture.mjs           run the checks
-//   node docs/b/test/decode-fixture.mjs --pin-csp  rewrite the page's script hash after editing it
+//   node website/b/test/decode-fixture.mjs           run the checks
+//   node website/b/test/decode-fixture.mjs --pin-csp  rewrite the page's script hash after editing it
 //
 // fixture.txt and fixture-large.txt are written by BalanceLinkTests in SpltTests, so the Swift encoder
 // and the page's decoder have to agree. The other way round, this writes reply-fixture.txt, a reply the

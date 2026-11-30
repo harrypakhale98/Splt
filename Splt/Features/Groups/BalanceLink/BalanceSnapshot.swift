@@ -6,7 +6,7 @@ import SpltCore
 /// It holds names, colors and amounts only. People are short indexes into `members`, so no id,
 /// contact detail or iCloud identifier ever leaves the device. The one exception is an invite link,
 /// made for one person who isn't on Splt yet: it adds the group's iCloud invite and that person's id,
-/// so they can join as themselves. The web page at `docs/b/` reads the same layout, so a change here
+/// so they can join as themselves. The web page at `website/b/` reads the same layout, so a change here
 /// needs a new `version` and a matching change there. A new optional key keeps the version, because
 /// both sides already skip keys they don't know.
 ///

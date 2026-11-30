@@ -8,10 +8,10 @@ Splt is free forever. No ads, no accounts, no limits and no subscription. Groups
 
 <table>
   <tr>
-    <td><img src="docs/images/groups-dark.png" width="180" alt="The Groups tab in dark mode, showing your overall balance and a plain list of groups"></td>
-    <td><img src="docs/images/balance-orbit.png" width="180" alt="The balance orbit for a trip group, with thin colored ribbons between six people"></td>
-    <td><img src="docs/images/split-bar.png" width="180" alt="The add expense sheet with an amount, the people in the expense and the split bar"></td>
-    <td><img src="docs/images/settle-up.png" width="180" alt="The settle up sheet with one total and a plain list of who pays whom"></td>
+    <td><img src="website/images/groups-dark.png" width="180" alt="The Groups tab in dark mode, showing your overall balance and a plain list of groups"></td>
+    <td><img src="website/images/balance-orbit.png" width="180" alt="The balance orbit for a trip group, with thin colored ribbons between six people"></td>
+    <td><img src="website/images/split-bar.png" width="180" alt="The add expense sheet with an amount, the people in the expense and the split bar"></td>
+    <td><img src="website/images/settle-up.png" width="180" alt="The settle up sheet with one total and a plain list of who pays whom"></td>
   </tr>
   <tr>
     <td align="center">Groups</td>
