@@ -26,7 +26,15 @@ enum DeepLink: Hashable, Sendable {
     /// review sheet, so a broken one says so there instead of doing nothing.
     case reply(String)
 
+    /// Splt's own website. A reply link there, `https://splt-app.com/b/#r.<reply>`, opens in Splt
+    /// when it's installed, through the site's apple-app-site-association file.
+    static let webHosts: Set<String> = ["splt-app.com", "www.splt-app.com"]
+
     init?(url: URL) {
+        if let packed = Self.webReply(url) {
+            self = .reply(packed)
+            return
+        }
         guard url.scheme?.lowercased() == Self.scheme else { return nil }
         var parts = [url.host(percentEncoded: false)].compactMap { $0 }.filter { !$0.isEmpty }
         parts += url.pathComponents.filter { $0 != "/" }
@@ -65,6 +73,18 @@ enum DeepLink: Hashable, Sendable {
         default:
             return nil
         }
+    }
+
+    /// The reply in a balance page link, or nil for any other link. Only replies open Splt: a balance
+    /// link itself stays in the browser, so a friend with the app still sees the page.
+    private static func webReply(_ url: URL) -> String? {
+        guard url.scheme?.lowercased() == "https", let host = url.host(percentEncoded: false)?.lowercased(),
+              webHosts.contains(host), url.path(percentEncoded: false) == "/b/",
+              let fragment = url.fragment(percentEncoded: false), fragment.hasPrefix(BalanceLink.replyPrefix)
+        else { return nil }
+        let packed = String(fragment.dropFirst(BalanceLink.replyPrefix.count))
+        guard !packed.isEmpty, packed.count <= BalanceReply.maxFragmentLength else { return nil }
+        return packed
     }
 
     var url: URL {

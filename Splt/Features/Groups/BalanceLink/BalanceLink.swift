@@ -6,8 +6,12 @@ import Foundation
 /// The snapshot travels after the `#`, which browsers never send to a server, so the page that
 /// reads it is a static file and nothing is uploaded. Compact JSON, then raw deflate, then base64url.
 enum BalanceLink {
-    /// The static page that reads the link, on the app's GitHub Pages site (`docs/b/`).
-    static let pageURL = URL(string: "https://harrypakhale98.github.io/Splt/b/")!
+    /// The static page that reads the link, on the app's website (`docs/b/`, served by GitHub Pages).
+    static let pageURL = URL(string: "https://splt-app.com/b/")!
+
+    /// What starts a reply after the page's `#`, so the page shows a reply instead of balances.
+    static let replyPrefix = "r."
+
 
     /// The longest snapshot a link carries, in characters after the `#`. Messaging apps and every
     /// current browser handle far more, but a shorter link is easier to send and to trust.

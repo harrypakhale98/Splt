@@ -77,7 +77,7 @@ const smallLink = readFileSync(join(here, "fixture.txt"), "utf8").trim();
 const largeLink = readFileSync(join(here, "fixture-large.txt"), "utf8").trim();
 
 await check("decodes the app's fixture", async () => {
-  assert.ok(smallLink.startsWith("https://harrypakhale98.github.io/Splt/b/#"));
+  assert.ok(smallLink.startsWith("https://splt-app.com/b/#"));
   const snapshot = await page$.decodeFragment(fragmentOf("fixture.txt"));
   assert.equal(snapshot.name, "Lisbon trip <b>");
   assert.deepEqual(Array.from(snapshot.members, (m) => m.name), ["Maya", "Leo", "Priya", "Zoë Ångström"]);
@@ -258,7 +258,7 @@ await check("an expense goes out and comes back the same", async () => {
   }, Date.UTC(2026, 10, 11, 20, 15));
   const payload = await page$.encodeReply(reply);
   const link = page$.replyLink(payload);
-  assert.ok(link.startsWith("https://harrypakhale98.github.io/Splt/b/#r."));
+  assert.ok(link.startsWith("https://splt-app.com/b/#r."));
   assert.equal(page$.appReplyLink(payload), "splt://reply?d=" + payload);
   const back = await page$.decodeReply(payload);
   assert.equal(back.kind, "e");

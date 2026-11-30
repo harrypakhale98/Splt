@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["DUHVN68KBA.com.harrypakhale.splt"],
+        "components": [
+          {
+            "/": "/b/*",
+            "#": "r.*",
+            "comment": "A reply sent back from a balance link opens in Splt for review. Balance links themselves stay in the browser."
+          }
+        ]
+      }
+    ]
+  }
+}

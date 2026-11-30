@@ -66,7 +66,7 @@ struct BalanceLinkTests {
     @Test func roundTripsThroughTheLink() throws {
         let original = snapshot()
         let url = try BalanceLink.url(for: original)
-        #expect(url.absoluteString.hasPrefix("https://harrypakhale98.github.io/Splt/b/#"))
+        #expect(url.absoluteString.hasPrefix("https://splt-app.com/b/#"))
         let decoded = try BalanceLink.snapshot(fromFragment: try #require(url.fragment))
         #expect(decoded == original)
     }
