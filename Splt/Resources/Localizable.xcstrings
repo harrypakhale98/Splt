@@ -638,6 +638,9 @@
     "%@ undid a payment" : {
 
     },
+    "%@ uses Splt, so they pick their own items in the app. Picks from a link are for friends without it." : {
+
+    },
     "%@ was in %@" : {
 
     },
@@ -2964,6 +2967,9 @@
     "Pick CSV and save the file to Files." : {
 
     },
+    "Pick in Splt" : {
+
+    },
     "Pick Your Items" : {
 
     },
@@ -3901,6 +3907,9 @@
 
     },
     "These are shared in proportion to what each person ordered." : {
+
+    },
+    "These picks name you. Pick your own items on the expense in Splt instead." : {
 
     },
     "These rows can't be imported. Everything else will be." : {
