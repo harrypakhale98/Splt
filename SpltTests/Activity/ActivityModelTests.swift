@@ -41,6 +41,18 @@ struct ActivityModelTests {
         #expect(model.filterGroups.isEmpty)
     }
 
+    @Test func addExpenseIsOfferedOnlyWithAGroupToAddTo() throws {
+        let fixture = try Fixture()
+        let leftGroups = isolatedLeftGroups()
+        let model = ActivityModel(services: fixture.services, calendar: calendar, leftGroups: leftGroups)
+        #expect(model.hasGroupToAddTo)
+
+        // with no group left, Add Expense could only ask for one, so the empty state offers Create Group
+        leftGroups.insert(fixture.group.id)
+        model.refresh()
+        #expect(!model.hasGroupToAddTo)
+    }
+
     @Test func aFilterOnAGroupThatDropsOutOfTheMenuIsCleared() throws {
         let fixture = try Fixture()
         try fixture.addExpense("Dinner", cents: 3000)

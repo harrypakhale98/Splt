@@ -63,13 +63,13 @@ private struct StoreUnavailableView: View {
     let retry: () -> Void
 
     var body: some View {
-        ContentUnavailableView {
-            Label("Can't Open Your Data", systemImage: "exclamationmark.triangle")
-        } description: {
-            Text("Your groups and expenses could not be opened. Restart your iPhone and try again. Don't delete Splt, because that would remove them.")
-        } actions: {
-            Button("Try Again", action: retry)
-                .buttonStyle(.borderedProminent)
-        }
+        EmptyStateView(
+            title: "Can't Open Your Data",
+            systemImage: "exclamationmark.triangle",
+            description: EmptyStateView.dataUnavailableDescription,
+            actionTitle: "Try Again",
+            action: retry
+        )
+        .paperBackground()
     }
 }

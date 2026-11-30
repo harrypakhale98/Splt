@@ -37,10 +37,13 @@ struct AddExpenseLauncher: View {
             EmptyStateView(
                 title: "Create a Group First",
                 systemImage: "person.3",
-                description: "Expenses are shared inside a group. Make one for your trip, home or night out.",
+                description: "Make one for your trip, home or night out. To split with one person, add it from Friends instead.",
                 actionTitle: "Create Group",
-                action: { router.present(.newGroup) }
+                action: { router.present(.newGroup) },
+                secondaryTitle: "Go to Friends",
+                secondaryAction: { router.open(.friends) }
             )
+            .paperBackground()
             .navigationTitle("New Expense")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

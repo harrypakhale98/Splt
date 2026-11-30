@@ -261,7 +261,7 @@ struct ReplyReviewSheet: View {
             )
         case .groupMissing(let groupName):
             EmptyStateView(
-                title: "Group Not Found", systemImage: "questionmark.circle",
+                title: "Group Not Found", systemImage: "person.3",
                 description: "\(groupName) isn't on this iPhone anymore."
             )
         case .unknownPerson:

@@ -33,6 +33,7 @@ private struct FriendsContent: View {
     @State private var settleRequest: SettleRequest?
     @State private var remindTarget: RemindTarget?
     @State private var expenseTarget: ExpenseTarget?
+    @AppStorage("friends.showsSettled") private var showsSettled = false
 
     init(services: DataServices) {
         _model = State(initialValue: FriendsViewModel(services: services))
@@ -59,7 +60,7 @@ private struct FriendsContent: View {
             section("Owes you", sections.owesYou)
             section("You owe", sections.youOwe)
             section("Both ways", sections.mixed)
-            section("Settled up", sections.settled)
+            settledSection(sections)
             if model.query.isEmpty, !model.hiddenSummaries.isEmpty {
                 Section {
                     NavigationLink {
@@ -129,38 +130,60 @@ private struct FriendsContent: View {
     private func section(_ title: LocalizedStringKey, _ summaries: [FriendSummary]) -> some View {
         if !summaries.isEmpty {
             Section {
-                RaisedRows {
-                    ForEach(summaries) { summary in
-                        NavigationLink(value: Route.friend(summary.id.rawValue)) {
-                            FriendRow(summary: summary)
-                        }
-                        .zoomSource(for: .friend(summary.id.rawValue))
-                        .swipeActions(edge: .leading) {
-                            if !summary.isSettled {
-                                Button("Settle Up", systemImage: "checkmark.circle") {
-                                    settleRequest = model.settleRequest(for: summary)
-                                }
-                                .tint(Ink.text)
-                            }
-                        }
-                        .swipeActions(edge: .trailing) {
-                            Button("Hide", systemImage: "eye.slash") {
-                                Motion.perform { model.setState(.hidden, for: summary.id) }
-                            }
-                            .tint(Ink.secondary)
-                            if summary.balance.contains(where: \.isPositive) {
-                                Button("Remind", systemImage: "bell") {
-                                    remindTarget = RemindTarget(summary: summary, model: model)
-                                }
-                                .tint(Ink.text)
-                            }
-                        }
-                        .raisedContextMenuShape()
-                        .contextMenu { menu(for: summary) }
-                    }
-                }
+                rows(summaries)
             } header: {
                 SectionHeader(title)
+            }
+        }
+    }
+
+    /// Friends you are square with, folded away until you open them. A search shows them, and so
+    /// does having no one else to show.
+    @ViewBuilder
+    private func settledSection(_ sections: FriendSections) -> some View {
+        let settled = sections.settled
+        if model.query.isEmpty, !settled.isEmpty, sections.count > settled.count {
+            Section {
+                if showsSettled {
+                    rows(settled)
+                }
+            } header: {
+                FoldingSectionHeader("Settled up", count: settled.count, isExpanded: $showsSettled)
+            }
+        } else {
+            section("Settled up", settled)
+        }
+    }
+
+    private func rows(_ summaries: [FriendSummary]) -> some View {
+        RaisedRows {
+            ForEach(summaries) { summary in
+                NavigationLink(value: Route.friend(summary.id.rawValue)) {
+                    FriendRow(summary: summary)
+                }
+                .zoomSource(for: .friend(summary.id.rawValue))
+                .swipeActions(edge: .leading) {
+                    if !summary.isSettled {
+                        Button("Settle Up", systemImage: "checkmark.circle") {
+                            settleRequest = model.settleRequest(for: summary)
+                        }
+                        .tint(Ink.text)
+                    }
+                }
+                .swipeActions(edge: .trailing) {
+                    Button("Hide", systemImage: "eye.slash") {
+                        Motion.perform { model.setState(.hidden, for: summary.id) }
+                    }
+                    .tint(Ink.secondary)
+                    if summary.balance.contains(where: \.isPositive) {
+                        Button("Remind", systemImage: "bell") {
+                            remindTarget = RemindTarget(summary: summary, model: model)
+                        }
+                        .tint(Ink.text)
+                    }
+                }
+                .raisedContextMenuShape()
+                .contextMenu { menu(for: summary) }
             }
         }
     }
@@ -201,7 +224,7 @@ private struct FriendsContent: View {
             EmptyStateView(
                 title: "Everyone Is Hidden",
                 systemImage: "eye.slash",
-                description: "Your friends are hidden or blocked. Bring them back from the list below."
+                description: "Your friends are hidden or blocked. Bring them back from Hidden and Blocked."
             )
         }
     }

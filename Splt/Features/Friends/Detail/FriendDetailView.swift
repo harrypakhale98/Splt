@@ -166,11 +166,7 @@ private struct FriendDetailContent: View {
     private var timeline: some View {
         if model.expenses.isEmpty {
             Section {
-                Text("Nothing shared yet.")
-                    .foregroundStyle(Ink.secondary)
-                    .raisedRow()
-            } header: {
-                SectionHeader("Shared expenses")
+                GroupPaperNote("Nothing shared yet.")
             }
         } else {
             ForEach(model.timeline) { month in

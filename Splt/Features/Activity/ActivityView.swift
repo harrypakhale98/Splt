@@ -31,6 +31,9 @@ private struct ActivityContent: View {
     @State private var model: ActivityModel
     @State private var spending: SpendingModel
     @State private var inbox: InboxController
+    // the To Split section reads these too; here they keep the empty state off while it shows the Wallet offer
+    @AppStorage(PaymentInbox.manualAddsKey) private var manualAdds = 0
+    @AppStorage(PaymentInbox.offerDismissedKey) private var offerDismissed = false
 
     init(services: DataServices) {
         _model = State(initialValue: ActivityModel(services: services))
@@ -105,17 +108,33 @@ private struct ActivityContent: View {
         }
     }
 
+    /// True when To Split shows nothing either, so the empty state never sits on top of it.
+    private var inboxIsEmpty: Bool {
+        !InboxSection.hasContent(inbox.review, controller: inbox, manualAdds: manualAdds, offerDismissed: offerDismissed)
+    }
+
     @ViewBuilder
     private var emptyState: some View {
-        if model.entries.isEmpty, model.didLoad, inbox.review?.rows.isEmpty != false {
-            EmptyStateView(
-                title: "No Activity Yet",
-                systemImage: "list.bullet.rectangle",
-                description: "Expenses and payments from your groups will show up here.",
-                actionTitle: "Add Expense",
-                action: { router.present(.addExpense) }
-            )
-        } else if model.sections.isEmpty, model.didLoad {
+        if model.entries.isEmpty, model.didLoad, inboxIsEmpty {
+            // without a group, Add Expense could only ask for one, so this asks for it directly
+            if model.hasGroupToAddTo {
+                EmptyStateView(
+                    title: "No Activity Yet",
+                    systemImage: "list.bullet.rectangle",
+                    description: "Expenses and payments from your groups will show up here.",
+                    actionTitle: "Add Expense",
+                    action: { router.present(.addExpense) }
+                )
+            } else {
+                EmptyStateView(
+                    title: "No Activity Yet",
+                    systemImage: "list.bullet.rectangle",
+                    description: "Expenses and payments from your groups will show up here.",
+                    actionTitle: "Create Group",
+                    action: { router.present(.newGroup) }
+                )
+            }
+        } else if !model.entries.isEmpty, model.sections.isEmpty, model.didLoad {
             EmptyStateView(
                 title: "Nothing Matches",
                 systemImage: "line.3.horizontal.decrease.circle",
