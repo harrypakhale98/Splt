@@ -41,11 +41,11 @@ struct BalanceReplyFormatTests {
         }
     }
 
-    /// The page writes this file; see docs/b/test/decode-fixture.mjs.
+    /// The page writes this file; see website/b/test/decode-fixture.mjs.
     @Test func readsAReplyThePageMade() throws {
         let file = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "docs/b/test/reply-fixture.txt")
+            .appending(path: "website/b/test/reply-fixture.txt")
         let link = try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
         let marker = "#r."
         let range = try #require(link.range(of: marker))
@@ -63,7 +63,7 @@ struct BalanceReplyFormatTests {
     @Test func readsPicksThePageMade() throws {
         let file = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "docs/b/test/reply-items-fixture.txt")
+            .appending(path: "website/b/test/reply-items-fixture.txt")
         let link = try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
         let range = try #require(link.range(of: "#r."))
         let reply = try BalanceReply(fragment: String(link[range.upperBound...]))

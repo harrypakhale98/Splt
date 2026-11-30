@@ -5,7 +5,7 @@ import SpltCore
 /// What a friend without the app sends back from a balance link: one expense, one payment, or the
 /// items they had on a receipt, for the person who shared the link to check and add.
 ///
-/// The web page at `docs/b/` writes it into a link the same way the app writes a balance link: compact
+/// The web page at `website/b/` writes it into a link the same way the app writes a balance link: compact
 /// JSON, raw deflate, base64url, after `#r.` on the page or after `d=` in `splt://reply`. People are the
 /// link's own member numbers, which only mean something next to the reply code the sharing phone
 /// remembers in `BalanceReplyStore`. Anyone can write one, so nothing is added without a review.

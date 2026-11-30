@@ -200,7 +200,7 @@ struct BalanceLinkTests {
 
     // MARK: Fixtures for the web page
 
-    /// The snapshot `docs/b/test/decode-fixture.mjs` expects, written beside it so the page's decoder
+    /// The snapshot `website/b/test/decode-fixture.mjs` expects, written beside it so the page's decoder
     /// is checked against what the app actually produces.
     static var fixture: BalanceSnapshot {
         BalanceSnapshot(
@@ -326,7 +326,7 @@ struct BalanceLinkTests {
     @Test func writesFixturesForTheWebPage() throws {
         let folder = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "docs/b/test")
+            .appending(path: "website/b/test")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let small = try BalanceLink.url(for: Self.fixture)
         let large = try BalanceLink.url(for: Self.largeSnapshot(members: 30))
