@@ -125,7 +125,7 @@ struct BalanceWidgetView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(shown.friends.enumerated()), id: \.element.id) { index, friend in
                             if index > 0 { Divider().overlay(Ink.hairline) }
-                            FriendRow(friend: friend)
+                            FriendRow(friend: friend, unitValues: shown.unitValues)
                         }
                         Spacer(minLength: 0)
                     }
@@ -221,6 +221,8 @@ struct BalanceWidgetView: View {
 /// direction. The widget has no sections, so the Friends tab's caption under the name says which way it goes.
 private struct FriendRow: View {
     let friend: BalanceWidgetSnapshot.Friend
+    /// What one unit of each currency is worth, so the row leads with the currency the app would.
+    var unitValues: [String: Double] = [:]
     @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
@@ -282,9 +284,10 @@ private struct FriendRow: View {
         friend.name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? friend.name
     }
 
-    /// The currency with the most money in it.
+    /// The currency with the most money in it, by its worth when every currency has a rate.
     private var lead: Money? {
-        friend.balance.max { $0.minorUnits.magnitude < $1.minorUnits.magnitude }
+        let weight = NetPosition.weigher(for: friend.balance, unitValues: unitValues)
+        return friend.balance.max { weight($0) < weight($1) }
     }
 
     /// The Friends tab's captions.

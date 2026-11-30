@@ -17,5 +17,6 @@ struct FriendBalance: Hashable, Sendable, Identifiable {
     var byGroup: [GroupAmounts]
 
     var id: PersonID { friendID }
-    var isSettled: Bool { total.isEmpty }
+    /// True only when no group holds a debt between you. A total that nets to zero across groups is not settled.
+    var isSettled: Bool { total.isEmpty && byGroup.isEmpty }
 }

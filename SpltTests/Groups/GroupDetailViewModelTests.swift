@@ -63,6 +63,10 @@ struct GroupDetailViewModelTests {
         fixture.services.groupsStore.refresh()
         let row = fixture.services.groupsStore.summaries.first { $0.id == fixture.group.id }
         #expect(row?.isSettled == false)
+        let mine = model.netRows.first { $0.person.id == fixture.me.id }
+        #expect(mine?.amounts.isEmpty == true)
+        #expect(mine?.isSettled == false)
+        #expect(model.orbitBoard(currency: "USD").center(for: .none).kind != .settled)
     }
 
     @Test func aGroupWithoutExpensesIsSettled() throws {

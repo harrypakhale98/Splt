@@ -102,7 +102,7 @@ final class BalanceWidgetPublisher {
             }
         // as FriendsView passes the hero: those who owe you, then those you owe
         let owedBy = summaries.filter { $0.balance.contains(where: \.isPositive) }
-        let owedTo = summaries.filter { !$0.balance.isEmpty && !$0.balance.contains(where: \.isPositive) }
+        let owedTo = summaries.filter { !$0.isSettled && !$0.balance.contains(where: \.isPositive) }
         return BalanceWidgetSnapshot(
             owedToYou: totals.owedToYou, youOwe: totals.youOwe, friends: friends,
             strip: (owedBy + owedTo).map { color(of: $0.id) }, unitValues: unitValues

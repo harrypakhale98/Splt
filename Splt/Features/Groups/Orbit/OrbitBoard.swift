@@ -38,15 +38,19 @@ struct OrbitBoard: Equatable {
     let currencyCode: String
     private let nets: [PersonID: Money]
     private let me: PersonID?
+    private let settlesPairwise: Bool
 
-    /// `nets` is each person's balance in `currencyCode`, positive when they are owed.
+    /// `nets` is each person's balance in `currencyCode`, positive when they are owed. `settlesPairwise` is
+    /// for a group that does not simplify debts: there the middle counts each person's own debts, as the
+    /// group's hero does, so an even net with debts left is not called settled.
     init(
         members: [Person],
         me: PersonID?,
         nets: [PersonID: Money],
         debts: [Debt],
         currencyCode: String,
-        extraPeople: [PersonID: Person] = [:]
+        extraPeople: [PersonID: Person] = [:],
+        settlesPairwise: Bool = false
     ) {
         var ordered = members
         if let me, let index = ordered.firstIndex(where: { $0.id == me }), index != 0 {
@@ -62,6 +66,7 @@ struct OrbitBoard: Equatable {
         self.currencyCode = currencyCode.uppercased()
         self.nets = nets
         self.me = me
+        self.settlesPairwise = settlesPairwise
     }
 
     var people: [PersonID] { nodes.map(\.id) }
@@ -94,13 +99,24 @@ struct OrbitBoard: Equatable {
                 kind: total.isZero ? .settled : .toSettle, subject: "", subjectIsMe: false, amount: total
             )
         }
-        let net = net(of: subjectID)
-        let kind: OrbitCenter.Kind = net.minorUnits > 0 ? .owed : (net.minorUnits < 0 ? .owes : .settled)
+        let owed: Int64
+        let owes: Int64
+        if settlesPairwise {
+            // what the person is owed leads, as on the group's hero, and what they owe shows once nobody owes them
+            owed = transfers.filter { $0.creditor == subjectID }.reduce(0) { $0 &+ $1.amount.minorUnits }
+            owes = transfers.filter { $0.debtor == subjectID }.reduce(0) { $0 &+ $1.amount.minorUnits }
+        } else {
+            let net = net(of: subjectID).minorUnits
+            owed = max(net, 0)
+            owes = net < 0 ? abs(net) : 0
+        }
+        let kind: OrbitCenter.Kind = owed > 0 ? .owed : (owes > 0 ? .owes : .settled)
+        let units = owed > 0 ? owed : owes
         return OrbitCenter(
             kind: kind,
             subject: shortName(of: subjectID),
             subjectIsMe: subjectID == me,
-            amount: Money(minorUnits: abs(net.minorUnits), currencyCode: currencyCode)
+            amount: Money(minorUnits: units, currencyCode: currencyCode)
         )
     }
 

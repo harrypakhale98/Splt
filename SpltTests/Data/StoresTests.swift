@@ -142,4 +142,25 @@ struct StoresTests {
         #expect(MoneyTotals.sum([usdAmount(Int64.max), usdAmount(1)]) == [usdAmount(Int64.max)])
         #expect(BalanceTotals(amounts: MoneyTotals.sum([half, half])).youOwe == [usdAmount(Int64.max)])
     }
+
+    /// Sam owes you 10 in one group and you owe him 10 in another: the total cancels, but neither group is settled.
+    @Test func aFriendEvenAcrossGroupsIsNotSettled() throws {
+        let fixture = try Fixture()
+        try fixture.addExpense(cents: 2000, splitBetween: [fixture.me.id, fixture.sam.id])
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        try fixture.services.expenses.add(Expense(
+            groupID: trip.id, title: "Taxi", total: usdAmount(2000), date: fixture.clock.start,
+            paidBy: fixture.sam.id, split: .equal(participants: [fixture.me.id, fixture.sam.id])
+        ))
+        let store = fixture.services.friendsStore
+        store.refresh()
+        let sam = try #require(store.summaries.first { $0.id == fixture.sam.id })
+        #expect(sam.balance.isEmpty)
+        #expect(!sam.isSettled)
+        #expect(try !fixture.services.people.friendBalance(with: fixture.sam.id).isSettled)
+        #expect(FriendSections(summaries: [sam]).mixed.map(\.id) == [fixture.sam.id])
+        #expect(store.totals == BalanceTotals(owedToYou: [usdAmount(1000)], youOwe: [usdAmount(1000)]))
+        #expect(NetPosition(owedToYou: store.totals.owedToYou, youOwe: store.totals.youOwe).isEven)
+    }
 }

@@ -5,7 +5,7 @@ import SpltCore
 struct FriendSections: Equatable, Sendable {
     var owesYou: [FriendSummary] = []
     var youOwe: [FriendSummary] = []
-    /// Owes you in one currency and is owed in another.
+    /// Owes you in one currency and is owed in another, or owes you in one group and is owed the same in another.
     var mixed: [FriendSummary] = []
     var settled: [FriendSummary] = []
     private var isSearching = false
@@ -15,7 +15,10 @@ struct FriendSections: Equatable, Sendable {
         isSearching = !words.isEmpty
         for summary in summaries where !leftOut.contains(summary.id) {
             guard words.allSatisfy({ Self.matches(summary.person.name, $0) }) else { continue }
-            switch Self.direction(of: summary.balance) {
+            var direction = Self.direction(of: summary.balance)
+            // owed in one group and owing in another, for amounts that cancel: money still goes both ways
+            if direction == .settled, !summary.isSettled { direction = .mixed }
+            switch direction {
             case .owed: owesYou.append(summary)
             case .owes: youOwe.append(summary)
             case .mixed: mixed.append(summary)

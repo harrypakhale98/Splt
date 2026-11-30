@@ -126,7 +126,7 @@ private struct FriendDetailContent: View {
     private func hero(_ friend: Person) -> some View {
         Section {
             FriendHero(
-                friend: friend, balance: model.balance, canSettle: model.settleRequest != nil,
+                friend: friend, balance: model.groupRows.flatMap(\.amounts), canSettle: model.settleRequest != nil,
                 onSettle: { settleRequest = model.settleRequest },
                 onAdd: { expenseTarget = model.expenseGroup().map(ExpenseTarget.init) }
             )

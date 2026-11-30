@@ -7,10 +7,17 @@ struct SettleHeroCard: View {
     let ceremony: SettleCeremony
 
     @Environment(\.locale) private var locale
+    @Environment(\.dataServices) private var services
+
+    /// The totals with the largest by worth first, as the heroes lead, so ¥5,000 does not lead over $40.
+    private var rankedTotals: [Money] {
+        let weight = NetPosition.weigher(for: model.totals, unitValues: services?.rates.snapshot.unitValues() ?? [:])
+        return model.totals.sorted { weight($0) != weight($1) ? weight($0) > weight($1) : $0.currencyCode < $1.currencyCode }
+    }
 
     /// While the amount rolls it moves toward what is still owed, which is zero for a full payment.
     private var shownAmount: Money? {
-        guard let amount = model.amount ?? model.totals.first else { return nil }
+        guard let amount = model.amount ?? rankedTotals.first else { return nil }
         guard ceremony.rolled, !model.isReversed else { return amount }
         return model.remaining ?? Money.zero(currencyCode: amount.currencyCode)
     }
@@ -57,7 +64,7 @@ struct SettleHeroCard: View {
     private var otherTotals: String? {
         guard model.amount == nil, model.totals.count > 1 else { return nil }
         return ListFormatter.localizedString(
-            byJoining: model.totals.dropFirst().map { MoneyFormatting.magnitudeString($0, locale: locale) }
+            byJoining: rankedTotals.dropFirst().map { MoneyFormatting.magnitudeString($0, locale: locale) }
         )
     }
 

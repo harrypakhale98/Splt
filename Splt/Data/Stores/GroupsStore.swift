@@ -43,7 +43,8 @@ final class GroupsStore {
                     myBalance: mine,
                     lastEntryDate: try groups.latestEntryDate(in: group.id)
                         ?? activity.entries(in: group.id, limit: 1).first?.createdAt,
-                    hasPairDebts: me.map { mine.isEmpty && !balances.isSquare($0) } ?? false
+                    hasPairDebts: me.map { mine.isEmpty && !balances.isSquare($0) } ?? false,
+                    settlingAmounts: me.map { balances.settlingAmounts(for: $0) } ?? []
                 )
             }
         } catch {}

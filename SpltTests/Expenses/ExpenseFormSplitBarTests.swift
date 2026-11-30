@@ -159,6 +159,65 @@ struct ExpenseFormSplitBarTests {
         #expect(narrow.primary == "1.5\u{00D7}")
     }
 
+    @Test func draggingFractionalSharesKeepsCountsAStepCanMove() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.filledDinner()
+        model.participants = [harness.me, harness.sam]
+        model.selectMethod(.shares)
+        model.setShareCount(1.5, for: harness.me)
+        // 1.5 to 1, dragged to the middle, is 1.25 each, not 0.01 each
+        model.dragDivider(0, toFraction: 0.5)
+        #expect(model.shareCount(for: harness.me) == 1.25)
+        #expect(model.shareCount(for: harness.sam) == 1.25)
+        #expect(model.adjustShare(of: harness.me, increase: true))
+        #expect(model.shareCount(for: harness.me) == 2.25)
+        #expect(share(of: harness.me, in: model) == 3_857)
+    }
+
+    @Test func switchingToSharesKeepsASmallExactRatio() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.filledDinner()
+        model.amountText = "100"
+        model.participants = [harness.me, harness.sam]
+        model.selectMethod(.exact)
+        model.split.exact = [harness.me: "60", harness.sam: "40"]
+        model.selectMethod(.shares)
+        #expect(model.split.weights[harness.me] == "3")
+        #expect(model.split.weights[harness.sam] == "2")
+        #expect(share(of: harness.me, in: model) == 6_000)
+    }
+
+    @Test func anUnfinishedExactBarShowsAndKeepsWhatWasTyped() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.filledDinner()
+        model.amountText = "90"
+        model.selectMethod(.exact)
+        let order = try #require(model.barData).segments.map(\.id)
+        model.split.exact = [order[0]: "30", order[1]: "30", order[2]: ""]
+        let data = try #require(model.barData)
+        #expect(data.segments.map(\.amount) == [usd(3000), usd(3000), usd(0)])
+
+        model.dragDivider(1, toFraction: 0.5, thresholdBasisPoints: 1)
+        #expect(model.split.exact[order[0]] == "30")
+        #expect(model.split.exact[order[1]] != "30")
+        #expect(model.split.exact[order[2]] != "")
+    }
+
+    @Test func anUnfinishedPercentBarShowsAndKeepsWhatWasTyped() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.filledDinner()
+        model.selectMethod(.percentage)
+        let order = try #require(model.barData).segments.map(\.id)
+        model.split.percent = [order[0]: "30", order[1]: "30", order[2]: ""]
+        let data = try #require(model.barData)
+        #expect(data.weights == [3000, 3000, 0])
+        #expect(data.segments.map(\.amount) == [usd(1800), usd(1800), usd(0)])
+
+        model.dragDivider(1, toFraction: 0.5, thresholdBasisPoints: 1)
+        #expect(model.split.percent[order[0]] == "30")
+        #expect(model.split.percent[order[1]] != "30")
+    }
+
     @Test func switchingFromEqualToSharesStartsAtOneEach() throws {
         let harness = try ExpenseFormHarness()
         let model = harness.filledDinner()

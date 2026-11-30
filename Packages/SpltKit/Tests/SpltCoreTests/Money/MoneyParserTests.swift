@@ -106,6 +106,15 @@ struct MoneyParserTests {
         #expect(try parse("Rs.12", "INR") == 1200)
     }
 
+    @Test func symbolsStartingWithOneLetter() throws {
+        #expect(try parse("A$12.50", "AUD") == 1250)
+        #expect(try parse("R$12.50", "BRL") == 1250)
+        #expect(try parse("R$ 12,50", "BRL", Locale(identifier: "pt_BR")) == 1250)
+        #expect(try parse("R 50,00", "ZAR", Locale(identifier: "en_ZA")) == 5000)
+        #expect(throws: MoneyParseError.invalidFormat) { try parse("1.5k") }
+        #expect(throws: MoneyParseError.invalidFormat) { try parse("5k") }
+    }
+
     @Test func negativeAmounts() throws {
         #expect(try parse("-12.50") == -1250)
         #expect(try parse("-$12.50") == -1250)

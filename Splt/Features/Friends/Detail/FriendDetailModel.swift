@@ -92,7 +92,8 @@ final class FriendDetailModel {
 
     // MARK: Balance
 
-    var isSettled: Bool { balance.isEmpty }
+    /// True only when no group holds a debt between you, as on the Friends tab.
+    var isSettled: Bool { groupRows.isEmpty }
     var owedToYou: [Money] { balance.filter(\.isPositive) }
 
     var settleRequest: SettleRequest? {

@@ -77,17 +77,22 @@ enum PaymentTextParser {
 
     private static let dollarCountries: Set<String> = ["USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN"]
 
-    /// "1,234.50", "1.234,50", "12,50" and "1,00,000" all read as people mean them.
+    /// "1,234.50", "1.234,50", "12,50", "12,5", "1.234" and "1,00,000" all read as people mean them.
     static func decimal(_ raw: String) -> Decimal? {
         var number = raw
         let lastComma = number.lastIndex(of: ","), lastDot = number.lastIndex(of: ".")
-        if let lastComma, lastDot == nil || lastComma > lastDot!,
-           number.distance(from: lastComma, to: number.endIndex) == 3 {
-            number = number.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
-        } else {
-            number = number.replacingOccurrences(of: ",", with: "")
+        if let last = [lastComma, lastDot].compactMap({ $0 }).max() {
+            let mark = number[last], other: Character = mark == "," ? "." : ","
+            // The last mark is the decimal one, unless it is the only kind and three digits follow it,
+            // as in "1.234" or "1,234": then it groups thousands.
+            let digitsAfter = number.distance(from: last, to: number.endIndex) - 1
+            if (lastComma != nil && lastDot != nil) || digitsAfter != 3 {
+                guard number.filter({ $0 == mark }).count == 1 else { return nil }
+                number = number.replacingOccurrences(of: String(other), with: "").replacingOccurrences(of: String(mark), with: ".")
+            } else {
+                number = number.replacingOccurrences(of: String(mark), with: "")
+            }
         }
-        if number.filter({ $0 == "." }).count > 1 { return nil }
         return Decimal(string: number, locale: Locale(identifier: "en_US_POSIX"))
     }
 
