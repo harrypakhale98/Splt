@@ -113,6 +113,44 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   box-shadow: 0 0 0 .5px rgba(42, 33, 24, .08), 0 2px 4px rgba(42, 33, 24, .06), 0 14px 28px -10px rgba(42, 33, 24, .22);
 }
 
+/* The reel. With motion allowed, the row drifts left on its own, screen 1 to 7 and round again, the
+   second seven (.echo) carrying it on without a jump. It stops while a pointer or a finger is on it
+   or it has focus, and the button under it pauses it for good. With Reduce Motion on, none of this
+   applies and the row above is swiped by hand. */
+.echo, .reel-toggle, .reel-bar { display: none; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .reel { position: relative; overflow: hidden; margin-top: 44px; }
+  .screens {
+    /* the row is exactly two sets wide, so moving it by half lands the echo where the first set began */
+    width: max-content; gap: 0; margin: 0 0 0 var(--edge-left); padding: 6px 0 26px;
+    overflow: visible; scroll-snap-type: none;
+    animation: reel 56s linear infinite;
+  }
+  .screens li { margin-right: 18px; }
+  .screens .echo { display: block; }
+  .screens:hover, .screens:focus, .screens:active, .reel-toggle:checked ~ .screens { animation-play-state: paused; }
+  .screens:focus-visible { outline: none; }
+
+  .reel-toggle { display: block; position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .reel-bar { display: flex; justify-content: flex-end; margin-top: -6px; }
+  .reel-pause {
+    display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+    background: var(--sheet); box-shadow: var(--toplight), var(--shadow);
+  }
+  /* two bars while it moves, a play triangle once paused */
+  .reel-pause::before { content: ""; width: 4px; height: 12px; border-left: 3.5px solid var(--text); border-right: 3.5px solid var(--text); }
+  .reel-toggle:checked ~ .reel-bar .reel-pause::before {
+    width: 0; height: 0; margin-left: 3px;
+    border-style: solid; border-width: 7px 0 7px 11px; border-color: transparent transparent transparent var(--text);
+  }
+  .reel-pause:active { background: var(--paper); }
+  .reel-toggle:focus-visible ~ .reel-bar .reel-pause { outline: 2px solid var(--text); outline-offset: 3px; }
+}
+
+@keyframes reel { to { transform: translateX(-50%); } }
+
 .section { margin-top: 44px; }
 .section h2 { font-family: var(--serif); font-weight: 400; font-size: 28px; line-height: 1.2; letter-spacing: .2px; margin-bottom: 10px; }
 .section > p { max-width: 36em; }
@@ -159,10 +197,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
 /* Windows High Contrast drops shadows, so cards and controls get a plain outline there */
 @media (forced-colors: active) {
-  .card, .primary, .skip { border: 1px solid CanvasText; }
+  .card, .primary, .skip, .reel-pause { border: 1px solid CanvasText; }
   .strip i { background: CanvasText; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .screens { scroll-behavior: smooth; }
-}
