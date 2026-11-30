@@ -31,6 +31,11 @@ private struct ExpenseFormScreen: View {
     @FocusState private var focus: ExpenseFormField?
     @State private var keypadOpen: Bool
     @State private var formHeight: CGFloat = 0
+    @ScaledMetric(relativeTo: .title) private var baseKeyHeight: CGFloat = 48
+    /// The inline pad's row height, fitted to the room under the form.
+    @State private var keyHeight: CGFloat = 44
+    /// Keys grow only before the first one is pressed, so they never move under a finger.
+    @State private var keysCanGrow = true
     @State private var sheet: FormSheet?
     @State private var fineTune: PersonSelection?
     @State private var confirmsDiscard = false
@@ -104,11 +109,30 @@ private struct ExpenseFormScreen: View {
     }
 
     /// The pad shares the screen with the form, and its promise is that it never covers the split.
-    /// So while it is up, on a screen where both do not fit as they are, the sections sit closer
-    /// and the keys are a little lower.
+    /// So while it is up, on a screen where both do not fit as they are, the sections sit closer,
+    /// and the keys take whatever room is left under the form, between a tap's minimum and a calculator's.
     private var padIsInline: Bool { keypadOpen && !keypadUsesSheet }
     private var isSnug: Bool { formHeight < 840 }
     private var isPacked: Bool { padIsInline && isSnug }
+
+    /// The room under the form's last row, with the pad at its present height. Below zero, the form is taller than the screen.
+    /// The container is what shows between the navigation bar and the pad, as both are bars at its edges.
+    private static func spareRoom(_ geometry: ScrollGeometry) -> CGFloat {
+        geometry.containerSize.height - geometry.contentSize.height
+    }
+
+    /// Gives the spare room to the four rows of keys. They shrink whenever the form needs the room back,
+    /// as when a notice appears, but grow only while none has been pressed since the pad opened.
+    private func fitKeys(toSpareRoom spare: CGFloat) {
+        guard padIsInline else { return }
+        let heights = NumberPad.keyHeights(scaledTo: baseKeyHeight)
+        let fitted = min(max((spare + keyHeight * 4) / 4, heights.lowerBound), heights.upperBound).rounded(.down)
+        if fitted < keyHeight {
+            Motion.perform(Motion.settle) { keyHeight = fitted }
+        } else if fitted > keyHeight, keysCanGrow {
+            keyHeight = fitted
+        }
+    }
 
     private var content: some View {
         ScrollView {
@@ -159,6 +183,8 @@ private struct ExpenseFormScreen: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { formHeight = $0 }
+        .onScrollGeometryChange(for: CGFloat.self, of: Self.spareRoom) { _, spare in fitKeys(toSpareRoom: spare) }
+        .onChange(of: keypadOpen) { _, open in if open { keysCanGrow = true } }
         // the duplicate check reads the store, so it waits for a pause in typing instead of running per key
         .task(id: model.refreshKey) {
             try? await Task.sleep(for: .milliseconds(350))
@@ -170,7 +196,8 @@ private struct ExpenseFormScreen: View {
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 8) {
                 if padIsInline {
-                    NumberPad(exponent: Currency.minorUnitExponent(for: model.currencyCode), compact: isSnug) { key in
+                    NumberPad(exponent: Currency.minorUnitExponent(for: model.currencyCode), keyHeight: keyHeight) { key in
+                        keysCanGrow = false
                         model.amountText = AmountKeypad.apply(
                             key, to: model.amountText, exponent: Currency.minorUnitExponent(for: model.currencyCode),
                             locale: model.locale
