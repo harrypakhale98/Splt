@@ -98,7 +98,16 @@ enum DeepLink: Hashable, Sendable {
         case .payment(let id): URL(string: "\(Self.scheme)://payment/\(id.uuidString)")!
         case .invite(let invite): invite.url
         case .join(let invite): invite.url
-        case .reply(let packed): URL(string: "\(Self.scheme)://reply?d=\(packed)")!
+        case .reply(let packed): Self.replyURL(packed)
         }
+    }
+
+    /// Built from parts, since the packed reply arrives from someone else and may hold any character.
+    private static func replyURL(_ packed: String) -> URL {
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = "reply"
+        components.queryItems = [URLQueryItem(name: "d", value: packed)]
+        return components.url ?? URL(string: "\(scheme)://reply")!
     }
 }

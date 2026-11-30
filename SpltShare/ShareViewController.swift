@@ -99,7 +99,8 @@ final class ShareModel {
 
     private static func data(from provider: NSItemProvider, type: UTType) async -> Data? {
         await withCheckedContinuation { continuation in
-            _ = provider.loadDataRepresentation(for: type) { data, _ in
+            // @Sendable so it never takes on the main actor: the provider calls it on its own queue
+            _ = provider.loadDataRepresentation(for: type) { @Sendable data, _ in
                 continuation.resume(returning: data)
             }
         }
