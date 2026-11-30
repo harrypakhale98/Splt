@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NC0idLuTE8H/xnJYs4VpEaoSXyeHXUc9ySXuaAR5rBg='; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3BK80opEOHdd2KBUcBpYoGQhgNuSqZVcz6zc3VNKVZ0='; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -187,6 +187,12 @@ function validate(raw) {
         return { name: text(item[0], 200), amount: whole(item[1], -big, big), people: item[2].map(person) };
       });
     }
+  }
+
+  // Members who use Splt: they pick their own items in the app.
+  if (raw.a !== undefined) {
+    if (!isList(raw.a, 1000)) fail();
+    for (const index of raw.a) members[person(index)].splt = true;
   }
 
   const sharedBy = whole(raw.s, -1, members.length - 1);
@@ -723,6 +729,7 @@ function drawPerson(root, snapshot, index, state) {
         const row = rowButton(() => state.pick(place), true);
         card.appendChild(add(row, avatar, label, cell, icon("chevron", 14)));
       } else {
+        if (picksInApp(snapshot, expense, index)) label.appendChild(el("div", "foot", "Pick Your Items in Splt"));
         card.appendChild(add(el("div", "row inset"), avatar, label, cell));
       }
     }
@@ -941,9 +948,15 @@ function showAll(card, snapshot, state) {
   card.appendChild(more);
 }
 
-// Picks can go back when the link takes replies, the bill is split by item and you're in it.
+// Picks can go back when the link takes replies, the bill is split by item and you're in it, as in the
+// app. Someone who left can't pick, and someone on Splt picks in the app, where the picks are theirs.
 function canPick(snapshot, expense, me) {
-  return Boolean(snapshot.reply && expense.items && me !== snapshot.sharedBy
+  return Boolean(snapshot.reply && expense.items && me !== snapshot.sharedBy && !snapshot.members[me].left
+    && !snapshot.members[me].splt && expense.shares.some((part) => part.person === me));
+}
+
+function picksInApp(snapshot, expense, me) {
+  return Boolean(snapshot.reply && expense.items && snapshot.members[me].splt && !snapshot.members[me].left
     && expense.shares.some((part) => part.person === me));
 }
 
@@ -1375,7 +1388,7 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
   globalThis.SpltBalanceLink = {
     decodeFragment, validate, money, describePerson, expenseFor, stripSlices, subtitle, initial, joinLink, LinkProblem,
     parseAmount, plainAmount, buildReply, encodeReply, decodeReply, validateReply, replyLink, appReplyLink, replyMoney,
-    canPick,
+    canPick, picksInApp,
     setLocale: (value) => { locale = value; formatters.clear(); }
   };
 }

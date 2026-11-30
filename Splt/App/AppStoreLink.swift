@@ -4,9 +4,10 @@ import Foundation
 enum AppStoreLink {
     static let url = URL(string: "https://apps.apple.com/app/id6832841859")!
 
-    /// The last line of a message someone shares from Splt, so whoever gets it can find the app.
+    /// The last line of a message someone shares from Splt, so whoever gets it can find the app. It
+    /// says what the trip recap card says.
     static var signature: String {
-        String(localized: "Sent with Splt: \(url.absoluteString)")
+        String(localized: "Made with Splt: \(url.absoluteString)")
     }
 
     /// Text with the signature on its own paragraph at the end.

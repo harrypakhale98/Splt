@@ -253,6 +253,8 @@ struct BalanceLinkTests {
     static var itemsFixture: BalanceSnapshot {
         var snapshot = fixture
         snapshot.replyToken = BalanceReplyFormatTests.token
+        // Priya has joined with iCloud, so the page sends her to the app to pick
+        snapshot.members[2].usesSplt = true
         snapshot.receipts = [
             .init(expense: 0, items: [
                 .init(name: "Bacalhau", amount: 3600, people: [0, 1]),
@@ -261,6 +263,24 @@ struct BalanceLinkTests {
             ])
         ]
         return snapshot
+    }
+
+    @Test func marksWhoUsesSplt() throws {
+        var leoOnSplt = leo
+        leoOnSplt.claimedByCloudUserID = "_cloudUserLeo"
+        let built = BalanceSnapshot(
+            group: group, me: maya.id, people: [maya.id: maya, leo.id: leoOnSplt, priya.id: priya, sam.id: sam],
+            expenses: expenses, balances: nil, includesExpenses: true, now: utcDate(2026, 11, 13),
+            replyToken: BalanceReplyFormatTests.token
+        )
+        #expect(built.members.map(\.usesSplt) == [true, true, false, false])
+        #expect(try BalanceLink.snapshot(fromFragment: try BalanceLink.fragment(for: built)) == built)
+        // a link without replies doesn't say who uses Splt
+        let quiet = BalanceSnapshot(
+            group: group, me: maya.id, people: [maya.id: maya, leo.id: leoOnSplt], expenses: [], balances: nil,
+            includesExpenses: false, now: utcDate(2026, 11, 13)
+        )
+        #expect(quiet.members.allSatisfy { !$0.usesSplt })
     }
 
     @Test func receiptsGoWithTheirExpenses() throws {

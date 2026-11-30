@@ -26,6 +26,8 @@ import SpltCore
 ///   expense is a place in `e`, the items keep the receipt's order and the people are who the split puts
 ///   on each item. With a reply code, the page lets someone in the expense pick the items they had,
 ///   starting from the ones they're on, as Pick Your Items does in the app.
+/// - `a` the members who use Splt (optional): they pick their own items in the app, so the page sends
+///   them there instead of offering picks the app would refuse.
 struct BalanceSnapshot: Equatable, Sendable {
     static let version = 1
     /// The most recent expenses a link carries. The page reads at most this many, and the oldest are
@@ -49,6 +51,8 @@ struct BalanceSnapshot: Equatable, Sendable {
         var paid: Int64
         /// Someone who left the group but still has money in it.
         var hasLeft = false
+        /// Someone who has joined with iCloud, and so picks their own items in the app.
+        var usesSplt = false
     }
 
     struct Transfer: Equatable, Sendable {
@@ -187,7 +191,9 @@ extension BalanceSnapshot {
                 name: Self.clipped(people[id]?.name, limit: Self.nameLimit, fallback: String(localized: "Someone")),
                 colorIndex: hues[id] ?? PersonPalette.index(for: id),
                 paid: paid[id] ?? 0,
-                hasLeft: !current.contains(id)
+                hasLeft: !current.contains(id),
+                // only a link that takes replies needs it, to send people on Splt to the app to pick
+                usesSplt: replyToken != nil && people[id]?.claimedByCloudUserID != nil
             )
         }
         let transfers = debts.compactMap { debt -> Transfer? in
@@ -325,7 +331,7 @@ extension BalanceSnapshot {
 
 extension BalanceSnapshot: Codable {
     private enum Key: String, CodingKey {
-        case v, n, d, c, m, x, e, s, t, j, k, r, i
+        case v, n, d, c, m, x, e, s, t, j, k, r, i, a
     }
 
     enum FormatError: Error, Equatable {
@@ -397,6 +403,8 @@ extension BalanceSnapshot: Codable {
             }
         }
         try root.encodeIfPresent(replyToken, forKey: .r)
+        let onSplt = members.indices.filter { members[$0].usesSplt }
+        if !onSplt.isEmpty { try root.encode(onSplt, forKey: .a) }
         if let receipts, !receipts.isEmpty {
             var receiptList = root.nestedUnkeyedContainer(forKey: .i)
             for receipt in receipts {
@@ -521,6 +529,10 @@ extension BalanceSnapshot: Codable {
             receipts = found
         } else {
             receipts = nil
+        }
+        for index in try root.decodeIfPresent([Int].self, forKey: .a) ?? [] {
+            guard members.indices.contains(index) else { throw FormatError.invalid("splt") }
+            members[index].usesSplt = true
         }
         try validate()
     }

@@ -43,13 +43,8 @@ struct OnboardingView: View {
                     .accessibilityIdentifier("onboarding.continue")
                     if page.isLast {
                         // someone moving over brings their groups instead of starting empty
-                        Button(action: importInstead) {
-                            Text("Import")
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.borderless)
-                            .tint(Ink.text)
+                        Button("Import", action: importInstead)
+                            .buttonStyle(QuietButtonStyle())
                             .accessibilityIdentifier("onboarding.import")
                     }
                 }
