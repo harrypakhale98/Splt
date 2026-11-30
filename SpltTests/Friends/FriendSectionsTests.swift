@@ -52,6 +52,18 @@ struct FriendSectionsTests {
         #expect(FriendSections(summaries: [ana, ben], query: "  ").foldsSettled)
     }
 
+    @Test func titlesSectionsOnlyWhenThereIsMoreThanOne() {
+        let ana = summary("Ana", [usdAmount(500)])
+        let ben = summary("Ben", [usdAmount(-700)])
+        let cy = summary("Cy")
+        #expect(!FriendSections(summaries: [ana]).titlesOpen)
+        #expect(!FriendSections(summaries: [ana, cy]).titlesOpen)
+        #expect(FriendSections(summaries: [ana, ben]).titlesOpen)
+
+        #expect(!FriendSections(summaries: [cy]).titlesSettled)
+        #expect(FriendSections(summaries: [ana, cy]).titlesSettled)
+    }
+
     @Test func readsDirectionFromTheSigns() {
         #expect(FriendSections.direction(of: []) == .settled)
         #expect(FriendSections.direction(of: [usdAmount(1)]) == .owed)

@@ -31,6 +31,12 @@ struct FriendSections: Equatable, Sendable {
     /// shows them, and so does having no one else to show.
     var foldsSettled: Bool { !settled.isEmpty && !isSearching && count > settled.count }
 
+    /// The open sections take headers only when there are two or more to tell apart. One alone is
+    /// already named by the hero above it and by its rows, as open groups are.
+    var titlesOpen: Bool { [owesYou, youOwe, mixed].filter { !$0.isEmpty }.count > 1 }
+    /// Settled friends take a header only below someone who still owes or is owed.
+    var titlesSettled: Bool { count > settled.count }
+
     enum Direction: Equatable, Sendable {
         case owed
         case owes
