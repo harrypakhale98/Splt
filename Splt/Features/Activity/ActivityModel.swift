@@ -36,6 +36,12 @@ final class ActivityModel {
     private(set) var filterGroups: [SplitGroup] = []
     private(set) var unreadCount = 0
 
+    /// Whether Add Expense would open a form. Without a group it can only ask for one first.
+    var hasGroupToAddTo: Bool {
+        let open = groups.values.filter { !$0.isArchived }
+        return AddExpenseLauncher.startingGroup(among: Array(open), lastUsed: "", left: leftGroups) != nil
+    }
+
     @ObservationIgnored private let services: DataServices
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let leftGroups: LeftGroupsStore

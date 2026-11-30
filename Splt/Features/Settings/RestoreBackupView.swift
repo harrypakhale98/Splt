@@ -110,11 +110,11 @@ private struct RestoreBackupContent: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .toolbar { cancel }
         case .failed(let message):
-            ContentUnavailableView {
-                Label("Can't Restore This File", systemImage: "doc.questionmark")
-            } description: {
-                Text(message)
-            }
+            EmptyStateView(
+                title: "Can't Restore This File",
+                systemImage: "doc.questionmark",
+                description: "\(message)"
+            )
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Close") { dismiss() }

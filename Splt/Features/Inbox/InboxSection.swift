@@ -55,11 +55,22 @@ struct InboxSection: View {
     }
 
     private func hasContent(_ review: InboxReview) -> Bool {
-        !review.rows.isEmpty || !review.wrapUps.isEmpty || showsOffer || controller.mutedNotice != nil
+        Self.hasContent(review, controller: controller, manualAdds: manualAdds, offerDismissed: offerDismissed)
+    }
+
+    /// Whether the section shows anything, so Activity can leave its empty state off while it does.
+    static func hasContent(_ review: InboxReview?, controller: InboxController, manualAdds: Int, offerDismissed: Bool) -> Bool {
+        guard let review else { return false }
+        return !review.rows.isEmpty || !review.wrapUps.isEmpty || controller.mutedNotice != nil
+            || showsOffer(controller: controller, manualAdds: manualAdds, offerDismissed: offerDismissed)
+    }
+
+    private var showsOffer: Bool {
+        Self.showsOffer(controller: controller, manualAdds: manualAdds, offerDismissed: offerDismissed)
     }
 
     /// Setup is offered once you have added a few expenses by hand and Wallet hasn't sent anything yet.
-    private var showsOffer: Bool {
+    private static func showsOffer(controller: InboxController, manualAdds: Int, offerDismissed: Bool) -> Bool {
         manualAdds >= 3 && controller.inbox.state.lastWalletCaptureAt == nil && !offerDismissed
     }
 

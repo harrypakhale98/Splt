@@ -1827,7 +1827,7 @@
         }
       }
     },
-    "Expenses are shared inside a group. Make one for your trip, home or night out." : {
+    "Make one for your trip, home or night out. To split with one person, add it from Friends instead." : {
 
     },
     "Expenses in the other currency use this rate instead of the daily one." : {
@@ -3152,9 +3152,6 @@
 
     },
     "Require %@" : {
-
-    },
-    "Restart the app and try again." : {
 
     },
     "Restore" : {
@@ -4488,7 +4485,7 @@
     "Your balance" : {
 
     },
-    "Your friends are hidden or blocked. Bring them back from the list below." : {
+    "Your friends are hidden or blocked. Bring them back from Hidden and Blocked." : {
 
     },
     "Your groups and expenses could not be opened. Restart your iPhone and try again. Don't delete Splt, because that would remove them." : {
