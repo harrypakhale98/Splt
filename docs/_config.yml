@@ -6,3 +6,6 @@ show_downloads: false
 # are; its tests stay out of the site.
 exclude:
   - b/test
+# Jekyll skips dot folders unless told; this one lets Splt open reply links (apple-app-site-association).
+include:
+  - .well-known

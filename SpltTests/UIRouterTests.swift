@@ -271,6 +271,28 @@ struct UIDeepLinkTests {
         #expect(DeepLink(url: URL(string: "splt://friend/\(id.uuidString)")!) == .friend(id))
     }
 
+    @Test func aReplyOnTheWebsiteOpensInSplt() throws {
+        let link = try #require(URL(string: "https://splt-app.com/b/#r.HcxBaoNAGEDhq8"))
+        #expect(DeepLink(url: link) == .reply("HcxBaoNAGEDhq8"))
+        #expect(DeepLink(url: URL(string: "https://www.splt-app.com/b/#r.abc")!) == .reply("abc"))
+        // the reply link a balance link makes points at the same page
+        #expect(BalanceLink.pageURL.absoluteString == "https://splt-app.com/b/")
+    }
+
+    @Test func otherWebLinksStayInTheBrowser() {
+        let stays = [
+            "https://splt-app.com/b/#TVBdS8MwFP0r4T4p3EGSdh8tmw8yZ",  // a balance link itself
+            "https://splt-app.com/b/#r.",                            // an empty reply
+            "https://splt-app.com/privacy#r.abc",                    // not the balance page
+            "http://splt-app.com/b/#r.abc",                          // not https
+            "https://splt-app.com.example.com/b/#r.abc",             // someone else's site
+            "https://harrypakhale98.github.io/Splt/b/#r.abc"         // the old address redirects first
+        ]
+        for link in stays {
+            #expect(DeepLink(url: URL(string: link)!) == nil, "\(link)")
+        }
+    }
+
     @Test func parsesAddExpense() {
         #expect(DeepLink(url: URL(string: "splt://add-expense")!) == .addExpense)
     }

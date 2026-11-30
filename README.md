@@ -62,7 +62,7 @@ The app tests run from the Splt scheme on a simulator.
 
 ## More
 
-- [Website](https://harrypakhale98.github.io/Splt/), [support](https://harrypakhale98.github.io/Splt/support) and [privacy](https://harrypakhale98.github.io/Splt/privacy)
+- [Website](https://splt-app.com/), [support](https://splt-app.com/support) and [privacy](https://splt-app.com/privacy)
 - [How the app is built](docs/architecture.md) and [the design rules](docs/design.md)
 - To report a security problem, see [SECURITY.md](SECURITY.md)
 
