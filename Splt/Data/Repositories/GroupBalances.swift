@@ -22,6 +22,13 @@ struct GroupBalances: Sendable {
         ledger.balances(of: person)
     }
 
+    /// What one person is owed (positive) and owes (negative) as the group settles: their net when it
+    /// simplifies debts, otherwise one amount per person they owe or are owed directly, so a debt and a
+    /// credit that cancel both count. The group's hero, the Groups tab and Siri all read this.
+    func settlingAmounts(for person: PersonID) -> [Money] {
+        simplifiesDebts ? net(for: person) : ledger.balances(with: person).values.flatMap { $0 }
+    }
+
     /// True when the person can go without leaving a debt behind. A group that does not simplify
     /// debts settles pair by pair, so a net of zero is not enough there.
     func isSquare(_ person: PersonID) -> Bool {

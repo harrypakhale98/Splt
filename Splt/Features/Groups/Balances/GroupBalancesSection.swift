@@ -249,6 +249,10 @@ private struct NetBalanceRowView: View {
         if row.isSettled {
             Text("Settled up")
                 .foregroundStyle(Ink.secondary)
+        } else if row.amounts.isEmpty {
+            // even overall, with debts still to settle pair by pair
+            Text("Not settled up")
+                .foregroundStyle(Ink.secondary)
         } else {
             VStack(alignment: alignment, spacing: 2) {
                 ForEach(row.amounts, id: \.currencyCode) { amount in

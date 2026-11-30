@@ -207,6 +207,32 @@ struct GroupsListViewModelTests {
         #expect(!model.hasGroups)
         #expect(model.errorMessage == nil)
     }
+
+    @Test func theStripCountsOnlyTheListedGroups() throws {
+        let fixture = try Fixture()
+        let direct = SplitGroup(name: "Sam", currencyCode: "USD", kind: .friend, memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(direct)
+        try fixture.services.expenses.add(Expense(
+            groupID: direct.id, title: "Taxi", total: usdAmount(2000), date: fixture.clock.start,
+            paidBy: fixture.me.id, split: .equal(participants: [fixture.me.id, fixture.sam.id])
+        ))
+        let model = GroupsListViewModel(services: fixture.services, leftGroups: isolatedLeftGroups())
+        #expect(model.totals.isSettled)
+        #expect(model.owedBy.isEmpty)
+        #expect(model.owedTo.isEmpty)
+    }
+
+    /// Sam owes you 10 and you owe Priya 10 in a group that settles pair by pair: the totals count both, as its hero does.
+    @Test func totalsCountPairDebtsWhenTheGroupDoesNotSimplify() throws {
+        let fixture = try Fixture(simplifies: false)
+        try fixture.addExpense(cents: 1000, splitBetween: [fixture.sam.id])
+        try fixture.addExpense(cents: 1000, paidBy: fixture.priya, splitBetween: [fixture.me.id])
+        let model = GroupsListViewModel(services: fixture.services, leftGroups: isolatedLeftGroups())
+        #expect(model.totals == BalanceTotals(owedToYou: [usdAmount(1000)], youOwe: [usdAmount(1000)]))
+        #expect(model.totals == GroupDetailViewModel(groupID: fixture.group.id, services: fixture.services).myTotals)
+        #expect(model.owedBy.map(\.id) == [fixture.sam.id])
+        #expect(model.owedTo.map(\.id) == [fixture.priya.id])
+    }
 }
 
 @Suite("Balance presentation")

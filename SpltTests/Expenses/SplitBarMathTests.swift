@@ -146,4 +146,11 @@ struct SplitBarMathTests {
         #expect(same.weights == [1, 1])
         #expect(!same.didChange)
     }
+
+    @Test func sharesInHundredthsKeepTheirScale() {
+        // 1.5 and 1 shares dragged to the middle are 1.25 each, not 0.01 each
+        let result = SplitBarMath.dragShares(divider: 0, toFraction: 0.5, weights: [150, 100], inHundredths: true)
+        #expect(result.weights == [125, 125])
+        #expect(result.snappedTo == .equal)
+    }
 }

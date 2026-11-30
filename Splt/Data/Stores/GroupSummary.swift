@@ -12,6 +12,9 @@ struct GroupSummary: Hashable, Sendable, Identifiable {
     var lastEntryDate: Date?
     /// True when your net is even but the group settles pair by pair and you still owe or are owed.
     var hasPairDebts = false
+    /// What you are owed (positive) and owe (negative) as the group settles, as its hero counts it:
+    /// pair by pair when it does not simplify debts. The Groups tab totals add these up.
+    var settlingAmounts: [Money] = []
 
     var id: GroupID { group.id }
     var isSettled: Bool { myBalance.isEmpty && !hasPairDebts }

@@ -156,10 +156,8 @@ final class GroupDetailViewModel {
     /// What you are owed and owe in the group. A group that does not simplify debts settles pair by
     /// pair, so a debt to one person and a credit from another both count there, even when they cancel.
     var myTotals: BalanceTotals {
-        guard let me, let balances, !balances.simplifiesDebts else {
-            return BalanceTotals(amounts: myBalance.map(\.money))
-        }
-        return BalanceTotals(amounts: balances.ledger.balances(with: me.id).values.flatMap { $0 })
+        guard let me, let balances else { return .zero }
+        return BalanceTotals(amounts: balances.settlingAmounts(for: me.id))
     }
 
     var isSettled: Bool {
@@ -306,7 +304,11 @@ final class GroupDetailViewModel {
     /// Everyone's net position, largest owed first. Positive means the person is owed.
     var netRows: [NetBalanceRow] {
         guard let balances else { return [] }
-        let rows = members.map { NetBalanceRow(person: $0, amounts: BalanceLine.lines(for: balances.net(for: $0.id)).map(\.money)) }
+        let rows = members.map {
+            NetBalanceRow(
+                person: $0, amounts: BalanceLine.lines(for: balances.net(for: $0.id)).map(\.money), isSquare: balances.isSquare($0.id)
+            )
+        }
         return rows.sorted { lhs, rhs in
             let left = lhs.amounts.first?.minorUnits ?? 0, right = rhs.amounts.first?.minorUnits ?? 0
             return left != right ? left > right : lhs.person.name.localizedStandardCompare(rhs.person.name) == .orderedAscending
@@ -332,7 +334,8 @@ final class GroupDetailViewModel {
             nets: balances?.netBalances[currency] ?? [:],
             debts: transfers,
             currencyCode: currency,
-            extraPeople: peopleByID
+            extraPeople: peopleByID,
+            settlesPairwise: !simplifiesDebts
         )
     }
 
@@ -420,9 +423,11 @@ final class GroupDetailViewModel {
 /// One member's net position in the group.
 struct NetBalanceRow: Identifiable, Equatable {
     var person: Person
-    /// Positive means the person is owed. Empty when square.
+    /// Positive means the person is owed. Empty when the net is even.
     var amounts: [Money]
+    /// False while a group that settles pair by pair still has a debt of theirs, even when their net is even.
+    var isSquare = true
 
     var id: PersonID { person.id }
-    var isSettled: Bool { amounts.isEmpty }
+    var isSettled: Bool { amounts.isEmpty && isSquare }
 }

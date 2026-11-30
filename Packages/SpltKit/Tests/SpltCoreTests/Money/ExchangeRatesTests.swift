@@ -48,6 +48,16 @@ struct ExchangeRatesTests {
         #expect(try half.convert(money(4, "USD"), to: "EUR") == money(2, "EUR"))
     }
 
+    @Test func exactHalvesRoundAwayFromZeroThroughDividedRates() throws {
+        // 0.27 USD is exactly 0.215 GBP through the base, and 42 paise exactly half a cent at 84 to the dollar
+        let table = ExchangeRates(baseCurrency: "EUR", rates: ["USD": Decimal(string: "1.08")!, "GBP": Decimal(string: "0.86")!])
+        #expect(try table.convert(money(27, "USD"), to: "GBP") == money(22, "GBP"))
+        #expect(try table.convert(money(-27, "USD"), to: "GBP") == money(-22, "GBP"))
+        let pinned = ExchangeRates(baseCurrency: "EUR", rates: [:], pinned: [PinnedRate(from: "USD", to: "INR", rate: 84)])
+        #expect(try pinned.convert(money(42, "INR"), to: "USD") == money(1, "USD"))
+        #expect(try pinned.convert(money(1218, "INR"), to: "USD") == money(15, "USD"))
+    }
+
     @Test func pinnedRatesWinAndWorkBothWays() throws {
         let pinned = ExchangeRates(
             baseCurrency: "EUR",

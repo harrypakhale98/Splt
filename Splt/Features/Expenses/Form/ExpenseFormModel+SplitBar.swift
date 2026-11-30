@@ -57,7 +57,7 @@ extension ExpenseFormModel {
             if let total, total.minorUnits > 0 {
                 scale = total.minorUnits
                 // Straight from the amounts: through basis points, a drag would rewrite everyone's cents.
-                weights = SplitBarMath.scaled(barProportions(), to: scale)
+                weights = typedBarWeights(scale: scale)
             } else {
                 scale = SplitBarMath.basisPoints
                 weights = barFractions()
@@ -65,6 +65,9 @@ extension ExpenseFormModel {
         case .shares:
             weights = people.map { shareWholeWeight(for: $0.id) }
             scale = weights.reduce(0, +)
+        case .percentage:
+            scale = SplitBarMath.basisPoints
+            weights = typedBarWeights(scale: scale)
         default:
             scale = SplitBarMath.basisPoints
             weights = barFractions()
@@ -79,6 +82,10 @@ extension ExpenseFormModel {
                 amounts = real
             } else if scale == total.minorUnits, method == .exact || method == .adjustment {
                 amounts = weights.map { Money(minorUnits: $0, currencyCode: total.currencyCode) }
+            } else if method == .percentage {
+                // what the typed percentages come to, with the part nobody has yet left out
+                let open = max(scale - weights.reduce(0, +), 0)
+                amounts = Array(SplitBarMath.amounts(for: weights + [open], total: total).prefix(people.count))
             } else {
                 amounts = SplitBarMath.amounts(for: method == .shares ? weights : barFractions(), total: total)
             }
@@ -101,6 +108,13 @@ extension ExpenseFormModel {
         )
     }
 
+    /// The parts as typed, not stretched to fill the bar, so a split still being typed shows what each
+    /// person has and a drag moves only what lies between two people. With nothing typed, the parts are equal.
+    private func typedBarWeights(scale: Int64) -> [Int64] {
+        let typed = barProportions()
+        return typed.contains { $0 > 0 } ? typed : SplitBarMath.scaled(typed, to: scale)
+    }
+
     /// A person's share count as a whole number. Fractions scale every count by 100 first.
     private func shareWholeWeight(for id: PersonID) -> Int64 {
         let all = participantList.map { AmountInput.hundredths(split.weights[$0.id, default: "1"], locale: locale) ?? 0 }
@@ -121,11 +135,13 @@ extension ExpenseFormModel {
 
         switch split.method {
         case .shares:
-            let result = SplitBarMath.dragShares(divider: divider, toFraction: fraction, weights: data.weights)
+            let result = SplitBarMath.dragShares(
+                divider: divider, toFraction: fraction, weights: data.weights, inHundredths: sharesHaveFractions
+            )
             if result.didChange { writeShares(result.weights, for: data.segments) }
             return result
         case .percentage:
-            let weights = barFractions()
+            let weights = barData?.weights ?? data.weights
             let scale = SplitBarMath.basisPoints
             let result = SplitBarMath.dragDivider(
                 divider, toFraction: fraction, weights: weights, scale: scale,
@@ -157,15 +173,23 @@ extension ExpenseFormModel {
     // MARK: Writing back
 
     private func writePercent(_ weights: [Int64], for segments: [SplitBarSegment]) {
-        for (segment, weight) in zip(segments, weights) {
+        for (segment, weight) in moved(weights, for: segments) {
             split.percent[segment.id] = AmountInput.hundredthsText(weight, locale: locale)
         }
     }
 
     private func writeExact(_ weights: [Int64], for segments: [SplitBarSegment]) {
-        for (segment, weight) in zip(segments, weights) {
+        for (segment, weight) in moved(weights, for: segments) {
             split.exact[segment.id] = AmountInput.text(for: Money(minorUnits: weight, currencyCode: currencyCode), locale: locale)
         }
+    }
+
+    /// The segments whose new weight is not what their field already says, so everyone else stays as typed.
+    private func moved(_ weights: [Int64], for segments: [SplitBarSegment]) -> [(SplitBarSegment, Int64)] {
+        let typed = barProportions()
+        return zip(segments, weights).enumerated()
+            .filter { !typed.indices.contains($0.offset) || typed[$0.offset] != $0.element.1 }
+            .map(\.element)
     }
 
     /// What an equal split gives each person, from the calculator itself so spare cents match.
@@ -228,7 +252,12 @@ extension ExpenseFormModel {
                     }
                 }
             case .shares:
-                let wanted = SplitBarMath.scaled(fractions, to: Int64(people.count) * 4)
+                // The exact ratio when it comes to a few whole shares, such as 3 to 2 for 60 and 40, else one near it.
+                let parts = barProportions()
+                let common = parts.reduce(0) { Self.gcd($0, $1) }
+                let reduced = common > 0 && parts.allSatisfy({ $0 > 0 }) ? parts.map { $0 / common } : []
+                let wanted = !reduced.isEmpty && reduced.allSatisfy({ $0 <= Self.mostShares })
+                    ? reduced : SplitBarMath.scaled(fractions, to: Int64(people.count) * 4)
                 let divisor = wanted.reduce(0) { Self.gcd($0, max($1, 1)) }
                 for (person, weight) in zip(people, wanted) {
                     split.weights[person.id] = String(max(weight, 1) / max(divisor, 1))
@@ -239,6 +268,9 @@ extension ExpenseFormModel {
         }
         split.method = method
     }
+
+    /// The most shares anyone gets when a split switches to shares and keeps its exact ratio.
+    private static let mostShares: Int64 = 20
 
     private static func gcd(_ a: Int64, _ b: Int64) -> Int64 {
         var (x, y) = (abs(a), abs(b))
@@ -268,10 +300,10 @@ extension ExpenseFormModel {
             return true
         case .percentage:
             let weights = SplitBarMath.nudge(
-                index: index, by: sign * 100, weights: barFractions(),
+                index: index, by: sign * 100, weights: current.weights,
                 minimum: SplitBarMath.minimumSegment(count: current.segments.count, scale: SplitBarMath.basisPoints)
             )
-            guard weights != barFractions() else { return false }
+            guard weights != current.weights else { return false }
             writePercent(weights, for: current.segments)
             return true
         case .exact, .adjustment:

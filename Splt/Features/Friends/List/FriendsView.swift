@@ -50,7 +50,7 @@ private struct FriendsContent: View {
                         scope: "With friends",
                         totals: model.totals,
                         owedBy: model.summaries.filter { $0.balance.contains(where: \.isPositive) }.map(\.person),
-                        owedTo: model.summaries.filter { !$0.balance.isEmpty && !$0.balance.contains(where: \.isPositive) }.map(\.person)
+                        owedTo: model.summaries.filter { !$0.isSettled && !$0.balance.contains(where: \.isPositive) }.map(\.person)
                     )
                     .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 16, trailing: 20))
                     .listRowBackground(Color.clear)

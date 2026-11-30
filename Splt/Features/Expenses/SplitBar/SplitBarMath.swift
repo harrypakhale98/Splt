@@ -169,8 +169,11 @@ enum SplitBarMath {
     }
 
     /// Drags a divider in a bar of whole shares. When neighbours are too coarse to move smoothly,
-    /// every weight is multiplied first, and the result is reduced again afterwards.
-    static func dragShares(divider: Int, toFraction fraction: Double, weights: [Int64]) -> SplitBarDrag {
+    /// every weight is multiplied first, and the result is reduced again afterwards. Weights in hundredths
+    /// of a share keep that scale, so 1.25 each never comes back as 0.01 each.
+    static func dragShares(
+        divider: Int, toFraction fraction: Double, weights: [Int64], inHundredths: Bool = false
+    ) -> SplitBarDrag {
         guard weights.indices.contains(divider + 1), weights.allSatisfy({ $0 > 0 }) else {
             return SplitBarDrag(weights: weights, snappedTo: nil, didChange: false)
         }
@@ -185,7 +188,8 @@ enum SplitBarMath {
             divider: divider, to: raw, weights: scaledWeights, detents: detents,
             freeStep: 1, minimum: 1, threshold: max(scale / 40, 1)
         )
-        let divisor = result.weights.reduce(0) { gcd($0, $1) }
+        let common = result.weights.reduce(0) { gcd($0, $1) }
+        let divisor = inHundredths ? gcd(common, multiplier) : common
         if divisor > 1 { result.weights = result.weights.map { $0 / divisor } }
         result.didChange = result.weights != weights
         return result

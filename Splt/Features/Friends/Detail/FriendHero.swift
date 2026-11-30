@@ -5,15 +5,22 @@ import SwiftUI
 /// a sentence that says which way it goes, and the one thing to do next. Settle up is left out when you are square.
 struct FriendHero: View {
     let friend: Person
+    /// One amount per group and currency, positive when they owe you. The hero nets them, and says
+    /// you're even when they cancel but a group still holds a debt.
     let balance: [Money]
     let canSettle: Bool
     let onSettle: () -> Void
     let onAdd: () -> Void
 
     @Environment(\.locale) private var locale
+    @Environment(\.dataServices) private var services
+
+    private var totals: BalanceTotals {
+        BalanceTotals(amounts: balance)
+    }
 
     private var position: NetPosition {
-        NetPosition(totals: BalanceTotals(amounts: balance))
+        NetPosition(owedToYou: totals.owedToYou, youOwe: totals.youOwe, unitValues: services?.rates.snapshot.unitValues() ?? [:])
     }
 
     var body: some View {
@@ -57,14 +64,20 @@ struct FriendHero: View {
                         .accessibilityLabel(Text("Also \(spokenOthers)"))
                 }
             } else {
-                Text("All settled up")
+                Text(position.settledTitle)
                     .font(Typeface.hero(size: 44))
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
                     .letterpress()
-                Text("Nothing owed between you and \(ReminderMessage.firstName(friend.name)).")
-                    .font(.subheadline)
-                    .foregroundStyle(Ink.secondary)
+                Group {
+                    if position.isEven {
+                        Text(NetPosition.sentence(owedToYou: totals.owedToYou, youOwe: totals.youOwe, locale: locale))
+                    } else {
+                        Text("Nothing owed between you and \(ReminderMessage.firstName(friend.name)).")
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(Ink.secondary)
             }
         }
         .accessibilityElement(children: .combine)

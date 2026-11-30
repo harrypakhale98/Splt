@@ -35,7 +35,9 @@ final class FriendsStore {
                 let balance = balances[friend.id]
                 return FriendSummary(person: friend, balance: balance?.total ?? [], byGroup: balance?.byGroup ?? [])
             }
-            totals = BalanceTotals(amounts: summaries.flatMap(\.balance))
+            // group by group, as each is settled: a friend who owes you in one group and is owed in another
+            // has money both ways, even when the two cancel
+            totals = BalanceTotals(amounts: summaries.flatMap { $0.byGroup.flatMap(\.amounts) })
             reminders?.update(summaries)
         } catch {}
     }

@@ -25,19 +25,25 @@ public struct ExchangeRates: Hashable, Sendable, Codable {
 
     /// Units of `to` for one unit of `from`, or nil when the pair is unknown.
     public func rate(from: String, to: String) -> Decimal? {
+        rateParts(from: from, to: to).map { $0.multiplier / $0.divisor }
+    }
+
+    /// The rate as a fraction. Decimal division cuts off rather than rounds, so converting
+    /// divides last: a result of exactly half a minor unit then stays exact and rounds away from zero.
+    private func rateParts(from: String, to: String) -> (multiplier: Decimal, divisor: Decimal)? {
         let from = from.uppercased()
         let to = to.uppercased()
-        if from == to { return 1 }
+        if from == to { return (1, 1) }
         if let direct = pinned.first(where: { $0.from == from && $0.to == to }), direct.rate > 0 {
-            return direct.rate
+            return (direct.rate, 1)
         }
         if let reverse = pinned.first(where: { $0.from == to && $0.to == from }), reverse.rate > 0 {
-            return 1 / reverse.rate
+            return (1, reverse.rate)
         }
         guard let fromRate = quote(for: from), let toRate = quote(for: to), fromRate > 0, toRate > 0 else {
             return nil
         }
-        return toRate / fromRate
+        return (toRate, fromRate)
     }
 
     /// Converts one amount, rounding half away from zero.
@@ -102,10 +108,10 @@ public struct ExchangeRates: Hashable, Sendable, Codable {
 
     /// The amount in the target currency's minor units, not yet rounded.
     private func exactMinorUnits(of money: Money, in target: String) throws -> Decimal {
-        guard let rate = rate(from: money.currencyCode, to: target) else {
+        guard let rate = rateParts(from: money.currencyCode, to: target) else {
             throw ExchangeRatesError.missingRate(from: money.currencyCode, to: target)
         }
         let shift = Currency.minorUnitExponent(for: target) - money.exponent
-        return Decimal(money.minorUnits) * rate * Decimal(sign: .plus, exponent: shift, significand: 1)
+        return Decimal(money.minorUnits) * rate.multiplier * Decimal(sign: .plus, exponent: shift, significand: 1) / rate.divisor
     }
 }

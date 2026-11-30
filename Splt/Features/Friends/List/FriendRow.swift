@@ -28,7 +28,7 @@ struct FriendRow: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue(lines.isEmpty ? Text("Settled up") : Text(verbatim: ""))
+        .accessibilityValue(lines.isEmpty && summary.isSettled ? Text("Settled up") : Text(verbatim: ""))
     }
 
     private var nameText: some View {
@@ -39,7 +39,12 @@ struct FriendRow: View {
 
     @ViewBuilder
     private func balanceBlock(_ lines: [BalanceLine]) -> some View {
-        if !lines.isEmpty {
+        if lines.isEmpty, !summary.isSettled {
+            // what is owed each way cancels out, but each group still has to be settled
+            Text("Not settled up")
+                .font(.subheadline)
+                .foregroundStyle(Ink.secondary)
+        } else if !lines.isEmpty {
             let isMixed = lines.contains { $0.direction == .owed } && lines.contains { $0.direction == .owes }
             VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                 ForEach(lines) { line in

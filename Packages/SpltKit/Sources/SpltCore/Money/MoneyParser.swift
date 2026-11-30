@@ -110,12 +110,16 @@ public enum MoneyParser {
         let around = Array(prefix) + Array(suffix)
         var minusCount = 0
         var letterRun = 0
-        for ch in around + [" "] {
+        var lastLetter: Character = " "
+        for (index, ch) in (around + [" "]).enumerated() {
             if ch.isLetter {
                 letterRun += 1
+                lastLetter = ch
                 continue
             }
-            if letterRun == 1 { throw MoneyParseError.invalidFormat }
+            // A lone letter is part of a symbol such as A$ or R$, or the rand (R) or quetzal (Q) before a space.
+            let isSymbol = ch.isCurrencySymbol || (ch == " " && index < around.count && "RQ".contains(lastLetter))
+            if letterRun == 1 && !isSymbol { throw MoneyParseError.invalidFormat }
             letterRun = 0
             switch ch {
             case "-": minusCount += 1

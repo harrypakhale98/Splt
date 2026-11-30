@@ -44,9 +44,15 @@ final class GroupsListViewModel {
     private func refreshPeople() {
         let everyone = (try? people.allPeople()) ?? []
         let byID = Dictionary(everyone.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let balances = (try? people.friendBalances()) ?? []
-        owedBy = balances.filter { $0.total.contains(where: \.isPositive) }.compactMap { byID[$0.friendID] }
-        owedTo = balances.filter { !$0.total.contains(where: \.isPositive) && !$0.total.isEmpty }.compactMap { byID[$0.friendID] }
+        // only the money in the groups listed here, as the totals beside them count it: not the hidden two
+        // person groups behind friends, nor groups you left
+        let shown = listedIDs
+        let balances = ((try? people.friendBalances()) ?? []).compactMap { balance -> (id: PersonID, amounts: [Money])? in
+            let amounts = balance.byGroup.filter { shown.contains($0.groupID) }.flatMap(\.amounts)
+            return amounts.isEmpty ? nil : (balance.friendID, amounts)
+        }
+        owedBy = balances.filter { MoneyTotals.sum($0.amounts).contains(where: \.isPositive) }.compactMap { byID[$0.id] }
+        owedTo = balances.filter { !MoneyTotals.sum($0.amounts).contains(where: \.isPositive) }.compactMap { byID[$0.id] }
     }
 
     /// Groups people made and you have not left. The hidden two person groups behind friends are not among them.
@@ -75,9 +81,10 @@ final class GroupsListViewModel {
     }
 
     /// What you owe and are owed across the groups, whatever the search says. Archived groups count:
-    /// putting a group away does not settle it, and the Friends tab counts the same money.
+    /// putting a group away does not settle it, and the Friends tab counts the same money. A group that
+    /// does not simplify debts counts pair by pair, as its own screen does.
     var totals: BalanceTotals {
-        BalanceTotals(amounts: listed.flatMap(\.myBalance))
+        BalanceTotals(amounts: listed.flatMap(\.settlingAmounts))
     }
 
     func archive(_ id: GroupID) {

@@ -226,6 +226,16 @@ struct PaymentTextParserTests {
         #expect(PaymentTextParser.decimal("1.2.3") == nil)
     }
 
+    @Test func readsOneDecimalAndDotThousands() throws {
+        #expect(PaymentTextParser.decimal("12,5") == Decimal(string: "12.5"))
+        #expect(PaymentTextParser.decimal("1.234") == 1_234)
+        #expect(PaymentTextParser.decimal("1.234.567") == 1_234_567)
+        #expect(PaymentTextParser.decimal("1,234") == 1_234)
+        #expect(PaymentTextParser.decimal("1.50") == Decimal(string: "1.5"))
+        let parsed = try #require(PaymentTextParser.parse("Card payment of 1.234 € at Hotel Lisboa was charged.", localCurrency: "EUR"))
+        #expect(parsed.amount == Money(minorUnits: 123_400, currencyCode: "EUR"))
+    }
+
     @Test func screenshotPrefersTheTotalLine() {
         let reading = ScreenshotPaymentReader.reading(
             from: ["9:41", "Latest Transactions", "Trattoria Roma", "Pasta €18.00", "Wine €24.00", "Total €42.00"],

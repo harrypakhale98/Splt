@@ -75,7 +75,11 @@ struct IntentActions {
         if let friend {
             let id = PersonID(rawValue: friend)
             guard let person = try services.people.person(id: id) else { throw Failure.unknownFriend }
-            return Self.sentence(about: person.name, amounts: try services.people.friendBalance(with: id).total, locale: locale)
+            let balance = try services.people.friendBalance(with: id)
+            // what cancels across groups is still owed in each, so it is said both ways rather than "settled up"
+            let byGroup = BalanceTotals(amounts: balance.byGroup.flatMap(\.amounts))
+            let amounts = balance.total.isEmpty ? byGroup.owedToYou + byGroup.youOwe.map(Self.negated) : balance.total
+            return Self.sentence(about: person.name, amounts: amounts, locale: locale)
         }
         if let group {
             let id = GroupID(rawValue: group)
@@ -83,10 +87,7 @@ struct IntentActions {
             let balances = try services.groups.balances(for: id)
             // as the group's own screen: pair by pair when the group does not simplify, so a debt and a credit
             // that cancel are both said rather than "settled up"
-            let amounts = balances.simplifiesDebts
-                ? balances.net(for: me.id)
-                : balances.ledger.balances(with: me.id).values.flatMap { $0 }
-            let totals = BalanceTotals(amounts: amounts)
+            let totals = BalanceTotals(amounts: balances.settlingAmounts(for: me.id))
             return Self.groupSentence(name: found.name, amounts: totals.owedToYou + totals.youOwe.map(Self.negated), locale: locale)
         }
         services.friendsStore.refresh()
