@@ -61,7 +61,7 @@ Use Dynamic Type styles for all other text. Use two weights at most in a view.
 
 ## Depth
 
-Paper is the bottom level, cards sit on it, and system glass floats above both. `Splt/DesignSystem/CardSurface.swift` holds every value. Corners come from three sizes only: `Depth.cardRadius` for cards and raised rows, `Depth.controlRadius` for buttons, tiles and fields, and `Depth.thumbnailRadius` for photos.
+Paper is the bottom level, cards sit on it, and system glass floats above both. `Shared/Design/CardSurface.swift` holds every value. Corners come from three sizes only: `Depth.cardRadius` for cards and raised rows, `Depth.controlRadius` for buttons, tiles and fields, and `Depth.thumbnailRadius` for photos.
 
 | Helper | Use |
 | --- | --- |

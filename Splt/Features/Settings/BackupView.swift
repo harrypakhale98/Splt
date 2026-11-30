@@ -150,7 +150,7 @@ private struct BackupContent: View {
             .buttonStyle(PrimaryButtonStyle())
             .disabled(true)
         case .ready(let url):
-            ShareLink(item: url) {
+            ShareLink(item: url, subject: Text("Splt Backup")) {
                 Text("Save or Share Backup")
             }
             .buttonStyle(PrimaryButtonStyle())

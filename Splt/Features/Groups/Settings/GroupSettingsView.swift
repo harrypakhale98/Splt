@@ -440,7 +440,7 @@ private struct GroupSettingsForm: View {
     private var exportSection: some View {
         Section {
             RaisedRows {
-                GroupExportRow(state: { model.exportState($0) }) { kind in
+                GroupExportRow(groupName: model.group?.name ?? "", state: { model.exportState($0) }) { kind in
                     Task { await model.prepareExport(kind) }
                 }
             }

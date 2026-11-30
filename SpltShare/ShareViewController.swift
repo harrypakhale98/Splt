@@ -113,28 +113,44 @@ struct ShareView: View {
         NavigationStack {
             Form {
                 if model.isReading {
-                    ProgressView("Reading…")
+                    Section {
+                        RaisedRows {
+                            HStack(spacing: 12) {
+                                ProgressView()
+                                Text("Reading…")
+                                    .foregroundStyle(Ink.secondary)
+                            }
+                        }
+                    }
+                    .raisedSection()
                 } else {
                     Section {
-                        TextField("Shop or person", text: $model.merchant)
-                        HStack {
-                            TextField("Amount", text: $model.amountText)
-                                .keyboardType(.decimalPad)
-                                .monospacedDigit()
-                            Picker("Currency", selection: $model.currencyCode) {
-                                ForEach(model.currencyChoices, id: \.self) { Text($0).tag($0) }
+                        RaisedRows {
+                            TextField("Shop or person", text: $model.merchant)
+                            HStack {
+                                TextField("Amount", text: $model.amountText)
+                                    .keyboardType(.decimalPad)
+                                    .font(Typeface.figure)
+                                Picker("Currency", selection: $model.currencyCode) {
+                                    ForEach(model.currencyChoices, id: \.self) { Text($0).tag($0) }
+                                }
+                                .pickerStyle(.menu)
+                                .labelsHidden()
+                                .fixedSize()
                             }
-                            .pickerStyle(.menu)
-                            .labelsHidden()
-                            .fixedSize()
                         }
                     } footer: {
                         Text(model.foundNothing
                              ? "Splt couldn't find an amount. Type it in, and it waits in To Split until you split it."
                              : "Check what Splt found. It waits in To Split on this iPhone until you split it.")
+                            .foregroundStyle(Ink.secondary)
+                            .padding(.horizontal, Depth.pageMargin + 4)
                     }
+                    .raisedSection()
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.paper.ignoresSafeArea())
             .navigationTitle("Add to To Split")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -147,5 +163,7 @@ struct ShareView: View {
                 }
             }
         }
+        // the extension has no asset catalog, so without this its buttons fall back to system blue
+        .tint(Ink.text)
     }
 }

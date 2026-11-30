@@ -3,17 +3,20 @@ import SwiftUI
 /// The export in the settings list: one Export row whose menu picks the format. Each format that is
 /// being prepared, is ready to share or failed gets a row of its own under it.
 struct GroupExportRow: View {
+    /// The group's name, the subject when the file goes by mail.
+    let groupName: String
     let state: (GroupExportKind) -> GroupExportState
     let prepare: (GroupExportKind) -> Void
 
     var body: some View {
         Menu {
             ForEach(GroupExportKind.allCases) { kind in
-                Button(menuTitle(kind)) { prepare(kind) }
+                Button(menuTitle(kind), systemImage: menuImage(kind)) { prepare(kind) }
             }
         } label: {
             HStack {
-                Text("Export")
+                // an icon like the share and archive rows, so the labels line up down the card
+                Label("Export", systemImage: "arrow.up.doc")
                     .foregroundStyle(Ink.text)
                 Spacer()
                 Image(systemName: "chevron.up.chevron.down")
@@ -34,14 +37,15 @@ struct GroupExportRow: View {
         case .idle:
             EmptyView()
         case .preparing:
-            HStack(spacing: 12) {
-                ProgressView()
+            Label {
                 Text("Preparing \(shortName(kind))")
                     .foregroundStyle(Ink.secondary)
+            } icon: {
+                ProgressView()
             }
             .accessibilityElement(children: .combine)
         case .ready(let url):
-            ShareLink(item: url) {
+            ShareLink(item: url, subject: Text(groupName)) {
                 Label("Share \(shortName(kind))", systemImage: "square.and.arrow.up")
             }
         case .failed(let message):
@@ -49,7 +53,7 @@ struct GroupExportRow: View {
                 Text(message)
                     .font(.subheadline)
                     .foregroundStyle(Ink.owe)
-                Button("Retry", systemImage: "arrow.clockwise") { prepare(kind) }
+                Button("Try Again", systemImage: "arrow.clockwise") { prepare(kind) }
             }
         }
     }
@@ -59,6 +63,14 @@ struct GroupExportRow: View {
         case .csv: "Spreadsheet (CSV)"
         case .pdf: "PDF"
         case .json: "JSON"
+        }
+    }
+
+    private func menuImage(_ kind: GroupExportKind) -> String {
+        switch kind {
+        case .csv: "tablecells"
+        case .pdf: "doc.richtext"
+        case .json: "curlybraces"
         }
     }
 
@@ -74,6 +86,7 @@ struct GroupExportRow: View {
 #Preview {
     List {
         GroupExportRow(
+            groupName: "Lisbon Trip",
             state: { kind in
                 switch kind {
                 case .csv: .idle
