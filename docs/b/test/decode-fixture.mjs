@@ -282,6 +282,12 @@ await check("a payment names who paid and who was paid", async () => {
   assert.deepEqual(Array.from(back.names.keys()), [0, 1]);
 });
 
+await check("a short date stays on one line", () => {
+  const day = page$.shortDay(new Date(Date.UTC(2026, 10, 7)));
+  assert.ok(!/\s/.test(day.replace(/\u00A0/g, "")), "only no-break spaces");
+  assert.equal(day.replace(/\u00A0/g, " "), "7 Nov");
+});
+
 await check("reads the items of a receipt the app split by item", async () => {
   const snapshot = await page$.decodeFragment(fragmentOf("fixture-items.txt"));
   assert.equal(snapshot.reply, "Qm9vdHN0cmFwUmVwbHlDb2Rl");

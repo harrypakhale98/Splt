@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9TW5V2L+50UPRmBrdtvp9dc35lhLRTA2OKy9SDp+3ZE='; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kcItdMmBvIfsTExlT3m0U1i2DXM6jrv152cLhPLjk88='; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -453,8 +453,9 @@ function snapshotTime(date) {
   }).format(date);
 }
 
+// A short date never breaks across lines, so "Nov 7" can't wrap to "Nov" and "7" in a narrow row.
 function shortDay(date) {
-  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(date);
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(date).replace(/\s/g, "\u00A0");
 }
 
 function subtitle(snapshot) {
@@ -1388,7 +1389,7 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
   globalThis.SpltBalanceLink = {
     decodeFragment, validate, money, describePerson, expenseFor, stripSlices, subtitle, initial, joinLink, LinkProblem,
     parseAmount, plainAmount, buildReply, encodeReply, decodeReply, validateReply, replyLink, appReplyLink, replyMoney,
-    canPick, picksInApp,
+    canPick, picksInApp, shortDay,
     setLocale: (value) => { locale = value; formatters.clear(); }
   };
 }
