@@ -3015,6 +3015,18 @@
     "Price of %@" : {
 
     },
+    "Privacy Policy" : {
+      "comment" : "Link to the privacy policy on the Splt website",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy Policy"
+          }
+        }
+      }
+    },
     "Puts back what you typed and how it was split" : {
 
     },
@@ -3576,7 +3588,7 @@
     "Split bar" : {
 
     },
-    "Split bills with friends" : {
+    "Split costs with anyone" : {
 
     },
     "Split equally after adding or taking off an amount for some people." : {
@@ -3698,6 +3710,18 @@
     },
     "Sun" : {
 
+    },
+    "Support" : {
+      "comment" : "Link to the support page on the Splt website",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Support"
+          }
+        }
+      }
     },
     "Surprised" : {
 
