@@ -137,21 +137,18 @@ private struct FriendsContent: View {
         }
     }
 
-    /// Friends you are square with, folded away until you open them. A search shows them, and so
-    /// does having no one else to show.
     @ViewBuilder
     private func settledSection(_ sections: FriendSections) -> some View {
-        let settled = sections.settled
-        if model.query.isEmpty, !settled.isEmpty, sections.count > settled.count {
+        if sections.foldsSettled {
             Section {
                 if showsSettled {
-                    rows(settled)
+                    rows(sections.settled)
                 }
             } header: {
-                FoldingSectionHeader("Settled up", count: settled.count, isExpanded: $showsSettled)
+                FoldingSectionHeader("Settled up", count: sections.settled.count, isExpanded: $showsSettled)
             }
         } else {
-            section("Settled up", settled)
+            section("Settled up", sections.settled)
         }
     }
 

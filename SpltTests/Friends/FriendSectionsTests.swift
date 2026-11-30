@@ -40,6 +40,18 @@ struct FriendSectionsTests {
         #expect(sections.settled.map(\.person.name) == ["Ben"])
     }
 
+    @Test func foldsSettledFriendsOnlyWhileOthersAreShown() {
+        let ana = summary("Ana", [usdAmount(500)])
+        let ben = summary("Ben")
+        #expect(FriendSections(summaries: [ana, ben]).foldsSettled)
+        // no one else to show, so the settled friends stay open
+        #expect(!FriendSections(summaries: [ben]).foldsSettled)
+        #expect(!FriendSections(summaries: [ana]).foldsSettled)
+        // a search shows every match
+        #expect(!FriendSections(summaries: [ana, ben], query: "a").foldsSettled)
+        #expect(FriendSections(summaries: [ana, ben], query: "  ").foldsSettled)
+    }
+
     @Test func readsDirectionFromTheSigns() {
         #expect(FriendSections.direction(of: []) == .settled)
         #expect(FriendSections.direction(of: [usdAmount(1)]) == .owed)

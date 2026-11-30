@@ -21,12 +21,14 @@ final class GroupsListViewModel {
     @ObservationIgnored private let groups: any GroupRepository
     @ObservationIgnored private let leftGroups: LeftGroupsStore
     @ObservationIgnored private var observer: ContainerChangeObserver?
+    @ObservationIgnored private let now: () -> Date
 
     init(services: DataServices, leftGroups: LeftGroupsStore = LeftGroupsStore()) {
         store = services.groupsStore
         people = services.people
         groups = services.groups
         self.leftGroups = leftGroups
+        now = services.environment.now
         refresh()
         // the totals come from the store, which follows every save; the avatars beside them follow too,
         // so a sheet's save or a friend's synced payment moves both together
@@ -54,9 +56,23 @@ final class GroupsListViewModel {
 
     var hasGroups: Bool { !listed.isEmpty }
     var isSearching: Bool { !trimmedQuery.isEmpty }
-    var active: [GroupSummary] { matching(listed.filter { !$0.group.isArchived }) }
+    /// Groups with money still to sort out, and settled ones that are new or just settled.
+    var active: [GroupSummary] { matching(listed.filter { !$0.group.isArchived && !isResting($0) }) }
+    /// Groups you are square in where nothing has happened for a while. They sit below the rest.
+    var settled: [GroupSummary] { matching(listed.filter { !$0.group.isArchived && isResting($0) }) }
     var archived: [GroupSummary] { matching(listed.filter(\.group.isArchived)) }
-    var hasResults: Bool { !active.isEmpty || !archived.isEmpty }
+    var hasResults: Bool { !active.isEmpty || !settled.isEmpty || !archived.isEmpty }
+    /// Settled groups fold away under their header while others are still open, as settled friends do.
+    var foldsSettled: Bool { !settled.isEmpty && !isSearching && !active.isEmpty }
+
+    /// How long a settled group stays among the others. A group you just made has nothing in it
+    /// yet, and one you just settled is worth seeing settled, so neither moves straight away.
+    static let settledGrace: TimeInterval = 7 * 24 * 60 * 60
+
+    private func isResting(_ summary: GroupSummary) -> Bool {
+        guard summary.isSettled, let last = summary.lastActivity else { return false }
+        return now().timeIntervalSince(last) > Self.settledGrace
+    }
 
     /// What you owe and are owed across the groups, whatever the search says. Archived groups count:
     /// putting a group away does not settle it, and the Friends tab counts the same money.

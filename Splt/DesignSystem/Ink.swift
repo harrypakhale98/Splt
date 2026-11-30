@@ -30,6 +30,44 @@ struct SectionHeader: View {
     }
 }
 
+/// A section label that folds its section away, with how many rows are in it. Used where a list
+/// keeps what needs nothing more from you, such as friends and groups you are settled up with.
+struct FoldingSectionHeader: View {
+    let title: LocalizedStringKey
+    let count: Int
+    @Binding var isExpanded: Bool
+
+    init(_ title: LocalizedStringKey, count: Int, isExpanded: Binding<Bool>) {
+        self.title = title
+        self.count = count
+        _isExpanded = isExpanded
+    }
+
+    var body: some View {
+        Button {
+            Motion.perform { isExpanded.toggle() }
+        } label: {
+            HStack(spacing: 4) {
+                Text(title)
+                Text(verbatim: "·")
+                Text(count, format: .number)
+                Image(systemName: "chevron.right")
+                    .imageScale(.small)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .padding(.leading, 2)
+                Spacer(minLength: 0)
+            }
+            .sectionHeaderStyle()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text("\(count.formatted()), \(isExpanded ? String(localized: "Expanded") : String(localized: "Collapsed"))"))
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
 extension Typeface {
     /// Sets screen titles in the serif face. Call once at launch.
     @MainActor
