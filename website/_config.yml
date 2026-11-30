@@ -1,7 +1,32 @@
 title: Splt
-description: Split costs with friends. Free forever, private, no accounts.
-theme: jekyll-theme-minimal
-show_downloads: false
+description: Split costs with friends, roommates and travel groups. Free forever, with no daily limit on expenses, no ads, no account and no subscription.
+url: https://splt-app.com
+lang: en
+
+# The App Store listing. Leave it empty until the app is live: the pages then say "Coming soon to
+# the App Store". Once it is live, set it to https://apps.apple.com/app/id6832841859 and the pages
+# link to it, show Apple's Smart App Banner and describe the app to search engines.
+app_store_url: ""
+app_store_id: "6832841859"
+
+repository_url: https://github.com/harrypakhale98/Splt
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+  auto_ids: true
+  # straight quotes and apostrophes, as in the app
+  smart_quotes: ["apos", "apos", "quot", "quot"]
+
+# No theme: every page uses _layouts/default.html, which draws with assets/ink.css like the app.
+theme: null
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
 # b/ is the balance link page. Its files have no front matter, so Jekyll copies them as they
 # are; its tests stay out of the site.
 exclude:

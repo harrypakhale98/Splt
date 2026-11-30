@@ -1,0 +1,73 @@
+<!doctype html>
+{%- assign page_url = page.url | replace: "index.html", "" -%}
+{%- assign canonical = page_url | prepend: site.url -%}
+{%- assign description = page.description | default: site.description -%}
+{%- if page.title -%}{%- assign full_title = page.title | append: " · Splt" -%}{%- else -%}{%- assign full_title = "Splt: Split Bills & Expenses" -%}{%- endif -%}
+<html lang="{{ site.lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F3F0EA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131210" media="(prefers-color-scheme: dark)">
+<title>{{ full_title | escape }}</title>
+<meta name="description" content="{{ description | escape }}">
+{%- if page.noindex %}
+<meta name="robots" content="noindex">
+{%- else %}
+<link rel="canonical" href="{{ canonical }}">
+{%- endif %}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Splt">
+<meta property="og:title" content="{% if page.title %}{{ full_title | escape }}{% else %}Splt: split costs with anyone{% endif %}">
+<meta property="og:description" content="{{ description | escape }}">
+{%- unless page.noindex %}
+<meta property="og:url" content="{{ canonical }}">
+{%- endunless %}
+<meta property="og:image" content="{{ site.url }}/images/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Splt: split costs with anyone. Free forever, with no daily limit. No ads, no account.">
+<meta name="twitter:card" content="summary_large_image">
+{%- if site.app_store_url != "" %}
+<meta name="apple-itunes-app" content="app-id={{ site.app_store_id }}">
+{%- endif %}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/ink.css">
+<link rel="stylesheet" href="/assets/site.css">
+{%- if page.url == "/" and site.app_store_url != "" %}
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "MobileApplication", "name": "Splt", "operatingSystem": "iOS 26 or later", "applicationCategory": "FinanceApplication", "description": {{ site.description | jsonify }}, "url": "{{ site.url }}/", "downloadUrl": "{{ site.app_store_url }}", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}
+</script>
+{%- endif %}
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Splt home"><span class="mark" aria-hidden="true"><i></i><i></i></span>Splt</a>
+    <nav aria-label="Site">
+      <a href="/support"{% if page.url == "/support" %} aria-current="page"{% endif %}>Support</a>
+      <a href="/privacy"{% if page.url == "/privacy" %} aria-current="page"{% endif %}>Privacy</a>
+    </nav>
+  </div>
+</header>
+<main id="content" class="{% unless page.kind == 'home' %}wrap {% endunless %}{{ page.kind | default: 'prose' }}">
+{{ content }}
+</main>
+<footer class="wrap footer">
+  <div class="rule">
+    <p class="links">
+      <a href="/support">Support</a>
+      <a href="/privacy">Privacy</a>
+      <a href="{{ site.repository_url }}">Source Code</a>
+      <a href="{{ site.repository_url }}/blob/main/docs/sync.md">How Sync Works</a>
+    </p>
+    <p>© {{ site.time | date: "%Y" }} Hardik Pakhale. All rights reserved. The source is public so you can read how it works.</p>
+  </div>
+</footer>
+</body>
+</html>
