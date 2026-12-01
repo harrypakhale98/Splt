@@ -9,7 +9,12 @@ The fastest way to get help is to [open a GitHub issue](https://github.com/harry
 
 To report a security problem, please do not use an issue. Follow [SECURITY.md](https://github.com/harrypakhale98/Splt/blob/main/SECURITY.md) instead.
 
-## Questions
+{::options toc_levels="2..3" /}
+
+* Contents
+{:toc .contents}
+
+## Getting started
 
 ### Is Splt really free?
 
@@ -19,39 +24,41 @@ Yes. Every feature is free, and it stays free: no daily limit on expenses, no ad
 
 No. Your Apple Account is your identity and there is nothing to sign up for. You can use Splt without iCloud, but then groups stay on your device and cannot be shared with other Splt users.
 
-### Do my friends need Splt?
-
-To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they appear in the group as a placeholder. If they join later, you can claim the placeholder so their history carries over.
-
-A friend without an iPhone can still follow along. Open the group's share menu and choose Share as a Link. The link opens in any browser and shows who pays whom and the recent expenses. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link, and nothing changes until you check it in Splt.
-
-### Can friends on Android follow along?
-
-Yes. Open the group's share menu and choose Share as a Link. The link opens in any browser, on any phone or computer, and nothing needs to be installed.
-
 ### Is there an iPad, Mac or Android app?
 
 Splt is made for iPhone. Friends on any phone can follow a group with a balance link.
-
-### Where is my data?
-
-On your device and in your own iCloud. There is no Splt server, and the developer cannot see your groups. Read the [privacy page](privacy) for the details.
-
-### Why is sync not working?
-
-Open Account in Splt to see the sync status. Check that you are signed in to iCloud on your device and that you have free iCloud storage. A group someone else shared uses their iCloud storage, not yours. Splt keeps changes on the device and uploads them when it can.
-
-### How do I catch card payments?
-
-Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts automation for Wallet, or one for a bank text or email with Splt's Log Payment from Text action, hands Splt a shop name and an amount. You can also share a screenshot to Splt. Each one waits in To Split at the top of Activity: swipe right to split it into the suggested group, swipe left for Mine, or tap it to open the filled-in form. Nothing is split until you choose. Payments stay on your iPhone and never sync, and Splt never asks for a bank login.
 
 ### Can I bring my groups from another app?
 
 Yes, if it exports a group as a CSV file. Export the group from that app, save the file to Files, then open Account and choose Import. You can also tap Import at the end of the welcome tour, or on the Groups screen when you have no groups yet. Splt shows what the file holds and lets you match each person to someone you already split with before anything is added.
 
+## Sharing with friends
+
+### Do my friends need Splt?
+
+To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they appear in the group as a placeholder. If they join later, you can claim the placeholder so their history carries over.
+
+A friend without an iPhone can still follow along. Open the group's share menu and choose Share as a Link. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link, and nothing changes until you check it in Splt.
+
+### Why is sync not working?
+
+Open Account in Splt to see the sync status. Check that you are signed in to iCloud on your device and that you have free iCloud storage. A group someone else shared uses their iCloud storage, not yours. Splt keeps changes on the device and uploads them when it can.
+
+## Everyday use
+
+### How do I catch card payments?
+
+Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts automation for Wallet, or one for a bank text or email with Splt's Log Payment from Text action, hands Splt a shop name and an amount. You can also share a screenshot to Splt. Each one waits in To Split at the top of Activity: swipe right to split it into the suggested group, swipe left for Mine, or tap it to open the filled-in form. Nothing is split until you choose. Payments stay on your iPhone and never sync, and Splt never asks for a bank login.
+
 ### How do I lock Splt?
 
 Open Account and turn on Require Face ID. Splt then asks for Face ID each time it opens, and keeps names and amounts out of notifications, widgets and Spotlight.
+
+## Your data
+
+### Where is my data?
+
+On your device and in your own iCloud. There is no Splt server, and the developer cannot see your groups. Read the [privacy page](privacy) for the details.
 
 ### Can I move my data out?
 

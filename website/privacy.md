@@ -1,14 +1,32 @@
 ---
-title: Privacy
+title: Privacy Policy
 description: Splt does not collect your data. There is no Splt server, no account and no analytics. Your groups stay on your device and in your own iCloud.
 permalink: /privacy
 ---
-# Privacy
+# Privacy Policy
 
-Last updated: November 2026
+Last updated: December 2026
 {: .updated}
 
 Splt does not collect your data. There is no Splt server, no account and no analytics. The one outside service it talks to is a free exchange rate lookup, described below.
+
+{::options toc_levels="2" /}
+
+* Contents
+{:toc .contents}
+
+## At a glance
+
+| What | Where it's kept | Who can see it |
+| --- | --- | --- |
+| Groups, expenses, payments and comments | Your iPhone and your own iCloud | You and the people in that group |
+| Receipt and group photos | The same, with their expense or group | The same |
+| Card payments you catch | One file on your iPhone. They never sync | Only you |
+| Balance links | Inside the link itself | Whoever you send it to |
+| Backups | A file you save | Whoever can open where you keep it |
+| Exchange rate lookups | Not kept. A currency code and a date go to Frankfurter | Frankfurter sees your IP address |
+| This website | Nothing. No cookies or analytics | GitHub Pages sees your IP address |
+{: .glance}
 
 ## Where your data lives
 
@@ -41,12 +59,19 @@ When an expense is in another currency than its group, Splt can look up a rate f
 - **Microphone and speech.** Voice entry is turned into text on the device.
 - **Face ID.** The lock is off until you turn on Require Face ID in Account. iOS checks your face or passcode and tells Splt only whether it matched. Splt never sees or stores your face data.
 - **Smart entry and suggestions.** These use Apple's on-device language model when it is available.
-- **Catch Payments.** If you set up a Shortcuts automation, Wallet, a bank text or an email hands Splt a shop name and an amount. A screenshot you share to Splt is read on the device for the same two things. They wait in To Split in one file on this iPhone, shared only with Splt's own widgets and share extension. They never sync, and Splt never keeps the text or the screenshot. Only an expense you choose to make from one syncs like any other expense. Payments you split or mark as yours are forgotten after 30 days, and waiting ones after 90. Splt never asks for a bank login. On the Lock Screen, the To Split widget shows only how many payments are waiting, and the controls show nothing. The Home Screen To Split widget also lists the newest payments with their shop, amount and the group Splt suggests, which iOS hides while the iPhone is locked. While the Face ID lock is on, it shows only the count. All of it is worked out on your device.
 - **Translation.** Comments are translated with Apple's system translation.
 - **Notifications.** Reminders are local notifications that Splt schedules on your device. A notice about a friend's change is built on your device after iCloud wakes the app. Splt has no push server.
 - **Your Balance widget.** So the widget can show them whenever you add it, Splt keeps your overall balance and the names and balances of the three friends you have the most money with in storage on your iPhone shared only with Splt's own widgets, and updates it as your balances change. It never leaves the device. iOS hides the amounts and names while the iPhone is locked. While the Face ID lock is on, Splt saves none of it and the widget asks you to open Splt.
 - **Spotlight and Siri.** Group and friend names, and who is in each group, go into the search index on your device so Spotlight and Siri can find them. Adding an expense or hearing a balance through Siri needs an unlocked iPhone.
 - **Pay with.** When you tap a payment app in Settle Up, Splt opens that app or its website with the amount and a short note. Splt never handles the payment, and what the other app does with it is up to that app.
+
+## Catch Payments
+
+If you set up a Shortcuts automation, Wallet, a bank text or an email hands Splt a shop name and an amount. A screenshot you share to Splt is read on the device for the same two things.
+
+They wait in To Split in one file on this iPhone, shared only with Splt's own widgets and share extension. They never sync, and Splt never keeps the text or the screenshot. Only an expense you choose to make from one syncs like any other expense. Payments you split or mark as yours are forgotten after 30 days, and waiting ones after 90. Splt never asks for a bank login.
+
+On the Lock Screen, the To Split widget shows only how many payments are waiting, and the controls show nothing. The Home Screen To Split widget also lists the newest payments with their shop, amount and the group Splt suggests, which iOS hides while the iPhone is locked. While the Face ID lock is on, it shows only the count. All of it is worked out on your device.
 
 ## Exports
 
