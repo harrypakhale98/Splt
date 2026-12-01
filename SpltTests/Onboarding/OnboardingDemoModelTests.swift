@@ -97,4 +97,74 @@ struct OnboardingDemoModelTests {
         #expect(demo.me.name == "Maya Lin")
         #expect(demo.barData.segments.first?.person.name == "Maya Lin")
     }
+
+    // MARK: The website's copy of this sample
+
+    /// Writes what the sample does at every step to website/assets/test, so the website's split bar
+    /// demo (website/assets/split-demo.js) is checked against the app by split-demo.mjs there.
+    /// Every drag position to a quarter of a percent, and every split the steps can reach.
+    @Test func writesFixturesForTheWebsiteDemo() throws {
+        let locale = Locale(identifier: "en_US")
+        let fresh = model()
+        func text(_ money: Money) -> String { MoneyFormatting.magnitudeString(money, locale: locale) }
+        func state(_ demo: OnboardingDemoModel) -> [String: Any] {
+            let data = demo.barData
+            return [
+                "weights": data.weights,
+                "shares": demo.shares.map(\.minorUnits),
+                "amounts": demo.shares.map(text),
+                "percents": data.segments.map { SplitBarLabels.percent($0, scale: data.scale, locale: locale) },
+            ]
+        }
+
+        var drags: [[String: Any]] = []
+        for quarter in 0...400 {
+            let demo = model()
+            let fraction = Double(quarter) / 400
+            let result = demo.drag(0, toFraction: fraction)
+            var entry: [String: Any] = ["fraction": fraction, "weights": result.weights]
+            entry["snapped"] = result.snappedTo.map { kind -> String in
+                switch kind {
+                case .equal: "equal"
+                case .wholeAmount: "wholeAmount"
+                case .percent: "percent"
+                }
+            } ?? NSNull()
+            drags.append(entry)
+        }
+
+        // every split the one percent steps reach, from the least you can pay to the most
+        var steps: [[String: Any]] = []
+        let down = model()
+        var previous: [Int64] = []
+        while down.barData.weights != previous {
+            previous = down.barData.weights
+            down.step(down.me.id, increase: false)
+        }
+        repeat {
+            steps.append(state(down))
+            previous = down.barData.weights
+            down.step(down.me.id, increase: true)
+        } while down.barData.weights != previous
+
+        let fixtures: [String: Any] = [
+            "currency": fresh.currencyCode,
+            "total": fresh.total.minorUnits,
+            "totalText": text(fresh.total),
+            "friend": OnboardingDemoModel.friendName,
+            "hues": [PersonPalette.meIndex, OnboardingDemoModel.friendHue],
+            "minimum": SplitBarMath.minimumSegment(count: 2, scale: SplitBarMath.basisPoints),
+            "equal": state(fresh),
+            "drags": drags,
+            "steps": steps,
+        ]
+        let data = try JSONSerialization.data(withJSONObject: fixtures, options: [.prettyPrinted, .sortedKeys])
+        let folder = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "website/assets/test")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try (String(decoding: data, as: UTF8.self) + "\n")
+            .write(to: folder.appending(path: "split-demo-fixtures.json"), atomically: true, encoding: .utf8)
+        #expect(steps.count == 95)
+    }
 }

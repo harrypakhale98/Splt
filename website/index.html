@@ -1,5 +1,6 @@
 ---
 kind: home
+script: /assets/split-demo.js
 description: Split costs with friends, roommates and travel groups. Free forever, with no daily limit on expenses, no ads, no account and no subscription.
 ---
 <section class="wrap hero">
@@ -53,6 +54,43 @@ description: Split costs with friends, roommates and travel groups. Free forever
     <li class="card"><span class="n" aria-hidden="true">2</span><div><h3>Add what was paid</h3><p>Say who paid and who shares it. Drag the split bar, or type a sentence.</p></div></li>
     <li class="card"><span class="n" aria-hidden="true">3</span><div><h3>Settle up</h3><p>Splt shows the fewest payments that settle everyone. Record each one as it's paid.</p></div></li>
   </ol>
+</section>
+
+<section class="wrap section try" id="try" data-split-demo data-total="12000" data-friend="Sam">
+  <h2>Try it</h2>
+  <p class="try-lead" data-js-lead="Say you paid for dinner with Sam. Drag to split it.">Say you paid for dinner with Sam. Pick a split below.</p>
+  <p class="hero-amount"><span class="hidden">Dinner, </span>$120.00</p>
+  <div class="stage">
+    <div class="fallback">
+      <fieldset class="presets">
+        <legend class="hidden">Split</legend>
+        <input type="radio" name="split" id="split-equal" checked><label for="split-equal">Equal</label>
+        <input type="radio" name="split" id="split-60"><label for="split-60">You pay 60%</label>
+        <input type="radio" name="split" id="split-30"><label for="split-30">You pay 30%</label>
+      </fieldset>
+      <div class="option equal">
+        <div class="splitbar" data-weights="5000,5000">
+          <div class="seg you w50"><span class="name">You</span><span class="value">$60.00</span></div>
+          <div class="seg friend w50"><span class="name">Sam</span><span class="value">$60.00</span></div>
+        </div>
+        <p class="share"><span>Sam's share</span><span class="figure">$60.00</span></p>
+      </div>
+      <div class="option p60">
+        <div class="splitbar" data-weights="6000,4000">
+          <div class="seg you w60"><span class="name">You</span><span class="value">60%</span></div>
+          <div class="seg friend w40"><span class="name">Sam</span><span class="value">40%</span></div>
+        </div>
+        <p class="share"><span>Sam's share</span><span class="figure">$48.00</span></p>
+      </div>
+      <div class="option p30">
+        <div class="splitbar" data-weights="3000,7000">
+          <div class="seg you w30"><span class="name">You</span><span class="value">30%</span></div>
+          <div class="seg friend w70"><span class="name">Sam</span><span class="value">70%</span></div>
+        </div>
+        <p class="share"><span>Sam's share</span><span class="figure">$84.00</span></p>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section class="wrap section">

@@ -93,7 +93,7 @@ Deleting a group in the app removes it from your devices and your iCloud. Its re
 
 ## This website
 
-splt-app.com has no analytics, cookies or trackers, and its pages load nothing from other sites. It is hosted on GitHub Pages, which, like any web host, sees your IP address when you visit.
+splt-app.com has no analytics, cookies or trackers, and its pages load nothing from other sites. The home page runs one small script from this site, for the split bar you can try there. It works only in your browser, keeps nothing and sends nothing. It is hosted on GitHub Pages, which, like any web host, sees your IP address when you visit.
 
 ## Children
 

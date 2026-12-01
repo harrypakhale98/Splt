@@ -183,6 +183,81 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   .steps li { flex-direction: column; gap: 10px; }
 }
 
+/* Try it: the welcome tour's sample dinner and the app's Split Bar (SplitBarView). Without the
+   script it offers three set splits; split-demo.js swaps them for the bar you drag. You are in
+   pine and Sam in cobalt, as in the tour, and every segment is 56 points tall with 14 point corners. */
+.try .try-lead { color: var(--secondary); font-size: 19px; line-height: 1.4; letter-spacing: -.3px; max-width: 30em; }
+.try .hero-amount {
+  margin-top: 18px; font-family: var(--serif); font-size: 52px; line-height: 1.1; letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 var(--letterpress);
+}
+.try .stage { max-width: 520px; margin-top: 18px; }
+
+.splitbar { position: relative; display: flex; height: 56px; margin-top: 46px; border-radius: var(--control-radius); }
+.seg {
+  flex: none; width: var(--w, 50%); min-width: 0; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 3px;
+  color: var(--on); white-space: nowrap;
+}
+.seg.you { background: var(--p5); border-radius: var(--control-radius) 0 0 var(--control-radius); box-shadow: inset -1px 0 0 var(--paper); }
+.seg.friend { background: var(--p7); border-radius: 0 var(--control-radius) var(--control-radius) 0; }
+.seg .name { font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.seg .value { font-size: 11px; letter-spacing: .06px; font-variant-numeric: tabular-nums; }
+.seg.narrow .value, .seg.tiny .name { display: none; }
+.w30 { --w: 30%; } .w40 { --w: 40%; } .w50 { --w: 50%; } .w60 { --w: 60%; } .w70 { --w: 70%; }
+
+.share { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 12px; }
+.share > span:first-child { color: var(--secondary); }
+.share .figure { font-family: var(--serif); font-size: 19px; font-variant-numeric: tabular-nums; }
+
+/* Without the script: three set splits, picked like the app's segmented controls */
+.presets { display: flex; flex-wrap: wrap; gap: 8px; border: 0; }
+.presets input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.presets label {
+  display: inline-grid; place-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; cursor: pointer;
+  background: var(--sheet); box-shadow: var(--toplight), var(--shadow); font-size: 15px; letter-spacing: -.24px;
+}
+.presets input:checked + label { background: var(--text); color: var(--paper); box-shadow: none; }
+.presets input:focus-visible + label { outline: 2px solid var(--text); outline-offset: 3px; }
+.fallback .option { display: none; }
+.fallback:has(#split-equal:checked) .equal,
+.fallback:has(#split-60:checked) .p60,
+.fallback:has(#split-30:checked) .p30 { display: block; }
+.fallback .splitbar { margin-top: 20px; }
+
+/* With the script: the divider, its 44 point grip and the label that floats over it while held */
+.splitbar.live { margin-top: 46px; }
+.splitbar .handle {
+  position: absolute; top: 25%; left: var(--x, 50%); width: 4px; height: 50%; border-radius: 2px;
+  background: var(--paper); transform: translateX(-50%); pointer-events: none;
+}
+.splitbar .grip { position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 44px; transform: translateX(-50%); cursor: ew-resize; touch-action: none; }
+.splitbar .callout {
+  position: absolute; bottom: calc(100% + 10px); left: var(--cx, 50%); transform: translateX(-50%);
+  display: flex; gap: 12px; padding: 6px 12px; white-space: nowrap; pointer-events: none;
+  background: var(--sheet); border: 1px solid var(--hairline); border-radius: 999px; opacity: 0;
+}
+.splitbar.dragging .callout { opacity: 1; }
+.callout .part { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.callout i { width: 10px; height: 10px; border-radius: 50%; }
+.callout .you i { background: var(--p5); }
+.callout .friend i { background: var(--p7); }
+.callout b { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.splitbar .range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.splitbar:has(.range:focus-visible) { outline: 2px solid var(--text); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Motion.snappy for the bar settling, Motion.quick for the handle and the label */
+  .splitbar.live:not(.dragging) .seg { transition: width .5s cubic-bezier(.2, .9, .3, 1.05); }
+  .splitbar.live:not(.dragging) .handle, .splitbar.live:not(.dragging) .grip { transition: left .5s cubic-bezier(.2, .9, .3, 1.05), transform .2s ease-out; }
+  .splitbar .handle { transition: transform .2s ease-out; }
+  .splitbar .callout { transition: opacity .2s ease-out; }
+}
+.splitbar.dragging .handle { transform: translateX(-50%) scale(1.2); }
+@media (forced-colors: active) {
+  .seg { border: 1px solid CanvasText; }
+  .splitbar .handle { background: CanvasText; }
+}
+
 /* A few questions, as rows in a card, each opening its answer on Support */
 .faq { margin-top: 18px; }
 .faq > div { position: relative; padding: 12px var(--inset) 13px; }
