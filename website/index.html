@@ -5,19 +5,26 @@ description: Split costs with friends, roommates and travel groups. Free forever
 <section class="wrap hero">
   <div class="strip" aria-hidden="true"><i class="p0"></i><i class="p2"></i><i class="p4"></i><i class="p6"></i><i class="p8"></i></div>
   <h1 class="display">Split costs with anyone</h1>
-  <p class="lead">Splt splits costs with friends, roommates and travel groups. Every feature is free, and it stays free: no daily limit on expenses, no ads, no account and no subscription.</p>
+  <p class="lead">For trips, roommates and friends. Every feature is free, and it stays free: no daily limit on expenses, no ads, no account and no subscription.</p>
+  <p class="aside">Friends without an iPhone can follow along in any browser.</p>
   <div class="get">
     {%- if site.app_store_url != "" %}
     <a class="primary" href="{{ site.app_store_url }}">Get Splt on the App Store</a>
     <p class="small">For iPhone, with iOS 26 or later.</p>
     {%- else %}
-    <p class="soon"><strong>Coming soon to the App Store.</strong> For iPhone, with iOS 26 or later.</p>
+    <p class="soon"><strong>Coming soon to the App Store.</strong> For iPhone, with iOS 26 or later. <a href="{{ site.repository_url }}">Follow along on GitHub</a></p>
     {%- endif %}
   </div>
+  <ul class="facts" aria-label="At a glance">
+    <li>No account</li>
+    <li>Your data stays in your iCloud</li>
+    <li>Public source code</li>
+  </ul>
 </section>
 
 <div class="reel">
 <input type="checkbox" id="reel-pause" class="reel-toggle">
+<div class="reel-window">
 <ul class="screens" aria-label="Screenshots of Splt" tabindex="0">
   <li><figure><img src="/images/shots/1-groups.webp" width="660" height="1435" alt="Groups: your overall balance across every group, then a trip you owe in and a flat you're owed in."><figcaption>Split costs<br> with anyone</figcaption></figure></li>
   <li><figure><img src="/images/shots/2-orbit.webp" width="660" height="1435" loading="lazy" alt="A trip's balances as an orbit: six people in a ring, with lines for who owes whom and what you owe in the middle."><figcaption>See who owes<br> whom at a glance</figcaption></figure></li>
@@ -35,15 +42,53 @@ description: Split costs with friends, roommates and travel groups. Free forever
   <li class="echo" aria-hidden="true"><figure><img src="/images/shots/6-settle.webp" width="660" height="1435" loading="lazy" alt=""><figcaption>Settle up in the<br> fewest payments</figcaption></figure></li>
   <li class="echo" aria-hidden="true"><figure><img src="/images/shots/7-friends.webp" width="660" height="1435" loading="lazy" alt=""><figcaption>Every friend,<br> every balance</figcaption></figure></li>
 </ul>
+</div>
 <div class="wrap reel-bar"><label for="reel-pause" class="reel-pause"><span class="hidden">Pause the screenshots</span></label></div>
 </div>
 
 <section class="wrap section">
-  <h2>Nothing held back</h2>
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li class="card"><span class="n" aria-hidden="true">1</span><div><h3>Make a group</h3><p>Add people by name, or invite them with a link or a QR code.</p></div></li>
+    <li class="card"><span class="n" aria-hidden="true">2</span><div><h3>Add what was paid</h3><p>Say who paid and who shares it. Drag the split bar, or type a sentence.</p></div></li>
+    <li class="card"><span class="n" aria-hidden="true">3</span><div><h3>Settle up</h3><p>Splt shows the fewest payments that settle everyone. Record each one as it's paid.</p></div></li>
+  </ol>
+</section>
+
+<section class="wrap section">
+  <h2>Made for</h2>
+  <div class="uses">
+    <div class="card"><h3>Trips</h3><p>Any currency per expense, a rate you set for the trip, and a recap of where the money went.</p></div>
+    <div class="card"><h3>Roommates</h3><p>Recurring expenses for rent and the bills you share, and one running balance.</p></div>
+    <div class="card"><h3>Friends and couples</h3><p>Add an expense with one friend straight from the Friends tab. No group needed.</p></div>
+  </div>
+</section>
+
+<section class="wrap section">
+  <h2>Everything included</h2>
   <p>Add an expense and say who paid and who shares it. Splt keeps a running balance and shows the fewest payments that settle everyone up. Search, charts, receipt scanning and currency conversion are all included.</p>
   <p>Moving from another app? Import its CSV export and keep your history.</p>
 
   <div class="groups">
+    <div>
+      <h3 class="sh">What you won't find</h3>
+      <div class="card"><ul>
+        <li>A daily limit on expenses</li>
+        <li>A paid tier or a subscription</li>
+        <li>Ads</li>
+        <li>A sign-up form</li>
+      </ul></div>
+    </div>
+    <div>
+      <h3 class="sh">Private by design</h3>
+      <div class="card"><ul>
+        <li>No account. Your Apple Account is your identity</li>
+        <li>Your data stays on your device and in your own iCloud</li>
+        <li>No analytics, no tracking, no ads</li>
+        <li>Smart features run on the device</li>
+        <li>An optional Face ID lock, which also keeps names and amounts out of notifications and Spotlight</li>
+      </ul></div>
+    </div>
     <div>
       <h3 class="sh">Splitting</h3>
       <div class="card"><ul>
@@ -82,16 +127,6 @@ description: Split costs with friends, roommates and travel groups. Free forever
       </ul></div>
     </div>
     <div>
-      <h3 class="sh">Private by design</h3>
-      <div class="card"><ul>
-        <li>No account. Your Apple Account is your identity</li>
-        <li>Your data stays on your device and in your own iCloud</li>
-        <li>No analytics, no tracking, no ads</li>
-        <li>Smart features run on the device</li>
-        <li>An optional Face ID lock, which also keeps names and amounts out of notifications and Spotlight</li>
-      </ul></div>
-    </div>
-    <div>
       <h3 class="sh">Also</h3>
       <div class="card"><ul>
         <li>Search in plain language, in Spotlight, and with Siri and Shortcuts</li>
@@ -104,5 +139,24 @@ description: Split costs with friends, roommates and travel groups. Free forever
 </section>
 
 <section class="wrap section">
+  <h2>Questions</h2>
+  <dl class="faq card">
+    <div><dt><a href="/support#is-splt-really-free">Is Splt really free?</a></dt><dd>Yes. Every feature, with no daily limit and no subscription.</dd></div>
+    <div><dt><a href="/support#do-my-friends-need-splt">Do my friends need Splt?</a></dt><dd>To share a group, yes. Without an iPhone, they can follow along with a balance link.</dd></div>
+    <div><dt><a href="/support#where-is-my-data">Where is my data?</a></dt><dd>On your iPhone and in your own iCloud. There is no Splt server.</dd></div>
+    <div><dt><a href="/support#can-i-bring-my-groups-from-another-app">Can I bring my groups from another app?</a></dt><dd>Yes, from its CSV export, with Import.</dd></div>
+  </dl>
+  <p class="more"><a href="/support">More questions</a></p>
+</section>
+
+<section class="wrap section">
   <p class="closing">Splt does not move money. It keeps the books, and you pay each other the way you already do.</p>
+  <div class="get">
+    {%- if site.app_store_url != "" %}
+    <a class="primary" href="{{ site.app_store_url }}">Get Splt on the App Store</a>
+    <p class="small">For iPhone, with iOS 26 or later.</p>
+    {%- else %}
+    <p class="soon"><strong>Coming soon to the App Store.</strong> For iPhone, with iOS 26 or later. <a href="{{ site.repository_url }}">Follow along on GitHub</a></p>
+    {%- endif %}
+  </div>
 </section>
