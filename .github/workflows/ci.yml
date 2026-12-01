@@ -60,6 +60,15 @@ jobs:
             -only-testing:SpltTests \
             CODE_SIGNING_ALLOWED=NO
 
+      # some tests write what the website checks itself against: the balance link fixtures and the
+      # split bar demo's. If the app changed and those files came out different, commit them.
+      - name: Check the website's fixtures match the app
+        run: |
+          if ! git diff --exit-code --stat -- website/; then
+            echo "::error::The app tests rewrote files in website/. Run SpltTests locally and commit them."
+            exit 1
+          fi
+
       - name: Build for release
         run: |
           xcodebuild build \

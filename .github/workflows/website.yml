@@ -1,5 +1,6 @@
-# Publishes website/ to GitHub Pages at splt-app.com: the home, privacy and support pages, the balance
-# link page in website/b/, and the apple-app-site-association file. It runs when the site changes.
+# Publishes website/ to GitHub Pages at splt-app.com: the home page with its split bar demo, the privacy
+# and support pages, the balance link page in website/b/, and the apple-app-site-association file. It
+# runs when the site changes, or the app colors it is checked against.
 name: Website
 
 on:
@@ -8,6 +9,9 @@ on:
     paths:
       - "website/**"
       - ".github/workflows/website.yml"
+      # the site's colors are checked against these
+      - "Shared/Design/InkAndType.swift"
+      - "Splt/DesignSystem/PersonPalette.swift"
   workflow_dispatch:
 
 permissions:
@@ -29,6 +33,8 @@ jobs:
           node-version: 22
       - name: Test the balance link page
         run: node website/b/test/decode-fixture.mjs
+      - name: Test the split bar demo and the colors
+        run: node website/assets/test/split-demo.mjs
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Build with Jekyll
         uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1

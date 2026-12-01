@@ -1,0 +1,4951 @@
+{
+  "currency" : "USD",
+  "drags" : [
+    {
+      "fraction" : 0,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.0025000000000000001,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.0050000000000000001,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.0074999999999999997,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.01,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.012500000000000001,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.014999999999999999,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.017500000000000002,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.02,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.022499999999999999,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.025000000000000001,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.0275,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.029999999999999999,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.032500000000000001,
+      "snapped" : null,
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "fraction" : 0.035000000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.037499999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.040000000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.042500000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.044999999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.047500000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.050000000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.052499999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.055,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.057500000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.059999999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.0625,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.065000000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "fraction" : 0.067500000000000004,
+      "snapped" : null,
+      "weights" : [
+        700,
+        9300
+      ]
+    },
+    {
+      "fraction" : 0.070000000000000007,
+      "snapped" : null,
+      "weights" : [
+        700,
+        9300
+      ]
+    },
+    {
+      "fraction" : 0.072499999999999995,
+      "snapped" : null,
+      "weights" : [
+        700,
+        9300
+      ]
+    },
+    {
+      "fraction" : 0.074999999999999997,
+      "snapped" : null,
+      "weights" : [
+        800,
+        9200
+      ]
+    },
+    {
+      "fraction" : 0.077499999999999999,
+      "snapped" : null,
+      "weights" : [
+        800,
+        9200
+      ]
+    },
+    {
+      "fraction" : 0.080000000000000002,
+      "snapped" : null,
+      "weights" : [
+        800,
+        9200
+      ]
+    },
+    {
+      "fraction" : 0.082500000000000004,
+      "snapped" : null,
+      "weights" : [
+        800,
+        9200
+      ]
+    },
+    {
+      "fraction" : 0.085000000000000006,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.087499999999999994,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.089999999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.092499999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.095000000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.097500000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.10000000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.10249999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.105,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.1075,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.11,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.1125,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.115,
+      "snapped" : "percent",
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "fraction" : 0.11749999999999999,
+      "snapped" : null,
+      "weights" : [
+        1200,
+        8800
+      ]
+    },
+    {
+      "fraction" : 0.12,
+      "snapped" : null,
+      "weights" : [
+        1200,
+        8800
+      ]
+    },
+    {
+      "fraction" : 0.1225,
+      "snapped" : null,
+      "weights" : [
+        1200,
+        8800
+      ]
+    },
+    {
+      "fraction" : 0.125,
+      "snapped" : null,
+      "weights" : [
+        1300,
+        8700
+      ]
+    },
+    {
+      "fraction" : 0.1275,
+      "snapped" : null,
+      "weights" : [
+        1300,
+        8700
+      ]
+    },
+    {
+      "fraction" : 0.13,
+      "snapped" : null,
+      "weights" : [
+        1300,
+        8700
+      ]
+    },
+    {
+      "fraction" : 0.13250000000000001,
+      "snapped" : null,
+      "weights" : [
+        1300,
+        8700
+      ]
+    },
+    {
+      "fraction" : 0.13500000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.13750000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.14000000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.14249999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.14499999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.14749999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.14999999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.1525,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.155,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.1575,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.16,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.16250000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.16500000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "fraction" : 0.16750000000000001,
+      "snapped" : null,
+      "weights" : [
+        1700,
+        8300
+      ]
+    },
+    {
+      "fraction" : 0.17000000000000001,
+      "snapped" : null,
+      "weights" : [
+        1700,
+        8300
+      ]
+    },
+    {
+      "fraction" : 0.17249999999999999,
+      "snapped" : null,
+      "weights" : [
+        1700,
+        8300
+      ]
+    },
+    {
+      "fraction" : 0.17499999999999999,
+      "snapped" : null,
+      "weights" : [
+        1800,
+        8200
+      ]
+    },
+    {
+      "fraction" : 0.17749999999999999,
+      "snapped" : null,
+      "weights" : [
+        1800,
+        8200
+      ]
+    },
+    {
+      "fraction" : 0.17999999999999999,
+      "snapped" : null,
+      "weights" : [
+        1800,
+        8200
+      ]
+    },
+    {
+      "fraction" : 0.1825,
+      "snapped" : null,
+      "weights" : [
+        1800,
+        8200
+      ]
+    },
+    {
+      "fraction" : 0.185,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.1875,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.19,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.1925,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.19500000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.19750000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.20000000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.20250000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.20499999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.20749999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.20999999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.21249999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.215,
+      "snapped" : "percent",
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "fraction" : 0.2175,
+      "snapped" : null,
+      "weights" : [
+        2200,
+        7800
+      ]
+    },
+    {
+      "fraction" : 0.22,
+      "snapped" : null,
+      "weights" : [
+        2200,
+        7800
+      ]
+    },
+    {
+      "fraction" : 0.2225,
+      "snapped" : null,
+      "weights" : [
+        2200,
+        7800
+      ]
+    },
+    {
+      "fraction" : 0.22500000000000001,
+      "snapped" : null,
+      "weights" : [
+        2300,
+        7700
+      ]
+    },
+    {
+      "fraction" : 0.22750000000000001,
+      "snapped" : null,
+      "weights" : [
+        2300,
+        7700
+      ]
+    },
+    {
+      "fraction" : 0.23000000000000001,
+      "snapped" : null,
+      "weights" : [
+        2300,
+        7700
+      ]
+    },
+    {
+      "fraction" : 0.23250000000000001,
+      "snapped" : null,
+      "weights" : [
+        2300,
+        7700
+      ]
+    },
+    {
+      "fraction" : 0.23499999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.23749999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.23999999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.24249999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.245,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.2475,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.25,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.2525,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.255,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.25750000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.26000000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.26250000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.26500000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "fraction" : 0.26750000000000002,
+      "snapped" : null,
+      "weights" : [
+        2700,
+        7300
+      ]
+    },
+    {
+      "fraction" : 0.27000000000000002,
+      "snapped" : null,
+      "weights" : [
+        2700,
+        7300
+      ]
+    },
+    {
+      "fraction" : 0.27250000000000002,
+      "snapped" : null,
+      "weights" : [
+        2700,
+        7300
+      ]
+    },
+    {
+      "fraction" : 0.27500000000000002,
+      "snapped" : null,
+      "weights" : [
+        2800,
+        7200
+      ]
+    },
+    {
+      "fraction" : 0.27750000000000002,
+      "snapped" : null,
+      "weights" : [
+        2800,
+        7200
+      ]
+    },
+    {
+      "fraction" : 0.28000000000000003,
+      "snapped" : null,
+      "weights" : [
+        2800,
+        7200
+      ]
+    },
+    {
+      "fraction" : 0.28249999999999997,
+      "snapped" : null,
+      "weights" : [
+        2800,
+        7200
+      ]
+    },
+    {
+      "fraction" : 0.28499999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.28749999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.28999999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.29249999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.29499999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.29749999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.29999999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.30249999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.30499999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.3075,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.31,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.3125,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.315,
+      "snapped" : "percent",
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "fraction" : 0.3175,
+      "snapped" : null,
+      "weights" : [
+        3200,
+        6800
+      ]
+    },
+    {
+      "fraction" : 0.32000000000000001,
+      "snapped" : null,
+      "weights" : [
+        3200,
+        6800
+      ]
+    },
+    {
+      "fraction" : 0.32250000000000001,
+      "snapped" : null,
+      "weights" : [
+        3200,
+        6800
+      ]
+    },
+    {
+      "fraction" : 0.32500000000000001,
+      "snapped" : null,
+      "weights" : [
+        3300,
+        6700
+      ]
+    },
+    {
+      "fraction" : 0.32750000000000001,
+      "snapped" : null,
+      "weights" : [
+        3300,
+        6700
+      ]
+    },
+    {
+      "fraction" : 0.33000000000000002,
+      "snapped" : null,
+      "weights" : [
+        3300,
+        6700
+      ]
+    },
+    {
+      "fraction" : 0.33250000000000002,
+      "snapped" : null,
+      "weights" : [
+        3300,
+        6700
+      ]
+    },
+    {
+      "fraction" : 0.33500000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.33750000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.34000000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.34250000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.34499999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.34749999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.34999999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.35249999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.35499999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.35749999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.35999999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.36249999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.36499999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "fraction" : 0.36749999999999999,
+      "snapped" : null,
+      "weights" : [
+        3700,
+        6300
+      ]
+    },
+    {
+      "fraction" : 0.37,
+      "snapped" : null,
+      "weights" : [
+        3700,
+        6300
+      ]
+    },
+    {
+      "fraction" : 0.3725,
+      "snapped" : null,
+      "weights" : [
+        3700,
+        6300
+      ]
+    },
+    {
+      "fraction" : 0.375,
+      "snapped" : null,
+      "weights" : [
+        3800,
+        6200
+      ]
+    },
+    {
+      "fraction" : 0.3775,
+      "snapped" : null,
+      "weights" : [
+        3800,
+        6200
+      ]
+    },
+    {
+      "fraction" : 0.38,
+      "snapped" : null,
+      "weights" : [
+        3800,
+        6200
+      ]
+    },
+    {
+      "fraction" : 0.38250000000000001,
+      "snapped" : null,
+      "weights" : [
+        3800,
+        6200
+      ]
+    },
+    {
+      "fraction" : 0.38500000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.38750000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.39000000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.39250000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.39500000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.39750000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.40000000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.40250000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.40500000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.40749999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.40999999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.41249999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.41499999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "fraction" : 0.41749999999999998,
+      "snapped" : null,
+      "weights" : [
+        4200,
+        5800
+      ]
+    },
+    {
+      "fraction" : 0.41999999999999998,
+      "snapped" : null,
+      "weights" : [
+        4200,
+        5800
+      ]
+    },
+    {
+      "fraction" : 0.42249999999999999,
+      "snapped" : null,
+      "weights" : [
+        4200,
+        5800
+      ]
+    },
+    {
+      "fraction" : 0.42499999999999999,
+      "snapped" : null,
+      "weights" : [
+        4300,
+        5700
+      ]
+    },
+    {
+      "fraction" : 0.42749999999999999,
+      "snapped" : null,
+      "weights" : [
+        4300,
+        5700
+      ]
+    },
+    {
+      "fraction" : 0.42999999999999999,
+      "snapped" : null,
+      "weights" : [
+        4300,
+        5700
+      ]
+    },
+    {
+      "fraction" : 0.4325,
+      "snapped" : null,
+      "weights" : [
+        4300,
+        5700
+      ]
+    },
+    {
+      "fraction" : 0.435,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.4375,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.44,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.4425,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.44500000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.44750000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.45000000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.45250000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.45500000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.45750000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.46000000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.46250000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.46500000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "fraction" : 0.46750000000000003,
+      "snapped" : null,
+      "weights" : [
+        4700,
+        5300
+      ]
+    },
+    {
+      "fraction" : 0.46999999999999997,
+      "snapped" : null,
+      "weights" : [
+        4700,
+        5300
+      ]
+    },
+    {
+      "fraction" : 0.47249999999999998,
+      "snapped" : null,
+      "weights" : [
+        4700,
+        5300
+      ]
+    },
+    {
+      "fraction" : 0.47499999999999998,
+      "snapped" : null,
+      "weights" : [
+        4800,
+        5200
+      ]
+    },
+    {
+      "fraction" : 0.47749999999999998,
+      "snapped" : null,
+      "weights" : [
+        4800,
+        5200
+      ]
+    },
+    {
+      "fraction" : 0.47999999999999998,
+      "snapped" : null,
+      "weights" : [
+        4800,
+        5200
+      ]
+    },
+    {
+      "fraction" : 0.48249999999999998,
+      "snapped" : null,
+      "weights" : [
+        4800,
+        5200
+      ]
+    },
+    {
+      "fraction" : 0.48499999999999999,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.48749999999999999,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.48999999999999999,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.49249999999999999,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.495,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.4975,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.5,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.50249999999999995,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.505,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.50749999999999995,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.51000000000000001,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.51249999999999996,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.51500000000000001,
+      "snapped" : "equal",
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "fraction" : 0.51749999999999996,
+      "snapped" : null,
+      "weights" : [
+        5200,
+        4800
+      ]
+    },
+    {
+      "fraction" : 0.52000000000000002,
+      "snapped" : null,
+      "weights" : [
+        5200,
+        4800
+      ]
+    },
+    {
+      "fraction" : 0.52249999999999996,
+      "snapped" : null,
+      "weights" : [
+        5200,
+        4800
+      ]
+    },
+    {
+      "fraction" : 0.52500000000000002,
+      "snapped" : null,
+      "weights" : [
+        5300,
+        4700
+      ]
+    },
+    {
+      "fraction" : 0.52749999999999997,
+      "snapped" : null,
+      "weights" : [
+        5300,
+        4700
+      ]
+    },
+    {
+      "fraction" : 0.53000000000000003,
+      "snapped" : null,
+      "weights" : [
+        5300,
+        4700
+      ]
+    },
+    {
+      "fraction" : 0.53249999999999997,
+      "snapped" : null,
+      "weights" : [
+        5300,
+        4700
+      ]
+    },
+    {
+      "fraction" : 0.53500000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.53749999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.54000000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.54249999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.54500000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.54749999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.55000000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.55249999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.55500000000000005,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.5575,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.56000000000000005,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.5625,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.56499999999999995,
+      "snapped" : "percent",
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "fraction" : 0.5675,
+      "snapped" : null,
+      "weights" : [
+        5700,
+        4300
+      ]
+    },
+    {
+      "fraction" : 0.56999999999999995,
+      "snapped" : null,
+      "weights" : [
+        5700,
+        4300
+      ]
+    },
+    {
+      "fraction" : 0.57250000000000001,
+      "snapped" : null,
+      "weights" : [
+        5700,
+        4300
+      ]
+    },
+    {
+      "fraction" : 0.57499999999999996,
+      "snapped" : null,
+      "weights" : [
+        5800,
+        4200
+      ]
+    },
+    {
+      "fraction" : 0.57750000000000001,
+      "snapped" : null,
+      "weights" : [
+        5800,
+        4200
+      ]
+    },
+    {
+      "fraction" : 0.57999999999999996,
+      "snapped" : null,
+      "weights" : [
+        5800,
+        4200
+      ]
+    },
+    {
+      "fraction" : 0.58250000000000002,
+      "snapped" : null,
+      "weights" : [
+        5800,
+        4200
+      ]
+    },
+    {
+      "fraction" : 0.58499999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.58750000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.58999999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.59250000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.59499999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.59750000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.59999999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.60250000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.60499999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.60750000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.60999999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.61250000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.61499999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "fraction" : 0.61750000000000005,
+      "snapped" : null,
+      "weights" : [
+        6200,
+        3800
+      ]
+    },
+    {
+      "fraction" : 0.62,
+      "snapped" : null,
+      "weights" : [
+        6200,
+        3800
+      ]
+    },
+    {
+      "fraction" : 0.62250000000000005,
+      "snapped" : null,
+      "weights" : [
+        6200,
+        3800
+      ]
+    },
+    {
+      "fraction" : 0.625,
+      "snapped" : null,
+      "weights" : [
+        6300,
+        3700
+      ]
+    },
+    {
+      "fraction" : 0.62749999999999995,
+      "snapped" : null,
+      "weights" : [
+        6300,
+        3700
+      ]
+    },
+    {
+      "fraction" : 0.63,
+      "snapped" : null,
+      "weights" : [
+        6300,
+        3700
+      ]
+    },
+    {
+      "fraction" : 0.63249999999999995,
+      "snapped" : null,
+      "weights" : [
+        6300,
+        3700
+      ]
+    },
+    {
+      "fraction" : 0.63500000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.63749999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.64000000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.64249999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.64500000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.64749999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.65000000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.65249999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.65500000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.65749999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.66000000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.66249999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.66500000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "fraction" : 0.66749999999999998,
+      "snapped" : null,
+      "weights" : [
+        6700,
+        3300
+      ]
+    },
+    {
+      "fraction" : 0.67000000000000004,
+      "snapped" : null,
+      "weights" : [
+        6700,
+        3300
+      ]
+    },
+    {
+      "fraction" : 0.67249999999999999,
+      "snapped" : null,
+      "weights" : [
+        6700,
+        3300
+      ]
+    },
+    {
+      "fraction" : 0.67500000000000004,
+      "snapped" : null,
+      "weights" : [
+        6800,
+        3200
+      ]
+    },
+    {
+      "fraction" : 0.67749999999999999,
+      "snapped" : null,
+      "weights" : [
+        6800,
+        3200
+      ]
+    },
+    {
+      "fraction" : 0.68000000000000005,
+      "snapped" : null,
+      "weights" : [
+        6800,
+        3200
+      ]
+    },
+    {
+      "fraction" : 0.6825,
+      "snapped" : null,
+      "weights" : [
+        6800,
+        3200
+      ]
+    },
+    {
+      "fraction" : 0.68500000000000005,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.6875,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.68999999999999995,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.6925,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.69499999999999995,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.69750000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.69999999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.70250000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.70499999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.70750000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.70999999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.71250000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.71499999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "fraction" : 0.71750000000000003,
+      "snapped" : null,
+      "weights" : [
+        7200,
+        2800
+      ]
+    },
+    {
+      "fraction" : 0.71999999999999997,
+      "snapped" : null,
+      "weights" : [
+        7200,
+        2800
+      ]
+    },
+    {
+      "fraction" : 0.72250000000000003,
+      "snapped" : null,
+      "weights" : [
+        7200,
+        2800
+      ]
+    },
+    {
+      "fraction" : 0.72499999999999998,
+      "snapped" : null,
+      "weights" : [
+        7300,
+        2700
+      ]
+    },
+    {
+      "fraction" : 0.72750000000000004,
+      "snapped" : null,
+      "weights" : [
+        7300,
+        2700
+      ]
+    },
+    {
+      "fraction" : 0.72999999999999998,
+      "snapped" : null,
+      "weights" : [
+        7300,
+        2700
+      ]
+    },
+    {
+      "fraction" : 0.73250000000000004,
+      "snapped" : null,
+      "weights" : [
+        7300,
+        2700
+      ]
+    },
+    {
+      "fraction" : 0.73499999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.73750000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.73999999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.74250000000000005,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.745,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.74750000000000005,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.75,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.75249999999999995,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.755,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.75749999999999995,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.76000000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.76249999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.76500000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "fraction" : 0.76749999999999996,
+      "snapped" : null,
+      "weights" : [
+        7700,
+        2300
+      ]
+    },
+    {
+      "fraction" : 0.77000000000000002,
+      "snapped" : null,
+      "weights" : [
+        7700,
+        2300
+      ]
+    },
+    {
+      "fraction" : 0.77249999999999996,
+      "snapped" : null,
+      "weights" : [
+        7700,
+        2300
+      ]
+    },
+    {
+      "fraction" : 0.77500000000000002,
+      "snapped" : null,
+      "weights" : [
+        7800,
+        2200
+      ]
+    },
+    {
+      "fraction" : 0.77749999999999997,
+      "snapped" : null,
+      "weights" : [
+        7800,
+        2200
+      ]
+    },
+    {
+      "fraction" : 0.78000000000000003,
+      "snapped" : null,
+      "weights" : [
+        7800,
+        2200
+      ]
+    },
+    {
+      "fraction" : 0.78249999999999997,
+      "snapped" : null,
+      "weights" : [
+        7800,
+        2200
+      ]
+    },
+    {
+      "fraction" : 0.78500000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.78749999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.79000000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.79249999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.79500000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.79749999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.80000000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.80249999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.80500000000000005,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.8075,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.81000000000000005,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.8125,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.81499999999999995,
+      "snapped" : "percent",
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "fraction" : 0.8175,
+      "snapped" : null,
+      "weights" : [
+        8200,
+        1800
+      ]
+    },
+    {
+      "fraction" : 0.81999999999999995,
+      "snapped" : null,
+      "weights" : [
+        8200,
+        1800
+      ]
+    },
+    {
+      "fraction" : 0.82250000000000001,
+      "snapped" : null,
+      "weights" : [
+        8200,
+        1800
+      ]
+    },
+    {
+      "fraction" : 0.82499999999999996,
+      "snapped" : null,
+      "weights" : [
+        8300,
+        1700
+      ]
+    },
+    {
+      "fraction" : 0.82750000000000001,
+      "snapped" : null,
+      "weights" : [
+        8300,
+        1700
+      ]
+    },
+    {
+      "fraction" : 0.82999999999999996,
+      "snapped" : null,
+      "weights" : [
+        8300,
+        1700
+      ]
+    },
+    {
+      "fraction" : 0.83250000000000002,
+      "snapped" : null,
+      "weights" : [
+        8300,
+        1700
+      ]
+    },
+    {
+      "fraction" : 0.83499999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.83750000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.83999999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.84250000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.84499999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.84750000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.84999999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.85250000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.85499999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.85750000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.85999999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.86250000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.86499999999999999,
+      "snapped" : "percent",
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "fraction" : 0.86750000000000005,
+      "snapped" : null,
+      "weights" : [
+        8700,
+        1300
+      ]
+    },
+    {
+      "fraction" : 0.87,
+      "snapped" : null,
+      "weights" : [
+        8700,
+        1300
+      ]
+    },
+    {
+      "fraction" : 0.87250000000000005,
+      "snapped" : null,
+      "weights" : [
+        8700,
+        1300
+      ]
+    },
+    {
+      "fraction" : 0.875,
+      "snapped" : null,
+      "weights" : [
+        8800,
+        1200
+      ]
+    },
+    {
+      "fraction" : 0.87749999999999995,
+      "snapped" : null,
+      "weights" : [
+        8800,
+        1200
+      ]
+    },
+    {
+      "fraction" : 0.88,
+      "snapped" : null,
+      "weights" : [
+        8800,
+        1200
+      ]
+    },
+    {
+      "fraction" : 0.88249999999999995,
+      "snapped" : null,
+      "weights" : [
+        8800,
+        1200
+      ]
+    },
+    {
+      "fraction" : 0.88500000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.88749999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.89000000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.89249999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.89500000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.89749999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.90000000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.90249999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.90500000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.90749999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.91000000000000003,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.91249999999999998,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.91500000000000004,
+      "snapped" : "percent",
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "fraction" : 0.91749999999999998,
+      "snapped" : null,
+      "weights" : [
+        9200,
+        800
+      ]
+    },
+    {
+      "fraction" : 0.92000000000000004,
+      "snapped" : null,
+      "weights" : [
+        9200,
+        800
+      ]
+    },
+    {
+      "fraction" : 0.92249999999999999,
+      "snapped" : null,
+      "weights" : [
+        9200,
+        800
+      ]
+    },
+    {
+      "fraction" : 0.92500000000000004,
+      "snapped" : null,
+      "weights" : [
+        9300,
+        700
+      ]
+    },
+    {
+      "fraction" : 0.92749999999999999,
+      "snapped" : null,
+      "weights" : [
+        9300,
+        700
+      ]
+    },
+    {
+      "fraction" : 0.93000000000000005,
+      "snapped" : null,
+      "weights" : [
+        9300,
+        700
+      ]
+    },
+    {
+      "fraction" : 0.9325,
+      "snapped" : null,
+      "weights" : [
+        9300,
+        700
+      ]
+    },
+    {
+      "fraction" : 0.93500000000000005,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.9375,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.93999999999999995,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.9425,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.94499999999999995,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.94750000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.94999999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.95250000000000001,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.95499999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.95750000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.95999999999999996,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.96250000000000002,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.96499999999999997,
+      "snapped" : "percent",
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "fraction" : 0.96750000000000003,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.96999999999999997,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.97250000000000003,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.97499999999999998,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.97750000000000004,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.97999999999999998,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.98250000000000004,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.98499999999999999,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.98750000000000004,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.98999999999999999,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.99250000000000005,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.995,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 0.99750000000000005,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    },
+    {
+      "fraction" : 1,
+      "snapped" : null,
+      "weights" : [
+        9700,
+        300
+      ]
+    }
+  ],
+  "equal" : {
+    "amounts" : [
+      "$60.00",
+      "$60.00"
+    ],
+    "percents" : [
+      "50%",
+      "50%"
+    ],
+    "shares" : [
+      6000,
+      6000
+    ],
+    "weights" : [
+      5000,
+      5000
+    ]
+  },
+  "friend" : "Sam",
+  "hues" : [
+    5,
+    7
+  ],
+  "minimum" : 300,
+  "steps" : [
+    {
+      "amounts" : [
+        "$3.60",
+        "$116.40"
+      ],
+      "percents" : [
+        "3%",
+        "97%"
+      ],
+      "shares" : [
+        360,
+        11640
+      ],
+      "weights" : [
+        300,
+        9700
+      ]
+    },
+    {
+      "amounts" : [
+        "$4.80",
+        "$115.20"
+      ],
+      "percents" : [
+        "4%",
+        "96%"
+      ],
+      "shares" : [
+        480,
+        11520
+      ],
+      "weights" : [
+        400,
+        9600
+      ]
+    },
+    {
+      "amounts" : [
+        "$6.00",
+        "$114.00"
+      ],
+      "percents" : [
+        "5%",
+        "95%"
+      ],
+      "shares" : [
+        600,
+        11400
+      ],
+      "weights" : [
+        500,
+        9500
+      ]
+    },
+    {
+      "amounts" : [
+        "$7.20",
+        "$112.80"
+      ],
+      "percents" : [
+        "6%",
+        "94%"
+      ],
+      "shares" : [
+        720,
+        11280
+      ],
+      "weights" : [
+        600,
+        9400
+      ]
+    },
+    {
+      "amounts" : [
+        "$8.40",
+        "$111.60"
+      ],
+      "percents" : [
+        "7%",
+        "93%"
+      ],
+      "shares" : [
+        840,
+        11160
+      ],
+      "weights" : [
+        700,
+        9300
+      ]
+    },
+    {
+      "amounts" : [
+        "$9.60",
+        "$110.40"
+      ],
+      "percents" : [
+        "8%",
+        "92%"
+      ],
+      "shares" : [
+        960,
+        11040
+      ],
+      "weights" : [
+        800,
+        9200
+      ]
+    },
+    {
+      "amounts" : [
+        "$10.80",
+        "$109.20"
+      ],
+      "percents" : [
+        "9%",
+        "91%"
+      ],
+      "shares" : [
+        1080,
+        10920
+      ],
+      "weights" : [
+        900,
+        9100
+      ]
+    },
+    {
+      "amounts" : [
+        "$12.00",
+        "$108.00"
+      ],
+      "percents" : [
+        "10%",
+        "90%"
+      ],
+      "shares" : [
+        1200,
+        10800
+      ],
+      "weights" : [
+        1000,
+        9000
+      ]
+    },
+    {
+      "amounts" : [
+        "$13.20",
+        "$106.80"
+      ],
+      "percents" : [
+        "11%",
+        "89%"
+      ],
+      "shares" : [
+        1320,
+        10680
+      ],
+      "weights" : [
+        1100,
+        8900
+      ]
+    },
+    {
+      "amounts" : [
+        "$14.40",
+        "$105.60"
+      ],
+      "percents" : [
+        "12%",
+        "88%"
+      ],
+      "shares" : [
+        1440,
+        10560
+      ],
+      "weights" : [
+        1200,
+        8800
+      ]
+    },
+    {
+      "amounts" : [
+        "$15.60",
+        "$104.40"
+      ],
+      "percents" : [
+        "13%",
+        "87%"
+      ],
+      "shares" : [
+        1560,
+        10440
+      ],
+      "weights" : [
+        1300,
+        8700
+      ]
+    },
+    {
+      "amounts" : [
+        "$16.80",
+        "$103.20"
+      ],
+      "percents" : [
+        "14%",
+        "86%"
+      ],
+      "shares" : [
+        1680,
+        10320
+      ],
+      "weights" : [
+        1400,
+        8600
+      ]
+    },
+    {
+      "amounts" : [
+        "$18.00",
+        "$102.00"
+      ],
+      "percents" : [
+        "15%",
+        "85%"
+      ],
+      "shares" : [
+        1800,
+        10200
+      ],
+      "weights" : [
+        1500,
+        8500
+      ]
+    },
+    {
+      "amounts" : [
+        "$19.20",
+        "$100.80"
+      ],
+      "percents" : [
+        "16%",
+        "84%"
+      ],
+      "shares" : [
+        1920,
+        10080
+      ],
+      "weights" : [
+        1600,
+        8400
+      ]
+    },
+    {
+      "amounts" : [
+        "$20.40",
+        "$99.60"
+      ],
+      "percents" : [
+        "17%",
+        "83%"
+      ],
+      "shares" : [
+        2040,
+        9960
+      ],
+      "weights" : [
+        1700,
+        8300
+      ]
+    },
+    {
+      "amounts" : [
+        "$21.60",
+        "$98.40"
+      ],
+      "percents" : [
+        "18%",
+        "82%"
+      ],
+      "shares" : [
+        2160,
+        9840
+      ],
+      "weights" : [
+        1800,
+        8200
+      ]
+    },
+    {
+      "amounts" : [
+        "$22.80",
+        "$97.20"
+      ],
+      "percents" : [
+        "19%",
+        "81%"
+      ],
+      "shares" : [
+        2280,
+        9720
+      ],
+      "weights" : [
+        1900,
+        8100
+      ]
+    },
+    {
+      "amounts" : [
+        "$24.00",
+        "$96.00"
+      ],
+      "percents" : [
+        "20%",
+        "80%"
+      ],
+      "shares" : [
+        2400,
+        9600
+      ],
+      "weights" : [
+        2000,
+        8000
+      ]
+    },
+    {
+      "amounts" : [
+        "$25.20",
+        "$94.80"
+      ],
+      "percents" : [
+        "21%",
+        "79%"
+      ],
+      "shares" : [
+        2520,
+        9480
+      ],
+      "weights" : [
+        2100,
+        7900
+      ]
+    },
+    {
+      "amounts" : [
+        "$26.40",
+        "$93.60"
+      ],
+      "percents" : [
+        "22%",
+        "78%"
+      ],
+      "shares" : [
+        2640,
+        9360
+      ],
+      "weights" : [
+        2200,
+        7800
+      ]
+    },
+    {
+      "amounts" : [
+        "$27.60",
+        "$92.40"
+      ],
+      "percents" : [
+        "23%",
+        "77%"
+      ],
+      "shares" : [
+        2760,
+        9240
+      ],
+      "weights" : [
+        2300,
+        7700
+      ]
+    },
+    {
+      "amounts" : [
+        "$28.80",
+        "$91.20"
+      ],
+      "percents" : [
+        "24%",
+        "76%"
+      ],
+      "shares" : [
+        2880,
+        9120
+      ],
+      "weights" : [
+        2400,
+        7600
+      ]
+    },
+    {
+      "amounts" : [
+        "$30.00",
+        "$90.00"
+      ],
+      "percents" : [
+        "25%",
+        "75%"
+      ],
+      "shares" : [
+        3000,
+        9000
+      ],
+      "weights" : [
+        2500,
+        7500
+      ]
+    },
+    {
+      "amounts" : [
+        "$31.20",
+        "$88.80"
+      ],
+      "percents" : [
+        "26%",
+        "74%"
+      ],
+      "shares" : [
+        3120,
+        8880
+      ],
+      "weights" : [
+        2600,
+        7400
+      ]
+    },
+    {
+      "amounts" : [
+        "$32.40",
+        "$87.60"
+      ],
+      "percents" : [
+        "27%",
+        "73%"
+      ],
+      "shares" : [
+        3240,
+        8760
+      ],
+      "weights" : [
+        2700,
+        7300
+      ]
+    },
+    {
+      "amounts" : [
+        "$33.60",
+        "$86.40"
+      ],
+      "percents" : [
+        "28%",
+        "72%"
+      ],
+      "shares" : [
+        3360,
+        8640
+      ],
+      "weights" : [
+        2800,
+        7200
+      ]
+    },
+    {
+      "amounts" : [
+        "$34.80",
+        "$85.20"
+      ],
+      "percents" : [
+        "29%",
+        "71%"
+      ],
+      "shares" : [
+        3480,
+        8520
+      ],
+      "weights" : [
+        2900,
+        7100
+      ]
+    },
+    {
+      "amounts" : [
+        "$36.00",
+        "$84.00"
+      ],
+      "percents" : [
+        "30%",
+        "70%"
+      ],
+      "shares" : [
+        3600,
+        8400
+      ],
+      "weights" : [
+        3000,
+        7000
+      ]
+    },
+    {
+      "amounts" : [
+        "$37.20",
+        "$82.80"
+      ],
+      "percents" : [
+        "31%",
+        "69%"
+      ],
+      "shares" : [
+        3720,
+        8280
+      ],
+      "weights" : [
+        3100,
+        6900
+      ]
+    },
+    {
+      "amounts" : [
+        "$38.40",
+        "$81.60"
+      ],
+      "percents" : [
+        "32%",
+        "68%"
+      ],
+      "shares" : [
+        3840,
+        8160
+      ],
+      "weights" : [
+        3200,
+        6800
+      ]
+    },
+    {
+      "amounts" : [
+        "$39.60",
+        "$80.40"
+      ],
+      "percents" : [
+        "33%",
+        "67%"
+      ],
+      "shares" : [
+        3960,
+        8040
+      ],
+      "weights" : [
+        3300,
+        6700
+      ]
+    },
+    {
+      "amounts" : [
+        "$40.80",
+        "$79.20"
+      ],
+      "percents" : [
+        "34%",
+        "66%"
+      ],
+      "shares" : [
+        4080,
+        7920
+      ],
+      "weights" : [
+        3400,
+        6600
+      ]
+    },
+    {
+      "amounts" : [
+        "$42.00",
+        "$78.00"
+      ],
+      "percents" : [
+        "35%",
+        "65%"
+      ],
+      "shares" : [
+        4200,
+        7800
+      ],
+      "weights" : [
+        3500,
+        6500
+      ]
+    },
+    {
+      "amounts" : [
+        "$43.20",
+        "$76.80"
+      ],
+      "percents" : [
+        "36%",
+        "64%"
+      ],
+      "shares" : [
+        4320,
+        7680
+      ],
+      "weights" : [
+        3600,
+        6400
+      ]
+    },
+    {
+      "amounts" : [
+        "$44.40",
+        "$75.60"
+      ],
+      "percents" : [
+        "37%",
+        "63%"
+      ],
+      "shares" : [
+        4440,
+        7560
+      ],
+      "weights" : [
+        3700,
+        6300
+      ]
+    },
+    {
+      "amounts" : [
+        "$45.60",
+        "$74.40"
+      ],
+      "percents" : [
+        "38%",
+        "62%"
+      ],
+      "shares" : [
+        4560,
+        7440
+      ],
+      "weights" : [
+        3800,
+        6200
+      ]
+    },
+    {
+      "amounts" : [
+        "$46.80",
+        "$73.20"
+      ],
+      "percents" : [
+        "39%",
+        "61%"
+      ],
+      "shares" : [
+        4680,
+        7320
+      ],
+      "weights" : [
+        3900,
+        6100
+      ]
+    },
+    {
+      "amounts" : [
+        "$48.00",
+        "$72.00"
+      ],
+      "percents" : [
+        "40%",
+        "60%"
+      ],
+      "shares" : [
+        4800,
+        7200
+      ],
+      "weights" : [
+        4000,
+        6000
+      ]
+    },
+    {
+      "amounts" : [
+        "$49.20",
+        "$70.80"
+      ],
+      "percents" : [
+        "41%",
+        "59%"
+      ],
+      "shares" : [
+        4920,
+        7080
+      ],
+      "weights" : [
+        4100,
+        5900
+      ]
+    },
+    {
+      "amounts" : [
+        "$50.40",
+        "$69.60"
+      ],
+      "percents" : [
+        "42%",
+        "58%"
+      ],
+      "shares" : [
+        5040,
+        6960
+      ],
+      "weights" : [
+        4200,
+        5800
+      ]
+    },
+    {
+      "amounts" : [
+        "$51.60",
+        "$68.40"
+      ],
+      "percents" : [
+        "43%",
+        "57%"
+      ],
+      "shares" : [
+        5160,
+        6840
+      ],
+      "weights" : [
+        4300,
+        5700
+      ]
+    },
+    {
+      "amounts" : [
+        "$52.80",
+        "$67.20"
+      ],
+      "percents" : [
+        "44%",
+        "56%"
+      ],
+      "shares" : [
+        5280,
+        6720
+      ],
+      "weights" : [
+        4400,
+        5600
+      ]
+    },
+    {
+      "amounts" : [
+        "$54.00",
+        "$66.00"
+      ],
+      "percents" : [
+        "45%",
+        "55%"
+      ],
+      "shares" : [
+        5400,
+        6600
+      ],
+      "weights" : [
+        4500,
+        5500
+      ]
+    },
+    {
+      "amounts" : [
+        "$55.20",
+        "$64.80"
+      ],
+      "percents" : [
+        "46%",
+        "54%"
+      ],
+      "shares" : [
+        5520,
+        6480
+      ],
+      "weights" : [
+        4600,
+        5400
+      ]
+    },
+    {
+      "amounts" : [
+        "$56.40",
+        "$63.60"
+      ],
+      "percents" : [
+        "47%",
+        "53%"
+      ],
+      "shares" : [
+        5640,
+        6360
+      ],
+      "weights" : [
+        4700,
+        5300
+      ]
+    },
+    {
+      "amounts" : [
+        "$57.60",
+        "$62.40"
+      ],
+      "percents" : [
+        "48%",
+        "52%"
+      ],
+      "shares" : [
+        5760,
+        6240
+      ],
+      "weights" : [
+        4800,
+        5200
+      ]
+    },
+    {
+      "amounts" : [
+        "$58.80",
+        "$61.20"
+      ],
+      "percents" : [
+        "49%",
+        "51%"
+      ],
+      "shares" : [
+        5880,
+        6120
+      ],
+      "weights" : [
+        4900,
+        5100
+      ]
+    },
+    {
+      "amounts" : [
+        "$60.00",
+        "$60.00"
+      ],
+      "percents" : [
+        "50%",
+        "50%"
+      ],
+      "shares" : [
+        6000,
+        6000
+      ],
+      "weights" : [
+        5000,
+        5000
+      ]
+    },
+    {
+      "amounts" : [
+        "$61.20",
+        "$58.80"
+      ],
+      "percents" : [
+        "51%",
+        "49%"
+      ],
+      "shares" : [
+        6120,
+        5880
+      ],
+      "weights" : [
+        5100,
+        4900
+      ]
+    },
+    {
+      "amounts" : [
+        "$62.40",
+        "$57.60"
+      ],
+      "percents" : [
+        "52%",
+        "48%"
+      ],
+      "shares" : [
+        6240,
+        5760
+      ],
+      "weights" : [
+        5200,
+        4800
+      ]
+    },
+    {
+      "amounts" : [
+        "$63.60",
+        "$56.40"
+      ],
+      "percents" : [
+        "53%",
+        "47%"
+      ],
+      "shares" : [
+        6360,
+        5640
+      ],
+      "weights" : [
+        5300,
+        4700
+      ]
+    },
+    {
+      "amounts" : [
+        "$64.80",
+        "$55.20"
+      ],
+      "percents" : [
+        "54%",
+        "46%"
+      ],
+      "shares" : [
+        6480,
+        5520
+      ],
+      "weights" : [
+        5400,
+        4600
+      ]
+    },
+    {
+      "amounts" : [
+        "$66.00",
+        "$54.00"
+      ],
+      "percents" : [
+        "55%",
+        "45%"
+      ],
+      "shares" : [
+        6600,
+        5400
+      ],
+      "weights" : [
+        5500,
+        4500
+      ]
+    },
+    {
+      "amounts" : [
+        "$67.20",
+        "$52.80"
+      ],
+      "percents" : [
+        "56%",
+        "44%"
+      ],
+      "shares" : [
+        6720,
+        5280
+      ],
+      "weights" : [
+        5600,
+        4400
+      ]
+    },
+    {
+      "amounts" : [
+        "$68.40",
+        "$51.60"
+      ],
+      "percents" : [
+        "57%",
+        "43%"
+      ],
+      "shares" : [
+        6840,
+        5160
+      ],
+      "weights" : [
+        5700,
+        4300
+      ]
+    },
+    {
+      "amounts" : [
+        "$69.60",
+        "$50.40"
+      ],
+      "percents" : [
+        "58%",
+        "42%"
+      ],
+      "shares" : [
+        6960,
+        5040
+      ],
+      "weights" : [
+        5800,
+        4200
+      ]
+    },
+    {
+      "amounts" : [
+        "$70.80",
+        "$49.20"
+      ],
+      "percents" : [
+        "59%",
+        "41%"
+      ],
+      "shares" : [
+        7080,
+        4920
+      ],
+      "weights" : [
+        5900,
+        4100
+      ]
+    },
+    {
+      "amounts" : [
+        "$72.00",
+        "$48.00"
+      ],
+      "percents" : [
+        "60%",
+        "40%"
+      ],
+      "shares" : [
+        7200,
+        4800
+      ],
+      "weights" : [
+        6000,
+        4000
+      ]
+    },
+    {
+      "amounts" : [
+        "$73.20",
+        "$46.80"
+      ],
+      "percents" : [
+        "61%",
+        "39%"
+      ],
+      "shares" : [
+        7320,
+        4680
+      ],
+      "weights" : [
+        6100,
+        3900
+      ]
+    },
+    {
+      "amounts" : [
+        "$74.40",
+        "$45.60"
+      ],
+      "percents" : [
+        "62%",
+        "38%"
+      ],
+      "shares" : [
+        7440,
+        4560
+      ],
+      "weights" : [
+        6200,
+        3800
+      ]
+    },
+    {
+      "amounts" : [
+        "$75.60",
+        "$44.40"
+      ],
+      "percents" : [
+        "63%",
+        "37%"
+      ],
+      "shares" : [
+        7560,
+        4440
+      ],
+      "weights" : [
+        6300,
+        3700
+      ]
+    },
+    {
+      "amounts" : [
+        "$76.80",
+        "$43.20"
+      ],
+      "percents" : [
+        "64%",
+        "36%"
+      ],
+      "shares" : [
+        7680,
+        4320
+      ],
+      "weights" : [
+        6400,
+        3600
+      ]
+    },
+    {
+      "amounts" : [
+        "$78.00",
+        "$42.00"
+      ],
+      "percents" : [
+        "65%",
+        "35%"
+      ],
+      "shares" : [
+        7800,
+        4200
+      ],
+      "weights" : [
+        6500,
+        3500
+      ]
+    },
+    {
+      "amounts" : [
+        "$79.20",
+        "$40.80"
+      ],
+      "percents" : [
+        "66%",
+        "34%"
+      ],
+      "shares" : [
+        7920,
+        4080
+      ],
+      "weights" : [
+        6600,
+        3400
+      ]
+    },
+    {
+      "amounts" : [
+        "$80.40",
+        "$39.60"
+      ],
+      "percents" : [
+        "67%",
+        "33%"
+      ],
+      "shares" : [
+        8040,
+        3960
+      ],
+      "weights" : [
+        6700,
+        3300
+      ]
+    },
+    {
+      "amounts" : [
+        "$81.60",
+        "$38.40"
+      ],
+      "percents" : [
+        "68%",
+        "32%"
+      ],
+      "shares" : [
+        8160,
+        3840
+      ],
+      "weights" : [
+        6800,
+        3200
+      ]
+    },
+    {
+      "amounts" : [
+        "$82.80",
+        "$37.20"
+      ],
+      "percents" : [
+        "69%",
+        "31%"
+      ],
+      "shares" : [
+        8280,
+        3720
+      ],
+      "weights" : [
+        6900,
+        3100
+      ]
+    },
+    {
+      "amounts" : [
+        "$84.00",
+        "$36.00"
+      ],
+      "percents" : [
+        "70%",
+        "30%"
+      ],
+      "shares" : [
+        8400,
+        3600
+      ],
+      "weights" : [
+        7000,
+        3000
+      ]
+    },
+    {
+      "amounts" : [
+        "$85.20",
+        "$34.80"
+      ],
+      "percents" : [
+        "71%",
+        "29%"
+      ],
+      "shares" : [
+        8520,
+        3480
+      ],
+      "weights" : [
+        7100,
+        2900
+      ]
+    },
+    {
+      "amounts" : [
+        "$86.40",
+        "$33.60"
+      ],
+      "percents" : [
+        "72%",
+        "28%"
+      ],
+      "shares" : [
+        8640,
+        3360
+      ],
+      "weights" : [
+        7200,
+        2800
+      ]
+    },
+    {
+      "amounts" : [
+        "$87.60",
+        "$32.40"
+      ],
+      "percents" : [
+        "73%",
+        "27%"
+      ],
+      "shares" : [
+        8760,
+        3240
+      ],
+      "weights" : [
+        7300,
+        2700
+      ]
+    },
+    {
+      "amounts" : [
+        "$88.80",
+        "$31.20"
+      ],
+      "percents" : [
+        "74%",
+        "26%"
+      ],
+      "shares" : [
+        8880,
+        3120
+      ],
+      "weights" : [
+        7400,
+        2600
+      ]
+    },
+    {
+      "amounts" : [
+        "$90.00",
+        "$30.00"
+      ],
+      "percents" : [
+        "75%",
+        "25%"
+      ],
+      "shares" : [
+        9000,
+        3000
+      ],
+      "weights" : [
+        7500,
+        2500
+      ]
+    },
+    {
+      "amounts" : [
+        "$91.20",
+        "$28.80"
+      ],
+      "percents" : [
+        "76%",
+        "24%"
+      ],
+      "shares" : [
+        9120,
+        2880
+      ],
+      "weights" : [
+        7600,
+        2400
+      ]
+    },
+    {
+      "amounts" : [
+        "$92.40",
+        "$27.60"
+      ],
+      "percents" : [
+        "77%",
+        "23%"
+      ],
+      "shares" : [
+        9240,
+        2760
+      ],
+      "weights" : [
+        7700,
+        2300
+      ]
+    },
+    {
+      "amounts" : [
+        "$93.60",
+        "$26.40"
+      ],
+      "percents" : [
+        "78%",
+        "22%"
+      ],
+      "shares" : [
+        9360,
+        2640
+      ],
+      "weights" : [
+        7800,
+        2200
+      ]
+    },
+    {
+      "amounts" : [
+        "$94.80",
+        "$25.20"
+      ],
+      "percents" : [
+        "79%",
+        "21%"
+      ],
+      "shares" : [
+        9480,
+        2520
+      ],
+      "weights" : [
+        7900,
+        2100
+      ]
+    },
+    {
+      "amounts" : [
+        "$96.00",
+        "$24.00"
+      ],
+      "percents" : [
+        "80%",
+        "20%"
+      ],
+      "shares" : [
+        9600,
+        2400
+      ],
+      "weights" : [
+        8000,
+        2000
+      ]
+    },
+    {
+      "amounts" : [
+        "$97.20",
+        "$22.80"
+      ],
+      "percents" : [
+        "81%",
+        "19%"
+      ],
+      "shares" : [
+        9720,
+        2280
+      ],
+      "weights" : [
+        8100,
+        1900
+      ]
+    },
+    {
+      "amounts" : [
+        "$98.40",
+        "$21.60"
+      ],
+      "percents" : [
+        "82%",
+        "18%"
+      ],
+      "shares" : [
+        9840,
+        2160
+      ],
+      "weights" : [
+        8200,
+        1800
+      ]
+    },
+    {
+      "amounts" : [
+        "$99.60",
+        "$20.40"
+      ],
+      "percents" : [
+        "83%",
+        "17%"
+      ],
+      "shares" : [
+        9960,
+        2040
+      ],
+      "weights" : [
+        8300,
+        1700
+      ]
+    },
+    {
+      "amounts" : [
+        "$100.80",
+        "$19.20"
+      ],
+      "percents" : [
+        "84%",
+        "16%"
+      ],
+      "shares" : [
+        10080,
+        1920
+      ],
+      "weights" : [
+        8400,
+        1600
+      ]
+    },
+    {
+      "amounts" : [
+        "$102.00",
+        "$18.00"
+      ],
+      "percents" : [
+        "85%",
+        "15%"
+      ],
+      "shares" : [
+        10200,
+        1800
+      ],
+      "weights" : [
+        8500,
+        1500
+      ]
+    },
+    {
+      "amounts" : [
+        "$103.20",
+        "$16.80"
+      ],
+      "percents" : [
+        "86%",
+        "14%"
+      ],
+      "shares" : [
+        10320,
+        1680
+      ],
+      "weights" : [
+        8600,
+        1400
+      ]
+    },
+    {
+      "amounts" : [
+        "$104.40",
+        "$15.60"
+      ],
+      "percents" : [
+        "87%",
+        "13%"
+      ],
+      "shares" : [
+        10440,
+        1560
+      ],
+      "weights" : [
+        8700,
+        1300
+      ]
+    },
+    {
+      "amounts" : [
+        "$105.60",
+        "$14.40"
+      ],
+      "percents" : [
+        "88%",
+        "12%"
+      ],
+      "shares" : [
+        10560,
+        1440
+      ],
+      "weights" : [
+        8800,
+        1200
+      ]
+    },
+    {
+      "amounts" : [
+        "$106.80",
+        "$13.20"
+      ],
+      "percents" : [
+        "89%",
+        "11%"
+      ],
+      "shares" : [
+        10680,
+        1320
+      ],
+      "weights" : [
+        8900,
+        1100
+      ]
+    },
+    {
+      "amounts" : [
+        "$108.00",
+        "$12.00"
+      ],
+      "percents" : [
+        "90%",
+        "10%"
+      ],
+      "shares" : [
+        10800,
+        1200
+      ],
+      "weights" : [
+        9000,
+        1000
+      ]
+    },
+    {
+      "amounts" : [
+        "$109.20",
+        "$10.80"
+      ],
+      "percents" : [
+        "91%",
+        "9%"
+      ],
+      "shares" : [
+        10920,
+        1080
+      ],
+      "weights" : [
+        9100,
+        900
+      ]
+    },
+    {
+      "amounts" : [
+        "$110.40",
+        "$9.60"
+      ],
+      "percents" : [
+        "92%",
+        "8%"
+      ],
+      "shares" : [
+        11040,
+        960
+      ],
+      "weights" : [
+        9200,
+        800
+      ]
+    },
+    {
+      "amounts" : [
+        "$111.60",
+        "$8.40"
+      ],
+      "percents" : [
+        "93%",
+        "7%"
+      ],
+      "shares" : [
+        11160,
+        840
+      ],
+      "weights" : [
+        9300,
+        700
+      ]
+    },
+    {
+      "amounts" : [
+        "$112.80",
+        "$7.20"
+      ],
+      "percents" : [
+        "94%",
+        "6%"
+      ],
+      "shares" : [
+        11280,
+        720
+      ],
+      "weights" : [
+        9400,
+        600
+      ]
+    },
+    {
+      "amounts" : [
+        "$114.00",
+        "$6.00"
+      ],
+      "percents" : [
+        "95%",
+        "5%"
+      ],
+      "shares" : [
+        11400,
+        600
+      ],
+      "weights" : [
+        9500,
+        500
+      ]
+    },
+    {
+      "amounts" : [
+        "$115.20",
+        "$4.80"
+      ],
+      "percents" : [
+        "96%",
+        "4%"
+      ],
+      "shares" : [
+        11520,
+        480
+      ],
+      "weights" : [
+        9600,
+        400
+      ]
+    },
+    {
+      "amounts" : [
+        "$116.40",
+        "$3.60"
+      ],
+      "percents" : [
+        "97%",
+        "3%"
+      ],
+      "shares" : [
+        11640,
+        360
+      ],
+      "weights" : [
+        9700,
+        300
+      ]
+    }
+  ],
+  "total" : 12000,
+  "totalText" : "$120.00"
+}
