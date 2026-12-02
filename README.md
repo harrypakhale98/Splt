@@ -4,6 +4,8 @@
 
 Split costs with friends and groups on iPhone.
 
+**Coming soon to the App Store.** See [splt-app.com](https://splt-app.com/).
+
 Splt is free forever: no daily limit on expenses, no ads, no account and no subscription. Groups sync through your own iCloud, and the smart features run on the device. There is no Splt server.
 
 <table>
@@ -21,22 +23,34 @@ Splt is free forever: no daily limit on expenses, no ads, no account and no subs
   </tr>
 </table>
 
-## What it does
+## Features
 
-- Groups and one to one balances, with debts simplified to the fewest payments.
+**Splitting**
 - Six ways to split: equally, exact amounts, percentages, shares, adjustments and by item.
-- A balance orbit that draws who owes whom, and a split bar you drag to set the shares.
+- A split bar you drag to set each person's share.
 - Any currency per expense, and recurring expenses.
-- Quick add from a sentence, by typing or by voice, and receipt scanning. Receipt photos sync through iCloud, and each person can pick their own items.
+- Quick add from a sentence, typed or spoken, and receipt scanning where each person picks their own items.
+
+**Balances and settling up**
+- Group and one-to-one balances, with debts simplified to the fewest payments.
+- A balance orbit that draws who owes whom.
 - Settle up in full or in part. Splt never moves money.
-- Reminders you share as a message, and a balance link that opens in any browser for friends without an iPhone. They can send an expense, a payment or the items they had on a receipt back as a link, and you check it before it goes in.
-- Spending charts for your share over the last 12 months, and a default split and a cover photo for each group.
-- Invites by link or QR code, and export as a spreadsheet (CSV), PDF or JSON.
-- Your Balance widget: where you stand with everyone, and the friends you have the most money with, on the Home Screen or Lock Screen. Hidden while the Face ID lock is on.
-- Catch Payments: a Shortcuts automation, a bank text or a screenshot adds a card payment to a To Split list on Activity. It stays on the device, never syncs, and splits into a group with a swipe. A To Split widget counts what waits on the Lock Screen, and on the Home Screen lists it and marks a payment as yours without opening the app. Controls open Add Expense or the last payment.
-- Import a CSV export from another app, and back up everything to a file you can restore.
-- A light, dark or system appearance switch, and a full edit history on each expense.
-- An optional Face ID lock, which also keeps names and amounts out of notifications and Spotlight.
+- Reminders you share as a message, and a balance link that opens in any browser for friends without an iPhone. They can send an expense or payment back, and you check it before it goes in.
+
+**Catch Payments**
+- A Shortcuts automation, a bank text or a screenshot adds a card payment to a To Split list.
+- Payments stay on the device and split into a group with a swipe.
+- Widgets and Controls show what's waiting and open Add Expense in one tap.
+
+**Groups and data**
+- Invites by link or QR code, a default split and a cover photo for each group.
+- Spending charts for your share over the last 12 months, and a full edit history on each expense.
+- Export as CSV, PDF or JSON, import a CSV from another app, and back up to a file you can restore.
+
+**Privacy**
+- No account and no Splt server. Groups sync through your own iCloud.
+- Smart features run on the device.
+- An optional Face ID lock that also keeps names and amounts out of notifications, Spotlight and widgets.
 
 ## Build
 
@@ -65,6 +79,7 @@ The app tests run from the Splt scheme on a simulator.
 - [Website](https://splt-app.com/), [support](https://splt-app.com/support) and [privacy](https://splt-app.com/privacy)
 - [How the app is built](docs/architecture.md) and [the design rules](docs/design.md)
 - To report a security problem, see [SECURITY.md](SECURITY.md)
+- Bug reports and ideas are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## License
 
