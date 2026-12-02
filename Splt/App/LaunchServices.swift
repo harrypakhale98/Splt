@@ -17,6 +17,10 @@ enum LaunchServices {
             return nil
         }
         if arguments.contains("-uitesting") {
+            // a fresh start, as the store and the inbox are: the count of expenses typed by hand would
+            // otherwise build up run after run, until To Split offers setup over every empty screen
+            UserDefaults.standard.removeObject(forKey: PaymentInbox.manualAddsKey)
+            UserDefaults.standard.removeObject(forKey: PaymentInbox.offerDismissedKey)
             return try? DataServices.inMemory()
         }
         #endif
