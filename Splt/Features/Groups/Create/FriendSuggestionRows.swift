@@ -27,6 +27,8 @@ struct FriendSuggestionRows: View {
         ForEach(matches) { friend in
             let added = isAdded(friend)
             Button {
+                // the same tick as the friend picker. Played here, since the rows go as the field clears
+                Haptics.play(.tick)
                 pick(friend)
             } label: {
                 HStack(spacing: 12) {
