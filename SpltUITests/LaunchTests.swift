@@ -79,9 +79,13 @@ final class LaunchTests: XCTestCase {
     func testPlaceholderActionOpensSheet() {
         let app = launchApp()
         tabButton("Activity", in: app).tap()
-        app.buttons["Add Expense"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["New Expense"].waitForExistence(timeout: 5))
-        app.buttons["Close"].tap()
+        // With no group yet, Activity's empty state asks for one rather than offering an Add Expense that
+        // could only ask for a group; Add Expense itself sits in the toolbar's overflow menu.
+        let createGroup = app.buttons["Create Group"].firstMatch
+        XCTAssertTrue(createGroup.waitForExistence(timeout: 5), "the empty Activity tab offers no action")
+        createGroup.tap()
+        XCTAssertTrue(app.navigationBars["New Group"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Activity"].waitForExistence(timeout: 5))
     }
 }
