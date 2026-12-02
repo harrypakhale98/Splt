@@ -77,7 +77,10 @@ struct DefaultSplitEditor: View {
             let isIn = draft.included.contains(person.id)
             Button {
                 Haptics.play(.tick)
-                if isIn { draft.included.remove(person.id) } else { draft.included.insert(person.id) }
+                // the strip above moves as the split bar does when someone joins or leaves
+                Motion.perform(Motion.snappy) {
+                    if isIn { draft.included.remove(person.id) } else { draft.included.insert(person.id) }
+                }
             } label: {
                 HStack(spacing: 12) {
                     AvatarView(person: person, members: memberIDs, size: 28)

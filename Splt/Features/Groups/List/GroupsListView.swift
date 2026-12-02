@@ -129,7 +129,7 @@ private struct GroupsListContent: View {
             "Delete Group?", isPresented: deleteBinding, titleVisibility: .visible, presenting: pendingDelete
         ) { group in
             Button("Delete Group", role: .destructive) {
-                model.delete(group.id)
+                Motion.perform { model.delete(group.id) }
             }
         } message: { _ in
             Text("Every expense and payment in this group is removed for everyone. This can't be undone.")
@@ -164,15 +164,16 @@ private struct GroupsListContent: View {
         }
         .raisedRow()
         .zoomSource(for: .group(summary.group.id.rawValue))
+        // the row moves between sections the way hiding a friend moves theirs
         .swipeActions(edge: .trailing) {
             if summary.group.isArchived {
                 Button("Restore", systemImage: "tray.and.arrow.up") {
-                    model.restore(summary.group.id)
+                    Motion.perform { model.restore(summary.group.id) }
                 }
                 .tint(Ink.secondary)
             } else {
                 Button("Archive", systemImage: "archivebox") {
-                    model.archive(summary.group.id)
+                    Motion.perform { model.archive(summary.group.id) }
                 }
                 .tint(Ink.secondary)
             }
@@ -181,11 +182,11 @@ private struct GroupsListContent: View {
         .contextMenu {
             if summary.group.isArchived {
                 Button("Restore", systemImage: "tray.and.arrow.up") {
-                    model.restore(summary.group.id)
+                    Motion.perform { model.restore(summary.group.id) }
                 }
             } else {
                 Button("Archive", systemImage: "archivebox") {
-                    model.archive(summary.group.id)
+                    Motion.perform { model.archive(summary.group.id) }
                 }
             }
             Button("Group Settings", systemImage: "gearshape") {

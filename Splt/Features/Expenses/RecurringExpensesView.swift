@@ -87,7 +87,7 @@ private struct RecurringExpensesScreen: View {
             ), titleVisibility: .visible
         ) {
             Button("Delete", role: .destructive) {
-                if let pendingDelete { model.delete(pendingDelete) }
+                if let pendingDelete { Motion.perform { model.delete(pendingDelete) } }
                 pendingDelete = nil
             }
             Button("Cancel", role: .cancel) { pendingDelete = nil }

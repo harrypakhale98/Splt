@@ -48,7 +48,7 @@ struct FineTuneSheet: View {
                 }
                 if model.split.method != .itemized {
                     Button("Take \(model.displayName(for: segment.id)) Out of the Split", role: .destructive) {
-                        model.toggleParticipant(segment.id)
+                        Motion.perform(Motion.snappy) { model.toggleParticipant(segment.id) }
                         onDone()
                     }
                     .frame(minHeight: 44)

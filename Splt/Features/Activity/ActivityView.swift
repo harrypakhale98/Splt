@@ -98,10 +98,11 @@ private struct ActivityContent: View {
     private func paymentAction(for entry: ActivityEntry) -> some View {
         switch model.paymentActions[entry.id] {
         case .undo:
-            Button("Undo Payment", systemImage: "arrow.uturn.backward") { model.perform(.undo, on: entry) }
+            // the new entry slides in as the To Split rows above move when swiped
+            Button("Undo Payment", systemImage: "arrow.uturn.backward") { Motion.perform { model.perform(.undo, on: entry) } }
                 .tint(Ink.owe)
         case .restore:
-            Button("Restore Payment", systemImage: "arrow.uturn.forward") { model.perform(.restore, on: entry) }
+            Button("Restore Payment", systemImage: "arrow.uturn.forward") { Motion.perform { model.perform(.restore, on: entry) } }
                 .tint(Ink.owed)
         case nil:
             EmptyView()

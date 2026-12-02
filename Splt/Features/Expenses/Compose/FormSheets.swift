@@ -218,7 +218,8 @@ private struct PeopleSheet: View {
                             get: { model.participants.contains(person.id) },
                             set: { _ in
                                 Haptics.play(.tick)
-                                model.toggleParticipant(person.id)
+                                // the bar above the sheet moves as it does when someone is tapped on it
+                                Motion.perform(Motion.snappy) { model.toggleParticipant(person.id) }
                             }
                         )) {
                             HStack(spacing: 12) {
@@ -236,7 +237,9 @@ private struct PeopleSheet: View {
                     Spacer()
                     Button(allIn ? "None" : "Everyone") {
                         Haptics.play(.tick)
-                        if allIn { model.participants = [] } else { model.selectEveryone() }
+                        Motion.perform(Motion.snappy) {
+                            if allIn { model.participants = [] } else { model.selectEveryone() }
+                        }
                     }
                     .headerActionStyle()
                     .accessibilityIdentifier("people-everyone")

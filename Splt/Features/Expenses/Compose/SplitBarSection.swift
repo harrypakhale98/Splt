@@ -85,7 +85,8 @@ struct SplitBarSection: View {
 
             if !isItemized {
                 LeftOutPeople(model: model) { person in
-                    model.toggleParticipant(person)
+                    // joins with the same motion as taking someone out
+                    Motion.perform(Motion.snappy) { model.toggleParticipant(person) }
                     onInteract()
                 }
             }

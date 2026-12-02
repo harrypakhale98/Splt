@@ -95,7 +95,7 @@ struct InboxSection: View {
             }
             .tint(Ink.secondary)
         }
-        .accessibilityAction(named: "Mine") { controller.dismiss(row) }
+        .accessibilityAction(named: "Mine") { Motion.perform(Motion.smooth) { controller.dismiss(row) } }
     }
 
     private func wrapUpRow(_ wrapUp: InboxReview.WrapUp) -> some View {
@@ -175,7 +175,7 @@ struct InboxSection: View {
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
             Spacer(minLength: 8)
-            Button("Undo") { controller.undoMute() }
+            Button("Undo") { Motion.perform(Motion.smooth) { controller.undoMute() } }
                 .font(.footnote.weight(.semibold))
                 .buttonStyle(.borderless)
         }

@@ -94,7 +94,12 @@ struct SplitBarView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .animation(draggingDivider == nil && !reduceMotion ? Motion.snappy : nil, value: data.weights)
+        .animation(weightAnimation, value: data.weights)
+    }
+
+    /// How the segments and dividers follow a new split. Nothing animates under a finger, so the bar keeps up with it.
+    private var weightAnimation: Animation? {
+        draggingDivider == nil ? Motion.animation(Motion.snappy, reduceMotion: reduceMotion) : nil
     }
 
     private func spokenValue(for segment: SplitBarSegment) -> String {
@@ -115,6 +120,8 @@ struct SplitBarView: View {
             .motion(Motion.quick, value: draggingDivider)
             .frame(width: 44, height: height)
             .position(x: position, y: height / 2)
+            // moves with the segments beside it, as on a step from Fine Tune or VoiceOver
+            .animation(weightAnimation, value: data.weights)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

@@ -1,6 +1,7 @@
 import Foundation
 import ImageIO
 import SpltCore
+import SwiftUI
 import UIKit
 
 extension ExpenseFormModel {
@@ -26,7 +27,8 @@ extension ExpenseFormModel {
             draft.amount = nil
             draft.currencyHint = nil
         }
-        apply(quickAdd: draft)
+        // the form fills in with the motion its Undo puts it back with
+        Motion.perform(Motion.snappy) { apply(quickAdd: draft) }
     }
 
     /// Fills the form from pasted text. A bank text or receipt gives the shop and the amount; anything else
@@ -35,10 +37,12 @@ extension ExpenseFormModel {
         let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.longestNote))
         if let payment = PaymentTextParser.parse(trimmed, localCurrency: currencyCode) {
             let before = FillUndo(self)
-            apply(ExpenseDraft(title: payment.merchant ?? "", total: payment.amount))
-            filledNotice = String(localized: "Filled in from the pasted text.")
-            unmatchedNames = []
-            ambiguousNames = []
+            Motion.perform(Motion.snappy) {
+                apply(ExpenseDraft(title: payment.merchant ?? "", total: payment.amount))
+                filledNotice = String(localized: "Filled in from the pasted text.")
+                unmatchedNames = []
+                ambiguousNames = []
+            }
             finishFill(undo: before)
             return
         }
@@ -444,7 +448,8 @@ extension ExpenseFormModel {
         guard !Task.isCancelled else { return }
         // The items come from every page, so the photo kept with them shows every page too.
         receipt.pendingImage = prepared.photo ?? prepared.pages.first
-        apply(receipt: parsed)
+        // the items arrive as a switch to Items would bring them
+        Motion.perform(Motion.snappy) { apply(receipt: parsed) }
     }
 
     func apply(receipt parsed: ParsedReceipt) {

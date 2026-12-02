@@ -128,7 +128,7 @@ extension FormChipsRow {
                 Image(systemName: "sparkles")
                     .font(.caption2)
                     .foregroundStyle(Ink.secondary)
-                    .transition(.opacity)
+                    .motionTransition(.opacity)
             }
         }
         .font(.subheadline)
@@ -136,7 +136,7 @@ extension FormChipsRow {
         .lineLimit(1)
         .frame(minHeight: 44)
         .contentShape(.rect)
-        .animation(.default, value: isAutomatic)
+        .motion(Motion.quick, value: isAutomatic)
     }
 }
 

@@ -43,6 +43,7 @@ struct SettleStage: View {
     /// Resets by itself when the drag ends or the scroll view takes it over.
     @GestureState private var track = DragTrack()
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let baseDiameter: CGFloat = 40
     private let inset: CGFloat = 14
@@ -79,6 +80,28 @@ struct SettleStage: View {
         let isContracting = contraction > 0
 
         return ZStack(alignment: .topLeading) {
+            drawing(geometry, width: width, isContracting: isContracting)
+                // with Reduce Motion the settled drawing fades in over the open one instead of the arc shrinking
+                .id(reduceMotion && isContracting)
+                .transition(.opacity)
+            if isAdjustable, contraction == 0 {
+                knob(at: geometry.point(at: geometry.knobT(for: fraction), contraction: 0))
+            }
+            avatar(payer, at: start)
+            avatar(receiver, at: end)
+        }
+        .contentShape(Rectangle())
+        // Simultaneous, so a vertical drag that starts here still scrolls the sheet.
+        .simultaneousGesture(isAdjustable && contraction == 0 ? drag(geometry, width: width) : nil)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.spokenPayment(payer: payer, receiver: receiver))
+        .accessibilityValue(isAdjustable ? Text("\(Int((fraction * 100).rounded())) percent of what is owed") : Text(""))
+        .adjustable(when: isAdjustable) { increase in onStep(increase ? 1 : -1) }
+    }
+
+    /// The ring, the arc and the point it contracts to.
+    private func drawing(_ geometry: SettleArcGeometry, width: CGFloat, isContracting: Bool) -> some View {
+        ZStack(alignment: .topLeading) {
             ringShape(width: width)
             // the track ends where the knob stops, so nothing pokes out past it toward the person
             SettleArcShape(geometry: geometry, contraction: contraction)
@@ -93,19 +116,7 @@ struct SettleStage: View {
                 .position(geometry.point(at: 0.5, contraction: 1))
                 .scaleEffect(isContracting ? 1 : 0.2)
                 .opacity(isContracting ? 1 : 0)
-            if isAdjustable, contraction == 0 {
-                knob(at: geometry.point(at: geometry.knobT(for: fraction), contraction: 0))
-            }
-            avatar(payer, at: start)
-            avatar(receiver, at: end)
         }
-        .contentShape(Rectangle())
-        // Simultaneous, so a vertical drag that starts here still scrolls the sheet.
-        .simultaneousGesture(isAdjustable && contraction == 0 ? drag(geometry, width: width) : nil)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Self.spokenPayment(payer: payer, receiver: receiver))
-        .accessibilityValue(isAdjustable ? Text("\(Int((fraction * 100).rounded())) percent of what is owed") : Text(""))
-        .adjustable(when: isAdjustable) { increase in onStep(increase ? 1 : -1) }
     }
 
     private func knob(at point: CGPoint) -> some View {

@@ -48,7 +48,8 @@ struct SettleControls: View {
                     .pickerStyle(.segmented)
                     .haptics(.tick, trigger: model.amountMode)
                     Button {
-                        model.isReversed.toggle()
+                        // the line under the amount comes and goes as it does for Full and Partial beside it
+                        Motion.perform { model.isReversed.toggle() }
                     } label: {
                         Image(systemName: "arrow.left.arrow.right")
                             .font(.headline)

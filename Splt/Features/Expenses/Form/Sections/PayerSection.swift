@@ -25,9 +25,10 @@ struct PayerSection: View {
                     .tint(Ink.switchOn)
 
                 if model.payer.isMultiple {
+                    // each payer's row comes and goes with the same motion as the switch above
                     PeopleChips(
                         people: model.members, selected: model.payer.selected,
-                        currentPerson: model.me?.id, toggle: model.togglePayer
+                        currentPerson: model.me?.id, toggle: { id in Motion.perform { model.togglePayer(id) } }
                     )
                     ForEach(model.members.filter { model.payer.selected.contains($0.id) }) { person in
                         PersonFieldRow(person: person, name: model.displayName(for: person.id), members: model.members.map(\.id)) {

@@ -20,9 +20,10 @@ struct SplitSection: View {
                         Text("Split with")
                             .font(.subheadline)
                             .foregroundStyle(Ink.secondary)
+                        // the editor's rows below come and go as the picker above moves them
                         PeopleChips(
                             people: model.members, selected: model.participants,
-                            currentPerson: model.me?.id, toggle: model.toggleParticipant
+                            currentPerson: model.me?.id, toggle: { id in Motion.perform(Motion.snappy) { model.toggleParticipant(id) } }
                         )
                     }
                 }

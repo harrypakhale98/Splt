@@ -43,6 +43,8 @@ final class InboxController {
         return open(row)
     }
 
+    // The swipes below update the list straight away rather than on the screen's next pass, so a row
+    // leaves in the same animation as the swipe that removed it.
     func quickSplit(_ row: InboxReview.Row) {
         guard let target = row.target else { return }
         do {
@@ -50,16 +52,19 @@ final class InboxController {
         } catch {
             errorMessage = String(localized: "Splt couldn't add \(row.payment.merchant). Please try again.")
         }
+        update()
     }
 
     func dismiss(_ row: InboxReview.Row) {
         if mutedNotice?.id != row.payment.id { mutedNotice = nil }
         if inbox.dismiss(row.payment.id) { mutedNotice = row.payment }
+        update()
     }
 
     func undoMute() {
         if let payment = mutedNotice { inbox.setMuted(false, merchantKey: payment.merchantKey) }
         mutedNotice = nil
+        update()
     }
 
     func saved(_ expense: Expense, for payment: PendingPayment) {

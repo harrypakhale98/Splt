@@ -51,7 +51,7 @@ struct CommentsSection: View {
     }
 
     private func send() {
-        model.addComment(draft)
+        Motion.perform { model.addComment(draft) }
         draft = ""
     }
 }
@@ -85,7 +85,7 @@ private struct CommentRow: View {
             }
         }
         .confirmationDialog("Delete Comment?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-            Button("Delete Comment", role: .destructive) { model.deleteComment(comment) }
+            Button("Delete Comment", role: .destructive) { Motion.perform { model.deleteComment(comment) } }
             Button("Cancel", role: .cancel) {}
         }
     }

@@ -322,10 +322,10 @@ private struct PaymentRow: View {
         .accessibilityElement(children: .combine)
         .swipeActions {
             if isUndone {
-                Button("Restore Payment", systemImage: "arrow.uturn.forward") { model.restore(payment) }
+                Button("Restore Payment", systemImage: "arrow.uturn.forward") { Motion.perform { model.restore(payment) } }
                     .tint(Ink.text)
             } else {
-                Button("Undo Payment", systemImage: "arrow.uturn.backward") { model.undo(payment) }
+                Button("Undo Payment", systemImage: "arrow.uturn.backward") { Motion.perform { model.undo(payment) } }
                     .tint(Ink.owe)
             }
         }

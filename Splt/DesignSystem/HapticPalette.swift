@@ -15,7 +15,8 @@ enum HapticKind: Sendable {
     var feedback: SensoryFeedback {
         switch self {
         case .tick: .selection
-        case .detent: .alignment
+        // the same light rigid notch `Haptics.play(.detent)` gives, so the split bar and the settle arc feel alike
+        case .detent: .impact(flexibility: .rigid, intensity: 0.5)
         case .success: .success
         case .settle: .impact(flexibility: .soft, intensity: 0.8)
         case .warning: .warning

@@ -22,6 +22,8 @@ struct SplitShareList: View {
                 if segment.id != data.segments.last?.id { Rectangle().fill(Ink.hairline).frame(height: 1) }
             }
         }
+        // the figures roll as the bar's labels do
+        .motion(Motion.snappy, value: data.weights)
     }
 
     private func row(_ segment: SplitBarSegment) -> some View {
@@ -81,11 +83,13 @@ struct SplitShareList: View {
         VStack(alignment: .trailing, spacing: 0) {
             if let amount = segment.amount {
                 MoneyLabel(money: amount).font(Typeface.figure)
+                    .contentTransition(.numericText(value: Double(amount.minorUnits)))
             }
             Text((percent / 100).formatted(.percent.locale(locale).precision(.fractionLength(0))))
                 .font(.caption)
                 .foregroundStyle(Ink.secondary)
                 .monospacedDigit()
+                .contentTransition(.numericText(value: percent))
         }
     }
 

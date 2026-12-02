@@ -14,6 +14,7 @@ struct HeroAmount: View {
 
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = HeroAmount.baseSize
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(_ money: Money, showsSign: Bool = true, tint: Color? = nil) {
         self.money = money
@@ -29,7 +30,13 @@ struct HeroAmount: View {
             .lineLimit(1)
             .minimumScaleFactor(0.4)
             .contentTransition(.numericText(value: Double(money.minorUnits)))
-            .motion(Motion.smooth, value: money)
+            // rolls smoothly by itself, but a change that brings its own animation, such as the
+            // settle roll, keeps it rather than being overridden
+            .transaction(value: money) { transaction in
+                if transaction.animation == nil {
+                    transaction.animation = Motion.animation(Motion.smooth, reduceMotion: reduceMotion)
+                }
+            }
             .letterpress()
             .accessibilityLabel(spokenText)
     }
