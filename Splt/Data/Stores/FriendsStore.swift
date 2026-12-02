@@ -31,9 +31,13 @@ final class FriendsStore {
             let balances = Dictionary(
                 try people.friendBalances().map { ($0.friendID, $0) }, uniquingKeysWith: { first, _ in first }
             )
+            let shared = try people.lastSharedDates()
             summaries = try people.friends().map { friend in
                 let balance = balances[friend.id]
-                return FriendSummary(person: friend, balance: balance?.total ?? [], byGroup: balance?.byGroup ?? [])
+                return FriendSummary(
+                    person: friend, balance: balance?.total ?? [], byGroup: balance?.byGroup ?? [],
+                    lastSharedDate: shared[friend.id] ?? friend.createdAt
+                )
             }
             // group by group, as each is settled: a friend who owes you in one group and is owed in another
             // has money both ways, even when the two cancel

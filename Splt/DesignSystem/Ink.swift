@@ -30,41 +30,40 @@ struct SectionHeader: View {
     }
 }
 
-/// A section label that folds its section away, with how many rows are in it. Used where a list
-/// keeps what needs nothing more from you, such as friends and groups you are settled up with.
-struct FoldingSectionHeader: View {
-    let title: LocalizedStringKey
-    let count: Int
+/// The foot of a list that keeps what needs nothing more from you out of the way, such as friends
+/// and groups you settled up with a while ago: one line saying what is hidden and why, and a text
+/// button across the row that shows it, or hides it again. Plain text, not a box, since the screen's
+/// one primary action is elsewhere. Put it in a section of its own.
+struct SettledFoldFooter: View {
+    let hint: LocalizedStringKey
+    let showTitle: LocalizedStringKey
+    let hideTitle: LocalizedStringKey
     @Binding var isExpanded: Bool
 
-    init(_ title: LocalizedStringKey, count: Int, isExpanded: Binding<Bool>) {
-        self.title = title
-        self.count = count
-        _isExpanded = isExpanded
-    }
-
     var body: some View {
-        Button {
-            Motion.perform { isExpanded.toggle() }
-        } label: {
-            HStack(spacing: 4) {
-                Text(title)
-                Text(verbatim: "·")
-                Text(count, format: .number)
-                Image(systemName: "chevron.right")
-                    .imageScale(.small)
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    .padding(.leading, 2)
-                Spacer(minLength: 0)
+        VStack(spacing: 2) {
+            if !isExpanded {
+                Text(hint)
+                    .font(.footnote)
+                    .foregroundStyle(Ink.secondary)
+                    .multilineTextAlignment(.center)
             }
-            .sectionHeaderStyle()
-            .contentShape(Rectangle())
+            Button {
+                Motion.perform { isExpanded.toggle() }
+            } label: {
+                Text(isExpanded ? hideTitle : showTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Ink.text)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
-        .accessibilityValue(Text("\(count.formatted()), \(isExpanded ? String(localized: "Expanded") : String(localized: "Collapsed"))"))
-        .accessibilityAddTraits(.isButton)
+        .frame(maxWidth: .infinity)
+        .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 }
 

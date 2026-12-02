@@ -249,4 +249,24 @@ struct LedgerTests {
         #expect(after.balances(with: a, simplified: true).isEmpty)
         #expect(after.balances(with: a).count == 2)
     }
+
+    @Test func latestSharedDatesCountOnlyEntriesBothPeopleAreOn() {
+        let early = date, late = date.addingTimeInterval(86_400), latest = date.addingTimeInterval(2 * 86_400)
+        var gone = Expense(title: "Gone", total: usd(900), date: latest.addingTimeInterval(86_400), paidBy: a, split: .equal(participants: [a, b]))
+        gone.deletedAt = latest
+        let ledger = Ledger(
+            expenses: [
+                Expense(title: "Dinner", total: usd(900), date: early, paidBy: a, split: .equal(participants: [a, b, c])),
+                // a and c are not on this one, so it says nothing about them
+                Expense(title: "Taxi", total: usd(400), date: latest, paidBy: b, split: .equal(participants: [b, d])),
+                gone
+            ],
+            payments: [Payment(payer: b, receiver: a, amount: usd(300), date: late)]
+        )
+        let shared = ledger.latestDates(sharedWith: a)
+        #expect(shared[b] == late)
+        #expect(shared[c] == early)
+        #expect(shared[d] == nil)
+        #expect(shared[a] == nil)
+    }
 }

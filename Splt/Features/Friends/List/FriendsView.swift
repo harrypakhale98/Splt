@@ -147,15 +147,18 @@ private struct FriendsContent: View {
     @ViewBuilder
     private func settledSection(_ sections: FriendSections) -> some View {
         if sections.foldsSettled {
+            // friends settled this week stay in view; the rest wait behind the button
+            section("Settled up", showsSettled ? sections.allSettled : sections.justSettled, titled: sections.titlesSettled)
             Section {
-                if showsSettled {
-                    rows(sections.settled)
-                }
-            } header: {
-                FoldingSectionHeader("Settled up", count: sections.settled.count, isExpanded: $showsSettled)
+                SettledFoldFooter(
+                    hint: "Hiding friends you settled up with over a week ago",
+                    showTitle: "Show \(sections.settled.count) Settled-Up Friends",
+                    hideTitle: "Hide Settled-Up Friends",
+                    isExpanded: $showsSettled
+                )
             }
         } else {
-            section("Settled up", sections.settled, titled: sections.titlesSettled)
+            section("Settled up", sections.allSettled, titled: sections.titlesSettled)
         }
     }
 

@@ -55,10 +55,29 @@ struct FriendsViewModelTests {
         fixture.services.friendsStore.refresh()
         let model = model(fixture)
         model.query = "sa"
-        #expect(model.sections.settled.map(\.person.name) == ["Sam"])
+        #expect(model.sections.allSettled.map(\.person.name) == ["Sam"])
         model.query = "nobody"
         #expect(model.sections.isEmpty)
         #expect(!model.hasNoFriends)
+    }
+
+    @Test func aFriendYouSettleWithStaysUpForAWeekFromTheLastPayment() throws {
+        let fixture = try Fixture()
+        try fixture.addExpense("Dinner", cents: 3000, splitBetween: [fixture.me.id, fixture.sam.id])
+        fixture.clock.advance(by: FriendSections.settledGrace * 3)
+        let paidBack = fixture.clock.now()
+        try fixture.services.payments.record(Payment(
+            groupID: fixture.group.id, payer: fixture.sam.id, receiver: fixture.me.id, amount: usdAmount(1500), date: paidBack
+        ))
+        fixture.services.friendsStore.refresh()
+        let model = model(fixture)
+        #expect(model.summaries.first { $0.id == fixture.sam.id }?.lastSharedDate == paidBack)
+        #expect(model.sections.justSettled.map(\.person.name).contains("Sam"))
+        #expect(!model.sections.settled.map(\.person.name).contains("Sam"))
+
+        fixture.clock.advance(by: FriendSections.settledGrace + 60)
+        #expect(model.sections.settled.map(\.person.name).contains("Sam"))
+        #expect(!model.sections.justSettled.map(\.person.name).contains("Sam"))
     }
 
     @Test func noFriendsMeansTheEmptyState() throws {

@@ -1,3 +1,4 @@
+import Foundation
 import Synchronization
 
 /// Balances for a set of expenses and payments.
@@ -20,6 +21,8 @@ public struct Ledger: Sendable {
     public let issues: [LedgerIssue]
     /// Everyone on an entry the ledger read, settled or not, so a caller can tell which groups two people share.
     public let people: Set<PersonID>
+    /// When each entry the ledger read happened and who was on it, for `latestDates(sharedWith:)`.
+    private let marks: [EntryMark]
     /// `simplifiedDebts`, worked out the first time it is asked for. A cached ledger is read again and again,
     /// and simplifying is the slowest thing it does.
     let simplified = SimplifiedDebts()
@@ -28,9 +31,11 @@ public struct Ledger: Sendable {
         var accumulator = LedgerAccumulator()
         var issues: [LedgerIssue] = []
         var people = Set<PersonID>()
+        var marks: [EntryMark] = []
 
         for expense in expenses where !expense.isDeleted {
             people.formUnion(expense.participants)
+            marks.append(EntryMark(date: expense.date, people: expense.participants))
             do {
                 let balances = try expense.netBalances()
                 let net = balances.mapValues(\.minorUnits)
@@ -48,6 +53,7 @@ public struct Ledger: Sendable {
         for payment in payments where !payment.isDeleted {
             people.insert(payment.payer)
             people.insert(payment.receiver)
+            marks.append(EntryMark(date: payment.date, people: [payment.payer, payment.receiver]))
             do {
                 try payment.validate()
             } catch let error as PaymentError {
@@ -70,6 +76,20 @@ public struct Ledger: Sendable {
         self.debts = Ledger.debts(from: accumulator)
         self.issues = issues
         self.people = people
+        self.marks = marks
+    }
+
+    /// For everyone who shares an entry with `person`, the date of the newest one they share: when
+    /// money last moved between the two of them here. People who share nothing with `person` are left out.
+    public func latestDates(sharedWith person: PersonID) -> [PersonID: Date] {
+        var latest: [PersonID: Date] = [:]
+        for mark in marks where mark.people.contains(person) {
+            for other in mark.people where other != person {
+                if let known = latest[other], known >= mark.date { continue }
+                latest[other] = mark.date
+            }
+        }
+        return latest
     }
 
     private static func debts(from accumulator: LedgerAccumulator) -> [Debt] {
@@ -90,4 +110,10 @@ public struct Ledger: Sendable {
             return lhs.creditor < rhs.creditor
         }
     }
+}
+
+/// One entry as `latestDates(sharedWith:)` needs it: when, and who was on it.
+private struct EntryMark: Sendable {
+    let date: Date
+    let people: Set<PersonID>
 }
