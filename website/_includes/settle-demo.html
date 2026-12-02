@@ -1,0 +1,33 @@
+{%- comment -%}
+The app's settle moment (SettleCeremony) on the sample trip's biggest payment of yours, with its
+hand-tuned timings: the arc contracts, a ring closes, the amount rolls, then it settles. Drawn from
+website/_data/sample.json, which WebsiteSampleTests writes from SettleArcGeometry. No script: the
+button is a label for a checkbox, and the styles do the rest.
+{%- endcomment -%}
+{%- assign s = site.data.sample.settle -%}
+<section class="wrap section settle-demo" id="settle">
+  <h2>Settle up</h2>
+  <p class="try-lead">Pay {{ s.receiver.name }} back the way you already do, then record it in Splt.</p>
+  <div class="settle-stage">
+    <svg class="stage" viewBox="0 0 {{ s.width }} {{ s.height }}" aria-hidden="true">
+      <rect class="closing-ring" x="{{ s.ringX }}" y="{{ s.ringY }}" width="{{ s.ringWidth }}" height="{{ s.ringHeight }}" rx="{{ s.ringHeight | divided_by: 2.0 }}" pathLength="1"/>
+      <g transform="translate({{ s.middle }} {{ s.row }})">
+        <g class="contract">
+          <path class="track" d="{{ s.arcLocal }}" pathLength="1" stroke-dasharray="{{ s.knobT }} 1"/>
+          <path class="paid" d="{{ s.arcLocal }}" pathLength="1" stroke-dasharray="{{ s.knobT }} 1"/>
+        </g>
+      </g>
+      <circle class="dot" cx="{{ s.middle }}" cy="{{ s.row }}" r="6"/>
+      <circle class="knob" cx="{{ s.knobX }}" cy="{{ s.knobY }}" r="13"/>
+      <circle class="node hue-{{ s.payer.hue }}" cx="{{ s.payer.x }}" cy="{{ s.row }}" r="20"/>
+      <text class="initials" x="{{ s.payer.x }}" y="{{ s.row }}" font-size="16">{{ s.payer.initials }}</text>
+      <circle class="node hue-{{ s.receiver.hue }}" cx="{{ s.receiver.x }}" cy="{{ s.row }}" r="20"/>
+      <text class="initials" x="{{ s.receiver.x }}" y="{{ s.row }}" font-size="16">{{ s.receiver.initials }}</text>
+    </svg>
+    <p class="headline">{{ s.headline }}</p>
+    <p class="settle-amount"><span class="before">{{ s.amount }}</span><span class="after">{{ s.zero }}</span></p>
+    <p class="note" aria-live="polite"><span>{{ s.note }}</span></p>
+  </div>
+  <input type="checkbox" id="settle-play" class="settle-input">
+  <label for="settle-play" class="primary settle-button"><span class="record">Record Payment</span><span class="undo">Undo</span></label>
+</section>

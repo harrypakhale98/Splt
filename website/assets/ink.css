@@ -33,6 +33,7 @@
   --hairline: #E2DED5;
   --owed: #1F6B4A;
   --owe: #B83A1E;
+  --switch-on: #1A1917;
 
   /* Depth: stacked card stock under one light */
   --card-radius: 24px;
@@ -60,6 +61,7 @@
     --hairline: #2E2C28;
     --owed: #6FBF96;
     --owe: #EE7B5C;
+    --switch-on: #8A877E;
     --shadow: 0 1px 1px rgba(0, 0, 0, .5);
     --toplight: inset 0 1px 0 rgba(255, 255, 255, .07);
     --letterpress: rgba(255, 255, 255, .05);

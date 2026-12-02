@@ -258,6 +258,96 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   .splitbar .handle { background: CanvasText; }
 }
 
+/* The orbit: the group's balances as the app draws them (BalanceOrbitView). Arcs take the color of
+   the person who owes, at three quarters opacity; the ring and the disc are hairlines. */
+.orbit-frame { max-width: 400px; margin: 22px auto 0; }
+.orbit { display: block; width: 100%; height: auto; overflow: visible; }
+.orbit .ring, .orbit .disc { fill: none; stroke: var(--hairline); stroke-width: 1; }
+.orbit .arc { opacity: .75; }
+.orbit text { font-family: var(--sans); text-anchor: middle; dominant-baseline: central; }
+.orbit .caption { font-size: 15px; letter-spacing: -.24px; fill: var(--secondary); }
+.orbit .figure { font-family: var(--serif); font-variant-numeric: tabular-nums; fill: var(--text); }
+.orbit .label { font-size: 12px; font-weight: 500; fill: var(--secondary); }
+.orbit .initials, .stage .initials { font-family: var(--sans); font-weight: 500; fill: var(--on); text-anchor: middle; dominant-baseline: central; }
+.hue-0 { fill: var(--p0); } .hue-1 { fill: var(--p1); } .hue-2 { fill: var(--p2); } .hue-3 { fill: var(--p3); }
+.hue-4 { fill: var(--p4); } .hue-5 { fill: var(--p5); } .hue-6 { fill: var(--p6); } .hue-7 { fill: var(--p7); }
+.hue-8 { fill: var(--p8); } .hue-9 { fill: var(--p9); } .hue-10 { fill: var(--p10); } .hue-11 { fill: var(--p11); }
+
+/* Simplify Debts: the app's toggle, a switch in ink when it's on */
+.switch-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 520px; margin: 22px auto 0; padding: 0 var(--inset); min-height: 52px; cursor: pointer; }
+.switch { position: relative; flex: none; width: 51px; height: 31px; border-radius: 16px; background: var(--hairline); }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 4px rgba(0, 0, 0, .18), 0 0 0 .5px rgba(0, 0, 0, .04); }
+.orbit-demo:has(#simplify:checked) .switch { background: var(--switch-on); }
+.orbit-demo:has(#simplify:checked) .switch::after { transform: translateX(20px); }
+.orbit-demo:has(#simplify:focus-visible) .toggle-row { outline: 2px solid var(--text); outline-offset: 3px; }
+.toggle-note { max-width: 520px; margin: 10px auto 0; padding: 0 var(--inset); font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
+.toggle-note .on, .orbit-demo:has(#simplify:checked) .toggle-note .off { display: none; }
+.orbit-demo:has(#simplify:checked) .toggle-note .on { display: inline; }
+.payments { max-width: 520px; margin: 14px auto 0; list-style: none; }
+.payments li { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px var(--inset); line-height: 1.35; }
+.payments li + li::before { content: ""; position: absolute; top: 0; left: var(--inset); right: 0; border-top: .5px solid var(--hairline); }
+.payments .figure { flex: none; font-family: var(--serif); font-variant-numeric: tabular-nums; }
+.payments.simple, .orbit-demo:has(#simplify:checked) .payments.direct { display: none; }
+.orbit-demo:has(#simplify:checked) .payments.simple { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  .switch, .switch::after { transition: background .2s ease-out, transform .25s cubic-bezier(.3, .7, .2, 1); }
+}
+
+/* Settle up: SettleStage and SettleCeremony. The arc between you and the person you pay contracts
+   to a point, a ring closes around you both, the amount rolls to nothing, then it reads Settled up.
+   The arc's contraction is the curve scaled toward the middle of the row, which is exactly how the
+   app slides its ends in and flattens its bow. Timings are the ceremony's own. */
+.settle-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.settle-stage { max-width: 400px; margin: 22px auto 0; text-align: center; }
+.stage { display: block; width: 100%; height: auto; overflow: visible; }
+.stage .track, .stage .paid { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.stage .track { stroke: var(--hairline); stroke-width: 4; }
+.stage .paid { stroke: var(--text); stroke-width: 4; }
+.stage .contract { transform-origin: 0 0; }
+.stage .dot { fill: var(--text); opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(.2); }
+.stage .knob { fill: var(--paper); stroke: var(--text); stroke-width: 1.5; }
+.stage .closing-ring { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+.settle-stage .headline { margin-top: 10px; font-size: 17px; font-weight: 600; letter-spacing: -.4px; }
+.settle-amount { position: relative; height: 62px; margin-top: 4px; overflow: hidden; font-family: var(--serif); font-size: 52px; line-height: 62px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 var(--letterpress); }
+.settle-amount span { position: absolute; inset: 0; }
+.settle-amount .after { visibility: hidden; opacity: 0; transform: translateY(60%); }
+.settle-stage .note { margin-top: 2px; min-height: 22px; font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
+.settle-stage .note span { visibility: hidden; opacity: 0; }
+.settle-button { display: grid; width: 100%; max-width: 400px; margin: 18px auto 0; cursor: pointer; }
+.settle-button .undo { display: none; }
+.settle-demo:has(#settle-play:focus-visible) .settle-button { outline: 2px solid var(--text); outline-offset: 3px; }
+
+.settle-demo:has(#settle-play:checked) .settle-button .record { display: none; }
+.settle-demo:has(#settle-play:checked) .settle-button .undo { display: inline; }
+.settle-demo:has(#settle-play:checked) .stage .knob { opacity: 0; }
+.settle-demo:has(#settle-play:checked) .stage .contract { transform: scale(0); }
+.settle-demo:has(#settle-play:checked) .stage .track,
+.settle-demo:has(#settle-play:checked) .stage .paid { stroke-dasharray: 1 1; }
+.settle-demo:has(#settle-play:checked) .stage .paid { stroke-width: 2; }
+.settle-demo:has(#settle-play:checked) .stage .dot { opacity: 1; transform: scale(1); }
+.settle-demo:has(#settle-play:checked) .stage .closing-ring { stroke-dashoffset: 0; }
+.settle-demo:has(#settle-play:checked) .settle-amount .before { visibility: hidden; opacity: 0; transform: translateY(-60%); }
+.settle-demo:has(#settle-play:checked) .settle-amount .after { visibility: visible; opacity: 1; transform: none; }
+.settle-demo:has(#settle-play:checked) .headline { color: var(--secondary); }
+.settle-demo:has(#settle-play:checked) .note span { visibility: visible; opacity: 1; }
+
+/* One calm second when it plays; undoing puts it back at once. Reduce Motion gets one cross fade. */
+@media (prefers-reduced-motion: no-preference) {
+  .settle-demo:has(#settle-play:checked) .stage .contract { transition: transform .35s cubic-bezier(.42, 0, 1, 1); }
+  .settle-demo:has(#settle-play:checked) .stage .paid { transition: stroke-width .35s cubic-bezier(.42, 0, 1, 1); }
+  .settle-demo:has(#settle-play:checked) .stage .dot { transition: opacity .35s cubic-bezier(.42, 0, 1, 1), transform .35s cubic-bezier(.42, 0, 1, 1); }
+  .settle-demo:has(#settle-play:checked) .stage .closing-ring { transition: stroke-dashoffset .4s cubic-bezier(0, 0, .58, 1) .28s; }
+  .settle-demo:has(#settle-play:checked) .settle-amount span { transition: opacity .6s cubic-bezier(.3, .7, .2, 1) .44s, transform .6s cubic-bezier(.3, .7, .2, 1) .44s, visibility 0s .44s; }
+  .settle-demo:has(#settle-play:checked) .headline { transition: color .45s cubic-bezier(.2, .9, .3, 1.05) 1s; }
+  .settle-demo:has(#settle-play:checked) .note span { transition: opacity .45s cubic-bezier(.2, .9, .3, 1.05) 1s, visibility 0s 1s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settle-demo:has(#settle-play:checked) :is(.contract, .paid, .dot, .closing-ring, .settle-amount span, .headline, .note span) {
+    transition: all .3s ease-in-out, visibility 0s;
+  }
+}
+
 /* A few questions, as rows in a card, each opening its answer on Support */
 .faq { margin-top: 18px; }
 .faq > div { position: relative; padding: 12px var(--inset) 13px; }

@@ -101,7 +101,7 @@ struct OnboardingDemoModelTests {
     // MARK: The website's copy of this sample
 
     /// Writes what the sample does at every step to website/assets/test, so the website's split bar
-    /// demo (website/assets/split-demo.js) is checked against the app by split-demo.mjs there.
+    /// demo (website/assets/split-demo.js) is checked against the app by demos.mjs there.
     /// Every drag position to a quarter of a percent, and every split the steps can reach.
     @Test func writesFixturesForTheWebsiteDemo() throws {
         let locale = Locale(identifier: "en_US")
