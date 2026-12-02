@@ -1,7 +1,8 @@
 {%- comment -%}
 The sample trip's balances, drawn from website/_data/sample.json, which WebsiteSampleTests writes from
 the app's own orbit code. Turning on Simplify Debts slides the direct debts into the fewest payments
-(website/assets/orbit.css), or fades between the two where a browser can't move a path.
+(website/assets/orbit.css), or fades between the two where a browser can't move a path, and the list
+under it folds from one to the other.
 {%- endcomment -%}
 {%- assign o = site.data.sample.orbit -%}
 <section class="wrap section orbit-demo" id="orbit">
@@ -38,14 +39,20 @@ the app's own orbit code. Turning on Simplify Debts slides the direct debts into
   <input type="checkbox" id="simplify" class="switch-input" role="switch" aria-describedby="simplify-note">
   <label for="simplify" class="toggle-row card"><span>Simplify Debts</span><span class="switch" aria-hidden="true"></span></label>
   <p class="toggle-note" id="simplify-note" aria-live="polite"><span class="off">{{ o.direct.count }} payments between six people.</span><span class="on">Showing the fewest payments that settle the group.</span></p>
-  <ul class="card payments direct" aria-label="Direct debts">
-    {%- for row in o.direct.rows %}
-    <li><span>{{ row.text }}</span><span class="figure">{{ row.amount }}</span></li>
-    {%- endfor %}
-  </ul>
-  <ul class="card payments simple" aria-label="Fewest payments">
-    {%- for row in o.simple.rows %}
-    <li><span>{{ row.text }}</span><span class="figure">{{ row.amount }}</span></li>
-    {%- endfor %}
-  </ul>
+  <div class="payments-stack">
+    <div class="fold direct">
+      <ul class="card payments" aria-label="Direct debts">
+        {%- for row in o.direct.rows %}
+        <li><span>{{ row.text }}</span><span class="figure">{{ row.amount }}</span></li>
+        {%- endfor %}
+      </ul>
+    </div>
+    <div class="fold simple">
+      <ul class="card payments" aria-label="Fewest payments">
+        {%- for row in o.simple.rows %}
+        <li><span>{{ row.text }}</span><span class="figure">{{ row.amount }}</span></li>
+        {%- endfor %}
+      </ul>
+    </div>
+  </div>
 </section>

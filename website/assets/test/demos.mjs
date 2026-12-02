@@ -8,13 +8,15 @@
 // split-demo-fixtures.json is written by OnboardingDemoModelTests in SpltTests: every drag position to a
 // quarter of a percent and every split the one percent steps reach, as the welcome tour computes them.
 // The script in website/assets/split-demo.js has to land on the same weights and the same cents. The
-// colors in website/assets/ink.css have to be the app's own, read from its Swift source. Needs Node 18.
+// colors in website/assets/ink.css have to be the app's own, read from its Swift source, and so do its
+// motion tokens, which motion.mjs writes from Motion.swift and SettleCeremony.swift. Needs Node 18.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import * as motion from "./motion.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const site = join(here, "..", "..");
@@ -232,6 +234,165 @@ check("ink.css has the app's colors, light and dark", () => {
   });
   const themes = [...layout.matchAll(/name="theme-color" content="#([0-9A-F]{6})"/g)].map((match) => match[1]);
   assert.deepEqual(themes, [token(light, "paper"), token(dark, "paper")], "theme-color is the paper");
+});
+
+// MARK: Motion
+
+const ink = read(join(site, "assets", "ink.css"));
+const generated = ink.slice(ink.indexOf(motion.BEGIN), ink.indexOf(motion.END) + motion.END.length);
+const styles = {
+  "assets/ink.css": ink.replace(generated, ""),
+  "assets/site.css": read(join(site, "assets", "site.css")),
+  "assets/orbit.css": read(join(site, "assets", "orbit.css")),
+  "b/balance.css": read(join(site, "b", "balance.css")),
+};
+
+// Each declaration with the at-rules around it. Liquid and front matter are taken out first.
+function declarations(css) {
+  const text = css
+    .replace(/^---[\s\S]*?---/, "")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\{%-?[\s\S]*?-?%\}/g, "")
+    .replace(/\{\{[\s\S]*?\}\}/g, "0");
+  const found = [];
+  const stack = [];
+  let buffer = "";
+  const flush = () => {
+    const match = buffer.match(/^\s*([\w-]+)\s*:([\s\S]*)$/);
+    if (match && stack.length) found.push({ property: match[1], value: match[2].trim(), within: stack.filter((p) => p.startsWith("@")) });
+    buffer = "";
+  };
+  for (const character of text) {
+    if (character === "{") {
+      stack.push(buffer.trim());
+      buffer = "";
+    } else if (character === ";") {
+      flush();
+    } else if (character === "}") {
+      flush();
+      stack.pop();
+    } else {
+      buffer += character;
+    }
+  }
+  return found;
+}
+const allDeclarations = Object.entries(styles).flatMap(([file, css]) => declarations(css).map((entry) => ({ file, ...entry })));
+const moving = allDeclarations.filter(({ property }) => /^(transition|animation)(-|$)/.test(property));
+const sheet = (file) => styles[file].replace(/\/\*[\s\S]*?\*\//g, "");
+
+check("the motion tokens in ink.css are exactly what motion.mjs writes from the app's Swift", () => {
+  const swift = read(motion.paths.motion);
+  const tokens = motion.readMotion(swift);
+  assert.deepEqual(Object.keys(tokens), ["smooth", "snappy", "quick", "settle", "reveal"]);
+  assert.equal([...swift.matchAll(/static let \w+ = Animation\b/g)].length, 5, "every Animation in Motion is read");
+  assert.ok(generated.startsWith(motion.BEGIN), "ink.css has the generated block");
+  assert.equal(generated, motion.block(), "run node website/assets/test/motion.mjs --write");
+});
+
+check("each token follows the app's spring, in linear() and in the fallback", () => {
+  const [plain, modern] = generated.split("@supports");
+  for (const [name, spring] of Object.entries(motion.readMotion())) {
+    const time = motion.settlingTime(spring);
+    const linear = modern.match(new RegExp(`--motion-${name}: ([\\d.]+)s linear\\(([^)]*)\\);`));
+    assert.ok(linear, `--motion-${name} has a linear() curve`);
+    assert.equal(Number(linear[1]), time, `--motion-${name} lasts until the spring settles`);
+    assert.ok(time > spring.duration && time < spring.duration * 1.6, `--motion-${name} is near its duration`);
+    const parts = linear[2].split(",").map((part) => part.trim().split(/\s+/).map(parseFloat));
+    assert.ok(parts.length >= 12 && parts.length <= 40, `--motion-${name} has ${parts.length} stops`);
+    const stops = parts.map(([value, at], index) => [value, at ?? (index === 0 ? 0 : 100)]);
+    const curve = (x) => {
+      const index = stops.findIndex(([, at]) => at / 100 >= x);
+      if (index <= 0) return stops[0][0];
+      const [[v0, a0], [v1, a1]] = [stops[index - 1], stops[index]];
+      return v0 + ((x * 100 - a0) / (a1 - a0)) * (v1 - v0);
+    };
+    const bezier = plain.match(new RegExp(`--motion-${name}: ([\\d.]+)s cubic-bezier\\(([^)]*)\\);`));
+    assert.ok(bezier, `--motion-${name} has a cubic-bezier() fallback`);
+    assert.equal(Number(bezier[1]), time);
+    const points = bezier[2].split(",").map(Number);
+    for (let step = 0; step <= 200; step += 1) {
+      const x = step / 200;
+      const truth = motion.springAt(spring, x * time);
+      assert.ok(Math.abs(curve(x) - truth) < 0.004, `--motion-${name} strays from the spring at ${x}`);
+      assert.ok(Math.abs(motion.bezierAt(points, x) - truth) < 0.05, `--motion-${name}'s fallback strays at ${x}`);
+    }
+    if (spring.bounce === 0) assert.ok(stops.every(([value]) => value <= 1), `--motion-${name} overshoots without a bounce`);
+  }
+});
+
+check("the settle demo plays SettleCeremony's steps, at its times", () => {
+  const { steps, fade } = motion.readCeremony();
+  assert.deepEqual(steps.map((step) => [step.change, step.at]), [["contraction", 0], ["ring", 0.28], ["rolled", 0.44], ["finished", 1]]);
+  assert.deepEqual(steps.map((step) => step.ease ?? step.token ?? "spring"), ["easeIn", "easeOut", "spring", "settle"]);
+  assert.deepEqual([fade.ease, fade.duration], ["easeInOut", 0.3]);
+  const css = sheet("assets/site.css");
+  // some rule for the selector plays the step's curve from the step's start
+  const uses = (selector, token) => {
+    const bodies = css.split(`${selector} {`).slice(1).map((rest) => rest.slice(0, rest.indexOf("}")));
+    assert.ok(bodies.length, `${selector} not found`);
+    assert.ok(bodies.some((body) => body.includes(`var(${token}) var(${token}-at)`)), `${selector} plays ${token}`);
+  };
+  uses(".settle-demo:has(#settle-play:checked) .stage :is(.contract, .track, .paid, .dot, .knob)", "--ceremony-contract");
+  uses(".settle-demo:has(#settle-play:checked) .stage .closing-ring", "--ceremony-ring");
+  uses(".settle-demo:has(#settle-play:checked) .settle-amount span", "--ceremony-roll");
+  uses(".settle-demo:has(#settle-play:checked) .headline", "--ceremony-finish");
+  uses(".settle-demo:has(#settle-play:checked) .note span", "--ceremony-finish");
+});
+
+check("each demo moves with the token for its job, as in the app", () => {
+  const jobs = [
+    // things under your finger: SplitBarView settles with snappy, its handle and label with quick
+    ["assets/site.css", /\.splitbar\.live \.seg \{ transition: width var\(--motion-snappy\)/],
+    ["assets/site.css", /\.splitbar\.live \.handle \{ transition: translate var\(--motion-snappy\), scale var\(--motion-quick\)/],
+    ["assets/site.css", /\.splitbar\.live \.callout \{ transition: opacity var\(--motion-quick\)/],
+    // presses and toggles: PrimaryButtonStyle and the Simplify Debts switch
+    ["assets/site.css", /\.primary \{ transition: translate var\(--motion-quick\), scale var\(--motion-quick\)/],
+    ["b/balance.css", /\.primary \{ transition: translate var\(--motion-quick\), scale var\(--motion-quick\)/],
+    ["assets/site.css", /\.switch::after \{ transition: translate var\(--motion-quick\)/],
+    // a layout change: the list under the orbit
+    ["assets/site.css", /\.fold \{ transition: grid-template-rows var\(--motion-smooth\)/],
+    // a slow reveal: the orbit's morph, as BalanceOrbitView plays it
+    ["assets/orbit.css", /\.orbit \.morph \.arc \{ transition: d var\(--motion-reveal\), fill var\(--motion-reveal\)/],
+  ];
+  for (const [file, pattern] of jobs) assert.ok(pattern.test(sheet(file)), `${file} has ${pattern}`);
+  const defined = new Set([...ink.matchAll(/(--(?:motion|ceremony)-[\w-]+):/g)].map((match) => match[1]));
+  for (const [file, css] of Object.entries(styles)) {
+    for (const [, name] of css.matchAll(/var\((--(?:motion|ceremony)-[\w-]+)\)/g)) assert.ok(defined.has(name), `${file} uses ${name}, which ink.css doesn't define`);
+  }
+});
+
+check("no curve or duration is copied by hand outside the tokens", () => {
+  // the reel drifts at an even pace; it is the one motion that isn't the app's
+  const allowed = new Set(["--reel-drift: 56s linear"]);
+  for (const { file, property, value } of allDeclarations) {
+    if (allowed.has(`${property}: ${value}`)) continue;
+    const where = `${file}: ${property}: ${value}`;
+    assert.ok(!/cubic-bezier\(|linear\(|steps\(|\b(ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end)\b/.test(value), `a hand-written curve in ${where}`);
+    assert.ok(!/(^|[\s,(])(\d*\.\d+|[1-9]\d*)m?s\b/.test(value), `a hand-written duration in ${where}`);
+  }
+  for (const page of ["index.html", "404.html", "b/index.html", "_layouts/default.html", "_includes/orbit-demo.html", "_includes/settle-demo.html"]) {
+    const html = read(join(site, page));
+    assert.ok(!/<style|style="[^"]*(transition|animation)/i.test(html), `${page} styles motion inline`);
+    for (const banned of [".animate(", "requestAnimationFrame", "setInterval", "style.transition", "style.animation", "behavior: \"smooth\""]) {
+      assert.ok(!html.includes(banned), `${page} animates from script with ${banned}`);
+    }
+  }
+  for (const banned of [".animate(", "requestAnimationFrame", "setTimeout", "setInterval", "style.transition", "style.animation", "behavior: \"smooth\""]) {
+    assert.ok(!script.includes(banned), `split-demo.js animates from script with ${banned}`);
+  }
+  assert.ok(!allDeclarations.some(({ property, value }) => property === "scroll-behavior" && value === "smooth"), "no smooth scrolling");
+});
+
+check("everything moves only with motion allowed; Reduce Motion gets the app's quiet fades", () => {
+  assert.ok(moving.length > 10);
+  for (const { file, property, value, within } of moving) {
+    const where = `${file}: ${property}: ${value}`;
+    if (within.some((rule) => /prefers-reduced-motion:\s*no-preference/.test(rule))) continue;
+    assert.ok(within.some((rule) => /prefers-reduced-motion:\s*reduce/.test(rule)), `${where} moves even with Reduce Motion on`);
+    // with Reduce Motion on, only the settle moment's one cross fade, of opacity and color
+    assert.ok(/^(opacity|color|visibility) var\(--ceremony-fade\)(, (opacity|color|visibility) var\(--ceremony-fade\))*$/.test(value), `${where} isn't a quiet fade`);
+  }
 });
 
 if (failures > 0) {

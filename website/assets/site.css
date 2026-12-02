@@ -55,7 +55,8 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .p0 { background: var(--p0); } .p2 { background: var(--p2); } .p4 { background: var(--p4); }
 .p6 { background: var(--p6); } .p8 { background: var(--p8); }
 
-/* PrimaryButtonStyle: a slab of ink that sinks when pressed, and lies flat while there's nothing to press */
+/* PrimaryButtonStyle: a slab of ink that sinks a point and gives a little when pressed, with
+   Motion.quick, and lies flat while there's nothing to press. With Reduce Motion it dims instead. */
 
 .primary {
   display: inline-grid; place-items: center; min-height: 52px; padding: 0 28px; border-radius: var(--control-radius);
@@ -63,7 +64,14 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 4px rgba(42, 33, 24, .2);
 }
 .primary:hover { text-decoration: none; }
-.primary:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 1px 1px rgba(42, 33, 24, .2); }
+.primary:active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 1px 1px rgba(42, 33, 24, .2); }
+@media (prefers-reduced-motion: no-preference) {
+  .primary { transition: translate var(--motion-quick), scale var(--motion-quick), box-shadow var(--motion-quick); }
+  .primary:active { translate: 0 1px; scale: .985; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .primary:active { opacity: .7; }
+}
 .soon { font-size: 15px; letter-spacing: -.24px; line-height: 1.4; color: var(--secondary); }
 .soon strong { font-weight: 500; color: var(--text); }
 
@@ -122,20 +130,20 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 /* The reel. With motion allowed, the row drifts left on its own, screen 1 to 7 and round again, the
    second seven (.echo) carrying it on without a jump. It stops while a pointer or a finger is on it
    or it has focus, and the button under it pauses it for good. It can still be swiped or scrolled
-   while it moves, to look ahead. With Reduce Motion on, none of this applies and the row above is
-   swiped by hand. */
+   while it moves, to look ahead. It drifts at an even pace, the one motion here that isn't the app's.
+   With Reduce Motion on, none of this applies and the row above is swiped by hand. */
 .echo, .reel-toggle, .reel-bar { display: none; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .reel { position: relative; margin-top: 44px; }
+  .reel { position: relative; margin-top: 44px; --reel-drift: 56s linear; }
   .reel-window { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
   .reel-window::-webkit-scrollbar { display: none; }
   .screens {
     /* the row is exactly two sets wide, so moving it by half lands the echo where the first set began */
     width: max-content; gap: 0; margin: 0 0 0 var(--edge-left); padding: 6px 0 26px;
     overflow: visible; scroll-snap-type: none;
-    animation: reel 56s linear infinite;
+    animation: reel var(--reel-drift) infinite;
   }
   .screens li { margin-right: 18px; }
   .screens .echo { display: block; }
@@ -147,6 +155,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   .reel-pause {
     display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
     background: var(--sheet); box-shadow: var(--toplight), var(--shadow);
+    transition: background-color var(--motion-quick);
   }
   /* two bars while it moves, a play triangle once paused */
   .reel-pause::before { content: ""; width: 4px; height: 12px; border-left: 3.5px solid var(--text); border-right: 3.5px solid var(--text); }
@@ -228,10 +237,10 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 /* With the script: the divider, its 44 point grip and the label that floats over it while held */
 .splitbar.live { margin-top: 46px; }
 .splitbar .handle {
-  position: absolute; top: 25%; left: var(--x, 50%); width: 4px; height: 50%; border-radius: 2px;
-  background: var(--paper); transform: translateX(-50%); pointer-events: none;
+  position: absolute; top: 25%; left: 0; width: 4px; height: 50%; border-radius: 2px;
+  background: var(--paper); translate: calc(var(--x) - 50%) 0; pointer-events: none;
 }
-.splitbar .grip { position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 44px; transform: translateX(-50%); cursor: ew-resize; touch-action: none; }
+.splitbar .grip { position: absolute; top: 0; bottom: 0; left: 0; width: 44px; translate: calc(var(--x) - 50%) 0; cursor: ew-resize; touch-action: none; }
 .splitbar .callout {
   position: absolute; bottom: calc(100% + 10px); left: var(--cx, 50%); transform: translateX(-50%);
   display: flex; gap: 12px; padding: 6px 12px; white-space: nowrap; pointer-events: none;
@@ -246,13 +255,18 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .splitbar .range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 .splitbar:has(.range:focus-visible) { outline: 2px solid var(--text); outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) {
-  /* Motion.snappy for the bar settling, Motion.quick for the handle and the label */
-  .splitbar.live:not(.dragging) .seg { transition: width .5s cubic-bezier(.2, .9, .3, 1.05); }
-  .splitbar.live:not(.dragging) .handle, .splitbar.live:not(.dragging) .grip { transition: left .5s cubic-bezier(.2, .9, .3, 1.05), transform .2s ease-out; }
-  .splitbar .handle { transition: transform .2s ease-out; }
-  .splitbar .callout { transition: opacity .2s ease-out; }
+  /* Motion.snappy for the bar settling when a key steps it, Motion.quick for the handle and the label
+     as a drag starts and ends. Under the pointer nothing animates, so the bar keeps up. The handle
+     moves by translate, so only the segments' widths lay out again. */
+  .splitbar.live .seg { transition: width var(--motion-snappy); }
+  .splitbar.live .handle { transition: translate var(--motion-snappy), scale var(--motion-quick); }
+  .splitbar.live .grip { transition: translate var(--motion-snappy); }
+  .splitbar.live .callout { transition: opacity var(--motion-quick); }
+  .splitbar.dragging :is(.seg, .grip) { transition: none; }
+  .splitbar.dragging .handle { transition: scale var(--motion-quick); }
+  .splitbar.still :is(.seg, .handle, .grip, .callout) { transition: none; }
 }
-.splitbar.dragging .handle { transform: translateX(-50%) scale(1.2); }
+.splitbar.dragging .handle { scale: 1.2; }
 @media (forced-colors: active) {
   .seg { border: 1px solid CanvasText; }
   .splitbar .handle { background: CanvasText; }
@@ -279,19 +293,26 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .switch { position: relative; flex: none; width: 51px; height: 31px; border-radius: 16px; background: var(--hairline); }
 .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 4px rgba(0, 0, 0, .18), 0 0 0 .5px rgba(0, 0, 0, .04); }
 .orbit-demo:has(#simplify:checked) .switch { background: var(--switch-on); }
-.orbit-demo:has(#simplify:checked) .switch::after { transform: translateX(20px); }
+.orbit-demo:has(#simplify:checked) .switch::after { translate: 20px 0; }
 .orbit-demo:has(#simplify:focus-visible) .toggle-row { outline: 2px solid var(--text); outline-offset: 3px; }
 .toggle-note { max-width: 520px; margin: 10px auto 0; padding: 0 var(--inset); font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
 .toggle-note .on, .orbit-demo:has(#simplify:checked) .toggle-note .off { display: none; }
 .orbit-demo:has(#simplify:checked) .toggle-note .on { display: inline; }
-.payments { max-width: 520px; margin: 14px auto 0; list-style: none; }
+/* The two lists share one place. The one showing opens to its height and the other folds away,
+   so the page below moves once, as smoothly as the orbit above. */
+.payments-stack { display: grid; max-width: 520px; margin: 14px auto 0; }
+.fold { grid-area: 1 / 1; align-self: start; display: grid; grid-template-rows: 1fr; }
+.fold .payments { min-height: 0; list-style: none; }
+.fold.simple, .orbit-demo:has(#simplify:checked) .fold.direct { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+.orbit-demo:has(#simplify:checked) .fold.simple { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
 .payments li { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px var(--inset); line-height: 1.35; }
 .payments li + li::before { content: ""; position: absolute; top: 0; left: var(--inset); right: 0; border-top: .5px solid var(--hairline); }
 .payments .figure { flex: none; font-family: var(--serif); font-variant-numeric: tabular-nums; }
-.payments.simple, .orbit-demo:has(#simplify:checked) .payments.direct { display: none; }
-.orbit-demo:has(#simplify:checked) .payments.simple { display: block; }
 @media (prefers-reduced-motion: no-preference) {
-  .switch, .switch::after { transition: background .2s ease-out, transform .25s cubic-bezier(.3, .7, .2, 1); }
+  /* Motion.quick for the switch, a toggle of a single control; Motion.smooth for the list, a layout change */
+  .switch { transition: background-color var(--motion-quick); }
+  .switch::after { transition: translate var(--motion-quick); }
+  .fold { transition: grid-template-rows var(--motion-smooth), opacity var(--motion-smooth), visibility var(--motion-smooth); }
 }
 
 /* Settle up: SettleStage and SettleCeremony. The arc between you and the person you pay contracts
@@ -322,9 +343,6 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .settle-demo:has(#settle-play:checked) .settle-button .undo { display: inline; }
 .settle-demo:has(#settle-play:checked) .stage .knob { opacity: 0; }
 .settle-demo:has(#settle-play:checked) .stage .contract { transform: scale(0); }
-.settle-demo:has(#settle-play:checked) .stage .track,
-.settle-demo:has(#settle-play:checked) .stage .paid { stroke-dasharray: 1 1; }
-.settle-demo:has(#settle-play:checked) .stage .paid { stroke-width: 2; }
 .settle-demo:has(#settle-play:checked) .stage .dot { opacity: 1; transform: scale(1); }
 .settle-demo:has(#settle-play:checked) .stage .closing-ring { stroke-dashoffset: 0; }
 .settle-demo:has(#settle-play:checked) .settle-amount .before { visibility: hidden; opacity: 0; transform: translateY(-60%); }
@@ -332,19 +350,30 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .settle-demo:has(#settle-play:checked) .headline { color: var(--secondary); }
 .settle-demo:has(#settle-play:checked) .note span { visibility: visible; opacity: 1; }
 
-/* One calm second when it plays; undoing puts it back at once. Reduce Motion gets one cross fade. */
+/* One calm second when it plays, step by step as SettleCeremony plays it: the arc, the knob and the
+   track contract, the ring closes, the amount rolls, then it settles. Undoing puts it back at once. */
 @media (prefers-reduced-motion: no-preference) {
-  .settle-demo:has(#settle-play:checked) .stage .contract { transition: transform .35s cubic-bezier(.42, 0, 1, 1); }
-  .settle-demo:has(#settle-play:checked) .stage .paid { transition: stroke-width .35s cubic-bezier(.42, 0, 1, 1); }
-  .settle-demo:has(#settle-play:checked) .stage .dot { transition: opacity .35s cubic-bezier(.42, 0, 1, 1), transform .35s cubic-bezier(.42, 0, 1, 1); }
-  .settle-demo:has(#settle-play:checked) .stage .closing-ring { transition: stroke-dashoffset .4s cubic-bezier(0, 0, .58, 1) .28s; }
-  .settle-demo:has(#settle-play:checked) .settle-amount span { transition: opacity .6s cubic-bezier(.3, .7, .2, 1) .44s, transform .6s cubic-bezier(.3, .7, .2, 1) .44s, visibility 0s .44s; }
-  .settle-demo:has(#settle-play:checked) .headline { transition: color .45s cubic-bezier(.2, .9, .3, 1.05) 1s; }
-  .settle-demo:has(#settle-play:checked) .note span { transition: opacity .45s cubic-bezier(.2, .9, .3, 1.05) 1s, visibility 0s 1s; }
+  .settle-demo:has(#settle-play:checked) .stage :is(.track, .paid) { stroke-dasharray: 1 1; }
+  .settle-demo:has(#settle-play:checked) .stage .paid { stroke-width: 2; }
+  .settle-demo:has(#settle-play:checked) .stage :is(.contract, .track, .paid, .dot, .knob) {
+    transition: var(--ceremony-contract) var(--ceremony-contract-at);
+    transition-property: transform, stroke-dasharray, stroke-width, opacity;
+  }
+  .settle-demo:has(#settle-play:checked) .stage .closing-ring { transition: stroke-dashoffset var(--ceremony-ring) var(--ceremony-ring-at); }
+  .settle-demo:has(#settle-play:checked) .settle-amount span { transition: opacity var(--ceremony-roll) var(--ceremony-roll-at), transform var(--ceremony-roll) var(--ceremony-roll-at), visibility 0s var(--ceremony-roll-at); }
+  .settle-demo:has(#settle-play:checked) .headline { transition: color var(--ceremony-finish) var(--ceremony-finish-at); }
+  .settle-demo:has(#settle-play:checked) .note span { transition: opacity var(--ceremony-finish) var(--ceremony-finish-at), visibility 0s var(--ceremony-finish-at); }
 }
+/* Reduce Motion gets one cross fade: nothing moves, the arc fades where it is, the ring and the dot
+   fade in whole, and the amounts fade into each other in place. */
 @media (prefers-reduced-motion: reduce) {
-  .settle-demo:has(#settle-play:checked) :is(.contract, .paid, .dot, .closing-ring, .settle-amount span, .headline, .note span) {
-    transition: all .3s ease-in-out, visibility 0s;
+  .settle-demo .stage .closing-ring { stroke-dashoffset: 0; opacity: 0; }
+  .settle-demo .settle-amount span, .settle-demo .stage .dot { transform: none; }
+  .settle-demo:has(#settle-play:checked) .stage .contract { transform: none; opacity: 0; }
+  .settle-demo:has(#settle-play:checked) .stage .closing-ring { opacity: 1; }
+  .settle-demo:has(#settle-play:checked) .settle-amount .before { transform: none; }
+  .settle-demo:has(#settle-play:checked) :is(.contract, .knob, .dot, .closing-ring, .settle-amount span, .headline, .note span) {
+    transition: opacity var(--ceremony-fade), color var(--ceremony-fade), visibility var(--ceremony-fade);
   }
 }
 

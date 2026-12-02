@@ -108,6 +108,18 @@ button.row:active { background: var(--press); }
 .primary { background: var(--text); color: var(--paper); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 4px rgba(42, 33, 24, .2); margin-top: 16px; }
 .secondary { color: var(--text); border: 1px solid var(--hairline); }
 .primary:focus-visible, .secondary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* Pressed as in the app: the primary button sinks a point and gives a little, the outlined one dims,
+   both with Motion.quick from ink.css. With Reduce Motion on they dim at once. */
+.primary:not(:disabled):active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 1px 1px rgba(42, 33, 24, .2); }
+.secondary:active { opacity: .7; }
+@media (prefers-reduced-motion: no-preference) {
+  .primary { transition: translate var(--motion-quick), scale var(--motion-quick), box-shadow var(--motion-quick); }
+  .secondary { transition: opacity var(--motion-quick); }
+  .primary:not(:disabled):active { translate: 0 1px; scale: .985; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .primary:not(:disabled):active { opacity: .7; }
+}
 .note { margin-top: 16px; }
 
 /* Sending an expense or a payment back */

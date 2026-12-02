@@ -344,6 +344,16 @@
   if (lead) lead.textContent = lead.dataset.jsLead;
   root.querySelector(".stage").append(bar, shareLine);
   root.classList.add("is-live");
-  render();
-  new ResizeObserver(() => { if (!dragging) render(); }).observe(bar);
+
+  // Puts the bar in place at once, with nothing sliding in: when it first appears and when the page
+  // changes width. Only a step from the keyboard or letting go of a drag animates, as in the app.
+  function place() {
+    bar.classList.add("still");
+    render();
+    // reading the layout applies the new places before the transitions come back
+    void bar.offsetWidth;
+    bar.classList.remove("still");
+  }
+  place();
+  new ResizeObserver(() => { if (!dragging) place(); }).observe(bar);
 })();

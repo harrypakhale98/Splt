@@ -12,6 +12,9 @@ on:
       # the site's colors are checked against these
       - "Shared/Design/InkAndType.swift"
       - "Splt/DesignSystem/PersonPalette.swift"
+      # and its motion against these
+      - "Splt/DesignSystem/Motion.swift"
+      - "Splt/Features/Settle/SettleCeremony.swift"
   workflow_dispatch:
 
 permissions:
