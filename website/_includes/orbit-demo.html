@@ -1,0 +1,51 @@
+{%- comment -%}
+The sample trip's balances, drawn from website/_data/sample.json, which WebsiteSampleTests writes from
+the app's own orbit code. Turning on Simplify Debts slides the direct debts into the fewest payments
+(website/assets/orbit.css), or fades between the two where a browser can't move a path.
+{%- endcomment -%}
+{%- assign o = site.data.sample.orbit -%}
+<section class="wrap section orbit-demo" id="orbit">
+  <h2>See who owes whom</h2>
+  <p class="try-lead">Six friends after a week in Lisbon. Turn on Simplify Debts and Splt finds the fewest payments that settle everyone.</p>
+  <div class="orbit-frame">
+    <svg class="orbit" viewBox="0 0 {{ o.side }} {{ o.side }}" aria-hidden="true">
+      <circle class="ring" cx="{{ o.cx }}" cy="{{ o.cy }}" r="{{ o.ring }}"/>
+      <g class="arcs direct">
+        {%- for arc in o.direct.arcs %}
+        <path class="arc hue-{{ arc.hue }}" d="{{ arc.d }}"/>
+        {%- endfor %}
+      </g>
+      <g class="arcs simple">
+        {%- for arc in o.simple.arcs %}
+        <path class="arc hue-{{ arc.hue }}" d="{{ arc.d }}"/>
+        {%- endfor %}
+      </g>
+      <g class="arcs morph">
+        {%- for pair in o.morph %}
+        <path class="arc" id="orbit-arc-{{ forloop.index }}" d="{{ pair.from }}"/>
+        {%- endfor %}
+      </g>
+      <circle class="disc" cx="{{ o.cx }}" cy="{{ o.cy }}" r="{{ o.disc }}"/>
+      <text class="caption" x="{{ o.cx }}" y="{{ o.captionY }}">{{ o.caption }}</text>
+      <text class="figure" x="{{ o.cx }}" y="{{ o.figureY }}" font-size="{{ o.figureSize }}">{{ o.amount }}</text>
+      {%- for node in o.nodes %}
+      <circle class="node hue-{{ node.hue }}" cx="{{ node.x }}" cy="{{ node.y }}" r="{{ o.node }}"/>
+      <text class="initials" x="{{ node.x }}" y="{{ node.y }}" font-size="{{ o.initialsSize }}">{{ node.initials }}</text>
+      <text class="label" x="{{ node.lx }}" y="{{ node.ly }}">{{ node.label }}</text>
+      {%- endfor %}
+    </svg>
+  </div>
+  <input type="checkbox" id="simplify" class="switch-input" role="switch" aria-describedby="simplify-note">
+  <label for="simplify" class="toggle-row card"><span>Simplify Debts</span><span class="switch" aria-hidden="true"></span></label>
+  <p class="toggle-note" id="simplify-note" aria-live="polite"><span class="off">{{ o.direct.count }} payments between six people.</span><span class="on">Showing the fewest payments that settle the group.</span></p>
+  <ul class="card payments direct" aria-label="Direct debts">
+    {%- for row in o.direct.rows %}
+    <li><span>{{ row.text }}</span><span class="figure">{{ row.amount }}</span></li>
+    {%- endfor %}
+  </ul>
+  <ul class="card payments simple" aria-label="Fewest payments">
+    {%- for row in o.simple.rows %}
+    <li><span>{{ row.text }}</span><span class="figure">{{ row.amount }}</span></li>
+    {%- endfor %}
+  </ul>
+</section>

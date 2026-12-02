@@ -1,0 +1,30 @@
+---
+layout: null
+# Built by Jekyll from website/_data/sample.json, which WebsiteSampleTests writes from the app's orbit.
+---
+/* Simplify Debts on the home page's orbit. Each arc slides from its direct debt to its place among
+   the fewest payments, as OrbitMorph pairs them in the app: arcs that stay move and resize, arcs that
+   go fold into one that stays, new ones grow out of one that went. Its color blends from the old
+   debtor's to the new one's. Motion.reveal, a smooth 0.9 seconds. A browser that can't move a path's
+   shape fades between the two drawings instead. */
+
+@supports (d: path("M0 0")) {
+  .orbit .direct, .orbit .simple { display: none; }
+{%- for pair in site.data.sample.orbit.morph %}
+  #orbit-arc-{{ forloop.index }} { d: path("{{ pair.from }}"); fill: var(--p{{ pair.fromHue }}); }
+  .orbit-demo:has(#simplify:checked) #orbit-arc-{{ forloop.index }} { d: path("{{ pair.to }}"); fill: var(--p{{ pair.toHue }}); }
+{%- endfor %}
+  @media (prefers-reduced-motion: no-preference) {
+    .orbit .morph .arc { transition: d .9s cubic-bezier(.3, .7, .2, 1), fill .9s cubic-bezier(.3, .7, .2, 1); }
+  }
+}
+
+@supports not (d: path("M0 0")) {
+  .orbit .morph { display: none; }
+  .orbit .simple { opacity: 0; }
+  .orbit-demo:has(#simplify:checked) .orbit .direct { opacity: 0; }
+  .orbit-demo:has(#simplify:checked) .orbit .simple { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .orbit .direct, .orbit .simple { transition: opacity .9s cubic-bezier(.3, .7, .2, 1); }
+  }
+}

@@ -1,7 +1,10 @@
-// Checks the home page's split bar demo, and the site's colors, against the app.
+// Checks the home page's demos, and the site's colors, against the app.
 //
-//   node website/assets/test/split-demo.mjs
+//   node website/assets/test/demos.mjs
 //
+// The orbit, the settle moment and the sample balance link come from website/_data/sample.json, which
+// WebsiteSampleTests writes from the app's own drawing code; this checks the file is whole and safe to
+// put in a page, and that the page uses it.
 // split-demo-fixtures.json is written by OnboardingDemoModelTests in SpltTests: every drag position to a
 // quarter of a percent and every split the one percent steps reach, as the welcome tour computes them.
 // The script in website/assets/split-demo.js has to land on the same weights and the same cents. The
@@ -22,6 +25,7 @@ const script = read(join(site, "assets", "split-demo.js"));
 const fixtures = JSON.parse(read(join(here, "split-demo-fixtures.json")));
 const home = read(join(site, "index.html"));
 const layout = read(join(site, "_layouts", "default.html"));
+const sample = JSON.parse(read(join(site, "_data", "sample.json")));
 
 // the script hands its arithmetic to `module` when there is no page, so it can be checked here
 const sandbox = { module: { exports: {} }, Intl, BigInt, Math, Number, Array, Set };
@@ -146,6 +150,60 @@ check("the script never writes HTML, stores anything or talks to the network", (
   }
 });
 
+// MARK: The orbit, the settle moment and the sample link
+
+check("the orbit draws every payment, before and after Simplify Debts", () => {
+  const { orbit } = sample;
+  assert.equal(orbit.nodes.length, 6);
+  for (const state of ["direct", "simple"]) {
+    assert.equal(orbit[state].arcs.length, orbit[state].count, `${state} arcs`);
+    assert.equal(orbit[state].rows.length, orbit[state].count, `${state} rows`);
+  }
+  assert.ok(orbit.simple.count < orbit.direct.count, "simplifying takes payments away");
+  const points = (d) => d.split(/[ML]/).length;
+  for (const pair of orbit.morph) {
+    // a browser can only slide one path into another with the same points
+    assert.equal(points(pair.from), points(pair.to));
+  }
+  assert.ok(orbit.morph.length >= Math.max(orbit.direct.count, orbit.simple.count));
+});
+
+check("the middle of the orbit and the settle moment agree with the fewest payments", () => {
+  const { orbit, settle } = sample;
+  const yours = orbit.simple.rows.filter((row) => row.text.startsWith("You owe "));
+  assert.ok(yours.some((row) => row.amount === settle.amount), "settle pays one of your payments");
+  assert.equal(settle.headline, `You pay ${settle.receiver.name}`);
+  assert.equal(orbit.caption, "You owe");
+  assert.equal(settle.zero, "$0.00");
+});
+
+check("the sample is plain text and numbers, safe to put in a page", () => {
+  const walk = (value, path) => {
+    if (typeof value === "string") {
+      assert.ok(!/[<>"&]/.test(value), `${path} has markup characters`);
+    } else if (typeof value === "number") {
+      assert.ok(Number.isFinite(value), `${path} is not a number`);
+    } else if (value && typeof value === "object") {
+      for (const [key, inner] of Object.entries(value)) walk(inner, `${path}.${key}`);
+    }
+  };
+  walk(sample, "sample");
+  assert.ok(sample.balanceLink.startsWith("/b/#"), "the sample link opens the balance page");
+});
+
+check("the home page shows the orbit, the settle moment and the sample link", () => {
+  assert.ok(home.includes("{% include orbit-demo.html %}"));
+  assert.ok(home.includes("{% include settle-demo.html %}"));
+  assert.ok(home.includes("{{ site.data.sample.balanceLink }}"));
+  assert.ok(/^style: \/assets\/orbit\.css$/m.test(home));
+  const orbitCSS = read(join(site, "assets", "orbit.css"));
+  assert.ok(orbitCSS.includes("site.data.sample.orbit.morph"), "the morph comes from the sample");
+  for (const include of ["orbit-demo.html", "settle-demo.html"]) {
+    const text = read(join(site, "_includes", include));
+    assert.ok(!/<script|style=|on[a-z]+=/i.test(text), `${include} runs nothing and styles nothing inline`);
+  }
+});
+
 // MARK: Colors
 
 check("ink.css has the app's colors, light and dark", () => {
@@ -158,11 +216,12 @@ check("ink.css has the app's colors, light and dark", () => {
     assert.ok(match, `--${name} is missing`);
     return match[1].toUpperCase();
   };
-  for (const name of ["paper", "sheet", "text", "secondary", "tertiary", "hairline", "owed", "owe"]) {
+  const names = { paper: "paper", sheet: "sheet", text: "text", secondary: "secondary", tertiary: "tertiary", hairline: "hairline", owed: "owed", owe: "owe", switchOn: "switch-on" };
+  for (const [name, css] of Object.entries(names)) {
     const match = ink.match(new RegExp(`static let ${name} = dynamic\\(light: 0x([0-9A-F]{6}), dark: 0x([0-9A-F]{6})\\)`));
     assert.ok(match, `Ink.${name} not found in InkAndType.swift`);
-    assert.equal(token(light, name), match[1], `--${name} in light`);
-    assert.equal(token(dark, name), match[2], `--${name} in dark`);
+    assert.equal(token(light, css), match[1], `--${css} in light`);
+    assert.equal(token(dark, css), match[2], `--${css} in dark`);
   }
   const hues = [...palette.matchAll(/\(0x([0-9A-F]{6}), 0x([0-9A-F]{6})\), \/\/ ?\w+|\(0x([0-9A-F]{6}), 0x([0-9A-F]{6})\)\s+\/\/ ?\w+/g)]
     .map((match) => [match[1] ?? match[3], match[2] ?? match[4]]);

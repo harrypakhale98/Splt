@@ -2,7 +2,7 @@
 //
 // The arithmetic is a copy of the app's: SplitBarMath (detents, minimum, 1 percent steps), SplitBarLayout
 // (no segment drawn narrower than 28 points) and LargestRemainderAllocator (cents that add up). The page
-// works without this script, as a choice of three splits. website/assets/test/split-demo.mjs checks every
+// works without this script, as a choice of three splits. website/assets/test/demos.mjs checks every
 // drag position and every reachable split against fixtures written by OnboardingDemoModelTests, so the
 // numbers here are the app's to the cent. Nothing is stored and nothing is sent anywhere.
 

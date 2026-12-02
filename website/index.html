@@ -1,13 +1,14 @@
 ---
 kind: home
 script: /assets/split-demo.js
+style: /assets/orbit.css
 description: Split costs with friends, roommates and travel groups. Free forever, with no daily limit on expenses, no ads, no account and no subscription.
 ---
 <section class="wrap hero">
   <div class="strip" aria-hidden="true"><i class="p0"></i><i class="p2"></i><i class="p4"></i><i class="p6"></i><i class="p8"></i></div>
   <h1 class="display">Split costs with anyone</h1>
   <p class="lead">For trips, roommates and friends. Every feature is free, and it stays free: no daily limit on expenses, no ads, no account and no subscription.</p>
-  <p class="aside">Friends without an iPhone can follow along in any browser.</p>
+  <p class="aside">Friends without an iPhone can follow along in any browser. <a href="{{ site.data.sample.balanceLink }}">See what they see</a></p>
   <div class="get">
     {%- if site.app_store_url != "" %}
     <a class="primary" href="{{ site.app_store_url }}">Get Splt on the App Store</a>
@@ -92,6 +93,10 @@ description: Split costs with friends, roommates and travel groups. Free forever
     </div>
   </div>
 </section>
+
+{% include orbit-demo.html %}
+
+{% include settle-demo.html %}
 
 <section class="wrap section">
   <h2>Made for</h2>
