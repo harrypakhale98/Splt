@@ -988,6 +988,9 @@
     "Add what you paid and see who owes whom." : {
 
     },
+    "Add “%@” as New Person" : {
+
+    },
     "Added %@, %@, to %@." : {
       "localizations" : {
         "en" : {
@@ -1009,6 +1012,9 @@
       }
     },
     "Adds an expense you paid and splits it equally." : {
+
+    },
+    "Adds this friend" : {
 
     },
     "Adjust" : {
