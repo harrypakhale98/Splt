@@ -22,10 +22,13 @@ struct WebsiteSampleTests {
     private static let stageWidth: CGFloat = 343
 
     @Test func writesTheHomePageSample() throws {
-        let services = try DataServices.inMemory(now: { Date(timeIntervalSince1970: 1_780_000_000) })
-        // a fixed you, so the debts come out in the same order on every run
+        // the sample's own clock, as -sampledata runs it, so the amounts are the ones the screenshots show
+        let services = try DataServices.inMemory(now: SampleClock().tick)
+        // a fixed you, so the debts come out the same on every run. Spare cents go by the order of people's
+        // ids, and a real device's random id sorts after the sample friends' fixed ones almost every time,
+        // so this one does too: the amounts are the ones -sampledata and the screenshots show.
         let me = Person(
-            id: PersonID(rawValue: UUID(uuidString: "00000000-0000-0000-0000-000000000010")!),
+            id: PersonID(rawValue: UUID(uuidString: "8B5F2C1E-7A3D-4E91-9C26-3F1A8D0B5E47")!),
             name: "Jamie Rivera", kind: .me, avatarSeed: 0, createdAt: Date(timeIntervalSince1970: 1_700_000_000)
         )
         try services.people.add(me)
@@ -39,6 +42,11 @@ struct WebsiteSampleTests {
         let direct = balances.ledger.debts.filter { $0.amount.currencyCode == "USD" }
         let simple = balances.ledger.simplifiedDebts.filter { $0.amount.currencyCode == "USD" }
         #expect(simple.count < direct.count, "simplifying should take payments away")
+        // the same payments, to the cent, as the app's sample mode, which the screenshots are taken in
+        let app = SampleData.previewServices()
+        let appTrip = try #require(try app.groups.groups(includeArchived: false).first { $0.id == trip.id })
+        let appDebts = try app.groups.balances(for: appTrip.id).ledger.simplifiedDebts
+        #expect(appDebts.map(\.amount.minorUnits).sorted() == simple.map(\.amount.minorUnits).sorted())
 
         let board = OrbitBoard(
             members: people, me: me.id, nets: balances.netBalances["USD"] ?? [:], debts: simple, currencyCode: "USD"
