@@ -286,6 +286,36 @@ final class GroupSettingsViewModel {
         }
     }
 
+    /// Friends a half-typed name could mean, for the rows under the name field. Someone already in
+    /// the group stays in, ticked, so "ruc" never looks like nobody.
+    func friendSuggestions(for query: String) -> [Person] {
+        FriendMatcher.matches(for: query, in: friends)
+    }
+
+    /// Return in the name field. A name friends match adds the first of them not yet in the group,
+    /// so a half-typed "ruc" is Ruchita, never a new person called Ruc. When everyone it matches is
+    /// already in, it says so. A name no friend matches is a new person.
+    func addTypedMember(_ query: String) {
+        let matches = friendSuggestions(for: query)
+        guard let first = matches.first else {
+            addMember(named: query)
+            return
+        }
+        if let friend = matches.first(where: { !isMember($0) }) {
+            addMember(friend)
+        } else {
+            errorMessage = String(localized: "\(first.name) is already in this group.")
+        }
+    }
+
+    /// Whether the rows under the name field offer the typed name as a new person: only when friends
+    /// match it, since otherwise Return already does that, and none of them has that whole name.
+    func offersNewPerson(for query: String) -> Bool {
+        let matches = friendSuggestions(for: query)
+        return !matches.isEmpty && !matches.contains { FriendMatcher.isWholeName(query, of: $0) }
+            && !memberRows.contains { FriendMatcher.isWholeName(query, of: $0.person) }
+    }
+
     func addMember(_ person: Person) {
         perform { try groups.addMember(person.id, to: groupID) }
     }

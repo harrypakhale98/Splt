@@ -267,6 +267,9 @@ private struct GroupSettingsForm: View {
             }
             .raisedSection()
         }
+        .keepsFriendSuggestionsInView(
+            query: newMemberName, showing: !model.friendSuggestions(for: newMemberName).isEmpty
+        )
         .paperBackground()
         .onChange(of: model.tripStart) { model.tripStartChanged() }
         .photosPicker(isPresented: $showsPhotoPicker, selection: $pickedPhoto, matching: .images)
@@ -411,6 +414,21 @@ private struct GroupSettingsForm: View {
                         .accessibilityLabel("Add Member")
                         .disabled(newMemberName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+                .id(FriendSuggestionRows.fieldID)
+                FriendSuggestionRows(
+                    query: newMemberName,
+                    matches: model.friendSuggestions(for: newMemberName),
+                    isAdded: { model.isMember($0) },
+                    offersNewPerson: model.offersNewPerson(for: newMemberName),
+                    pick: { friend in
+                        model.addFriend(friend)
+                        newMemberName = ""
+                    },
+                    addNewPerson: {
+                        model.addMember(named: newMemberName)
+                        newMemberName = ""
+                    }
+                )
                 if !model.friends.isEmpty {
                     // the same picker as New Group. A tap adds the friend straight away. Someone already in
                     // the group is ticked and can't be tapped, because removing is a swipe on the member list.
@@ -461,7 +479,7 @@ private struct GroupSettingsForm: View {
     }
 
     private func addTypedMember() {
-        model.addMember(named: newMemberName)
+        model.addTypedMember(newMemberName)
         newMemberName = ""
     }
 

@@ -116,6 +116,9 @@ private struct CreateGroupForm: View {
             }
             .raisedSection()
         }
+        .keepsFriendSuggestionsInView(
+            query: newMemberName, showing: !model.friendSuggestions(for: newMemberName).isEmpty
+        )
         .paperBackground()
         .navigationTitle("New Group")
         .navigationBarTitleDisplayMode(.inline)
@@ -201,6 +204,20 @@ private struct CreateGroupForm: View {
                         .accessibilityLabel("Add Member")
                         .disabled(newMemberName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+                .id(FriendSuggestionRows.fieldID)
+                FriendSuggestionRows(
+                    query: newMemberName,
+                    matches: model.friendSuggestions(for: newMemberName),
+                    isAdded: { model.isSelected($0) },
+                    offersNewPerson: model.offersNewPerson(for: newMemberName),
+                    pick: { friend in
+                        model.toggle(friend)
+                        memberAdded()
+                    },
+                    addNewPerson: {
+                        if model.addMember(named: newMemberName) { memberAdded() }
+                    }
+                )
                 NavigationLink {
                     FriendPickerView(
                         friends: model.friends, isSelected: { model.isSelected($0) }, toggle: { model.toggle($0) }
@@ -227,10 +244,13 @@ private struct CreateGroupForm: View {
     }
 
     private func addTypedMember() {
-        if model.addMember(named: newMemberName) {
-            newMemberName = ""
-            memberFocused = true
-        }
+        if model.addTypedMember(newMemberName) { memberAdded() }
+    }
+
+    /// Clears the field and keeps the keyboard up for the next name.
+    private func memberAdded() {
+        newMemberName = ""
+        memberFocused = true
     }
 
     private func create() {
