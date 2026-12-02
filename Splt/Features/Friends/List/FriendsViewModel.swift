@@ -29,7 +29,9 @@ final class FriendsViewModel {
 
     var sections: FriendSections {
         _ = visibilityRevision
-        return FriendSections(summaries: summaries, leftOut: visibility.hiddenOrBlocked, query: query)
+        return FriendSections(
+            summaries: summaries, leftOut: visibility.hiddenOrBlocked, query: query, now: services.environment.now()
+        )
     }
 
     var summaries: [FriendSummary] { services.friendsStore.summaries }

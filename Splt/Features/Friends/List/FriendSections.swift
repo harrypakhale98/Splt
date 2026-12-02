@@ -7,10 +7,16 @@ struct FriendSections: Equatable, Sendable {
     var youOwe: [FriendSummary] = []
     /// Owes you in one currency and is owed in another, or owes you in one group and is owed the same in another.
     var mixed: [FriendSummary] = []
+    /// Settled up within the last week: still shown among the others, so a payment just made is seen to land.
+    var justSettled: [FriendSummary] = []
+    /// Settled up longer ago. These fold away while anyone else is shown.
     var settled: [FriendSummary] = []
     private var isSearching = false
 
-    init(summaries: [FriendSummary], leftOut: Set<PersonID> = [], query: String = "") {
+    /// How long a friend you settled up with stays among the others, as a settled group does.
+    static let settledGrace: TimeInterval = 7 * 24 * 60 * 60
+
+    init(summaries: [FriendSummary], leftOut: Set<PersonID> = [], query: String = "", now: Date = Date()) {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
         isSearching = !words.isEmpty
         for summary in summaries where !leftOut.contains(summary.id) {
@@ -22,23 +28,31 @@ struct FriendSections: Equatable, Sendable {
             case .owed: owesYou.append(summary)
             case .owes: youOwe.append(summary)
             case .mixed: mixed.append(summary)
-            case .settled: settled.append(summary)
+            case .settled:
+                // nothing known to have moved between you counts as long ago
+                if let last = summary.lastSharedDate, now.timeIntervalSince(last) <= Self.settledGrace {
+                    justSettled.append(summary)
+                } else {
+                    settled.append(summary)
+                }
             }
         }
     }
 
-    var isEmpty: Bool { owesYou.isEmpty && youOwe.isEmpty && mixed.isEmpty && settled.isEmpty }
-    var count: Int { owesYou.count + youOwe.count + mixed.count + settled.count }
+    var isEmpty: Bool { count == 0 }
+    var count: Int { owesYou.count + youOwe.count + mixed.count + justSettled.count + settled.count }
+    /// Everyone settled up, the newly settled first.
+    var allSettled: [FriendSummary] { justSettled + settled }
 
-    /// Settled friends fold away under their header while others still owe or are owed. A search
-    /// shows them, and so does having no one else to show.
+    /// Friends settled up over a week ago fold away while anyone else is shown. A search shows them,
+    /// and so does having no one else to show.
     var foldsSettled: Bool { !settled.isEmpty && !isSearching && count > settled.count }
 
     /// The open sections take headers only when there are two or more to tell apart. One alone is
     /// already named by the hero above it and by its rows, as open groups are.
     var titlesOpen: Bool { [owesYou, youOwe, mixed].filter { !$0.isEmpty }.count > 1 }
     /// Settled friends take a header only below someone who still owes or is owed.
-    var titlesSettled: Bool { count > settled.count }
+    var titlesSettled: Bool { count > allSettled.count }
 
     enum Direction: Equatable, Sendable {
         case owed

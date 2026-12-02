@@ -1,3 +1,4 @@
+import Foundation
 import SpltCore
 import Testing
 @testable import Splt
@@ -62,6 +63,31 @@ struct FriendSectionsTests {
 
         #expect(!FriendSections(summaries: [cy]).titlesSettled)
         #expect(FriendSections(summaries: [ana, cy]).titlesSettled)
+    }
+
+    @Test func keepsFriendsSettledThisWeekInView() {
+        let now = Date(timeIntervalSince1970: 1_750_000_000)
+        let ana = summary("Ana", [usdAmount(500)])
+        let ben = summary("Ben", lastShared: now.addingTimeInterval(-2 * 24 * 60 * 60))
+        let cy = summary("Cy", lastShared: now.addingTimeInterval(-FriendSections.settledGrace - 60))
+        let di = summary("Di")
+
+        let sections = FriendSections(summaries: [ana, ben, cy, di], now: now)
+        #expect(sections.justSettled.map(\.person.name) == ["Ben"])
+        // nothing known to have moved counts as long ago
+        #expect(sections.settled.map(\.person.name) == ["Cy", "Di"])
+        #expect(sections.allSettled.map(\.person.name) == ["Ben", "Cy", "Di"])
+        #expect(sections.count == 4)
+        #expect(sections.foldsSettled)
+        #expect(sections.titlesSettled)
+
+        // someone settled this week is enough to fold the rest under
+        let quiet = FriendSections(summaries: [ben, cy], now: now)
+        #expect(quiet.foldsSettled)
+        #expect(!quiet.titlesSettled)
+        // with only long settled friends there is nothing to fold them under
+        #expect(!FriendSections(summaries: [cy, di], now: now).foldsSettled)
+        #expect(FriendSections(summaries: [ben], now: now).settled.isEmpty)
     }
 
     @Test func readsDirectionFromTheSigns() {

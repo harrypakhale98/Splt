@@ -103,6 +103,17 @@ final class SwiftDataPersonRepository: PersonRepository {
             }
     }
 
+    func lastSharedDates() throws -> [PersonID: Date] {
+        guard let me = try env.currentUser()?.personID else { return [:] }
+        var latest: [PersonID: Date] = [:]
+        for group in try env.allGroups() {
+            let ledger = try env.ledger(forGroup: group.id)
+            guard ledger.people.contains(me) else { continue }
+            latest.merge(ledger.latestDates(sharedWith: me), uniquingKeysWith: max)
+        }
+        return latest
+    }
+
     private static func byName(_ lhs: Person, _ rhs: Person) -> Bool {
         let order = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
         return order == .orderedSame ? lhs.id < rhs.id : order == .orderedAscending

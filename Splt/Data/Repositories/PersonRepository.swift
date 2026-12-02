@@ -1,3 +1,4 @@
+import Foundation
 import SpltCore
 
 @MainActor
@@ -21,4 +22,6 @@ protocol PersonRepository {
     func friendBalance(with friend: PersonID) throws -> FriendBalance
     /// A balance for every friend you share a group with, sorted by friend name.
     func friendBalances() throws -> [FriendBalance]
+    /// For every friend you share an expense or payment with, the date of the newest one you are both on.
+    func lastSharedDates() throws -> [PersonID: Date]
 }

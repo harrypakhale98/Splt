@@ -1833,6 +1833,18 @@
         }
       }
     },
+    "Hide Settled-Up Friends" : {
+
+    },
+    "Hide Settled-Up Groups" : {
+
+    },
+    "Hiding friends you settled up with over a week ago" : {
+
+    },
+    "Hiding groups settled up over a week ago" : {
+
+    },
     "Make one for your trip, home or night out. To split with one person, add it from Friends instead." : {
 
     },
@@ -3461,6 +3473,50 @@
     },
     "Show" : {
 
+    },
+    "Show %lld Settled-Up Friends" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld Settled-Up Friend"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld Settled-Up Friends"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Show %lld Settled-Up Groups" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld Settled-Up Group"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld Settled-Up Groups"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Show List" : {
 

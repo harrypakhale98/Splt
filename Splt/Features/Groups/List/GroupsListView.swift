@@ -64,17 +64,23 @@ private struct GroupsListContent: View {
                     }
                 }
             } else if !model.settled.isEmpty {
-                Section {
-                    if showsSettled || !model.foldsSettled {
+                if showsSettled || !model.foldsSettled {
+                    Section {
                         ForEach(model.settled) { summary in
                             row(summary)
                         }
-                    }
-                } header: {
-                    if model.foldsSettled {
-                        FoldingSectionHeader("Settled up", count: model.settled.count, isExpanded: $showsSettled)
-                    } else {
+                    } header: {
                         SectionHeader("Settled up")
+                    }
+                }
+                if model.foldsSettled {
+                    Section {
+                        SettledFoldFooter(
+                            hint: "Hiding groups settled up over a week ago",
+                            showTitle: "Show \(model.settled.count) Settled-Up Groups",
+                            hideTitle: "Hide Settled-Up Groups",
+                            isExpanded: $showsSettled
+                        )
                     }
                 }
             }
