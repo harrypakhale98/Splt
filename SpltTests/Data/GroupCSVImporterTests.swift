@@ -159,6 +159,61 @@ struct GroupCSVImporterTests {
         #expect(result.warnings.count == 1)
     }
 
+    @Test func twoMembersWithTheSameNameStayTwoPeople() throws {
+        let text = """
+            Date,Description,Category,Cost,Currency,Sam,Sam,Priya
+            2025-03-01,Dinner,Dining,30.00,USD,20.00,,-20.00
+            2025-03-02,Taxi,Taxi,30.00,USD,,20.00,-20.00
+            2025-03-03,Hotel,Hotel,30.00,USD,20.00,-10.00,-10.00
+            """
+        let sam = PersonID()
+        let result = try GroupCSVImporter.parse(text, groupID: group, knownPeople: ["sam": sam], timeZone: utc)
+        #expect(result.memberNames == ["Sam", "Sam (2)", "Priya"])
+        #expect(Set(result.members.values).count == 3)
+        #expect(result.members["Sam"] == sam)
+        #expect(result.warnings.isEmpty)
+        let ledger = Ledger(expenses: result.expenses, payments: result.payments)
+        let nets = ledger.netBalances["USD"] ?? [:]
+        #expect(nets[sam] == usdAmount(4000))
+        let second = try #require(result.members["Sam (2)"]), priya = try #require(result.members["Priya"])
+        #expect(nets[second] == usdAmount(1000))
+        #expect(nets[priya] == usdAmount(-5000))
+    }
+
+    @Test func aPaymentInAnotherLanguageIsAPayment() throws {
+        let result = try parse([
+            "2025-03-15,Ben pagó a Ana,Pago,15.00,USD,-15.00,15.00,",
+            "2025-03-16,Ben an Ana,Zahlung,15.00,USD,-15.00,15.00,",
+            // the word alone is not enough: this row is not shaped like a payment
+            "2025-03-17,Pago grupal,Pago,30.00,USD,-15.00,30.00,-15.00"
+        ])
+        let ana = try #require(result.members["Ana"]), ben = try #require(result.members["Ben"])
+        #expect(result.payments.map(\.payer) == [ben, ben])
+        #expect(result.payments.map(\.receiver) == [ana, ana])
+        #expect(result.payments.map(\.amount) == [usdAmount(1500), usdAmount(1500)])
+        #expect(result.expenses.map(\.title) == ["Pago grupal"])
+        #expect(result.warnings.isEmpty)
+    }
+
+    @Test func aRowWhereNobodyOwesAnyoneIsStillImported() throws {
+        let result = try parse([
+            "2025-03-17,Own lunch,Dining,20.00,USD,0.00,,",
+            "2025-03-18,Shared cab,Taxi,20.00,USD,0.00,0.00,",
+            "2025-03-19,Nobody,General,20.00,USD,,,"
+        ])
+        let ana = try #require(result.members["Ana"]), ben = try #require(result.members["Ben"])
+        #expect(result.expenses.count == 2)
+        let lunch = try #require(result.expenses.first)
+        #expect(lunch.payers == [ana: usdAmount(2000)])
+        #expect(lunch.split == .equal(participants: [ana]))
+        let cab = try #require(result.expenses.last)
+        #expect(cab.payers == [ana: usdAmount(1000), ben: usdAmount(1000)])
+        #expect(cab.split == .equal(participants: [ana, ben]))
+        #expect(try cab.netBalances().values.allSatisfy(\.isZero))
+        #expect(result.warnings.map(\.line) == [4])
+        #expect(result.warnings.first?.message != "The amounts cannot be matched to payers and shares.")
+    }
+
     @Test func missingHeaderColumnsAreAnError() {
         #expect(throws: DataError.self) {
             try GroupCSVImporter.parse("Date,Description,Cost\n", groupID: group, timeZone: utc)

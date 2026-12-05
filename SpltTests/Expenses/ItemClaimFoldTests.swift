@@ -185,6 +185,22 @@ struct ItemClaimFoldTests {
         #expect(try fixture.services.expenses.edits(of: expense.id).map(\.id) == [id])
     }
 
+    @Test func fixingTheTitleDoesNotDropPicksMadeBeforeIt() throws {
+        let fixture = try Fixture()
+        let expense = try addItemized(fixture)
+        // Sam picks, and before his pick arrives the creator fixes the title
+        try receiveClaim(fixture, fixture.sam.id, [salad], on: expense)
+        var renamed = try #require(try fixture.services.expenses.expense(id: expense.id))
+        renamed.title = "Night out in Porto"
+        try fixture.services.expenses.update(renamed)
+
+        #expect(try fixture.services.claims.foldClaims(inGroups: nil) == 1)
+        let items = try items(of: expense.id, in: fixture)
+        #expect(items[salad] == [fixture.me.id, fixture.sam.id])
+        // and the fold counts as a change to the split, so nothing happens a second time
+        #expect(try fixture.services.claims.foldClaims(inGroups: nil) == 0)
+    }
+
     @Test func aCreatorsLaterEditWinsUntilANewerClaim() throws {
         let fixture = try Fixture()
         let expense = try addItemized(fixture)
@@ -301,9 +317,15 @@ struct ItemClaimFoldTests {
         #expect(model.waitingForName == "Sam")
         #expect(model.myPicks == [pizza, beer, salad])
 
-        // an edit of the expense after the claim settles it
+        // fixing the title leaves the picks waiting, but a change to the split after them settles it
         var edited = expense
         edited.title = "Late night"
+        try fixture.services.expenses.update(edited)
+        model.reload()
+        #expect(model.waitingForName == "Sam")
+        guard case .itemized(var split) = edited.split else { Issue.record("not itemized"); return }
+        split.items[1].name = "Lager"
+        edited.split = .itemized(split)
         try fixture.services.expenses.update(edited)
         model.reload()
         #expect(model.waitingForName == nil)
