@@ -641,6 +641,12 @@
     "%@ uses Splt, so they pick their own items in the app. Picks from a link are for friends without it." : {
 
     },
+    "%@ was deleted on another device, but your change brought it back." : {
+      "comment" : "Notice on an expense: an offline edit brought back an expense deleted elsewhere. %@ is the expense title."
+    },
+    "%@ was deleted on another device, so your change wasn't kept." : {
+      "comment" : "Notice on an expense: a delete elsewhere won over this phone's change. %@ is the expense title."
+    },
     "%@ was in %@" : {
 
     },
@@ -757,6 +763,29 @@
     "%lld" : {
 
     },
+    "%lld expenses can't be counted. Open them to check them." : {
+      "comment" : "Note on a group's balances when expenses can't be counted.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld expense can't be counted. Open it to check it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld expenses can't be counted. Open them to check them."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld expenses here came from a newer version of Splt and aren't counted yet. Update Splt to see them." : {
 
     },
@@ -784,6 +813,29 @@
     },
     "%lld percent of what is owed" : {
 
+    },
+    "%lld photos couldn't be read and aren't in the backup." : {
+      "comment" : "Backup screen: receipt photos that couldn't be read were left out.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo couldn't be read and isn't in the backup."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos couldn't be read and aren't in the backup."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "%lld, including you" : {
 
@@ -1047,6 +1099,18 @@
     "All currencies" : {
 
     },
+    "All rights reserved" : {
+      "comment" : "Name of the software license",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All rights reserved"
+          }
+        }
+      }
+    },
     "All settled up" : {
 
     },
@@ -1230,9 +1294,6 @@
     "By month · your share" : {
 
     },
-    "Check Picks" : {
-
-    },
     "CSV" : {
 
     },
@@ -1259,6 +1320,9 @@
     },
     "Can't Restore This File" : {
 
+    },
+    "Can't be counted" : {
+      "comment" : "Expense row, in place of the share, when the expense can't be counted in balances."
     },
     "Cancel" : {
 
@@ -1296,11 +1360,23 @@
     "Check Payment" : {
 
     },
+    "Check Picks" : {
+
+    },
+    "Check the amount. The note gives a price per item or a percentage." : {
+      "comment" : "Quick add notice: the amount was left blank on purpose."
+    },
     "Check the spelling or try a different search." : {
 
     },
+    "Check the split. The note says someone owes money, but not clearly who or how much." : {
+      "comment" : "Quick add notice: an owe phrase was found but not applied."
+    },
     "Check what Splt found. It waits in To Split on this iPhone until you split it." : {
 
+    },
+    "Check who paid. The note says someone paid, but not clearly who." : {
+      "comment" : "Quick add notice: a pay word with no clear payer."
     },
     "Checking" : {
 
@@ -1332,10 +1408,10 @@
     "Choose from Contacts" : {
 
     },
-    "Choose the currency" : {
+    "Choose from Photos" : {
 
     },
-    "Choose from Photos" : {
+    "Choose the currency" : {
 
     },
     "Choose the group for this expense" : {
@@ -1833,21 +1909,6 @@
         }
       }
     },
-    "Hide Settled-Up Friends" : {
-
-    },
-    "Hide Settled-Up Groups" : {
-
-    },
-    "Hiding friends you settled up with over a week ago" : {
-
-    },
-    "Hiding groups settled up over a week ago" : {
-
-    },
-    "Make one for your trip, home or night out. To split with one person, add it from Friends instead." : {
-
-    },
     "Expenses in the other currency use this rate instead of the daily one." : {
 
     },
@@ -1879,13 +1940,13 @@
     "Fill In" : {
 
     },
+    "Filled in from the pasted text." : {
+
+    },
     "Filled in from your description." : {
 
     },
     "Filled in. Kept the people you chose." : {
-
-    },
-    "Filled in from the pasted text." : {
 
     },
     "Film" : {
@@ -2113,7 +2174,19 @@
     "Hide Amounts" : {
 
     },
+    "Hide Settled-Up Friends" : {
+
+    },
+    "Hide Settled-Up Groups" : {
+
+    },
     "Hide number pad" : {
+
+    },
+    "Hiding friends you settled up with over a week ago" : {
+
+    },
+    "Hiding groups settled up over a week ago" : {
 
     },
     "History" : {
@@ -2239,16 +2312,16 @@
     "Join %@ on Splt to see who owes what and add expenses too." : {
 
     },
-    "Join as %@" : {
-
-    },
-    "Join as %@?" : {
-
-    },
     "Join Group" : {
 
     },
     "Join This Group?" : {
+
+    },
+    "Join as %@" : {
+
+    },
+    "Join as %@?" : {
 
     },
     "Keep Editing" : {
@@ -2327,18 +2400,6 @@
     "List" : {
 
     },
-    "All rights reserved" : {
-      "comment" : "Name of the software license",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All rights reserved"
-          }
-        }
-      }
-    },
     "Log ${amount} at ${merchant}" : {
 
     },
@@ -2364,6 +2425,9 @@
 
     },
     "Make it yours" : {
+
+    },
+    "Make one for your trip, home or night out. To split with one person, add it from Friends instead." : {
 
     },
     "Making Backup…" : {
@@ -2610,19 +2674,19 @@
     "None" : {
 
     },
-    "Not in This Expense" : {
-
-    },
     "Not Now" : {
 
     },
     "Not assigned" : {
 
     },
-    "Not in the split" : {
+    "Not every till tells Wallet about a payment, and Mac and iPad payments aren't sent, so add anything missed by hand." : {
 
     },
-    "Not every till tells Wallet about a payment, and Mac and iPad payments aren't sent, so add anything missed by hand." : {
+    "Not in This Expense" : {
+
+    },
+    "Not in the split" : {
 
     },
     "Not included: %@, with no exchange rate yet" : {
@@ -2700,6 +2764,9 @@
     "One %@ unit" : {
 
     },
+    "One expense can't be counted. Open it to check it." : {
+      "comment" : "Note on a group's balances when one expense can't be counted."
+    },
     "One expense here came from a newer version of Splt and isn't counted yet. Update Splt to see it." : {
 
     },
@@ -2763,10 +2830,10 @@
     "Open Splt to see your balance." : {
 
     },
-    "Open the app you used before, on the web." : {
+    "Open This on the Other iPhone" : {
 
     },
-    "Open This on the Other iPhone" : {
+    "Open the app you used before, on the web." : {
 
     },
     "Opens Splt ready to settle up with a friend." : {
@@ -3003,10 +3070,10 @@
     "Pick CSV and save the file to Files." : {
 
     },
-    "Pick in Splt" : {
+    "Pick Your Items" : {
 
     },
-    "Pick Your Items" : {
+    "Pick in Splt" : {
 
     },
     "Picked automatically" : {
@@ -3239,7 +3306,7 @@
 
     },
     "Sam" : {
-
+      "comment" : "The friend in the welcome tour's sample dinner"
     },
     "Sam owes you" : {
 
@@ -3274,13 +3341,13 @@
     "Scan Code" : {
 
     },
-    "Scan a receipt or choose a photo of one, to split it by item" : {
-
-    },
     "Scan Receipt" : {
 
     },
     "Scan a Friend's Code" : {
+
+    },
+    "Scan a receipt or choose a photo of one, to split it by item" : {
 
     },
     "Scan a receipt to split it by item." : {
@@ -3668,10 +3735,10 @@
     "Splt" : {
 
     },
-    "Splt asks for %@ when you open it, and again if you have been away for more than %lld seconds." : {
+    "Splt Backup" : {
 
     },
-    "Splt Backup" : {
+    "Splt asks for %@ when you open it, and again if you have been away for more than %lld seconds." : {
 
     },
     "Splt can catch payments as you make them and keep them in To Split until you decide. They stay on this iPhone, and Splt never asks for your bank login." : {
@@ -3899,6 +3966,9 @@
     "That's more than the %@ owed. Swap the direction to record an advance." : {
 
     },
+    "The Receipt Changed" : {
+
+    },
     "The adjustments leave %@ with a negative share." : {
 
     },
@@ -3926,8 +3996,14 @@
     "The cover photo could not be opened." : {
 
     },
+    "The currency is now %@, from the receipt." : {
+      "comment" : "Added to the scan notice when a receipt changes the currency. %@ is the currency code."
+    },
     "The date is now %@, from the receipt." : {
 
+    },
+    "The date is now %@, from your note." : {
+      "comment" : "Quick add notice when the note moved the expense's day. %@ is the date."
     },
     "The expense could not be saved. Try again." : {
 
@@ -3968,9 +4044,6 @@
     "The recap appears once the group has expenses." : {
 
     },
-    "The Receipt Changed" : {
-
-    },
     "The receipt is attached, but no items could be read. Add them by hand." : {
 
     },
@@ -3985,6 +4058,12 @@
     },
     "The split is %@ over the total." : {
 
+    },
+    "These amounts don't fit a few whole shares, so the split stays as it is." : {
+      "comment" : "Shown when switching to shares would change what someone pays."
+    },
+    "These amounts don't fit exact percentages, so the split stays as it is." : {
+      "comment" : "Shown when switching to percentages would change what someone pays."
     },
     "These are shared in proportion to what each person ordered." : {
 
@@ -4002,12 +4081,6 @@
 
     },
     "This Can't Be Split" : {
-
-    },
-    "This doesn't look like a CSV export Splt can read. %@" : {
-
-    },
-    "This expense in %@ was edited or deleted after the link was made. Share a new link so they can pick again." : {
 
     },
     "This Link Doesn't Open" : {
@@ -4028,7 +4101,16 @@
     "This copy was built without iCloud, so your groups stay on this device." : {
 
     },
+    "This doesn't look like a CSV export Splt can read. %@" : {
+
+    },
+    "This expense can't be counted" : {
+      "comment" : "VoiceOver label for an expense row that can't be counted in balances."
+    },
     "This expense does not add up. Check the amounts and try again." : {
+
+    },
+    "This expense in %@ was edited or deleted after the link was made. Share a new link so they can pick again." : {
 
     },
     "This expense may have been removed." : {
@@ -4060,6 +4142,9 @@
     },
     "This is already settled up." : {
 
+    },
+    "This looks like money paid back. Record it with Settle Up." : {
+      "comment" : "Quick add notice: the note describes a repayment, so nothing is filled in."
     },
     "This month" : {
 
@@ -4565,6 +4650,20 @@
     "Your balance" : {
 
     },
+    "Your change to %@ was replaced by %@'s newer edit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your change to %1$@ was replaced by %2$@'s newer edit."
+          }
+        }
+      },
+      "comment" : "Notice on an expense: a newer edit replaced this phone's change. First %@ is the expense title, second the person."
+    },
+    "Your change to %@ was replaced by a newer edit." : {
+      "comment" : "Notice on an expense: a newer edit replaced this phone's change. %@ is the expense title."
+    },
     "Your friends are hidden or blocked. Bring them back from Hidden and Blocked." : {
 
     },
@@ -4686,6 +4785,9 @@
     },
     "are owed %@" : {
 
+    },
+    "can't be counted" : {
+      "comment" : "Group expense row caption, lowercase like \"not involved\", when the expense can't be counted."
     },
     "category" : {
 
