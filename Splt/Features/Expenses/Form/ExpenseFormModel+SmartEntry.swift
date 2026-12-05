@@ -466,6 +466,7 @@ extension ExpenseFormModel {
             if !Calendar.current.isDate(receiptDate, inSameDayAs: date) { changedDay = receiptDate }
             date = receiptDate
         }
+        let changedCurrency = parsed.currencyCode != currencyCode
         currencyCode = parsed.currencyCode
         split.items = charged.map {
             ItemDraft(name: $0.name, amountText: AmountInput.text(for: $0.total, locale: locale), assignees: [])
@@ -489,6 +490,9 @@ extension ExpenseFormModel {
             let day = changedDay.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))
             notice += " " + String(localized: "The date is now \(day), from the receipt.")
         }
+        if changedCurrency {
+            notice += " " + String(localized: "The currency is now \(parsed.currencyCode), from the receipt.")
+        }
         scanNotice = notice
     }
 }
@@ -509,6 +513,7 @@ struct PeopleChoice: Equatable {
 /// The parts of the form a fill can change, kept from just before it so Undo can put them back.
 struct FillUndo {
     var amountText: String
+    var isRefund: Bool
     var currencyCode: String
     var title: String
     var category: ExpenseCategory
@@ -521,6 +526,7 @@ struct FillUndo {
 
     @MainActor init(_ model: ExpenseFormModel) {
         amountText = model.amountText
+        isRefund = model.isRefund
         currencyCode = model.currencyCode
         title = model.title
         category = model.category
@@ -534,6 +540,7 @@ struct FillUndo {
 
     @MainActor func restore(into model: ExpenseFormModel) {
         model.amountText = amountText
+        model.isRefund = isRefund
         model.currencyCode = currencyCode
         model.title = title
         model.category = category
