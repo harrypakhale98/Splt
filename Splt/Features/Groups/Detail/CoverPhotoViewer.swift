@@ -33,8 +33,8 @@ struct CoverPhotoViewer: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", role: .close) { dismiss() }
                 }
             }
             .toolbarBackground(.hidden, for: .navigationBar)

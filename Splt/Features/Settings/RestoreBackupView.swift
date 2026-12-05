@@ -116,8 +116,8 @@ private struct RestoreBackupContent: View {
                 description: "\(message)"
             )
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Close") { dismiss() }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", role: .close) { dismiss() }
                 }
             }
         case .ready(let plan):
