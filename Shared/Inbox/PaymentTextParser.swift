@@ -61,8 +61,9 @@ enum PaymentTextParser {
         text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
-    /// Balances, limits and the like: an amount after these words is never the charge.
-    private static let balanceWords = "\\b(?:balance|bal|avl|avbl|available|limit|lmt|outstanding)\\b"
+    /// Balances, limits and the like, in the languages bank apps are most often set to: an amount
+    /// after these words is never the charge.
+    private static let balanceWords = "\\b(?:balance|bal|avl|avbl|available|limit|lmt|outstanding|kontostand|saldo|guthaben|verfügbar|solde|disponible|disponibile|beschikbaar|limite)\\b"
     private static let totalWords = "\\b(?:total|grand total|amount due|amount charged|amount paid|gesamt|gesamtbetrag|montant|totale|importe)\\b"
     private static let notTotalWords = "\\b(?:sub ?total|subtotal|zwischensumme|savings?|saved|before tax|items?|discount|tip)\\b"
     private static let chargeWords = "\\b(?:charged|debited with|debited for|charge of|purchase of|amount of|spent|paid)\\b"
