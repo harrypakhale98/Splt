@@ -53,6 +53,15 @@ struct SplitBarSection: View {
             }
             .padding(.horizontal, typeSize.isAccessibilitySize ? -20 : 0)
 
+            // a method that would move money is turned down, and this says why
+            if let notice = model.methodNotice {
+                Text(notice)
+                    .font(.footnote)
+                    .foregroundStyle(Ink.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .motionTransition(.opacity)
+            }
+
             if let data = model.barData {
                 let members = model.members.map(\.id)
                 if showsList {
