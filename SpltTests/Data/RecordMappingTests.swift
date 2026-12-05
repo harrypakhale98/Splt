@@ -92,6 +92,23 @@ struct RecordMappingTests {
         #expect(record.deletedAt == when)
     }
 
+    @Test func aCategoryFromANewerVersionSurvivesAnEdit() throws {
+        let record = ExpenseRecord(expense(split: .equal(participants: [a, b])))
+        record.categoryRaw = "spaceTravel"
+        var read = try Expense(record)
+        #expect(read.category == .other)
+        read.title = "Lunch"
+        record.update(from: read)
+        #expect(record.title == "Lunch")
+        #expect(record.categoryRaw == "spaceTravel")
+        read.category = .dining
+        record.update(from: read)
+        #expect(record.categoryRaw == ExpenseCategory.dining.rawValue)
+        read.category = .other
+        record.update(from: read)
+        #expect(record.categoryRaw == ExpenseCategory.other.rawValue)
+    }
+
     @Test func extrasRoundTrip() {
         let rule = RecurrenceRule(frequency: .monthly, startDate: when, timeZone: TimeZone(identifier: "Europe/Lisbon")!)
         let extras = ExpenseExtras(
