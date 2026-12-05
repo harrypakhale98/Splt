@@ -1,9 +1,10 @@
 import AppIntents
+import CoreSpotlight
 import Foundation
 import SpltCore
 
-/// A group, as Siri and Shortcuts know it.
-struct GroupEntity: AppEntity {
+/// A group, as Siri, Shortcuts and Spotlight know it.
+struct GroupEntity: AppEntity, IndexedEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Group")
     static let defaultQuery = GroupEntityQuery()
 
