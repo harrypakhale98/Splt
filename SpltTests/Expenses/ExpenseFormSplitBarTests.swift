@@ -462,7 +462,8 @@ struct ExpenseFormSplitBarTests {
         let harness = try ExpenseFormHarness()
         let model = harness.filledDinner()
         model.amountText = "300"
-        model.selectMethod(.percentage)
+        // set straight away: from an equal split of $300, picking percentages would move cents, so it is refused
+        model.split.method = .percentage
         let order = try #require(model.barData).segments.map(\.id)
         model.split.percent = [order[0]: "33.35", order[1]: "33.32", order[2]: "33.33"]
         let third = try #require(share(of: order[2], in: model))
