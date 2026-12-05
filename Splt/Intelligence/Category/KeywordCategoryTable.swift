@@ -29,30 +29,39 @@ struct KeywordCategoryTable: Sendable {
         lookup(word.folded) != nil
     }
 
-    /// The best category for the given texts, or nil when nothing matches.
+    /// Store names that are also everyday words, or that sell everything: "Target run", "Market lunch".
+    /// Alone they say too little, so the model decides; beside another word they only tip the balance.
+    private static let weakWords: Set<String> = ["target", "ikea", "market", "subway", "costa"]
+
+    /// The best category for the given texts, or nil when nothing matches. A two word phrase outranks
+    /// the single words in it, so "gas bill" is a bill and "water park" a day out.
     func category(for texts: [String?]) -> ExpenseCategoryHint? {
         var scores: [ExpenseCategoryHint: Int] = [:]
         var firstSeen: [ExpenseCategoryHint: Int] = [:]
         var position = 0
         for text in texts.compactMap({ $0 }) {
-            let folded = text.foldedWords
+            var folded = text.foldedWords
             let joined = " " + folded.joined(separator: " ") + " "
             for (phrase, category) in phrases where joined.contains(" \(phrase) ") {
-                scores[category, default: 0] += 2
+                scores[category, default: 0] += 5
                 firstSeen[category] = firstSeen[category] ?? position
                 position += 1
+                let phraseWords = Set(phrase.split(separator: " ").map(String.init))
+                folded.removeAll { phraseWords.contains($0) }
             }
             for word in folded {
                 guard let category = lookup(word) else { continue }
-                scores[category, default: 0] += 1
+                scores[category, default: 0] += Self.weakWords.contains(word) ? 1 : 2
                 firstSeen[category] = firstSeen[category] ?? position
                 position += 1
             }
         }
-        return scores.max { lhs, rhs in
+        let best = scores.max { lhs, rhs in
             if lhs.value != rhs.value { return lhs.value < rhs.value }
             return (firstSeen[lhs.key] ?? 0) > (firstSeen[rhs.key] ?? 0)
-        }?.key
+        }
+        guard let best, best.value >= 2 else { return nil }
+        return best.key
     }
 
     private func lookup(_ word: String) -> ExpenseCategoryHint? {
@@ -75,7 +84,8 @@ struct KeywordCategoryTable: Sendable {
             "groceries", "grocery", "supermarket", "market", "produce", "costco", "walmart", "tesco",
             "aldi", "lidl", "kroger", "safeway", "trader joes", "whole foods", "sainsburys", "asda",
             "waitrose", "carrefour", "bigbasket", "blinkit", "instacart", "milk", "bread", "eggs",
-            "vegetables", "fruit", "toiletries", "household", "supplies", "target", "ikea"
+            "vegetables", "fruit", "toiletries", "household", "supplies", "cleaning supplies", "bottled water",
+            "coffee beans", "dog food", "cat food", "pet food"
         ]),
         (.drinks, [
             "coffee", "tea", "latte", "espresso", "starbucks", "costa", "dunkin", "beer", "beers", "wine",
@@ -100,15 +110,16 @@ struct KeywordCategoryTable: Sendable {
             "movie", "movies", "cinema", "film", "concert", "show", "theatre", "theater", "museum",
             "gallery", "club", "nightclub", "festival", "game", "games", "bowling", "arcade", "karaoke",
             "netflix", "spotify", "hulu", "disney", "youtube", "playstation", "xbox", "steam", "nintendo",
-            "amc", "stadium", "amusement", "zoo", "escape room", "mini golf", "subscription"
+            "amc", "stadium", "amusement", "zoo", "escape room", "mini golf", "subscription", "water park", "theme park"
         ]),
         (.shopping, [
             "clothes", "clothing", "shirt", "shoes", "sneakers", "jacket", "dress", "jeans", "mall",
             "amazon", "ebay", "etsy", "zara", "nike", "adidas", "electronics", "phone case",
-            "laptop", "headphones", "furniture", "decor", "shopping", "flipkart", "myntra", "book", "books"
+            "laptop", "headphones", "furniture", "decor", "shopping", "flipkart", "myntra", "book", "books", "target", "ikea"
         ]),
         (.utilities, [
             "electricity", "electric", "water", "internet", "wifi", "broadband", "phone bill", "mobile",
+            "gas bill", "water bill", "electric bill", "electricity bill",
             "utilities", "utility", "heating", "trash", "sewer", "cable", "bills", "recharge",
             "comcast", "verizon", "vodafone", "airtel", "jio", "tmobile", "laundry", "cleaning"
         ]),
