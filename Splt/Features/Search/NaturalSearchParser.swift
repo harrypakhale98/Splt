@@ -17,7 +17,7 @@ struct NaturalSearchParser {
     }
 
     func parse(_ query: String) -> SearchFilter {
-        var tokens = Self.tokens(in: query)
+        var tokens = Self.tokens(in: joiningThousands(in: query))
         var filter = SearchFilter()
         // amounts first, so the 2000 in "rent over 2000" is taken before it can be read as a year
         readAmounts(&tokens, into: &filter)
@@ -35,8 +35,27 @@ struct NaturalSearchParser {
             var text = String(piece).trimmingCharacters(in: CharacterSet(charactersIn: ",.;:!?\"()"))
             if text.hasSuffix("'s") || text.hasSuffix("\u{2019}s") { text = String(text.dropLast(2)) }
             guard !text.isEmpty else { return nil }
-            return Token(text: text, folded: text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil))
+            // "über 50" is German for over 50, not Uber
+            let lowered = text.lowercased()
+            let folded = lowered == "über" ? lowered : text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            return Token(text: text, folded: folded)
         }
+    }
+
+    /// "1 000" is one number where the locale groups thousands with spaces, and always with a no-break space.
+    private func joiningThousands(in query: String) -> String {
+        let groupsWithSpaces = locale.groupingSeparator.map { separator in
+            separator.unicodeScalars.allSatisfy { CharacterSet.whitespaces.contains($0) }
+        } ?? false
+        let pattern = groupsWithSpaces
+            ? #"(?<![\d.,])\d{1,3}(?:[ \x{00A0}\x{202F}]\d{3})+(?!\d)"#
+            : #"(?<![\d.,])\d{1,3}(?:[\x{00A0}\x{202F}]\d{3})+(?!\d)"#
+        var result = query
+        for match in TextPattern(pattern).matches(in: result).reversed() {
+            guard let range = Range(match.range, in: result) else { continue }
+            result.replaceSubrange(range, with: result[range].filter(\.isNumber))
+        }
+        return result
     }
 
     private func words(_ tokens: [Token]) -> [String] {
@@ -140,6 +159,9 @@ struct NaturalSearchParser {
                   let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
                   let end = calendar.date(byAdding: .year, value: 1, to: start) else { continue }
             let hasIn = index > 0 && ["in", "during", "of", "since"].contains(all[index - 1])
+            // a bare number far from now is a price or a code: "rent 2000"
+            let currentYear = calendar.component(.year, from: now)
+            guard hasIn || (currentYear - 15...currentYear + 1).contains(year) else { continue }
             use(&tokens, hasIn ? index - 1..<index + 1 : index..<index + 1)
             filter.period = start..<end
             return
@@ -154,8 +176,22 @@ struct NaturalSearchParser {
     // MARK: Amounts
 
     private func readAmounts(_ tokens: inout [Token], into filter: inout SearchFilter) {
-        let minimum: [[String]] = [["more", "than"], ["at", "least"], ["over"], ["above"], ["exceeding"]]
-        let maximum: [[String]] = [["less", "than"], ["at", "most"], ["under"], ["below"]]
+        let minimum: [[String]] = [
+            ["more", "than"], ["at", "least"], ["over"], ["above"], ["exceeding"],
+            ["über"], ["mehr", "als"], ["plus", "de"], ["au", "moins"], ["mas", "de"]
+        ]
+        let maximum: [[String]] = [
+            ["less", "than"], ["at", "most"], ["under"], ["below"],
+            ["unter"], ["weniger", "als"], ["moins", "de"], ["menos", "de"]
+        ]
+        // "between 10 and 20"
+        let all = words(tokens)
+        if let start = all.firstIndex(of: "between"), start + 3 < tokens.count, ["and", "und", "et", "y"].contains(all[start + 2]),
+           let low = amount(tokens[start + 1].text), let high = amount(tokens[start + 3].text), low < high {
+            use(&tokens, start..<start + 4)
+            filter.minAmount = low
+            filter.maxAmount = high
+        }
         for (phrases, isMinimum) in [(minimum, true), (maximum, false)] {
             for phrase in phrases {
                 guard let found = find(phrase, in: tokens), found.upperBound < tokens.count,
@@ -196,6 +232,11 @@ struct NaturalSearchParser {
     /// A currency code written after the amount. Lower case only for the common ones, since codes
     /// such as ALL and TOP are also English words.
     private func currencyWord(_ text: String) -> String? {
+        if let code = Self.currencyNames[text.lowercased()] {
+            // "bucks" and "dollars" are the person's own dollar when they use one, else the US dollar
+            guard code == "USD", let own = locale.currency?.identifier, locale.currencySymbol?.contains("$") == true else { return code }
+            return own
+        }
         let code = text.uppercased()
         guard code.count == 3, Locale.commonISOCurrencyCodes.contains(code) else { return nil }
         return text == code || Self.commonCodes.contains(code) || code == locale.currency?.identifier ? code : nil
@@ -203,6 +244,10 @@ struct NaturalSearchParser {
 
     private static let symbols = [
         "$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY", "₹": "INR", "₩": "KRW", "₺": "TRY", "₽": "RUB", "₪": "ILS", "฿": "THB", "₫": "VND"
+    ]
+    private static let currencyNames = [
+        "euro": "EUR", "euros": "EUR", "pound": "GBP", "pounds": "GBP", "quid": "GBP", "rupee": "INR", "rupees": "INR",
+        "yen": "JPY", "dollar": "USD", "dollars": "USD", "buck": "USD", "bucks": "USD"
     ]
     private static let commonCodes: Set<String> = ["EUR", "USD", "GBP", "JPY", "INR", "CAD", "AUD", "CHF", "CNY", "MXN"]
 

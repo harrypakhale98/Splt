@@ -89,10 +89,50 @@ struct SearchIntentValidator {
         filter.payer = resolve(reading.paidBy, written: written)
         filter.participant = resolve(reading.withPerson, written: written)
         filter.category = ExpenseCategory(rawValue: reading.category.lowercased()).flatMap { $0 == .general || $0 == .other ? nil : $0 }
-        filter.period = period(month: reading.month, year: reading.year)
-        if reading.minimumAmount > 0 { filter.minAmount = Decimal(reading.minimumAmount) }
-        if reading.maximumAmount > 0 { filter.maxAmount = Decimal(reading.maximumAmount) }
+        // A month counts only when its name is written, and a year only when its digits are: "between 10 and 20"
+        // is no October, and "last christmas" names no year the model can be trusted with.
+        let numbers = Self.writtenNumbers(in: query)
+        let month = Self.monthIsWritten(reading.month, in: written, query: query) ? reading.month : 0
+        let year = numbers.contains(reading.year) ? reading.year : 0
+        filter.period = period(month: month, year: year)
+        // an amount has to be a number in the question, so "plus de 50" never becomes over 51
+        if reading.minimumAmount > 0, numbers.contains(reading.minimumAmount), reading.minimumAmount != year {
+            filter.minAmount = Decimal(reading.minimumAmount)
+        }
+        if reading.maximumAmount > 0, numbers.contains(reading.maximumAmount), reading.maximumAmount != year {
+            filter.maxAmount = Decimal(reading.maximumAmount)
+        }
+        if let low = filter.minAmount, let high = filter.maxAmount, low >= high {
+            filter.minAmount = nil
+            filter.maxAmount = nil
+        }
         return filter
+    }
+
+    /// Whole numbers written in the question. Thousands may be grouped with a comma, a dot or a space.
+    private static func writtenNumbers(in query: String) -> Set<Int> {
+        let pattern = TextPattern(#"(?<![\d])\d{1,3}(?:[,.'\x{00A0}\x{202F} ]\d{3})+(?!\d)|\d+"#)
+        return Set(pattern.matches(in: query).compactMap { match in
+            match.group(0, in: query).flatMap { Int($0.filter(\.isNumber)) }
+        })
+    }
+
+    private static let monthLocales = ["en", "de", "fr", "es", "it", "pt", "nl"].map { Locale(identifier: $0) }
+
+    /// True when the question writes the month's name, in English or a few common languages, or as "3月".
+    private static func monthIsWritten(_ month: Int, in written: Set<String>, query: String) -> Bool {
+        guard (1...12).contains(month) else { return false }
+        if query.contains("\(month)月") { return true }
+        var calendar = Calendar(identifier: .gregorian)
+        return monthLocales.contains { locale in
+            calendar.locale = locale
+            let names = [calendar.monthSymbols[month - 1], calendar.shortMonthSymbols[month - 1]]
+            return names.contains { name in
+                let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                return written.contains(folded)
+            }
+        } || (month == 9 && written.contains("sept"))
     }
 
     private func resolve(_ name: String, written: Set<String>) -> PersonID? {

@@ -23,6 +23,29 @@ enum QuickAddSplitHint: Equatable, Sendable {
     case exactAmounts([QuickAddShare])
 }
 
+/// Something the note says that the parser saw but could not place. The field it is about is left as it
+/// was, and the form says why, so nothing is filled in wrong without a word.
+enum QuickAddDoubt: Equatable, Sendable {
+    /// "owes" was written, but not who owes whom or how much.
+    case debt
+    /// A pay word was written, but not beside anyone who could be the payer.
+    case payer
+    /// "paid back" or "settled up": a payment between people, not a new expense.
+    case repayment
+    /// A percentage or a price per item that could not be worked out into a total.
+    case amount
+
+    /// The line the form shows under the title.
+    var notice: String {
+        switch self {
+        case .debt: String(localized: "Check the split. The note says someone owes money, but not clearly who or how much.")
+        case .payer: String(localized: "Check who paid. The note says someone paid, but not clearly who.")
+        case .repayment: String(localized: "This looks like money paid back. Record it with Settle Up.")
+        case .amount: String(localized: "Check the amount. The note gives a price per item or a percentage.")
+        }
+    }
+}
+
 /// What a typed or spoken note turned into. Every field is optional because notes are short;
 /// the form shows what was understood and the person fixes the rest.
 struct QuickAddDraft: Equatable, Sendable {
@@ -41,6 +64,10 @@ struct QuickAddDraft: Equatable, Sendable {
     var payer: QuickAddPayer?
     var splitHint: QuickAddSplitHint?
     var category: ExpenseCategoryHint?
+    /// The day the note names, such as "yesterday" or "on Dec 3". Never later than the day it was written.
+    var date: Date?
+    /// What the note says that could not be placed. See `QuickAddDoubt`.
+    var doubts: [QuickAddDoubt] = []
     var source: Source = .rules
 
     var payerName: String? {
@@ -49,7 +76,7 @@ struct QuickAddDraft: Equatable, Sendable {
     }
 
     var isEmpty: Bool {
-        title.isEmpty && amount == nil && participantNames.isEmpty && payer == nil && splitHint == nil
+        title.isEmpty && amount == nil && participantNames.isEmpty && payer == nil && splitHint == nil && doubts.isEmpty
     }
 }
 
@@ -60,14 +87,23 @@ struct QuickAddContext: Sendable {
     var defaultCurrencyCode: String
     /// The year the note is written in. A number that could be this year is less likely to be the price.
     var year: Int
+    /// How the person writes numbers, so "1 200" is twelve hundred where spaces group thousands.
+    var locale: Locale
+    /// The moment the note is written, so "yesterday" and "on Dec 3" become a day that has passed.
+    var now: Date
+    var calendar: Calendar
 
     init(
         candidateNames: [String] = [], defaultCurrencyCode: String = "USD",
-        year: Int = Calendar(identifier: .gregorian).component(.year, from: Date())
+        year: Int = Calendar(identifier: .gregorian).component(.year, from: Date()),
+        locale: Locale = .current, now: Date = Date(), calendar: Calendar = .current
     ) {
         self.candidateNames = candidateNames
         self.defaultCurrencyCode = defaultCurrencyCode
         self.year = year
+        self.locale = locale
+        self.now = now
+        self.calendar = calendar
     }
 }
 

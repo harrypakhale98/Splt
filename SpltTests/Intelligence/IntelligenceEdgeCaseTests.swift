@@ -118,7 +118,8 @@ struct IntelligenceEdgeCaseTests {
         #expect(parse("flight 300 with Sam").amount == money(30000))
         #expect(parse("flight 300 with Sam").title == "Flight")
         #expect(parse("bus 20").amount == money(2000))
-        #expect(parse("room 120 for 3 nights").amount == money(12000))
+        // a room number is never the price, so the amount stays blank rather than wrong
+        #expect(parse("room 120 for 3 nights").amount == nil)
         #expect(parse("dinner at table 12 for 85").amount == money(8500))
     }
 
@@ -148,8 +149,8 @@ struct IntelligenceEdgeCaseTests {
         #expect(parse("dinner 50usd").amount == money(5000))
         #expect(parse("dinner 50bucks").amount == money(5000))
         #expect(parse("rice 5kg").amount == nil)
-        // nothing else fits, so the odd number is still offered rather than nothing
-        #expect(parse("toll 50xyz").amount == money(5000))
+        // a number glued to letters is a code, so the amount stays blank rather than wrong
+        #expect(parse("toll 50xyz").amount == nil)
     }
 
     @Test func anyWrittenCurrencyIsRead() {
