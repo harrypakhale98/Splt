@@ -30,6 +30,8 @@ final class ShareModel {
     var foundNothing = false
     /// When the screenshot or text says it was paid. Nil means now.
     var paidAt: PaymentDate?
+    /// The day shown in the sheet: the day that was read, or today when nothing was.
+    var pickedDay = Date()
 
     private let context: NSExtensionContext?
 
@@ -79,6 +81,7 @@ final class ShareModel {
     private func fill(_ reading: ScreenshotPaymentReader.Reading) {
         merchant = reading.merchant ?? ""
         paidAt = reading.date
+        pickedDay = reading.date?.date ?? Date()
         if let found = reading.amount {
             currencyCode = found.currencyCode
             // written as the app writes amounts: "12.50", or "12,50" where that is the way
@@ -88,11 +91,12 @@ final class ShareModel {
 
     func save() {
         guard let amount else { return }
-        let name = merchant, paidAt = paidAt, now = Date()
+        let now = Date()
+        let name = merchant, paid = PaymentDate.resolved(read: paidAt, pickedDay: pickedDay, now: now)
         PaymentInboxFile.shared.update {
             $0.capture(
-                merchant: name, amount: amount, date: paidAt?.date ?? now, source: .screenshot,
-                timeKnown: paidAt?.hasTime ?? true, now: now
+                merchant: name, amount: amount, date: paid.date, source: .screenshot,
+                timeKnown: paid.hasTime, now: now
             )
         }
         WidgetCenter.shared.reloadAllTimelines()
@@ -145,6 +149,7 @@ struct ShareView: View {
                                 .labelsHidden()
                                 .fixedSize()
                             }
+                            DatePicker("Date", selection: $model.pickedDay, in: ...Date(), displayedComponents: .date)
                         }
                     } footer: {
                         Text(model.foundNothing
