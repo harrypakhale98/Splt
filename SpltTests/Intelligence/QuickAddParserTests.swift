@@ -1,3 +1,4 @@
+import Foundation
 import SpltCore
 import Testing
 @testable import Splt
@@ -23,6 +24,21 @@ struct QuickAddParserTests {
         ]))
         #expect(draft.category == .food)
         #expect(draft.source == .rules)
+    }
+
+    @Test func aPlaceNumberIsNotThePrice() {
+        for note in ["Booth 9 with Sam", "locker 14 with Sam", "gate 22 with Sam", "lane 3 with Sam"] {
+            #expect(parse(note).amount == nil, "\(note)")
+        }
+        #expect(parse("booth 9 coffee 14 with Sam").amount?.minorUnits == 1400)
+    }
+
+    @Test func readsFullWidthDigits() {
+        #expect(parse("ランチ ２０ with Sam").amount?.minorUnits == 2000)
+        #expect(parse("dinner ４５．５０ with Sam").amount?.minorUnits == 4550)
+        #expect(parse("dinner １，２００ with Sam").amount?.minorUnits == 120_000)
+        // kana, names and other text stay as typed
+        #expect(QuickAddText.normalized("ランチ ２０００ Ｓam", locale: Locale(identifier: "ja_JP")) == "ランチ 2000 Ｓam")
     }
 
     @Test func readsDictatedNumberWordsAndLowercaseNames() {

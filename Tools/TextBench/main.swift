@@ -552,6 +552,10 @@ let freshCases: [QACase] = [
     QACase(text: "location 3\u{00A0}400 € avec Louis", locale: "fr_FR", amount: "3400", people: ["Louis"]),
     QACase(text: "hotel 4万 with Ren", locale: "ja_JP", amount: "40000", people: ["Ren"]),
     QACase(text: "table 8 lunch 96 with Maya", locale: "en_US", amount: "96", people: ["Maya"]),
+    QACase(text: "Booth 9 with Maya", locale: "en_US", amount: nil, people: ["Maya"]),
+    QACase(text: "locker 14 rental 6 with Maya", locale: "en_US", amount: "6", people: ["Maya"]),
+    QACase(text: "suite 12 breakfast 48 with Maya", locale: "en_US", amount: "48", people: ["Maya"]),
+    QACase(text: "ランチ ２０００ with Ren", locale: "ja_JP", amount: "2000", people: ["Ren"]),
 ]
 
 // MARK: - Search with the model
