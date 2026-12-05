@@ -5,7 +5,8 @@ import SwiftUI
 struct FriendTimelineRow: View {
     let expense: Expense
     let payerName: String
-    let myNet: Money?
+    /// What the friend owes you for it (positive) or you owe them (negative).
+    let withFriend: Money?
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -46,8 +47,8 @@ struct FriendTimelineRow: View {
         VStack(alignment: alignment, spacing: 2) {
             Text(MoneyFormatting.magnitudeString(expense.total, locale: locale))
                 .font(Typeface.figure)
-            if let myNet, !myNet.isZero {
-                Text(myNet.isPositive ? "you lent \(magnitude(myNet))" : "you owe \(magnitude(myNet))")
+            if let withFriend, !withFriend.isZero {
+                Text(withFriend.isPositive ? "you lent \(magnitude(withFriend))" : "you owe \(magnitude(withFriend))")
                     .font(.footnote)
                     .foregroundStyle(Ink.secondary)
                     .monospacedDigit()
