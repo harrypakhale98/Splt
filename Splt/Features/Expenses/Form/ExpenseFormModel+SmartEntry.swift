@@ -509,6 +509,7 @@ struct PeopleChoice: Equatable {
 /// The parts of the form a fill can change, kept from just before it so Undo can put them back.
 struct FillUndo {
     var amountText: String
+    var isRefund: Bool
     var currencyCode: String
     var title: String
     var category: ExpenseCategory
@@ -521,6 +522,7 @@ struct FillUndo {
 
     @MainActor init(_ model: ExpenseFormModel) {
         amountText = model.amountText
+        isRefund = model.isRefund
         currencyCode = model.currencyCode
         title = model.title
         category = model.category
@@ -534,6 +536,7 @@ struct FillUndo {
 
     @MainActor func restore(into model: ExpenseFormModel) {
         model.amountText = amountText
+        model.isRefund = isRefund
         model.currencyCode = currencyCode
         model.title = title
         model.category = category
