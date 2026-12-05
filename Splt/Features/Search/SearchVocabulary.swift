@@ -33,7 +33,7 @@ enum SearchVocabulary {
     static let stopWords: Set<String> = [
         "the", "a", "an", "in", "on", "of", "for", "by", "with", "and", "from", "to", "my", "our", "all",
         "show", "find", "me", "expenses", "expense", "spent", "paid", "pays", "that", "what", "which",
-        "were", "was", "is", "are", "at", "during", "any", "every", "i", "list", "get", "give", "between"
+        "were", "was", "is", "are", "at", "during", "any", "every", "i", "list", "get", "give", "between", "did", "do"
     ]
 
     static let months: [String: Int] = [
@@ -43,5 +43,5 @@ enum SearchVocabulary {
         "december": 12, "dec": 12
     ]
 
-    static let payerVerbs: Set<String> = ["paid", "pays", "covered", "bought", "treated"]
+    static let payerVerbs: Set<String> = ["paid", "pay", "pays", "covered", "bought", "treated"]
 }
