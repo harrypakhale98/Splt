@@ -7,6 +7,21 @@ struct PaymentDate: Equatable, Sendable {
     var hasTime: Bool
 }
 
+extension PaymentDate {
+    /// The date a payment is saved with, once the person has seen it and maybe changed the day. The day
+    /// they left alone keeps the time that was read; another day is midday on it; never later than now.
+    static func resolved(read: PaymentDate?, pickedDay: Date, now: Date, calendar: Calendar = .current) -> PaymentDate {
+        if let read, calendar.isDate(read.date, inSameDayAs: pickedDay) { return read }
+        if pickedDay >= now || calendar.isDate(pickedDay, inSameDayAs: now) {
+            return PaymentDate(date: now, hasTime: true)
+        }
+        var parts = calendar.dateComponents([.year, .month, .day], from: pickedDay)
+        parts.hour = 12
+        let noon = calendar.date(from: parts) ?? pickedDay
+        return PaymentDate(date: min(noon, now), hasTime: false)
+    }
+}
+
 /// Finds the day, and the time when there is one, that a payment text or screenshot gives. It would rather
 /// say nothing than guess: it never gives a future date or one more than 60 days old, and it gives nothing
 /// for a payment written as today with no time, since now is then as close as it gets.

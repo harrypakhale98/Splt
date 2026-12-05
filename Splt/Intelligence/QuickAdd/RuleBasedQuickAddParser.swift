@@ -101,8 +101,28 @@ enum QuickAddText {
     /// Tidies a note and writes its numbers plainly: spelled out numbers as digits, thousands without
     /// spaces, "1.5 lakh" in full and "3 pounds 50" as 3.50 pounds.
     static func normalized(_ text: String, locale: Locale) -> String {
-        let joined = ThousandsSpacing.joined(text, locale: locale)
+        let narrow = narrowingDigits(text)
+        let joined = ThousandsSpacing.joined(narrow, locale: locale)
         return CentPhrases.normalized(LargeUnits.normalized(NumberWords.replacingSpelledNumbers(in: joined.tidied)))
+    }
+
+    /// ２０００ from a Japanese or Chinese keyboard is 2000. Only full-width digits and the point and comma
+    /// between them change; kana, names and other text stay as typed.
+    static func narrowingDigits(_ text: String) -> String {
+        guard text.unicodeScalars.contains(where: { (0xFF10...0xFF19).contains($0.value) }) else { return text }
+        let scalars = Array(text.unicodeScalars)
+        var out = String.UnicodeScalarView()
+        for (index, scalar) in scalars.enumerated() {
+            let digitBefore = index > 0 && (0xFF10...0xFF19).contains(scalars[index - 1].value)
+            let digitAfter = index + 1 < scalars.count && (0xFF10...0xFF19).contains(scalars[index + 1].value)
+            switch scalar.value {
+            case 0xFF10...0xFF19: out.append(Unicode.Scalar(scalar.value - 0xFF10 + 0x30)!)
+            case 0xFF0E where digitBefore && digitAfter: out.append(".")
+            case 0xFF0C where digitBefore && digitAfter: out.append(",")
+            default: out.append(scalar)
+            }
+        }
+        return String(out)
     }
 
     /// The currencies the note names. "2 pounds of beef" is a weight, not British money.
@@ -500,7 +520,8 @@ private struct Pass {
         "lakh", "lakhs", "lac", "lacs", "crore", "crores", "cr", "万", "億", "千"
     ]
     private static let notMoneyBefore: Set<String> = [
-        "table", "room", "seat", "no", "number", "gate", "route"
+        "table", "room", "seat", "no", "number", "gate", "route", "booth", "stall", "bay", "lane", "unit", "apt",
+        "suite", "platform", "level", "row", "locker"
     ]
     /// Words that come before a number or a price alike: "flight 450" is more often the fare than the flight.
     /// Their number is the price only when the note has no other.
