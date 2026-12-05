@@ -24,7 +24,7 @@ struct PayerState: Equatable, Sendable {
         for person in selected {
             let text = amounts[person, default: ""]
             if AmountInput.isBlank(text) { continue }
-            guard let money = AmountInput.money(text, currencyCode: total.currencyCode, locale: locale, allowNegative: total.isNegative) else {
+            guard let money = Self.amount(text, total: total, locale: locale) else {
                 return .issue(.invalidNumber)
             }
             if !money.isZero { result[person] = money }
@@ -44,12 +44,19 @@ struct PayerState: Equatable, Sendable {
         for person in selected {
             let text = amounts[person, default: ""]
             if AmountInput.isBlank(text) { continue }
-            guard let money = AmountInput.money(text, currencyCode: total.currencyCode, locale: locale, allowNegative: total.isNegative) else {
+            guard let money = Self.amount(text, total: total, locale: locale) else {
                 return nil
             }
             paid += money.minorUnits
         }
         return Money(minorUnits: total.minorUnits - paid, currencyCode: total.currencyCode)
+    }
+
+    /// A payment as typed. On a refund a plain number is money back, as the number pad has no minus key.
+    private static func amount(_ text: String, total: Money, locale: Locale) -> Money? {
+        total.isNegative
+            ? AmountInput.refundPart(text, currencyCode: total.currencyCode, locale: locale)
+            : AmountInput.money(text, currencyCode: total.currencyCode, locale: locale)
     }
 
     /// Divides the total evenly between the selected payers, ties broken by person id.
