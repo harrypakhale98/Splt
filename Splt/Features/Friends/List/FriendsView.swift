@@ -56,6 +56,11 @@ private struct FriendsContent: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                 }
+                if model.unreadableCount > 0 {
+                    Section {
+                        NewerVersionNote(count: model.unreadableCount)
+                    }
+                }
             }
             section("Owes you", sections.owesYou, titled: sections.titlesOpen)
             section("You owe", sections.youOwe, titled: sections.titlesOpen)

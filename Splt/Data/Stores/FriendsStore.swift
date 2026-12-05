@@ -9,6 +9,8 @@ import SwiftData
 final class FriendsStore {
     private(set) var summaries: [FriendSummary] = []
     private(set) var totals = BalanceTotals.zero
+    /// Expenses from a newer version of Splt in groups you are part of. The totals leave them out.
+    private(set) var unreadableCount = 0
 
     @ObservationIgnored private let people: any PersonRepository
     @ObservationIgnored private var observer: ContainerChangeObserver?
@@ -42,6 +44,7 @@ final class FriendsStore {
             // group by group, as each is settled: a friend who owes you in one group and is owed in another
             // has money both ways, even when the two cancel
             totals = BalanceTotals(amounts: summaries.flatMap { $0.byGroup.flatMap(\.amounts) })
+            unreadableCount = try people.unreadableExpenseCount(sharedWith: nil)
             reminders?.update(summaries)
         } catch {}
     }

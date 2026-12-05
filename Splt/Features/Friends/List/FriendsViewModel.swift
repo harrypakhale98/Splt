@@ -36,6 +36,8 @@ final class FriendsViewModel {
 
     var summaries: [FriendSummary] { services.friendsStore.summaries }
     var totals: BalanceTotals { services.friendsStore.totals }
+    /// Expenses from a newer version of Splt that the totals leave out.
+    var unreadableCount: Int { services.friendsStore.unreadableCount }
 
     /// True before the first friend exists, so the tab can invite people to add one.
     var hasNoFriends: Bool { summaries.isEmpty }
