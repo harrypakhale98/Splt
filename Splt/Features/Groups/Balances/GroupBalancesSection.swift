@@ -62,6 +62,20 @@ struct GroupBalancesSection: View {
     }
 
     var body: some View {
+        if model.uncountedCount > 0 || model.unreadableCount > 0 {
+            Section {
+                if model.uncountedCount == 1 {
+                    GroupPaperNote("One expense can't be counted. Open it to check it.")
+                } else if model.uncountedCount > 1 {
+                    GroupPaperNote("\(model.uncountedCount) expenses can't be counted. Open them to check them.")
+                }
+                if model.unreadableCount == 1 {
+                    GroupPaperNote("One expense here came from a newer version of Splt and isn't counted yet. Update Splt to see it.")
+                } else if model.unreadableCount > 1 {
+                    GroupPaperNote("\(model.unreadableCount) expenses here came from a newer version of Splt and aren't counted yet. Update Splt to see them.")
+                }
+            }
+        }
         Section {
             if mode == .orbit {
                 if model.balanceCurrencies.count > 1 {

@@ -9,9 +9,12 @@ struct ExpenseSummary: Equatable {
     var myShare: Money?
     /// What the current person paid. Nil when they did not pay.
     var myPayment: Money?
+    /// False when the balances can't use the expense, such as when its payers don't add up to its total.
+    var isCounted: Bool
 
     init(expense: Expense, currentPerson: PersonID?, names: [PersonID: String]) {
         paidBy = Self.payerText(expense.payers, currentPerson: currentPerson, names: names)
+        isCounted = (try? expense.netBalances()) != nil
         if let currentPerson, expense.split.participants.contains(currentPerson) {
             myShare = (try? expense.shares())?.shares[currentPerson]
         }

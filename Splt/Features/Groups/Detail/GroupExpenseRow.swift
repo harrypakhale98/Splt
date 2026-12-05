@@ -8,13 +8,16 @@ struct ExpenseRowSummary: Equatable {
     var payers: [PersonID]
     /// What you paid minus what you owe. Nil when you are not part of the expense.
     var yourNet: Money?
+    /// False when the balances can't use the expense, such as when its payers don't add up to its total.
+    var isCounted: Bool
 
     init(expense: Expense, currentPerson: PersonID?, names: [PersonID: String]) {
         payerText = ExpenseSummary.payerText(expense.payers, currentPerson: currentPerson, names: names)
         payers = expense.payers.keys.sorted()
         yourNet = nil
-        guard let currentPerson, expense.participants.contains(currentPerson),
-              let nets = try? expense.netBalances() else { return }
+        let nets = try? expense.netBalances()
+        isCounted = nets != nil
+        guard let currentPerson, expense.participants.contains(currentPerson), let nets else { return }
         yourNet = nets[currentPerson] ?? .zero(currencyCode: expense.total.currencyCode)
     }
 
@@ -93,6 +96,10 @@ struct GroupExpenseRow: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                         .foregroundStyle(Ink.direction(of: net.minorUnits))
+                } else if !summary.isCounted {
+                    Text("can't be counted")
+                        .font(.caption)
+                        .foregroundStyle(Ink.secondary)
                 } else {
                     Text("not involved")
                         .font(.caption)
@@ -122,6 +129,8 @@ struct GroupExpenseRow: View {
         var parts = [expense.title, "\(summary.payerText) \(total)"]
         if let detail = summary.detail(locale: locale) {
             parts.append(detail)
+        } else if !summary.isCounted {
+            parts.append(String(localized: "This expense can't be counted"))
         } else {
             parts.append(String(localized: "You are not involved"))
         }

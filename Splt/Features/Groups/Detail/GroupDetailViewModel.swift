@@ -32,6 +32,10 @@ final class GroupDetailViewModel {
     /// Expenses stored in the group that this version can't read, such as ones added with a newer version.
     /// They are left out of the list and the balances, so the screen says so.
     private(set) var unreadableCount = 0
+    /// Expenses in the list that the balances skip, such as one whose payers don't add up to its total.
+    var uncountedCount: Int {
+        balances?.ledger.issues.count { if case .expense = $0 { true } else { false } } ?? 0
+    }
 
     private(set) var group: SplitGroup?
     private(set) var me: Person?
