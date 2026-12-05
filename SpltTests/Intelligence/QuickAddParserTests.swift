@@ -134,10 +134,12 @@ struct QuickAddParserTests {
         #expect(parse("coffee 5 at 8 with Sam").amount?.minorUnits == 500)
     }
 
-    @Test func aNumberThatLooksLikeADateIsStillThePriceWhenAlone() {
+    @Test func aNumberThatLooksLikeADateIsNeverThePrice() {
         #expect(parse("rent 2000 with Sam").amount?.minorUnits == 200_000)
-        #expect(parse("lunch at 12 with Sam").amount?.minorUnits == 1200)
-        #expect(parse("tickets for May 20").amount?.minorUnits == 2000)
+        // the amount stays blank rather than wrong, and the number stays in the title
+        #expect(parse("lunch at 12 with Sam").amount == nil)
+        #expect(parse("lunch at 12 with Sam").title == "Lunch at 12")
+        #expect(parse("tickets for May 20").amount == nil)
         #expect(parse("trip 5k with Sam").amount?.minorUnits == 500_000)
         #expect(parse("deposit 2k for 12 months").amount?.minorUnits == 200_000)
         #expect(parse("spent 40 on 3 pizzas").amount?.minorUnits == 4000)
@@ -180,10 +182,11 @@ struct QuickAddParserTests {
         #expect(parse("tacos $9 apiece with Sam").amount?.minorUnits == 1800)
     }
 
-    @Test func aPricePerPersonStaysAsWrittenWithoutAHeadCount() {
+    @Test func aPricePerPersonStaysInTheTitleWithoutAHeadCount() {
         let alone = parse("tickets 12.50 each")
-        #expect(alone.amount?.minorUnits == 1250)
-        #expect(alone.title == "Tickets")
+        #expect(alone.amount == nil)
+        #expect(alone.doubts == [.amount])
+        #expect(alone.title == "Tickets 12.50 each")
         #expect(parse("tickets 25 with Sam and Priya").amount?.minorUnits == 2500)
         #expect(parse("we each paid 20 for lunch with Sam").amount?.minorUnits == 2000)
     }

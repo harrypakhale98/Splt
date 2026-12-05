@@ -198,6 +198,10 @@ extension ExpenseFormModel {
         } else {
             filledNotice = filled.isEmpty ? nil : String(localized: "Filled in from your description.")
         }
+        // the day the note names, and what it says that could not be placed, each said in the notice
+        let notes = [applyNoteDay(draft.date, filled: &filled)].compactMap { $0 }
+            + draft.doubts.filter { $0 != .amount || total == nil }.map(\.notice)
+        if !notes.isEmpty { filledNotice = ([filledNotice].compactMap { $0 } + notes).joined(separator: " ") }
         finishFill(undo: filled.isEmpty ? nil : before)
     }
 

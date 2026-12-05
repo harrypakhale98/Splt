@@ -37,7 +37,7 @@ enum QuickAddValidator {
         var draft = QuickAddDraft()
         draft.source = .model
 
-        let mentioned = CurrencyDetector.codes(in: text, defaultCode: context.defaultCurrencyCode)
+        let mentioned = QuickAddText.currencyCodes(in: text, defaultCode: context.defaultCurrencyCode)
         let modelCurrency = reading.currency.trimmingCharacters(in: .whitespaces).uppercased()
         if mentioned.contains(modelCurrency) {
             draft.currencyHint = modelCurrency
@@ -57,6 +57,14 @@ enum QuickAddValidator {
         for typed in reading.participants {
             guard let name = resolver.validatedName(typed, writtenIn: text), seen.insert(name.folded).inserted else { continue }
             draft.participantNames.append(name)
+        }
+        // "Sam" read beside "Sam Patel" is the same person, not a second Sam
+        let read = draft.participantNames
+        draft.participantNames.removeAll { name in
+            let words = Set(name.foldedWords)
+            return resolver.matchingCandidate(for: name) == nil && read.contains { other in
+                other.folded != name.folded && words.isSubset(of: Set(other.foldedWords))
+            }
         }
 
         draft.payer = payer(reading.payer, resolver: resolver, text: text, words: words)
