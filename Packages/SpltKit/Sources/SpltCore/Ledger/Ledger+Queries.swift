@@ -21,8 +21,8 @@ extension Ledger {
     /// Built from the direct debts between the two of you, or from `simplifiedDebts` when the group
     /// settles that way. People you are square with are left out.
     ///
-    /// Simplified balances are what a simplified group has to use: once its shortcuts are paid its
-    /// direct debts remain, as a cycle nobody really owes.
+    /// A simplified group uses simplified balances, so each friend shows what the group's own
+    /// suggested payments say.
     public func balances(with me: PersonID, simplified: Bool = false) -> [PersonID: [Money]] {
         var result: [PersonID: [Money]] = [:]
         for debt in simplified ? simplifiedDebts : debts {
