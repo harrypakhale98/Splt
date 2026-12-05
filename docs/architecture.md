@@ -37,7 +37,7 @@ Sync is built on `CKSyncEngine`.
 - Each group is a record zone. Groups you create live in your private database.
 - Inviting a friend shares the zone with `CKShare`. Accepted groups appear in the shared database.
 - People without the app are placeholders inside a group. They can be claimed later when they join.
-- Conflicts resolve per record, last writer wins, so concurrent edits to one record can lose a change. Expenses are soft deleted so history is kept.
+- Conflicts resolve per record, last writer wins, so concurrent edits to one record can lose a change. The phone whose change lost says so on the expense. Expenses are soft deleted so history is kept.
 - Change notifications use CloudKit subscriptions, which cost nothing.
 
 `Splt/Data/Sync` holds the data side of sync: change tracking, the merge policy and the payloads. `Splt/Sync` holds the transport: the engine, CloudKit and sharing.
@@ -65,6 +65,8 @@ Everything runs on the device.
 Each feature degrades quietly when the model is unavailable.
 
 Receipt scanning reads the full-size photo. It cuts the receipt out of the photo and squares it up, the way the document camera does. It reads a long receipt in overlapping square bands, because Vision shrinks a tall page until its print is too small to read. When a reading doesn't add up, it also reads the whole photo and keeps the better result. `Tools/ReceiptBench` measures accuracy on the Mac, against made-up receipts or real photos with their right answers.
+
+`Tools/CaptureBench` does the same for payments read from texts and screenshots into To Split, and `Tools/TextBench` for quick add, search and categories. Each scores the app's own code against cases with known answers, and keeps cases it was never tuned on apart. Anything the readers are unsure of is left blank or flagged rather than guessed.
 
 ### Exchange rates
 
