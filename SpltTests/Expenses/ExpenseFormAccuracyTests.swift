@@ -193,6 +193,15 @@ struct ExpenseFormAccuracyTests {
         #expect(saved.payers == [harness.me: usd(-4000), harness.sam: usd(-2000)])
     }
 
+    @Test func adjustmentsThatWouldHaveSomeonePayOnARefundSaySo() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense(prefill: ExpenseDraft(title: "Return", total: usd(-6000)))
+        model.split.method = .adjustment
+        model.split.adjustments = [harness.priya: "50"]
+        #expect(model.issue == .owingOnRefund(name: "Priya"))
+        #expect(model.blockingReason == "The adjustments leave Priya owing money on a refund.")
+    }
+
     @Test func aRefundShareReadsAsMoneyBack() throws {
         let harness = try ExpenseFormHarness()
         let locale = Locale(identifier: "en_US")

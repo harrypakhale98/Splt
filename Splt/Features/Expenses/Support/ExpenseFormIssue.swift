@@ -19,6 +19,8 @@ enum ExpenseFormIssue: Error, Equatable {
     case noItems
     case itemWithoutPeople(name: String)
     case negativeShare(name: String)
+    /// On a refund everyone gets money back, so a share that would have someone pay is the wrong way round.
+    case owingOnRefund(name: String)
     case invalidNumber
     case invalidSplit
 
@@ -44,6 +46,7 @@ enum ExpenseFormIssue: Error, Equatable {
         case .noItems: return String(localized: "Add at least one item.")
         case .itemWithoutPeople(let name): return String(localized: "Assign \(name) to someone.")
         case .negativeShare(let name): return String(localized: "The adjustments leave \(name) with a negative share.")
+        case .owingOnRefund(let name): return String(localized: "The adjustments leave \(name) owing money on a refund.")
         case .invalidNumber: return String(localized: "One of the numbers is not valid.")
         case .invalidSplit: return String(localized: "This split does not add up.")
         }
