@@ -270,7 +270,9 @@ extension BackupDocument {
 
     /// Writes the file, reading and adding each photo only when it is its turn, so a backup with
     /// many photos never holds them all in memory. `photos` replaces the document's own photos.
-    func write(to url: URL, photos: [(folder: BackupPhoto.Folder, name: String, file: URL)]) throws {
+    /// Returns how many photos could not be read and are not in the file.
+    @discardableResult
+    func write(to url: URL, photos: [(folder: BackupPhoto.Folder, name: String, file: URL)]) throws -> Int {
         var head = self
         head.photos = []
         let encoder = Self.makeEncoder()
@@ -286,13 +288,18 @@ extension BackupDocument {
         defer { try? handle.close() }
         try handle.write(contentsOf: data)
         var first = true
+        var skipped = 0
         for photo in photos {
-            guard let content = try? Data(contentsOf: photo.file) else { continue }
+            guard let content = try? Data(contentsOf: photo.file) else {
+                skipped += 1
+                continue
+            }
             let entry = try encoder.encode(BackupPhoto(folder: photo.folder, name: photo.name, data: content))
             try handle.write(contentsOf: first ? entry : Data(",".utf8) + entry)
             first = false
         }
         try handle.write(contentsOf: Data("]}".utf8))
+        return skipped
     }
 
     /// A file name such as "Splt Backup 2026-11-10.spltbackup", in the device's time zone.

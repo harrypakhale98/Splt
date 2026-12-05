@@ -11,8 +11,9 @@ import SwiftData
 ///   as a new copy, with ids no tombstone holds. See `BackupIDMap.round`.
 /// - Any other group becomes a new group of your own, in your iCloud, with every id in it new,
 ///   also those inside splits, events and history. See `BackupIDMap`.
-/// - The backup's "me" becomes this device's "me". Everyone else becomes a new person without the
-///   app, as when you add someone by name, and can be claimed when they join.
+/// - The backup's "me" becomes this device's "me". Someone who is on this device under the same id
+///   stays that person. Everyone else becomes a new person without the app, as when you add someone
+///   by name, and can be claimed when they join.
 /// - Every record goes through the change tracker, so it syncs like one you typed in.
 /// - It all happens in one save. When anything fails, the store is rolled back and the photos
 ///   written so far are removed, so a failed restore changes nothing.
@@ -92,9 +93,12 @@ struct BackupRestorer {
         var map = BackupIDMap(salt: me.id)
         if let id = document.meID { map.set(id, to: me.id) }
 
-        // people keep the same new id in every group and every round, so a person is never added twice
+        // people keep the same new id in every group and every round, so a person is never added twice.
+        // Someone who is on this device under their own id stays that person.
         for person in document.people where person.id != document.meID {
-            map.set(person.id, to: BackupIDMap.derived(person.id, salt: me.id))
+            let isHere = try person.id != me.id
+                && PersonRecord.find(recordName: person.id.uuidString, in: context).map { $0.deletedAt == nil } ?? false
+            map.set(person.id, to: isHere ? person.id : BackupIDMap.derived(person.id, salt: me.id))
         }
 
         let split = try partition(document, salt: me.id)
