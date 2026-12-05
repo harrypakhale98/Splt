@@ -382,10 +382,10 @@ struct GroupSettingsViewModelTests {
     }
 
     @Test func aNetOfZeroWithDebtsLeftBlocksLeavingAndRemoving() async throws {
+        // a chain, not a loop: Priya owes me and I owe Sam, so my net is zero but I still owe Sam
         let fixture = try Fixture(simplifies: false)
         try fixture.addExpense(cents: 1000, paidBy: fixture.me, splitBetween: [fixture.priya.id])
         try fixture.addExpense(cents: 1000, paidBy: fixture.sam, splitBetween: [fixture.me.id])
-        try fixture.addExpense(cents: 1000, paidBy: fixture.priya, splitBetween: [fixture.sam.id])
         let leftGroups = isolatedLeftGroups()
         let model = makeModel(fixture, leftGroups: leftGroups)
         let joined = JoinedSharing(groups: [fixture.group.id])
@@ -399,11 +399,29 @@ struct GroupSettingsViewModelTests {
         #expect(!leftGroups.contains(fixture.group.id))
         #expect(try fixture.services.groups.group(id: fixture.group.id)?.memberIDs.contains(fixture.me.id) == true)
 
-        let row = try #require(model.memberRows.first { $0.person.id == fixture.sam.id })
+        // Sam in the middle of a chain this time
+        let other = try Fixture(simplifies: false)
+        try other.addExpense(cents: 1000, paidBy: other.sam, splitBetween: [other.priya.id])
+        try other.addExpense(cents: 1000, paidBy: other.me, splitBetween: [other.sam.id])
+        let otherModel = makeModel(other, leftGroups: isolatedLeftGroups())
+        await otherModel.loadSharing(using: JoinedSharing(groups: [other.group.id]))
+        let row = try #require(otherModel.memberRows.first { $0.person.id == other.sam.id })
         #expect(!row.canRemove)
-        model.remove(row)
-        #expect(try #require(model.blockedMessage).contains("Sam still has debts"))
-        #expect(model.memberRows.count == 3)
+        otherModel.remove(row)
+        #expect(try #require(otherModel.blockedMessage).contains("Sam still has debts"))
+        #expect(otherModel.memberRows.count == 3)
+    }
+
+    @Test func aLoopOfDebtsThatCancelsOutDoesNotBlockLeaving() async throws {
+        // Priya owes me, I owe Sam and Sam owes Priya the same amount, so nobody owes anything
+        let fixture = try Fixture(simplifies: false)
+        try fixture.addExpense(cents: 1000, paidBy: fixture.me, splitBetween: [fixture.priya.id])
+        try fixture.addExpense(cents: 1000, paidBy: fixture.sam, splitBetween: [fixture.me.id])
+        try fixture.addExpense(cents: 1000, paidBy: fixture.priya, splitBetween: [fixture.sam.id])
+        let model = makeModel(fixture, leftGroups: isolatedLeftGroups())
+        await model.loadSharing(using: JoinedSharing(groups: [fixture.group.id]))
+        #expect(model.leaveBlock == nil)
+        #expect(try #require(model.memberRows.first { $0.person.id == fixture.sam.id }).canRemove)
     }
 
     @Test func aJoinedGroupCanAlwaysBeLeftInTheEnd() async throws {
