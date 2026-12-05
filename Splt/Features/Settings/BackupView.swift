@@ -4,7 +4,8 @@ import SwiftUI
 enum BackupFileState: Equatable, Sendable {
     case idle
     case preparing
-    case ready(URL)
+    /// The file, and how many photos could not be read and are left out of it.
+    case ready(URL, skippedPhotos: Int)
     case failed(String)
 }
 
@@ -49,7 +50,8 @@ final class BackupModel {
         state = .preparing
         do {
             let job = BackupFileJob(contents: try gather(), includesPhotos: includesPhotos, directory: directory)
-            state = .ready(try await job.run())
+            let output = try await job.run()
+            state = .ready(output.url, skippedPhotos: output.skippedPhotos)
         } catch {
             state = .failed(String(localized: "Couldn't make the backup. Check that your iPhone has free space, then try again."))
         }
@@ -149,11 +151,18 @@ private struct BackupContent: View {
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(true)
-        case .ready(let url):
-            ShareLink(item: url, subject: Text("Splt Backup")) {
-                Text("Save or Share Backup")
+        case .ready(let url, let skipped):
+            VStack(alignment: .leading, spacing: 12) {
+                if skipped > 0 {
+                    Text("\(skipped) photos couldn't be read and aren't in the backup.")
+                        .font(.subheadline)
+                        .foregroundStyle(Ink.secondary)
+                }
+                ShareLink(item: url, subject: Text("Splt Backup")) {
+                    Text("Save or Share Backup")
+                }
+                .buttonStyle(PrimaryButtonStyle())
             }
-            .buttonStyle(PrimaryButtonStyle())
         case .failed(let message):
             VStack(alignment: .leading, spacing: 12) {
                 Text(message)

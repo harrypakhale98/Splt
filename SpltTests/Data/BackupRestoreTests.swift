@@ -75,7 +75,7 @@ struct BackupRestoreTests {
     private func backup(of device: SyncDevice, photos: Bool = true) throws -> BackupDocument {
         let contents = try writer(device).contents(now: device.clock.start, appVersion: "test")
         let directory = FileManager.default.temporaryDirectory.appending(path: "BackupTests-" + UUID().uuidString)
-        let url = try BackupFileJob(contents: contents, includesPhotos: photos, directory: directory).write()
+        let url = try BackupFileJob(contents: contents, includesPhotos: photos, directory: directory).write().url
         defer { try? FileManager.default.removeItem(at: directory) }
         return try BackupDocument.decode(Data(contentsOf: url))
     }
@@ -262,6 +262,28 @@ struct BackupRestoreTests {
         #expect(Set(try target.services.people.allPeople().map(\.name)) == ["Me", "Sam", "Priya"])
     }
 
+    /// Restoring on a phone that already has the people of a group keeps them as they are, rather
+    /// than adding a second Sam beside the first.
+    @Test func peopleAlreadyHereAreNotAddedAgain() throws {
+        let source = try source()
+        let document = try backup(of: source.device)
+        let (target, me) = try emptyDevice()
+        try target.services.people.add(source.populated.sam)
+
+        let summary = try restorer(target).restore(document)
+        #expect(summary.groupsRestored == 1)
+        #expect(summary.people == 1)
+        let people = try target.services.people.allPeople()
+        #expect(people.filter { $0.name == "Sam" }.map(\.id) == [source.populated.sam.id])
+        #expect(people.count == 3)
+
+        let restoredID = try #require(summary.firstGroup)
+        let group = try #require(try target.services.groups.group(id: restoredID))
+        #expect(group.memberIDs.contains(source.populated.sam.id))
+        #expect(group.memberIDs.contains(me.id))
+        #expect(try balancesByName(target, group: group.id) == balancesByName(source.device, group: source.populated.group.id))
+    }
+
     /// A restored copy that was deleted again, after its delete synced, leaves tombstones under the
     /// ids that copy had. Restoring once more makes a second copy with ids of its own.
     @Test func restoredCopyDeletedAgainComesBackUnderNewIDs() throws {
@@ -327,6 +349,24 @@ struct BackupRestoreTests {
         let cover = try #require(group.coverFileName)
         #expect(cover != source.cover)
         #expect(target.photos.store(.covers).image(named: cover) == source.device.photos.store(.covers).image(named: source.cover))
+    }
+
+    @Test func aPhotoThatCannotBeReadIsCounted() throws {
+        let source = try source()
+        var contents = try writer(source.device).contents(now: source.device.clock.start, appVersion: "test")
+        #expect(contents.photos.count == 2)
+        // the receipt goes missing between gathering and writing
+        let receipt = try #require(contents.photos.first { $0.folder == .receipts })
+        try FileManager.default.removeItem(at: receipt.url)
+        let directory = FileManager.default.temporaryDirectory.appending(path: "BackupTests-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let output = try BackupFileJob(contents: contents, includesPhotos: true, directory: directory).write()
+        #expect(output.skippedPhotos == 1)
+        #expect(try BackupDocument.decode(Data(contentsOf: output.url)).photos.count == 1)
+
+        contents.photos.removeAll { $0.folder == .receipts }
+        #expect(try BackupFileJob(contents: contents, includesPhotos: true, directory: directory).write().skippedPhotos == 0)
     }
 
     @Test func withoutPhotosNoRecordNamesAMissingPhoto() throws {

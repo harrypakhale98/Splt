@@ -61,14 +61,13 @@ enum ImportFile {
     }
 
     /// The file with the member columns renamed, so the importer matches them to the chosen people.
-    /// `names` maps a member name in the file to the name to write. Returns nil if there is no header.
+    /// `names` maps a member name, numbered as the importer numbers a repeated name, to the name to write. Returns nil if there is no header.
     static func renamingMembers(in text: String, to names: [String: String]) -> String? {
         var rows = CSVText.rows(text)
         guard var header = rows.first else { return nil }
         guard let first = GroupCSVImporter.columns(in: header)?.firstMember else { return nil }
-        for column in first..<max(header.count, first) {
-            let key = CSVText.restored(header[column].trimmingCharacters(in: .whitespacesAndNewlines))
-            if let replacement = names[key] { header[column] = replacement }
+        for member in GroupCSVImporter.memberColumns(in: header, from: first) {
+            if let replacement = names[member.name] { header[member.column] = replacement }
         }
         rows[0] = header
         return rows.map(CSVText.line).joined(separator: "\n") + "\n"

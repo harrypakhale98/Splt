@@ -117,18 +117,24 @@ struct BackupFileJob: Sendable {
         FileManager.default.temporaryDirectory.appendingPathComponent("SpltBackups", isDirectory: true)
     }
 
-    func run() async throws -> URL {
+    /// The file, and how many photos could not be read and are not in it.
+    struct Output: Equatable, Sendable {
+        var url: URL
+        var skippedPhotos = 0
+    }
+
+    func run() async throws -> Output {
         let job = self
         return try await Task.detached(priority: .userInitiated) { try job.write() }.value
     }
 
-    func write() throws -> URL {
+    func write() throws -> Output {
         let folder = directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(BackupDocument.fileName(for: contents.document.createdAt))
         let photos = includesPhotos ? contents.photos.map { (folder: $0.folder, name: $0.name, file: $0.url) } : []
-        try contents.document.write(to: url, photos: photos)
-        return url
+        let skipped = try contents.document.write(to: url, photos: photos)
+        return Output(url: url, skippedPhotos: skipped)
     }
 
     /// The size of the file without photos, measured by writing it to memory.

@@ -33,10 +33,10 @@ extension ItemClaim {
 
 /// Folds people's claims into an expense split by item.
 ///
-/// A claim is applied only when it is newer than the expense's last edit, so whoever acted last
-/// wins: a change the person who added the expense makes after a claim stays, and a claim made
-/// after that change is applied. After a fold the expense is newer than every claim, so running
-/// it again changes nothing.
+/// A claim is applied only when it is newer than the last change to the expense's split (see
+/// `lastSplitChange`), so whoever acted last wins: a change to the split the person who added the
+/// expense makes after a claim stays, and a claim made after that change is applied. A fold is
+/// itself a change to the split, so running it again changes nothing.
 ///
 /// An applied claim adds the claimant to the items they picked and takes them off the other items
 /// anyone picked. Items nobody picked keep their people, and nobody is taken off an item they are
@@ -75,6 +75,13 @@ enum ItemClaimFold {
             }
         }
         return result
+    }
+
+    /// When the items, or who is on them, last changed: the latest edit to the split in the
+    /// expense's history, or when it was added. Edits to anything else, such as fixing the title,
+    /// don't count, so they never make a friend's picks too old to apply.
+    static func lastSplitChange(history: [ExpenseEditEntry], createdAt: Date) -> Date {
+        history.filter { $0.changedFields.contains(.split) }.map(\.date).reduce(createdAt, max)
     }
 
     /// The expense with the claims newer than its last edit folded in, or nil when it is not split
