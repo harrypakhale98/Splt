@@ -14,6 +14,13 @@ enum AmountInput {
         return try? MoneyParser.parse(text, currencyCode: currencyCode, locale: locale, allowNegative: allowNegative)
     }
 
+    /// A part of a refund as typed. The number pad has no minus key, so on a refund a plain number
+    /// counts as money back, the way the refund's own amount does. One typed with a minus stays as it is.
+    static func refundPart(_ text: String, currencyCode: String, locale: Locale = .current) -> Money? {
+        guard let typed = money(text, currencyCode: currencyCode, locale: locale, allowNegative: true) else { return nil }
+        return typed.isPositive ? Money(minorUnits: -typed.minorUnits, currencyCode: typed.currencyCode) : typed
+    }
+
     /// Hundredths of a percent, so "33.33" is 3333. Percent signs are ignored.
     static func basisPoints(_ text: String, locale: Locale = .current) -> Int64? {
         hundredths(text, locale: locale)
