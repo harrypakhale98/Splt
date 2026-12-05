@@ -94,7 +94,10 @@ final class SwiftDataItemClaimRepository: ItemClaimRepository {
     @discardableResult
     private func fold(_ id: ExpenseID) throws -> Bool {
         guard let record = try env.expenseRecord(id), let expense = try expenses.expense(id: id),
-              let updated = ItemClaimFold.folding(try claims(on: id), into: expense, modifiedAt: record.modifiedAt),
+              let updated = ItemClaimFold.folding(
+                  try claims(on: id), into: expense,
+                  modifiedAt: ItemClaimFold.lastSplitChange(history: record.history, createdAt: record.createdAt)
+              ),
               (try? updated.validate()) != nil,
               case .itemized(let before) = expense.split, case .itemized(let after) = updated.split else { return false }
         try expenses.update(updated, extras: nil, editID: ItemClaimFold.editID(expense: id, from: before, to: after))

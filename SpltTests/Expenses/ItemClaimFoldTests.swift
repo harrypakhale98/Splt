@@ -185,6 +185,23 @@ struct ItemClaimFoldTests {
         #expect(try fixture.services.expenses.edits(of: expense.id).map(\.id) == [id])
     }
 
+    @Test func fixingTheTitleDoesNotDropPicksMadeBeforeIt() throws {
+        let fixture = try Fixture()
+        let expense = try addItemized(fixture)
+        // Sam picks, and before his pick arrives the creator fixes the title
+        try receiveClaim(fixture, fixture.sam.id, [beer], on: expense)
+        var renamed = try #require(try fixture.services.expenses.expense(id: expense.id))
+        renamed.title = "Night out in Porto"
+        try fixture.services.expenses.update(renamed)
+
+        #expect(try fixture.services.claims.foldClaims(inGroups: nil) == 1)
+        let items = try items(of: expense.id, in: fixture)
+        #expect(items[beer] == fixture.everyone)
+        #expect(items[pizza] == [fixture.me.id, fixture.priya.id])
+        // and the fold counts as a change to the split, so nothing happens a second time
+        #expect(try fixture.services.claims.foldClaims(inGroups: nil) == 0)
+    }
+
     @Test func aCreatorsLaterEditWinsUntilANewerClaim() throws {
         let fixture = try Fixture()
         let expense = try addItemized(fixture)
