@@ -90,7 +90,8 @@ extension ExpenseFormModel {
             actual < 10_000 ? .percentShort(basisPoints: 10_000 - actual) : .percentOver(basisPoints: actual - 10_000)
         case .negativePercentage, .negativeWeight, .negativeAmount: .negativeValue
         case .zeroTotalWeight: .noShares
-        case .negativeShare(let id): .negativeShare(name: displayName(for: id))
+        case .negativeShare(let id):
+            total?.isNegative == true ? .owingOnRefund(name: displayName(for: id)) : .negativeShare(name: displayName(for: id))
         case .itemWithoutAssignees(let index):
             .itemWithoutPeople(name: split.items.indices.contains(index) ? itemName(split.items[index]) : "")
         default: .invalidSplit

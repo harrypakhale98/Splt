@@ -21,6 +21,22 @@ struct FriendsViewModelTests {
         #expect(model.totals.owedToYou == [usdAmount(2000)])
     }
 
+    @Test func expensesFromANewerVersionAreCountedAcrossGroups() throws {
+        let fixture = try Fixture()
+        try fixture.addExpense("Dinner", cents: 3000)
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        fixture.services.friendsStore.refresh()
+        #expect(model(fixture).unreadableCount == 0)
+
+        try addUnreadableExpense(in: fixture.group.id, fixture)
+        try addUnreadableExpense(in: trip.id, fixture)
+        fixture.services.friendsStore.refresh()
+        #expect(model(fixture).unreadableCount == 2)
+        // the expenses that can be read still count as before
+        #expect(model(fixture).totals.owedToYou == [usdAmount(2000)])
+    }
+
     @Test func aFriendWhoOwesYouAndIsOwedShowsBothWays() throws {
         let fixture = try Fixture()
         let other = SplitGroup(name: "Trip", currencyCode: "EUR", memberIDs: [fixture.me.id, fixture.sam.id])

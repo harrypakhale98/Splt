@@ -21,6 +21,17 @@ struct FriendDetailModelTests {
         #expect(!model.isSettled)
     }
 
+    @Test func countsExpensesFromANewerVersionInGroupsYouShare() throws {
+        let fixture = try Fixture()
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        try addUnreadableExpense(in: fixture.group.id, fixture)
+        try addUnreadableExpense(in: trip.id, fixture)
+        #expect(FriendDetailModel(friendID: fixture.sam.id, services: fixture.services).unreadableCount == 2)
+        // Priya isn't in the trip
+        #expect(FriendDetailModel(friendID: fixture.priya.id, services: fixture.services).unreadableCount == 1)
+    }
+
     @Test func aSettledFriendOffersNothingToSettle() throws {
         let fixture = try Fixture()
         let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)

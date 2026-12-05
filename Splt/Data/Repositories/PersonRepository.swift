@@ -22,6 +22,9 @@ protocol PersonRepository {
     func friendBalance(with friend: PersonID) throws -> FriendBalance
     /// A balance for every friend you share a group with, sorted by friend name.
     func friendBalances() throws -> [FriendBalance]
+    /// How many expenses from a newer version of Splt are left out of the friend balances: those in groups you are
+    /// part of, and the friend too when one is given.
+    func unreadableExpenseCount(sharedWith friend: PersonID?) throws -> Int
     /// For every friend you share an expense or payment with, the date of the newest one you are both on.
     func lastSharedDates() throws -> [PersonID: Date]
 }

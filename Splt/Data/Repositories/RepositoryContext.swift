@@ -100,6 +100,17 @@ final class RepositoryContext {
         Ledger(expenses: try expenses(inGroup: groupID), payments: try payments(inGroup: groupID))
     }
 
+    /// How many live expenses the group stores that this version can't read, so its ledger leaves them out.
+    func unreadableExpenseCount(inGroup groupID: GroupID) throws -> Int {
+        try balanceCache.unreadableCount(for: groupID) {
+            let gid: UUID? = groupID.rawValue
+            let stored = try context.fetchCount(FetchDescriptor<ExpenseRecord>(
+                predicate: #Predicate { $0.groupID == gid && $0.deletedAt == nil }
+            ))
+            return max(0, stored - (try expenses(inGroup: groupID).count))
+        }
+    }
+
     func allGroups(includeArchived: Bool = true) throws -> [SplitGroup] {
         let descriptor = FetchDescriptor<GroupRecord>(
             predicate: #Predicate { $0.deletedAt == nil },

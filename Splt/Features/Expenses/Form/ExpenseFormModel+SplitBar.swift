@@ -130,7 +130,7 @@ extension ExpenseFormModel {
     func dragDivider(_ divider: Int, toFraction fraction: Double, thresholdBasisPoints: Int64 = 150) -> SplitBarDrag? {
         guard let data = barData, data.canDrag else { return nil }
         // Leaving an equal split turns it into percentages; the switcher slides across rather than jumping.
-        if split.method == .equal { Motion.perform(Motion.snappy) { selectMethod(.percentage) } }
+        if split.method == .equal { Motion.perform(Motion.snappy) { selectMethod(.percentage, fromBar: true) } }
         let fraction = min(max(fraction, 0), 1)
 
         switch split.method {
@@ -221,7 +221,9 @@ extension ExpenseFormModel {
     // MARK: Switching the model
 
     /// Switches the split method and carries the current split over, so the bar keeps its shape.
-    func selectMethod(_ method: SplitMethod) {
+    /// `fromBar` is for a drag or a step on an equal bar: that moves money anyway, so the switch to percentages
+    /// goes ahead even when they can't keep every cent where the equal split put it.
+    func selectMethod(_ method: SplitMethod, fromBar: Bool = false) {
         let previous = split.method
         guard method != previous else { return }
         let fractions = barFractions()
@@ -233,9 +235,10 @@ extension ExpenseFormModel {
         if converts {
             switch method {
             case .percentage:
-                // Percentages go to the hundredth, so typed amounts often can't be kept to the cent. Rather than
-                // move money quietly, the split stays as it is. An equal split carries over as before.
-                if previous != .equal, let currentShares, let total,
+                // Percentages go to the hundredth, so amounts often can't be kept to the cent, even an equal
+                // split's, such as $100.01 three ways. Rather than move money quietly, the split stays as it is.
+                // The bar is the exception: a drag from an equal split moves money anyway.
+                if !(previous == .equal && fromBar), let currentShares, let total,
                    charges(.percentages(basisPoints: Dictionary(uniqueKeysWithValues: zip(people.map(\.id), fractions))), people: people, total: total) != currentShares {
                     keepMethod(String(localized: "These amounts don't fit exact percentages, so the split stays as it is."))
                     return
@@ -332,7 +335,7 @@ extension ExpenseFormModel {
         guard let data = barData, let index = data.segments.firstIndex(where: { $0.id == person }),
               data.segments.count > 1 else { return false }
         // Leaving an equal split turns it into percentages; the switcher slides across rather than jumping.
-        if split.method == .equal { Motion.perform(Motion.snappy) { selectMethod(.percentage) } }
+        if split.method == .equal { Motion.perform(Motion.snappy) { selectMethod(.percentage, fromBar: true) } }
         guard let current = barData else { return false }
         let sign: Int64 = increase ? 1 : -1
 

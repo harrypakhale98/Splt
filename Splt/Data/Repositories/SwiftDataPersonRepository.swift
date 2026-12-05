@@ -103,6 +103,20 @@ final class SwiftDataPersonRepository: PersonRepository {
             }
     }
 
+    func unreadableExpenseCount(sharedWith friend: PersonID?) throws -> Int {
+        guard let me = try env.currentUser()?.personID else { return 0 }
+        let pair: Set<PersonID> = friend.map { [me, $0] } ?? [me]
+        var count = 0
+        for group in try env.allGroups() {
+            let unreadable = try env.unreadableExpenseCount(inGroup: group.id)
+            guard unreadable > 0 else { continue }
+            // someone who left a group can still have a balance in it, so its ledger counts as well as its members
+            let people = Set(group.memberIDs).union(try env.ledger(forGroup: group.id).people)
+            if pair.isSubset(of: people) { count += unreadable }
+        }
+        return count
+    }
+
     func lastSharedDates() throws -> [PersonID: Date] {
         guard let me = try env.currentUser()?.personID else { return [:] }
         var latest: [PersonID: Date] = [:]

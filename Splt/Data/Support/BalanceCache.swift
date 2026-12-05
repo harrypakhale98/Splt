@@ -11,39 +11,53 @@ import Synchronization
 final class BalanceCache: Sendable {
     private struct State {
         var ledgers: [GroupID: Ledger] = [:]
+        /// How many live expenses in each group this version can't read, so the ledger leaves out.
+        var unreadable: [GroupID: Int] = [:]
         var generations: [GroupID: Int] = [:]
         var epoch = 0
     }
 
     private let state = Mutex(State())
 
-    private enum Lookup {
-        case hit(Ledger)
+    private enum Lookup<Value> {
+        case hit(Value)
         case miss(generation: Int, epoch: Int)
     }
 
     /// The cached ledger, or the result of `compute`, which is then cached.
     func ledger(for group: GroupID, compute: () throws -> Ledger) rethrows -> Ledger {
-        let lookup = state.withLock { state -> Lookup in
-            if let ledger = state.ledgers[group] { return .hit(ledger) }
+        try value(at: \.ledgers, for: group, compute: compute)
+    }
+
+    /// The cached count of expenses the group stores but can't read, or the result of `compute`, which is then cached.
+    func unreadableCount(for group: GroupID, compute: () throws -> Int) rethrows -> Int {
+        try value(at: \.unreadable, for: group, compute: compute)
+    }
+
+    private func value<Value: Sendable>(
+        at path: WritableKeyPath<State, [GroupID: Value]>, for group: GroupID, compute: () throws -> Value
+    ) rethrows -> Value {
+        let lookup = state.withLock { state -> Lookup<Value> in
+            if let value = state[keyPath: path][group] { return .hit(value) }
             return .miss(generation: state.generations[group, default: 0], epoch: state.epoch)
         }
         guard case .miss(let generation, let epoch) = lookup else {
-            if case .hit(let ledger) = lookup { return ledger }
+            if case .hit(let value) = lookup { return value }
             return try compute()
         }
-        let ledger = try compute()
+        let value = try compute()
         state.withLock { state in
             if state.generations[group, default: 0] == generation, state.epoch == epoch {
-                state.ledgers[group] = ledger
+                state[keyPath: path][group] = value
             }
         }
-        return ledger
+        return value
     }
 
     func invalidate(_ group: GroupID) {
         state.withLock { state in
             state.ledgers[group] = nil
+            state.unreadable[group] = nil
             state.generations[group, default: 0] += 1
         }
     }
@@ -51,6 +65,7 @@ final class BalanceCache: Sendable {
     func invalidateAll() {
         state.withLock { state in
             state.ledgers = [:]
+            state.unreadable = [:]
             state.epoch += 1
         }
     }

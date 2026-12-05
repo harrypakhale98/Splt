@@ -213,11 +213,7 @@ private struct GroupDetailContent: View {
         }
         if model.unreadableCount > 0 {
             Section {
-                if model.unreadableCount == 1 {
-                    GroupPaperNote("One expense here came from a newer version of Splt and isn't counted yet. Update Splt to see it.")
-                } else {
-                    GroupPaperNote("\(model.unreadableCount) expenses here came from a newer version of Splt and aren't counted yet. Update Splt to see them.")
-                }
+                NewerVersionNote(count: model.unreadableCount)
             }
         }
         if model.expenses.isEmpty {
@@ -422,6 +418,19 @@ struct GroupPaperNote: View {
             .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+    }
+}
+
+/// Says how many expenses came from a newer version of Splt and are left out of the balances. Shows nothing at zero.
+struct NewerVersionNote: View {
+    let count: Int
+
+    var body: some View {
+        if count == 1 {
+            GroupPaperNote("One expense here came from a newer version of Splt and isn't counted yet. Update Splt to see it.")
+        } else if count > 1 {
+            GroupPaperNote("\(count) expenses here came from a newer version of Splt and aren't counted yet. Update Splt to see them.")
+        }
     }
 }
 

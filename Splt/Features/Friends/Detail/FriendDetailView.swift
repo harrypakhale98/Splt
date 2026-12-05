@@ -133,6 +133,7 @@ private struct FriendDetailContent: View {
             .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 16, trailing: 20))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+            NewerVersionNote(count: model.unreadableCount)
         }
     }
 

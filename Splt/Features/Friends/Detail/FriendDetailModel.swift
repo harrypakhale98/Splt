@@ -20,6 +20,8 @@ final class FriendDetailModel {
     private(set) var friend: Person?
     private(set) var me: Person?
     private(set) var balance: [Money] = []
+    /// Expenses from a newer version of Splt in groups you share, which the balance leaves out.
+    private(set) var unreadableCount = 0
     private(set) var groupRows: [GroupRow] = []
     private(set) var legs: [SettleLeg] = []
     /// Live expenses that you and the friend both take part in, newest first.
@@ -66,6 +68,7 @@ final class FriendDetailModel {
             }
             let summary = try services.people.friendBalance(with: friendID)
             balance = summary.total
+            unreadableCount = try services.people.unreadableExpenseCount(sharedWith: friendID)
             groupRows = summary.byGroup.map {
                 GroupRow(groupID: $0.groupID, name: groupNames[$0.groupID] ?? String(localized: "Group"), amounts: $0.amounts)
             }

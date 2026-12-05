@@ -96,6 +96,40 @@ struct ExpenseFormAccuracyTests {
         #expect(model.methodNotice == nil)
     }
 
+    @Test func anEqualSplitThatPercentagesCantKeepStaysEqual() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.filledDinner()
+        model.amountText = "100.01"
+        let before = owed(model, harness)
+        // the percentages the switch would write charge someone a cent more than the equal split
+        let people = model.barPeople.map(\.id)
+        let percentages = try SplitCalculator.calculate(
+            .percentages(basisPoints: Dictionary(uniqueKeysWithValues: zip(people, model.barFractions()))), total: usd(10_001)
+        )
+        let equal = try SplitCalculator.calculate(.equal(participants: Set(people)), total: usd(10_001))
+        #expect(people.map { percentages.share(for: $0) } != people.map { equal.share(for: $0) })
+
+        model.selectMethod(.percentage)
+        #expect(model.split.method == .equal)
+        #expect(owed(model, harness) == before)
+        #expect(model.methodNotice == "These amounts don't fit exact percentages, so the split stays as it is.")
+    }
+
+    @Test func draggingAnEqualBarThatPercentagesCantKeepStillSwitches() throws {
+        let harness = try ExpenseFormHarness()
+        let dragged = harness.filledDinner()
+        dragged.amountText = "100.01"
+        #expect(dragged.dragDivider(0, toFraction: 0.5) != nil)
+        #expect(dragged.split.method == .percentage)
+        #expect(dragged.issue == nil)
+
+        let stepped = harness.filledDinner()
+        stepped.amountText = "100.01"
+        #expect(stepped.adjustShare(of: harness.me, increase: true))
+        #expect(stepped.split.method == .percentage)
+        #expect(stepped.issue == nil)
+    }
+
     @Test func switchingToPercentagesNeverMovesMoney() throws {
         let harness = try ExpenseFormHarness()
         let locale = Locale(identifier: "en_US")
@@ -157,6 +191,15 @@ struct ExpenseFormAccuracyTests {
         #expect(model.issue == nil)
         let saved = try model.save()
         #expect(saved.payers == [harness.me: usd(-4000), harness.sam: usd(-2000)])
+    }
+
+    @Test func adjustmentsThatWouldHaveSomeonePayOnARefundSaySo() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense(prefill: ExpenseDraft(title: "Return", total: usd(-6000)))
+        model.split.method = .adjustment
+        model.split.adjustments = [harness.priya: "50"]
+        #expect(model.issue == .owingOnRefund(name: "Priya"))
+        #expect(model.blockingReason == "The adjustments leave Priya owing money on a refund.")
     }
 
     @Test func aRefundShareReadsAsMoneyBack() throws {
