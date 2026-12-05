@@ -64,6 +64,8 @@ Everything runs on the device.
 
 Each feature degrades quietly when the model is unavailable.
 
+Receipt scanning reads the full-size photo. It cuts the receipt out of the photo and squares it up, the way the document camera does. It reads a long receipt in overlapping square bands, because Vision shrinks a tall page until its print is too small to read. When a reading doesn't add up, it also reads the whole photo and keeps the better result. `Tools/ReceiptBench` measures accuracy on the Mac, against made-up receipts or real photos with their right answers.
+
 ### Exchange rates
 
 Fetched from the free ECB-backed Frankfurter API, cached on the device, and always optional. A group can pin a fixed rate for a trip, typed in by hand, and a pinned rate always wins.

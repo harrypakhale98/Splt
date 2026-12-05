@@ -61,6 +61,7 @@ enum ReceiptPrice {
             signAfter = signAfter || isCurrencySign(trailing) || isCurrencyCode(trailing)
             tokens.removeLast()
         }
+        tokens = joiningSplitDecimals(tokens, fractionDigits: fractionDigits)
         tokens = joiningSpacedThousands(tokens, fractionDigits: fractionDigits)
         // "¥ 98" and "98 JPY" print the currency apart from the price, and it still marks the number as money
         let signBefore = tokens.count >= 2 && isCurrencySign(tokens[tokens.count - 2])
@@ -69,6 +70,16 @@ enum ReceiptPrice {
         tokens.removeLast()
         while let trailing = tokens.last, isSymbolOnly(trailing) { tokens.removeLast() }
         return Split(name: tokens.joined(separator: " "), minorUnits: value)
+    }
+
+    /// Puts "0. 68" and "12 .99" back together, where the recogniser reads a gap beside the decimal point.
+    private static func joiningSplitDecimals(_ tokens: [String], fractionDigits: Int) -> [String] {
+        guard fractionDigits > 0, tokens.count >= 2 else { return tokens }
+        let before = tokens[tokens.count - 2], last = tokens[tokens.count - 1]
+        let pointLast = TextPattern(#"^[$€£¥₹]?\d+[.,]$"#).isMatch(in: before) && TextPattern(#"^\d{\#(fractionDigits)}$"#).isMatch(in: last)
+        let pointFirst = TextPattern(#"^[$€£¥₹]?\d+$"#).isMatch(in: before) && TextPattern(#"^[.,]\d{\#(fractionDigits)}$"#).isMatch(in: last)
+        guard pointLast || pointFirst else { return tokens }
+        return tokens.dropLast(2) + [before + last]
     }
 
     /// Puts "1 250,00" back together where a space is printed between the thousands.

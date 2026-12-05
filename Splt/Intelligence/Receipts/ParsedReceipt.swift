@@ -46,6 +46,12 @@ struct ParsedReceipt: Equatable, Sendable {
     var issues: [ReceiptIssue] = []
 
     var isConsistent: Bool { issues.isEmpty }
+
+    /// How fully the receipt was read, to choose between two readings of the same photo. A reading
+    /// that adds up beats one that does not, then one with a total, then the one with more items.
+    var readingQuality: Int {
+        (isConsistent ? 1_000_000 : 0) + (total != nil ? 1_000 : 0) + min(items.count, 999)
+    }
 }
 
 enum ReceiptConsistency {
