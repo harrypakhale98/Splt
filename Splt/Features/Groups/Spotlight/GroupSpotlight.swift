@@ -47,6 +47,8 @@ enum GroupSpotlight {
         let item = CSSearchableItem(
             uniqueIdentifier: identifier(for: group.id), domainIdentifier: domain, attributeSet: attributes
         )
+        // so Siri and Shortcuts know the result is this group, as they do for friends
+        item.associateAppEntity(GroupEntity(group), priority: 1)
         return item
     }
 
