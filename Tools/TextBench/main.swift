@@ -66,7 +66,7 @@ let qaCases: [QACase] = [
     QACase(text: "coffees 3.50 x 6", locale: "en_US", amount: "21", note: "count x unit price"),
     QACase(text: "Sam owes me 20 for tickets", locale: "en_US", amount: "20", people: ["Sam Lee"], payer: "me", split: "exact:Sam Lee:20.00", note: "owes me"),
     QACase(text: "I owe Sam 15 for lunch", locale: "en_US", amount: "15", people: ["Sam Lee"], payer: "Sam Lee", note: "I owe X"),
-    QACase(text: "Sam paid 45 for my lunch", locale: "en_US", amount: "45", people: ["Sam Lee"], payer: "Sam Lee", split: "exact:me:45.00", note: "for my lunch"),
+    QACase(text: "Sam paid 45 for my lunch", locale: "en_US", amount: "45", people: ["Sam Lee"], payer: "Sam Lee", split: "exact:Sam Lee:0.00", note: "for my lunch: Sam's share is 0, so the writer's is the 45"),
     QACase(text: "dinner 20 each with Sam and Priya", locale: "en_US", amount: "60", people: ["Sam Lee", "Priya Shah"]),
     QACase(text: "dinner 20 each", locale: "en_US", amount: nil, note: "per person, head count unknown"),
     QACase(text: "bought 2 pounds of beef for 15 with Sam", locale: "en_US", amount: "15", people: ["Sam Lee"], note: "pounds weight"),
@@ -94,7 +94,7 @@ let qaCases: [QACase] = [
     QACase(text: "€45 dinner with Sam", locale: "en_US", amount: "45", currency: "EUR", people: ["Sam Lee"]),
     QACase(text: "dinner 45 euros with Sam", locale: "en_US", amount: "45", currency: "EUR", people: ["Sam Lee"]),
     QACase(text: "twelve fifty for coffee with Sam", locale: "en_US", amount: "12.50", people: ["Sam Lee"], note: "spoken price"),
-    QACase(text: "one fifty for groceries with Priya", locale: "en_US", amount: "150", people: ["Priya Shah"], note: "spoken price"),
+    QACase(text: "one fifty for groceries with Priya", locale: "en_US", amount: "1.50", people: ["Priya Shah"], note: "spoken price, read like twelve fifty"),
     QACase(text: "a hundred and twenty for dinner with Sam", locale: "en_US", amount: "120", people: ["Sam Lee"]),
     QACase(text: "two hundred dollars hotel with alex", locale: "en_US", amount: "200", people: ["Alex Kim"]),
     QACase(text: "dinner 60 with Sam at 8:30", locale: "en_US", amount: "60", people: ["Sam Lee"]),
@@ -279,7 +279,7 @@ func applyLikeForm(_ draft: QuickAddDraft, members others: [String], locale: Loc
     case .person(let n):
         if let m = member(n) { out.payer = m == me ? "me" : m; if m != me && !out.people.contains(m) { out.people.append(m) } }
         else { out.payer = "?" + n; if !unmatched.contains(n) { unmatched.append(n) } }
-    case nil: out.payer = "me"
+    case nil: out.payer = draft.doubts.contains(.payer) ? "?unsure" : "me"
     }
     func fmt(_ m: Money) -> String { m.plainString(locale: Locale(identifier: "en_US_POSIX")) }
     switch draft.splitHint {
@@ -336,6 +336,9 @@ func scoreSplit(_ c: QACase, _ o: FormOutcome) -> Verdict? {
     return o.split.contains(want) ? .right : (o.split.isEmpty ? .missed : .silentWrong)
 }
 
+/// Noon on 4 December 2026, so "yesterday" and "last Friday" read the same on every run.
+let benchNow = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 12))!
+
 func runQuickAdd(useModel: Bool, verbose: Bool, cases qaCases: [QACase] = qaCases, label: String = "notes") async {
     var amount = FieldScore(), people = FieldScore(), payer = FieldScore(), split = FieldScore()
     var perLocale: [String: (Int, Int)] = [:]
@@ -345,10 +348,13 @@ func runQuickAdd(useModel: Bool, verbose: Bool, cases qaCases: [QACase] = qaCase
     print("\n=== Quick add, \(useModel ? "SmartQuickAddParser (rules + on-device model)" : "RuleBasedQuickAddParser (no model)") — \(qaCases.count) \(label) ===")
     for c in qaCases {
         let members = c.members ?? defaultMembers(c.locale)
-        let ctx = QuickAddContext(candidateNames: members, defaultCurrencyCode: currencyFor(c.locale), year: 2026)
+        let ctx = QuickAddContext(
+            candidateNames: members, defaultCurrencyCode: currencyFor(c.locale), year: 2026,
+            locale: Locale(identifier: c.locale), now: benchNow, calendar: Calendar(identifier: .gregorian)
+        )
         let draft: QuickAddDraft
         if useModel { draft = await smart.parse(c.text, context: ctx) }
-        else { draft = rules.parseNow(NumberWords.replacingSpelledNumbers(in: c.text.tidied), context: ctx) }
+        else { draft = rules.parseNow(c.text, context: ctx) }
         let o = applyLikeForm(draft, members: members, locale: Locale(identifier: c.locale))
         let a = scoreAmount(c, o), p = scorePeople(c, o)!, y = scorePayer(c, o), s = scoreSplit(c, o)
         amount.add(a); people.add(p); payer.add(y); if let s { split.add(s) }
@@ -577,6 +583,19 @@ func runSearchModel(verbose: Bool) async {
     print("-- search filters right (terms aside): \(right)/\(asked), with a wrong part: \(wrongPart)")
 }
 
+// MARK: - One note
+
+func readOne(_ text: String, locale: String, useModel: Bool) async {
+    let members = defaultMembers(locale)
+    let ctx = QuickAddContext(
+        candidateNames: members, defaultCurrencyCode: currencyFor(locale), year: 2026,
+        locale: Locale(identifier: locale), now: benchNow, calendar: Calendar(identifier: .gregorian)
+    )
+    print("normalized: \(QuickAddText.normalized(text, locale: ctx.locale))")
+    let draft = useModel ? await SmartQuickAddParser().parse(text, context: ctx) : RuleBasedQuickAddParser().parseNow(text, context: ctx)
+    print(draft)
+}
+
 // MARK: - Entry
 
 @main struct TextBench {
@@ -590,8 +609,13 @@ func runSearchModel(verbose: Bool) async {
                     fresh   notes never tuned on, rules only (freshm: with the model)
                     search  search questions with the rules (searchm: the model's reading, checked)
                     cat     category titles from the keyword table (catm: with the model)
+                    note "<text>" [locale] [-m]   prints how one note is read (-m: with the model)
                     -v      prints every note that is not fully right
                 """)
+            return
+        }
+        if let index = args.firstIndex(of: "note"), index + 1 < args.count {
+            await readOne(args[index + 1], locale: index + 2 < args.count ? args[index + 2] : "en_US", useModel: args.contains("-m"))
             return
         }
         if args.contains("qa") { await runQuickAdd(useModel: false, verbose: verbose) }

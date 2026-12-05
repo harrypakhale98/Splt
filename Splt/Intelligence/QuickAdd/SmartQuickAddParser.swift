@@ -10,9 +10,11 @@ struct SmartQuickAddParser: QuickAddParsing {
     var categories: any CategorySuggesting = CategorySuggester()
 
     func parse(_ text: String, context: QuickAddContext) async -> QuickAddDraft {
-        let normalized = NumberWords.replacingSpelledNumbers(in: text.tidied)
-        var draft = rules.parseNow(normalized, context: context)
-        guard !normalized.isEmpty else { return draft }
+        let normalized = QuickAddText.normalized(text, locale: context.locale)
+        let (ruleDraft, unlikelyAmounts) = rules.reading(normalized, context: context)
+        var draft = ruleDraft
+        // a payment back is not read further: the form points to Settle Up
+        guard !normalized.isEmpty, !draft.doubts.contains(.repayment) else { return draft }
 
         if let reader, reader.isAvailable, normalized.count <= FoundationModelsQuickAddReader.maximumCharacters,
            let reading = try? await reader.read(normalized, context: context) {
@@ -23,7 +25,15 @@ struct SmartQuickAddParser: QuickAddParsing {
                !QuickAddValidator.writtenAmounts(in: normalized, currencyCode: amount.currencyCode).contains(amount.minorUnits) {
                 checked.amount = nil
             }
+            // "table 12 dinner 140": a number the rules read as a table, a time or a count is never the price,
+            // and an amount the rules left blank on purpose stays blank
+            if let amount = checked.amount, unlikelyAmounts.contains(amount.minorUnits) || draft.doubts.contains(.amount) {
+                checked.amount = nil
+                checked.currencyHint = nil
+            }
+            if draft.doubts.contains(.debt) { checked.splitHint = nil }
             draft = Self.merge(rules: draft, model: checked)
+            if draft.payer != nil { draft.doubts.removeAll { $0 == .payer } }
         }
 
         if draft.category == nil, !draft.title.isEmpty {
