@@ -103,6 +103,8 @@ final class ExpenseFormModel {
     var possibleDuplicates: [Expense] = []
     var isScanning = false
     var scanNotice: String?
+    /// Why the split kept its method when another was picked. See `methodNotice`.
+    var splitNotice: MethodNotice?
     var saveCount = 0
     var saveError: String?
     /// What this form stored. A second tap on Save hands this back and stores nothing.
@@ -257,6 +259,7 @@ final class ExpenseFormModel {
     /// The values that matter for "discard changes?".
     private struct Snapshot: Equatable {
         var amountText: String
+        var isRefund: Bool
         var currencyCode: String
         var title: String
         var category: ExpenseCategory
@@ -271,6 +274,7 @@ final class ExpenseFormModel {
 
         @MainActor init(_ model: ExpenseFormModel) {
             amountText = model.amountText
+            isRefund = model.isRefund
             currencyCode = model.currencyCode
             title = model.title
             category = model.category

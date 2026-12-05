@@ -28,13 +28,14 @@ struct SplitEditorState: Equatable, Sendable {
         case issue(ExpenseFormIssue)
     }
 
-    func definition(participants: Set<PersonID>, currencyCode: String, locale: Locale = .current) -> Outcome {
+    /// On a refund, `refund` is true and the exact amounts are typed as sizes, like the refund's own amount.
+    func definition(participants: Set<PersonID>, currencyCode: String, locale: Locale = .current, refund: Bool = false) -> Outcome {
         switch method {
         case .equal:
             return participants.isEmpty ? .issue(.noParticipants) : .definition(.equal(participants: participants))
         case .exact:
             // A refund has negative shares. A negative share on a purchase is caught by the calculator.
-            return amounts(exact, for: participants, currencyCode: currencyCode, locale: locale, allowNegative: true)
+            return amounts(exact, for: participants, currencyCode: currencyCode, locale: locale, allowNegative: true, refund: refund)
                 .map { .definition(.exact(amounts: $0)) } ?? .issue(participants.isEmpty ? .noParticipants : .invalidNumber)
         case .percentage:
             guard !participants.isEmpty else { return .issue(.noParticipants) }
@@ -71,7 +72,8 @@ struct SplitEditorState: Equatable, Sendable {
 
     /// Typed amounts for the people listed; a blank field counts as zero. Nil when a field is not a number.
     private func amounts(
-        _ texts: [PersonID: String], for people: Set<PersonID>, currencyCode: String, locale: Locale, allowNegative: Bool
+        _ texts: [PersonID: String], for people: Set<PersonID>, currencyCode: String, locale: Locale, allowNegative: Bool,
+        refund: Bool = false
     ) -> [PersonID: Money]? {
         guard !people.isEmpty else { return nil }
         var result: [PersonID: Money] = [:]
@@ -79,7 +81,9 @@ struct SplitEditorState: Equatable, Sendable {
             let text = texts[person, default: ""]
             if AmountInput.isBlank(text) {
                 result[person] = .zero(currencyCode: currencyCode)
-            } else if let money = AmountInput.money(text, currencyCode: currencyCode, locale: locale, allowNegative: allowNegative) {
+            } else if let money = refund
+                ? AmountInput.refundPart(text, currencyCode: currencyCode, locale: locale)
+                : AmountInput.money(text, currencyCode: currencyCode, locale: locale, allowNegative: allowNegative) {
                 result[person] = money
             } else {
                 return nil

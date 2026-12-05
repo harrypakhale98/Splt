@@ -11,7 +11,8 @@ extension ExpenseFormModel {
         return splitIssue
     }
 
-    var canSave: Bool { issue == nil && group != nil }
+    /// Off while a receipt is being scanned too, as saving then would lose what the scan finds.
+    var canSave: Bool { issue == nil && group != nil && !isScanning }
 
     var blockingReason: String? { issue?.message(locale: locale) }
 
@@ -34,7 +35,11 @@ extension ExpenseFormModel {
         guard let total, !total.isZero else { return nil }
         switch split.method {
         case .exact:
-            let typed = participantList.compactMap { AmountInput.money(split.exact[$0.id, default: ""], currencyCode: currencyCode, locale: locale, allowNegative: total.isNegative) }
+            let typed = participantList.compactMap {
+                total.isNegative
+                    ? AmountInput.refundPart(split.exact[$0.id, default: ""], currencyCode: currencyCode, locale: locale)
+                    : AmountInput.money(split.exact[$0.id, default: ""], currencyCode: currencyCode, locale: locale)
+            }
             return Money(minorUnits: total.minorUnits - typed.reduce(0) { $0 + $1.minorUnits }, currencyCode: currencyCode)
         case .itemized:
             guard let items = split.itemizedTotal(currencyCode: currencyCode, locale: locale) else { return nil }
@@ -60,7 +65,7 @@ extension ExpenseFormModel {
     }
 
     func splitResult(total: Money) -> Result<ShareResult, ExpenseFormIssue> {
-        let outcome = split.definition(participants: participants, currencyCode: total.currencyCode, locale: locale)
+        let outcome = split.definition(participants: participants, currencyCode: total.currencyCode, locale: locale, refund: total.isNegative)
         guard case .definition(let definition) = outcome else {
             if case .issue(let issue) = outcome { return .failure(issue) }
             return .failure(.invalidSplit)
