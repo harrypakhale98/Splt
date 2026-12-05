@@ -148,7 +148,13 @@ extension ExpenseFormModel {
     /// The currency a new expense in `group` starts in: the one the last expense added there used,
     /// so a trip abroad does not cost a currency change on every expense, else the group's own.
     func startingCurrency(for group: SplitGroup) -> String {
-        dependencies.defaults.string(forKey: Self.lastCurrencyKey(for: group.id)) ?? group.currencyCode
+        // once a trip group's last day is over, its expenses start in the group's own currency again
+        if group.kind == .trip, let end = group.tripEnd,
+           let after = Calendar.current.date(byAdding: .day, value: 1, to: TripDay.startOfDay(end)),
+           dependencies.now() >= after {
+            return group.currencyCode
+        }
+        return dependencies.defaults.string(forKey: Self.lastCurrencyKey(for: group.id)) ?? group.currencyCode
     }
 
     /// Remembers the currency of an expense just added to `group`. The group's own currency is not
