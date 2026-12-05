@@ -31,6 +31,9 @@ final class FriendDetailModel {
     private(set) var timeline: [FriendTimeline.Month] = []
     /// Payments between the two of you, newest first. Undone ones stay in the list.
     private(set) var payments: [Payment] = []
+    /// Payments where a change made on this device lost to another device's version, or undid an undo.
+    private(set) var paymentNotes: [PaymentID: SyncConflictNotes.Note] = [:]
+    @ObservationIgnored var conflictNotes = SyncConflictNotes()
     private(set) var people: [PersonID: Person] = [:]
     private(set) var groupNames: [GroupID: String] = [:]
     /// Groups people made that you and the friend are both in, newest first.
@@ -72,6 +75,9 @@ final class FriendDetailModel {
             legs = me.map { SettleLeg.make(from: summary.byGroup, friend: friendID, me: $0.id, groups: byID) } ?? []
             expenses = try services.expenses.sharedExpenses(with: friendID).filter { !$0.isDeleted }
             payments = try loadPayments(in: allGroups)
+            paymentNotes = Dictionary(uniqueKeysWithValues: payments.compactMap { payment in
+                conflictNotes.note(for: payment.id).map { (payment.id, $0) }
+            })
         } catch {
             // as on the group screen: a background refresh that fails keeps what is shown, without an alert
             if !didLoad { errorMessage = SettleErrorMessage.text(for: error) }
@@ -158,6 +164,26 @@ final class FriendDetailModel {
 
     func restore(_ payment: Payment) {
         perform { try services.payments.restore(id: payment.id) }
+    }
+
+    /// What happened to the change made here to a payment, in a sentence.
+    func conflictText(for payment: PaymentID) -> String? {
+        guard let note = paymentNotes[payment] else { return nil }
+        switch note.kind {
+        case .replaced:
+            return String(localized: "Your change to this payment was replaced by a newer edit.")
+        case .revived:
+            return String(localized: "This payment was undone on another device, but your change brought it back.")
+        case .deletedElsewhere:
+            return String(localized: "This payment was undone on another device, so your change wasn't kept.")
+        case .claimBlocked:
+            return MergeError.sharedRecord(1).message
+        }
+    }
+
+    func dismissConflictNote(for payment: PaymentID) {
+        conflictNotes.dismiss(payment)
+        paymentNotes[payment] = nil
     }
 
     private func perform(_ work: () throws -> Void) {

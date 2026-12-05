@@ -27,6 +27,8 @@ struct ChangeTracker {
     private let unsaved = UnsavedGroups()
     /// Where a change made here that lost to, or revived, another device's version is noted.
     var conflictNotes = SyncConflictNotes()
+    /// Placeholders claimed on this device, which records that arrive later may still name.
+    var claimedPlaceholders = ClaimedPlaceholders()
 
     init(context: ModelContext, balanceCache: BalanceCache? = nil, now: @escaping @Sendable () -> Date = { Date() }) {
         self.context = context

@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 import SpltCore
 import SwiftData
@@ -212,6 +213,101 @@ struct PlaceholderClaimTests {
                 .claim(placeholder: setup.hana.id, by: setup.casey.id)
         }
         #expect(try services.people.person(id: setup.hana.id) != nil)
+    }
+
+    // MARK: Records that arrive after the claim
+
+    /// A record a friend added offline, as the server hands it over after the claim: made here,
+    /// its payload kept, then taken out of the store as if it had never arrived.
+    private func arrivingLater(_ setup: Setup, type: SyncRecordType, id: UUID) throws -> CKRecord {
+        let device = setup.populated.device
+        let tracker = device.tracker
+        let payload = try #require(try tracker.payload(recordType: type, recordName: id.uuidString))
+        let record = try #require(try type.modelType.find(recordName: id.uuidString, in: tracker.context))
+        tracker.context.delete(record)
+        try tracker.save()
+        return RecordMapper.record(for: payload, in: device.adapter.metadata.zoneID(forZoneName: setup.populated.zone))
+    }
+
+    @Test func recordsThatArriveAfterTheClaimAreMovedOverAndSent() throws {
+        let setup = try setup()
+        let device = setup.populated.device
+        let services = device.services
+        defer { ClaimedPlaceholders().forget(setup.hana.id.rawValue) }
+        try services.groups.addMember(setup.casey.id, to: setup.populated.group.id)
+        let late = Expense(
+            groupID: setup.populated.group.id, title: "Late dinner", total: usdAmount(3000),
+            date: device.clock.start, paidBy: setup.hana.id,
+            split: .equal(participants: [setup.populated.me.id, setup.hana.id])
+        )
+        try services.expenses.add(late)
+        let payment = Payment(
+            groupID: setup.populated.group.id, payer: setup.hana.id, receiver: setup.populated.me.id,
+            amount: usdAmount(500), date: device.clock.start
+        )
+        try services.payments.record(payment)
+        let arriving = [
+            try arrivingLater(setup, type: .expense, id: late.id.rawValue),
+            try arrivingLater(setup, type: .payment, id: payment.id.rawValue),
+        ]
+        try PlaceholderClaimer(tracker: device.tracker).claim(placeholder: setup.hana.id, by: setup.casey.id)
+        let cloud = FakeCloud()
+        try cloud.upload(from: device)
+        let waiting = Set(try device.tracker.pendingChanges().map(\.recordName))
+
+        try device.adapter.applyFetched(modifications: arriving, deletions: [])
+
+        let expense = try #require(try services.expenses.expense(id: late.id))
+        #expect(Set(expense.payers.keys) == [setup.casey.id])
+        #expect(expense.participants == [setup.populated.me.id, setup.casey.id])
+        let moved = try #require(try services.payments.payments(ids: [payment.id]).first)
+        #expect(moved.payer == setup.casey.id)
+        // the rewrite goes to the others as an ordinary edit
+        let pending = Set(try device.tracker.pendingChanges().map(\.recordName))
+        #expect(pending.subtracting(waiting) == [late.id.rawValue.uuidString, payment.id.rawValue.uuidString])
+
+        // the old version arriving again changes nothing: this device's edit is newer
+        try device.adapter.applyFetched(modifications: arriving, deletions: [])
+        #expect(Set(try #require(try services.expenses.expense(id: late.id)).payers.keys) == [setup.casey.id])
+        try cloud.upload(from: device)
+        #expect(Set(try device.tracker.pendingChanges().map(\.recordName)).isSubset(of: waiting))
+        #expect(try ClaimFollowUp(tracker: device.tracker).rewrite(arrived: try cloud.records.values.map(RecordMapper.payload(from:))) == 0)
+    }
+
+    @Test func aLateRecordNamingBothPeopleIsLeftAndNoted() throws {
+        let setup = try setup()
+        let device = setup.populated.device
+        let services = device.services
+        defer { ClaimedPlaceholders().forget(setup.hana.id.rawValue) }
+        try services.groups.addMember(setup.casey.id, to: setup.populated.group.id)
+        let both = Expense(
+            groupID: setup.populated.group.id, title: "Both", total: usdAmount(1000),
+            date: device.clock.start, paidBy: setup.populated.me.id,
+            split: .equal(participants: [setup.hana.id, setup.casey.id])
+        )
+        try services.expenses.add(both)
+        let notes = SyncConflictNotes()
+        defer { notes.dismiss(both.id) }
+        let arriving = try arrivingLater(setup, type: .expense, id: both.id.rawValue)
+        try PlaceholderClaimer(tracker: device.tracker).claim(placeholder: setup.hana.id, by: setup.casey.id)
+        try FakeCloud().upload(from: device)
+        let waiting = Set(try device.tracker.pendingChanges().map(\.recordName))
+
+        try device.adapter.applyFetched(modifications: [arriving], deletions: [])
+
+        let stored = try #require(try services.expenses.expense(id: both.id))
+        #expect(stored.split.participants == [setup.hana.id, setup.casey.id])
+        #expect(Set(try device.tracker.pendingChanges().map(\.recordName)) == waiting)
+        #expect(notes.note(for: both.id)?.kind == .claimBlocked)
+        let model = ExpenseDetailModel(expenseID: both.id, services: services)
+        #expect(model.conflictText == MergeError.sharedRecord(1).message)
+    }
+
+    @Test func claimsFollowAPlaceholderMergedOnwardAndStopAtALoop() {
+        let first = UUID(), second = UUID(), third = UUID()
+        #expect(ClaimedPlaceholders.resolve(first, in: [first: second, second: third]) == third)
+        #expect(ClaimedPlaceholders.resolve(first, in: [first: second, second: first]) == nil)
+        #expect(ClaimedPlaceholders.resolve(third, in: [first: second]) == nil)
     }
 }
 

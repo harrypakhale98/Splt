@@ -33,14 +33,15 @@ struct ReferenceRewriter {
         }
     }
 
+    /// Rewrites every record, or only `records` when given. Either all of them change or none do.
     @discardableResult
-    func rewrite(from old: UUID, to new: UUID) throws -> RewriteResult {
+    func rewrite(from old: UUID, to new: UUID, in records: [any SyncTracked]? = nil) throws -> RewriteResult {
         let oldText = old.uuidString
         let newText = new.uuidString
         var changes: [(record: any SyncTracked, fields: SyncFields)] = []
         var blocked = 0
 
-        for record in try tracker.allNonPersonRecords() {
+        for record in try records ?? tracker.allNonPersonRecords() {
             let fields = record.syncFields
             guard fields.referencedUUIDs.contains(oldText) else { continue }
             let bothPresent = fields.referencedUUIDs.contains(newText)

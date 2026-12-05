@@ -37,7 +37,7 @@ Sync is built on `CKSyncEngine`.
 - Each group is a record zone. Groups you create live in your private database.
 - Inviting a friend shares the zone with `CKShare`. Accepted groups appear in the shared database.
 - People without the app are placeholders inside a group. They can be claimed later when they join.
-- Conflicts resolve per record, last writer wins, so concurrent edits to one record can lose a change. The phone whose change lost says so on the expense. Expenses are soft deleted so history is kept.
+- Conflicts resolve per record, last writer wins, so concurrent edits to one record can lose a change. The phone whose change lost says so on the expense or payment. Expenses are soft deleted so history is kept.
 - Change notifications use CloudKit subscriptions, which cost nothing.
 
 `Splt/Data/Sync` holds the data side of sync: change tracking, the merge policy and the payloads. `Splt/Sync` holds the transport: the engine, CloudKit and sharing.

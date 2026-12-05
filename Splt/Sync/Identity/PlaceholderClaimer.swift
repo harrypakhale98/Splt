@@ -36,6 +36,8 @@ struct PlaceholderClaimer {
                 tracker.recordEdit(new)
             }
             try tracker.save()
+            // remembered here, so a record that still names the placeholder when it arrives later is moved over too
+            tracker.claimedPlaceholders.record(placeholder.rawValue, claimedBy: participant.rawValue)
             return count
         }
     }

@@ -102,6 +102,8 @@ final class ExpenseDetailModel {
             return String(localized: "\(title) was deleted on another device, but your change brought it back.")
         case .deletedElsewhere:
             return String(localized: "\(title) was deleted on another device, so your change wasn't kept.")
+        case .claimBlocked:
+            return MergeError.sharedRecord(1).message
         }
     }
 

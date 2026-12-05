@@ -294,8 +294,31 @@ private struct PaymentRow: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            summary
+            if let text = model.conflictText(for: payment.id) {
+                Text(text)
+                    .font(.subheadline)
+                    .foregroundStyle(Ink.secondary)
+                Button("OK") { model.dismissConflictNote(for: payment.id) }
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+            }
+        }
+        .swipeActions {
+            if payment.isDeleted {
+                Button("Restore Payment", systemImage: "arrow.uturn.forward") { Motion.perform { model.restore(payment) } }
+                    .tint(Ink.text)
+            } else {
+                Button("Undo Payment", systemImage: "arrow.uturn.backward") { Motion.perform { model.undo(payment) } }
+                    .tint(Ink.owe)
+            }
+        }
+    }
+
+    private var summary: some View {
         let isUndone = payment.isDeleted
-        VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(sentence)
                     .strikethrough(isUndone)
@@ -320,15 +343,6 @@ private struct PaymentRow: View {
         }
         .foregroundStyle(isUndone ? Ink.secondary : Ink.text)
         .accessibilityElement(children: .combine)
-        .swipeActions {
-            if isUndone {
-                Button("Restore Payment", systemImage: "arrow.uturn.forward") { Motion.perform { model.restore(payment) } }
-                    .tint(Ink.text)
-            } else {
-                Button("Undo Payment", systemImage: "arrow.uturn.backward") { Motion.perform { model.undo(payment) } }
-                    .tint(Ink.owe)
-            }
-        }
     }
 
     private var sentence: String {
