@@ -14,7 +14,7 @@ extension SwiftDataGroupRepository {
             let existingIDs = Set(existing.map(\.id))
             var added = 0
             for name in parsed.memberNames {
-                guard let id = parsed.members[name], !existingIDs.contains(id) else { continue }
+                guard let id = parsed.members[name], !existingIDs.contains(id), !record.memberIDs.contains(id.rawValue) else { continue }
                 let person = PersonRecord(Person(id: id, name: name, kind: .placeholder, createdAt: env.now()))
                 env.context.insert(person)
                 env.tracker.recordEdit(person)

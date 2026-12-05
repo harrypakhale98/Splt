@@ -315,6 +315,29 @@ struct GroupImportViewModelTests {
         #expect(model.preview == nil)
         #expect(!model.canImport)
     }
+
+    @Test func twoMembersWithTheSameNameBecomeTwoPeople() throws {
+        let fixture = try Fixture()
+        let model = makeModel(fixture)
+        let text = """
+            Date,Description,Category,Cost,Currency,Me,Sam,Sam
+            2025-03-01,Dinner,Dining,30.00,USD,20.00,-20.00,
+            2025-03-02,Taxi,Taxi,30.00,USD,10.00,,-10.00
+            """
+        #expect(model.load(text: text, fileName: fileName))
+        #expect(model.mappings.map(\.name) == ["Me", "Sam", "Sam (2)"])
+        #expect(model.choice(for: "Sam") == .existing(fixture.sam.id))
+        #expect(model.choice(for: "Sam (2)") == .newPerson)
+
+        let id = try #require(model.performImport())
+        let group = try #require(try fixture.services.groups.group(id: id))
+        #expect(group.memberIDs.count == 3)
+        #expect(Set(group.memberIDs).count == 3)
+        let balances = try fixture.services.groups.balances(for: id)
+        #expect(balances.net(for: fixture.sam.id) == [usdAmount(-2000)])
+        let second = try #require(try fixture.services.people.allPeople().first { $0.name == "Sam (2)" })
+        #expect(balances.net(for: second.id) == [usdAmount(-1000)])
+    }
 }
 
 @Suite("Import files")
@@ -340,6 +363,12 @@ struct ImportFileTests {
         #expect(rows[0] == ["Date", "Description", "Category", "Cost", "Currency", "Anastasia", "Ben"])
         #expect(rows[1][1] == "Sam, Ana")
         #expect(ImportFile.renamingMembers(in: "no header here", to: [:]) == nil)
+    }
+
+    @Test func renamingKeepsTwoColumnsWithTheSameNameApart() throws {
+        let text = "Date,Description,Category,Cost,Currency,Sam,Sam\n2025-03-14,Cab,General,10.00,USD,5.00,-5.00\n"
+        let renamed = try #require(ImportFile.renamingMembers(in: text, to: ["Sam": "Sam", "Sam (2)": "Sam B"]))
+        #expect(CSVText.rows(renamed)[0] == ["Date", "Description", "Category", "Cost", "Currency", "Sam", "Sam B"])
     }
 
     @Test func renamingFindsTheMembersOfAHeaderInAnotherLanguage() throws {
