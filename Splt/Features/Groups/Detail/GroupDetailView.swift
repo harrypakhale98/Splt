@@ -439,7 +439,7 @@ private struct RecapUnavailable: View {
             .paperBackground()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
+                    Button("Close", role: .close) { dismiss() }
                 }
             }
         }
