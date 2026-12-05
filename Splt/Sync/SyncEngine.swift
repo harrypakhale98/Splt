@@ -22,7 +22,7 @@ enum JoinAs: Hashable, Sendable {
     case askWho
 }
 
-struct ShareInvitation: @unchecked Sendable {
+struct ShareInvitation: Sendable {
     let metadata: CKShare.Metadata?
     let groupName: String?
     /// An iCloud invite link whose metadata is fetched before accepting, for a link that came from
