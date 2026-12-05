@@ -16,6 +16,7 @@ protocol ReceiptScanning: Sendable {
 
 /// Recognises text with the Vision document request and falls back to the plain text request.
 struct VisionTextRecognizer: ReceiptTextRecognizing {
+    @concurrent
     func recognizeLines(in image: CGImage) async throws -> [ReceiptTextLine] {
         let handler = ImageRequestHandler(image)
         do {
@@ -63,6 +64,8 @@ struct VisionReceiptScanner: ReceiptScanning {
     var locale = Locale.current
 
     /// One image per page, in reading order. A document camera result gives them in that order.
+    /// Off the main actor, since parsing and the image work are heavy.
+    @concurrent
     func scan(_ images: [CGImage]) async -> ParsedReceipt {
         var pages: [[ReceiptTextLine]] = []
         for image in images {
@@ -78,6 +81,7 @@ struct VisionReceiptScanner: ReceiptScanning {
     }
 
     /// A photo from the library or the camera, as encoded image data. Orientation is applied.
+    @concurrent
     func scan(photoData: Data) async -> ParsedReceipt {
         guard let image = Self.upright(photoData) else { return await scan([]) }
         return await scan([image])

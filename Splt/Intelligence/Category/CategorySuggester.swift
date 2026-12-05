@@ -56,6 +56,8 @@ struct EmbeddingCategorySuggester: CategorySuggesting {
         .gifts: ["gift", "present", "flowers"]
     ]
 
+    /// Off the main actor, since loading the embedding and comparing every word is heavy.
+    @concurrent
     func suggest(title: String, merchant: String?) async -> CategorySuggestion? {
         suggestNow(title: title, merchant: merchant)
     }

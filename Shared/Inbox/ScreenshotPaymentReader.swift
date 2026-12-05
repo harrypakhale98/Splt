@@ -11,6 +11,7 @@ enum ScreenshotPaymentReader {
         var amount: Money?
     }
 
+    @concurrent
     static func read(_ image: CGImage, localCurrency: String = PaymentAmount.localCurrencyCode) async -> Reading {
         var request = RecognizeTextRequest()
         request.recognitionLevel = .accurate
