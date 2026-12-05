@@ -8,7 +8,7 @@ struct ImportWarning: Hashable, Sendable {
 
 /// What a group's CSV export contains once read.
 struct GroupCSVImport: Sendable {
-    /// Member names in column order.
+    /// Member names in column order. A repeated name gets a number, such as "Sam (2)".
     var memberNames: [String]
     /// The person for each member name. Names that matched a known person reuse their id.
     var members: [String: PersonID]

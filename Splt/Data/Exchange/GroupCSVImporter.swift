@@ -40,12 +40,11 @@ enum GroupCSVImporter {
         var known: [String: PersonID] = [:]
         for (name, id) in knownPeople { known[normalized(name)] = id }
         var members: [String: PersonID] = [:]
-        var memberOrder: [(name: String, column: Int)] = []
-        for column in columns.firstMember..<header.count {
-            let name = CSVText.restored(header[column].trimmingCharacters(in: .whitespacesAndNewlines))
-            guard !name.isEmpty else { continue }
-            memberOrder.append((name, column))
-            members[name] = known[normalized(name)] ?? PersonID()
+        let memberOrder = memberColumns(in: header, from: columns.firstMember)
+        for member in memberOrder {
+            // two columns never become one person, even when their names match the same known person
+            let match = known[normalized(member.name)].flatMap { members.values.contains($0) ? nil : $0 }
+            members[member.name] = match ?? PersonID()
         }
 
         var result = GroupCSVImport(
@@ -74,6 +73,8 @@ enum GroupCSVImporter {
                   !cost.isZero, abs(cost.minorUnits) <= largestAmount else { skip("Unreadable or zero cost."); continue }
 
             var nets: [PersonID: Int64] = [:]
+            // people with a zero in this row: they are in it, but owe and are owed nothing
+            var even: [PersonID] = []
             var readable = true
             for member in memberOrder {
                 let text = cell(member.column)
@@ -81,7 +82,7 @@ enum GroupCSVImporter {
                 guard let amount = try? MoneyParser.parse(text, currencyCode: currency, locale: GroupCSVExporter.posix),
                       abs(amount.minorUnits) <= largestAmount,
                       let id = members[member.name] else { readable = false; break }
-                if !amount.isZero { nets[id] = amount.minorUnits }
+                if amount.isZero { even.append(id) } else { nets[id] = amount.minorUnits }
             }
             guard readable else { skip("Unreadable member amount."); continue }
             guard nets.values.reduce(Int128(0), { $0 + Int128($1) }) == 0 else { skip("Member amounts do not add up to zero."); continue }
@@ -95,9 +96,16 @@ enum GroupCSVImporter {
                 result.payments.append(payment)
                 continue
             }
+            // A file exported in another language names payments in that language. Only a row shaped
+            // like a payment becomes one; any other row stays an expense, which keeps the same balances.
+            if isPaymentWord(category), let payment = payment(nets: nets, cost: cost, date: date, groupID: groupID) {
+                result.payments.append(payment)
+                continue
+            }
+            if nets.isEmpty && even.isEmpty { skip("No one in this row paid or owes anything."); continue }
             guard let expense = expense(
                 title: description, category: ImportCategoryMap.category(for: category),
-                cost: cost, date: date, nets: nets, groupID: groupID
+                cost: cost, date: date, nets: nets, even: even, groupID: groupID
             ) else { skip("The amounts cannot be matched to payers and shares."); continue }
             result.expenses.append(expense)
         }
@@ -114,7 +122,8 @@ enum GroupCSVImporter {
     }
 
     private static func expense(
-        title: String, category: ExpenseCategory, cost: Money, date: Date, nets: [PersonID: Int64], groupID: GroupID
+        title: String, category: ExpenseCategory, cost: Money, date: Date,
+        nets: [PersonID: Int64], even: [PersonID], groupID: GroupID
     ) -> Expense? {
         let sign: Int64 = cost.minorUnits < 0 ? -1 : 1
         let total = abs(cost.minorUnits)
@@ -138,7 +147,12 @@ enum GroupCSVImporter {
             paid = rebuilt.paid
             shares = rebuilt.shares
         } else {
-            return nil
+            // Nobody owes anybody: the people in the row paid their own equal shares.
+            guard let equal = try? SplitCalculator.shares(
+                for: .equal(participants: Set(even)), total: Money(minorUnits: total, currencyCode: currency)
+            ) else { return nil }
+            paid = equal.mapValues(\.minorUnits).filter { $0.value != 0 }
+            shares = equal.mapValues(\.minorUnits)
         }
 
         let participants = Set(shares.keys)
@@ -181,6 +195,42 @@ enum GroupCSVImporter {
             shares[payer] = rest
         }
         return (paid, shares)
+    }
+
+    /// The word for a payment in the languages a group can be exported in, folded like `folded(_:)`.
+    private static let paymentWords: Set<String> = [
+        "payment", "pago", "pagamento", "paiement", "zahlung", "betaling", "betalning", "maksu", "platba",
+        "platnosc", "płatnosc", "plata", "odeme", "pembayaran", "thanh toan", "платеж", "оплата", "תשלום",
+        "دفعة", "支払い", "付款", "支付", "결제", "지불"
+    ].reduce(into: []) { $0.insert(folded($1)) }
+
+    private static func isPaymentWord(_ text: String) -> Bool {
+        paymentWords.contains(folded(text))
+    }
+
+    private static func folded(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+
+    /// The member columns of a header and a name for each. A name that is already taken gets a
+    /// number, as the exporter numbers two people with the same name, so every column stays its own person.
+    static func memberColumns(in header: [String], from first: Int) -> [(name: String, column: Int)] {
+        var taken: Set<String> = []
+        var result: [(name: String, column: Int)] = []
+        for column in first..<max(header.count, first) {
+            let name = CSVText.restored(header[column].trimmingCharacters(in: .whitespacesAndNewlines))
+            guard !name.isEmpty else { continue }
+            var unique = name
+            var count = 1
+            while taken.contains(unique) {
+                count += 1
+                unique = "\(name) (\(count))"
+            }
+            taken.insert(unique)
+            result.append((unique, column))
+        }
+        return result
     }
 
     /// Where the fixed columns are. The defaults are the usual export order.
