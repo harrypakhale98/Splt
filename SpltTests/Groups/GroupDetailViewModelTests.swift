@@ -32,6 +32,25 @@ struct GroupDetailViewModelTests {
         #expect(model.expenses.count == 1)
         #expect(model.unreadableCount == 1)
     }
+
+    @Test func anExpenseTheBalancesSkipIsListedAndCounted() throws {
+        let fixture = try Fixture()
+        try fixture.addExpense("Dinner", cents: 3000)
+        // read fine, but its payers don't add up to its total, so the balances can't use it
+        let broken = Expense(
+            groupID: fixture.group.id, title: "Taxi", total: usdAmount(1000), date: Date(),
+            payers: [fixture.me.id: usdAmount(900)], split: .equal(participants: [fixture.me.id, fixture.sam.id])
+        )
+        fixture.services.environment.context.insert(ExpenseRecord(broken))
+        try fixture.services.environment.context.save()
+        let model = makeModel(fixture)
+        #expect(model.expenses.count == 2)
+        #expect(model.unreadableCount == 0)
+        #expect(model.uncountedCount == 1)
+        let row = model.rowSummary(for: try #require(model.expenses.first { $0.id == broken.id }))
+        #expect(!row.isCounted)
+        #expect(row.detail(locale: Locale(identifier: "en_US")) == nil)
+    }
     @Test func headerShowsWhatYouAreOwed() throws {
         let fixture = try Fixture()
         try fixture.addExpense(cents: 3000)
