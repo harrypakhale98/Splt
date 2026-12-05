@@ -14,31 +14,36 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Select Xcode
         run: |
           xcode=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|_rc|release' | sort -V | tail -1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
+          echo "XCODE_BUILD=$(xcodebuild -version | tail -1 | awk '{print $3}')" >> "$GITHUB_ENV"
 
       - name: Cache Swift package build
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Packages/SpltKit/.build
-          key: spm-${{ runner.os }}-${{ hashFiles('Packages/SpltKit/Package.swift') }}
+          key: spm-${{ runner.os }}-${{ env.XCODE_BUILD }}-${{ hashFiles('Packages/SpltKit/Package.swift') }}
 
       - name: Test SpltKit
         working-directory: Packages/SpltKit
         run: swift test
 
+      # an iPhone 17 on the runtime that matches the SDK, as in CLAUDE.md; the image also has
+      # other iPhones, like the Duo, that a plain "last iPhone" pick can land on
       - name: Pick an iPhone simulator
         run: |
+          runtime="iOS-$(xcrun --sdk iphonesimulator --show-sdk-version | tr . -)"
           udid=$(xcrun simctl list devices available -j \
-            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+            | jq -r --arg rt "$runtime" '[.devices | to_entries[] | select(.key | endswith($rt)) | .value[] | select(.name == "iPhone 17")] | first | .udid // empty')
+          if [ -z "$udid" ]; then echo "::error::No iPhone 17 simulator for $runtime"; xcrun simctl list devices available; exit 1; fi
           echo "SIMULATOR_ID=$udid" >> "$GITHUB_ENV"
 
       - name: Build the app and tests
