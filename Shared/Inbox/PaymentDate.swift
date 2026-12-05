@@ -1,0 +1,145 @@
+import Foundation
+
+/// When a bank text or screenshot says a payment happened.
+struct PaymentDate: Equatable, Sendable {
+    var date: Date
+    /// False when only the day is written. Then `date` is midday on that day.
+    var hasTime: Bool
+}
+
+/// Finds the day, and the time when there is one, that a payment text or screenshot gives. It would rather
+/// say nothing than guess: it never gives a future date or one more than 60 days old, and it gives nothing
+/// for a payment written as today with no time, since now is then as close as it gets.
+enum PaymentDateReader {
+    static let oldest: TimeInterval = 60 * 86_400
+
+    /// Whether this iPhone writes 12/03 as month first.
+    static var monthFirst: Bool {
+        let format = DateFormatter.dateFormat(fromTemplate: "Md", options: 0, locale: .current) ?? "M/d"
+        guard let month = format.firstIndex(of: "M"), let day = format.firstIndex(of: "d") else { return true }
+        return month < day
+    }
+
+    static func find(
+        in text: String, now: Date, calendar: Calendar = .current, monthFirst: Bool = PaymentDateReader.monthFirst
+    ) -> PaymentDate? {
+        let lower = text.lowercased()
+        guard let (day, end) = day(in: lower, now: now, calendar: calendar, monthFirst: monthFirst) else { return nil }
+        let rest = String(lower[end...])
+        let time = time(in: rest)
+        var parts = calendar.dateComponents([.year, .month, .day], from: day)
+        if let time {
+            parts.hour = time.hour
+            parts.minute = time.minute
+        } else {
+            if calendar.isDate(day, inSameDayAs: now) { return nil }
+            parts.hour = 12
+        }
+        guard let date = calendar.date(from: parts), date <= now.addingTimeInterval(120),
+              now.timeIntervalSince(date) <= oldest else { return nil }
+        return PaymentDate(date: min(date, now), hasTime: time != nil)
+    }
+
+    /// Whether a line names a day, as screen furniture like "Thursday 4 December" or "Today, 9:38 AM" does.
+    static func mentionsDay(_ line: String) -> Bool {
+        let lower = line.lowercased()
+        if lower.range(of: "\\b(today|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b", options: .regularExpression) != nil {
+            return true
+        }
+        return day(in: lower, now: Date(), calendar: .current, monthFirst: true) != nil
+    }
+
+    // MARK: Day
+
+    private static let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+    private static let month = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?"
+    private static let iso = try? NSRegularExpression(pattern: "\\b(20[0-9]{2})-([0-9]{1,2})-([0-9]{1,2})(?![0-9])")
+    private static let numeric = try? NSRegularExpression(
+        pattern: "(?<![0-9/.,-])([0-9]{1,2})([/-])([0-9]{1,2})(?:\\2([0-9]{4}|[0-9]{2}))?(?![0-9/]|[.,][0-9])|(?<![0-9.,])([0-9]{1,2})\\.([0-9]{1,2})\\.([0-9]{4})(?![0-9])"
+    )
+    private static let dayMonth = try? NSRegularExpression(
+        pattern: "\\b([0-9]{1,2})(?:st|nd|rd|th)?[ -]?\(month)(?:[ ,-]+'?([0-9]{4}|[0-9]{2})(?![0-9:]))?"
+    )
+    private static let monthDay = try? NSRegularExpression(
+        pattern: "\\b\(month) ([0-9]{1,2})(?:st|nd|rd|th)?\\b(?:, ?([0-9]{4})(?![0-9]))?"
+    )
+    private static let relative = try? NSRegularExpression(pattern: "\\b(today|yesterday)\\b")
+
+    /// The first day written in the text, and where it ends.
+    private static func day(in lower: String, now: Date, calendar: Calendar, monthFirst: Bool) -> (Date, String.Index)? {
+        let range = NSRange(lower.startIndex..., in: lower)
+        func group(_ match: NSTextCheckingResult, _ index: Int) -> String? {
+            guard let found = Range(match.range(at: index), in: lower) else { return nil }
+            return String(lower[found])
+        }
+        var found: [(Int, Date, String.Index)] = []
+        func add(_ match: NSTextCheckingResult, year: String?, month: Int?, day: String?) {
+            guard let month, let day = day.flatMap({ Int($0) }), let end = Range(match.range, in: lower)?.upperBound,
+                  let date = makeDay(year: year, month: month, day: day, now: now, calendar: calendar) else { return }
+            found.append((match.range.location, date, end))
+        }
+        if let match = iso?.firstMatch(in: lower, range: range) {
+            add(match, year: group(match, 1), month: group(match, 2).flatMap { Int($0) }, day: group(match, 3))
+        }
+        for match in numeric?.matches(in: lower, range: range) ?? [] {
+            if let dotted = group(match, 5) {
+                add(match, year: group(match, 7), month: group(match, 6).flatMap { Int($0) }, day: dotted)
+                continue
+            }
+            guard let first = group(match, 1).flatMap({ Int($0) }), let second = group(match, 3).flatMap({ Int($0) }) else { continue }
+            var (month, day) = monthFirst ? (first, second) : (second, first)
+            if month > 12, day <= 12 { swap(&month, &day) }
+            add(match, year: group(match, 4), month: month, day: String(day))
+        }
+        for match in dayMonth?.matches(in: lower, range: range) ?? [] {
+            add(match, year: group(match, 3), month: group(match, 2).flatMap { months.firstIndex(of: $0) }.map { $0 + 1 }, day: group(match, 1))
+        }
+        for match in monthDay?.matches(in: lower, range: range) ?? [] {
+            add(match, year: group(match, 3), month: group(match, 1).flatMap { months.firstIndex(of: $0) }.map { $0 + 1 }, day: group(match, 2))
+        }
+        for match in relative?.matches(in: lower, range: range) ?? [] {
+            let today = calendar.startOfDay(for: now)
+            let day = group(match, 1) == "today" ? today : calendar.date(byAdding: .day, value: -1, to: today)
+            if let day, let end = Range(match.range, in: lower)?.upperBound { found.append((match.range.location, day, end)) }
+        }
+        return found.min { $0.0 < $1.0 }.map { ($0.1, $0.2) }
+    }
+
+    /// A real day on the calendar. A day without a year is the latest one not in the future.
+    private static func makeDay(year: String?, month: Int, day: Int, now: Date, calendar: Calendar) -> Date? {
+        guard (1...12).contains(month), (1...31).contains(day) else { return nil }
+        let thisYear = calendar.component(.year, from: now)
+        var fullYear = year.flatMap { Int($0) }.map { $0 < 100 ? 2000 + $0 : $0 } ?? thisYear
+        func make(_ year: Int) -> Date? {
+            let date = calendar.date(from: DateComponents(year: year, month: month, day: day))
+            // 31/02 rolls over to March: not a real day
+            guard let date, calendar.component(.day, from: date) == day else { return nil }
+            return date
+        }
+        guard var date = make(fullYear) else { return nil }
+        if year == nil, date > now {
+            fullYear -= 1
+            guard let lastYear = make(fullYear) else { return nil }
+            date = lastYear
+        }
+        return date
+    }
+
+    // MARK: Time
+
+    private static let clock = try? NSRegularExpression(
+        pattern: "(?<![0-9])([0-9]{1,2}):([0-9]{2})(?::[0-9]{2})?\\s?(am|pm|a\\.m\\.|p\\.m\\.)?(?![0-9])"
+    )
+
+    private static func time(in text: String) -> (hour: Int, minute: Int)? {
+        guard let match = clock?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let hourRange = Range(match.range(at: 1), in: text), let minuteRange = Range(match.range(at: 2), in: text),
+              var hour = Int(text[hourRange]), let minute = Int(text[minuteRange]), minute < 60 else { return nil }
+        if let marker = Range(match.range(at: 3), in: text).map({ text[$0] }) {
+            guard (1...12).contains(hour) else { return nil }
+            let afternoon = marker.hasPrefix("p")
+            hour = hour % 12 + (afternoon ? 12 : 0)
+        }
+        return hour < 24 ? (hour, minute) : nil
+    }
+}
