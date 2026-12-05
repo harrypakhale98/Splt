@@ -25,6 +25,8 @@ struct ChangeTracker {
     /// Groups touched since the last save. They are dropped from the cache again once the data is saved,
     /// so a reader on another context cannot cache the old state in between.
     private let unsaved = UnsavedGroups()
+    /// Where a change made here that lost to, or revived, another device's version is noted.
+    var conflictNotes = SyncConflictNotes()
 
     init(context: ModelContext, balanceCache: BalanceCache? = nil, now: @escaping @Sendable () -> Date = { Date() }) {
         self.context = context

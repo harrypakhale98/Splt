@@ -58,6 +58,9 @@ final class ExpenseDetailModel {
     private(set) var payerLines: [(person: Person, name: String, amount: Money)] = []
     private(set) var failed = false
     private(set) var actionError: String?
+    /// Set when a change made on this device lost to another device's version, or undid a delete.
+    private(set) var conflictNote: SyncConflictNotes.Note?
+    @ObservationIgnored var conflictNotes = SyncConflictNotes()
 
     init(expenseID: ExpenseID, services: DataServices, locale: Locale = .current) {
         self.expenseID = expenseID
@@ -83,6 +86,29 @@ final class ExpenseDetailModel {
     }
 
     var isDeleted: Bool { expense?.isDeleted ?? false }
+
+    /// What happened to the change made here, in a sentence.
+    var conflictText: String? {
+        guard let note = conflictNote else { return nil }
+        let title = note.title
+        switch note.kind {
+        case .replaced:
+            if let editor = note.editor, editor != me?.id, let person = people[editor] {
+                let name = person.name
+                return String(localized: "Your change to \(title) was replaced by \(name)'s newer edit.")
+            }
+            return String(localized: "Your change to \(title) was replaced by a newer edit.")
+        case .revived:
+            return String(localized: "\(title) was deleted on another device, but your change brought it back.")
+        case .deletedElsewhere:
+            return String(localized: "\(title) was deleted on another device, so your change wasn't kept.")
+        }
+    }
+
+    func dismissConflictNote() {
+        conflictNotes.dismiss(expenseID)
+        conflictNote = nil
+    }
 
     /// The group's members in order, so person colors never collide inside the group.
     var memberIDs: [PersonID] {
@@ -112,11 +138,12 @@ final class ExpenseDetailModel {
             me = try services.people.me()
             claims = try services.claims.claims(on: expenseID)
             edits = try services.expenses.edits(of: expenseID)
+            conflictNote = conflictNotes.note(for: expenseID)
             let changes = edits.flatMap(\.editChanges)
             groupNames = try loadGroupNames(changes)
             let ids = Set(expense.participants).union(group?.memberIDs ?? [])
                 .union(details?.history.compactMap(\.editor) ?? [])
-                .union([details?.createdBy].compactMap { $0 })
+                .union([details?.createdBy, conflictNote?.editor].compactMap { $0 })
                 .union(claims.map(\.personID))
                 .union(edits.compactMap(\.actorID))
                 .union(changes.flatMap { ($0.before?.personIDs ?? []) + ($0.after?.personIDs ?? []) })
@@ -270,7 +297,10 @@ final class ExpenseDetailModel {
     /// its split. Nil on that person's own devices, which fold picks as they arrive.
     var waitingForName: String? {
         guard let expense, let details, let creator = details.createdBy, !isCreatedByMe,
-              ItemClaimFold.folding(claims, into: expense, modifiedAt: details.modifiedAt) != nil else { return nil }
+              ItemClaimFold.folding(
+                  claims, into: expense,
+                  modifiedAt: ItemClaimFold.lastSplitChange(history: details.history, createdAt: details.createdAt)
+              ) != nil else { return nil }
         return name(for: creator)
     }
 
