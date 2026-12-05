@@ -174,7 +174,7 @@ struct ActivityModelTests {
         }
     }
 
-    @Test func tracksAndClearsUnreadEntries() throws {
+    @Test func tracksAndClearsUnreadEntries() async throws {
         let (fixture, model, _) = try scene()
         #expect(model.unreadCount == 0)
         // what you did yourself starts out read; these two came from Sam's device
@@ -188,7 +188,8 @@ struct ActivityModelTests {
         model.refresh()
         let unread = model.unreadCount
         #expect(unread == 2)
-        let store = UnreadActivityStore(services: fixture.services)
+        let badges = BadgeRecorder()
+        let store = UnreadActivityStore(services: fixture.services, iconBadge: badges.badge())
         #expect(store.count == unread)
 
         let first = try #require(model.visibleEntries.first)
@@ -198,6 +199,9 @@ struct ActivityModelTests {
         #expect(model.unreadCount == 0)
         store.refresh()
         #expect(store.count == 0)
+        // the icon follows the tab, and an unchanged count is not sent again
+        store.refresh()
+        #expect(await eventually { badges.shown == [unread, 0] })
     }
 
     @Test func onlyTheNewestEventAboutAPaymentOffersAnAction() throws {

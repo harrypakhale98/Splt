@@ -163,17 +163,20 @@ extension View {
 }
 
 private struct SettingsBehavior: ViewModifier {
+    @Environment(\.dataServices) private var services
     private let preferences = Preferences()
 
     func body(content: Content) -> some View {
         content
             .haptic(.selection, trigger: preferences.hapticsEnabled)
             .onChange(of: preferences.notificationsEnabled) { _, isOn in
+                let unread = (try? services?.activity.unreadCount()) ?? 0
                 guard isOn else {
                     // reminders, payment nudges, the evening summary and trip wrap-ups scheduled while it was on would still arrive
                     Task {
                         await ReminderScheduler().cancelAll()
                         await PaymentNotifier.cancelAll()
+                        await AppIconBadge().show(unread: unread)
                     }
                     return
                 }
@@ -181,6 +184,7 @@ private struct SettingsBehavior: ViewModifier {
                     if await SyncRuntime.shared.requestNotificationAuthorization() == false {
                         preferences.notificationsEnabled = false
                     }
+                    await AppIconBadge().show(unread: unread)
                 }
             }
     }

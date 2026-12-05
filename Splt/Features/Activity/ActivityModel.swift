@@ -244,24 +244,33 @@ final class ActivityModel {
     }
 }
 
-/// How many events are unread, for the badge on the Activity tab.
+/// How many events are unread, for the badge on the Activity tab and on the app icon.
 @MainActor
 @Observable
 final class UnreadActivityStore {
     private(set) var count = 0
 
     @ObservationIgnored private let activity: any ActivityRepository
+    @ObservationIgnored private let iconBadge: AppIconBadge
     @ObservationIgnored private var observer: ContainerChangeObserver?
     @ObservationIgnored private var refreshScheduled = false
+    @ObservationIgnored private var sentToIcon: Int?
 
-    init(services: DataServices) {
+    init(services: DataServices, iconBadge: AppIconBadge = AppIconBadge()) {
         activity = services.activity
+        self.iconBadge = iconBadge
         observer = ContainerChangeObserver(container: services.container) { [weak self] in self?.scheduleRefresh() }
         refresh()
     }
 
     func refresh() {
         count = (try? activity.unreadCount()) ?? 0
+        // the first refresh always goes out, so a number left on the icon from before is corrected at launch
+        guard count != sentToIcon else { return }
+        sentToIcon = count
+        let unread = count
+        let iconBadge = iconBadge
+        Task { await iconBadge.show(unread: unread) }
     }
 
     private func scheduleRefresh() {

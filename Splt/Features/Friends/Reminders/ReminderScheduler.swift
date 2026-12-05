@@ -64,7 +64,7 @@ struct SystemReminderCenter: ReminderCenter {
     }
 
     func requestAuthorization() async -> Bool {
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
     func add(_ original: ReminderRequest) async throws {

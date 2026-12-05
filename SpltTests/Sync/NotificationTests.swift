@@ -18,6 +18,28 @@ final class FakePoster: LocalNotificationPosting {
     func post(_ content: LocalNotificationContent) async { posted.append(content) }
 }
 
+/// Keeps every number the app put on its icon.
+@MainActor
+final class BadgeRecorder {
+    private(set) var shown: [Int] = []
+
+    func badge(enabled: Bool = true) -> AppIconBadge {
+        AppIconBadge(isEnabled: { enabled }, apply: { [weak self] in self?.shown.append($0) })
+    }
+}
+
+@MainActor
+@Suite("App icon badge")
+struct AppIconBadgeTests {
+    @Test func showsTheUnreadCountOnlyWhileNotificationsAreOn() async {
+        let recorder = BadgeRecorder()
+        await recorder.badge().show(unread: 3)
+        await recorder.badge(enabled: false).show(unread: 3)
+        await recorder.badge().show(unread: -1)
+        #expect(recorder.shown == [3, 0, 0])
+    }
+}
+
 @MainActor
 @Suite("Change messages")
 struct ChangeMessagesTests {
@@ -132,9 +154,13 @@ struct RemoteChangeNotifierTests {
 
     private func notifier(
         _ poster: FakePoster, enabled: Bool = true, background: Bool = true,
-        leftGroups: LeftGroupsStore = LeftGroupsStore(defaults: isolatedDefaults())
+        leftGroups: LeftGroupsStore = LeftGroupsStore(defaults: isolatedDefaults()),
+        badges: BadgeRecorder = BadgeRecorder()
     ) -> RemoteChangeNotifier {
-        RemoteChangeNotifier(poster: poster, isEnabled: { enabled }, isInBackground: { background }, leftGroups: leftGroups)
+        RemoteChangeNotifier(
+            poster: poster, isEnabled: { enabled }, isInBackground: { background }, leftGroups: leftGroups,
+            iconBadge: badges.badge(enabled: enabled)
+        )
     }
 
     @Test func postsAFriendlyNotificationInTheBackground() async throws {
@@ -143,6 +169,31 @@ struct RemoteChangeNotifierTests {
         notifier(poster).notify(for: try report(for: populated, actor: populated.sam), services: populated.device.services)
         #expect(await eventually { poster.posted.count == 1 })
         #expect(poster.posted[0].body == "Sam added Dinner in Flat")
+    }
+
+    @Test func putsTheUnreadCountOnTheIconInTheBackground() async throws {
+        let populated = try PopulatedDevice()
+        let services = populated.device.services
+        let badges = BadgeRecorder()
+        // sync stores what arrived before it reports it
+        let change = try report(for: populated, actor: populated.sam)
+        for payload in change.inserted { try services.makeChangeTracker().applyRemote(payload) }
+        let unread = try services.activity.unreadCount()
+        #expect(unread > 0)
+        notifier(FakePoster(), badges: badges).notify(for: change, services: services)
+        #expect(await eventually { badges.shown == [unread] })
+    }
+
+    @Test func leavesTheIconAloneWhenDisabledOrInTheForeground() async throws {
+        let populated = try PopulatedDevice()
+        let services = populated.device.services
+        let change = try report(for: populated, actor: populated.sam)
+        let badges = BadgeRecorder()
+        notifier(FakePoster(), enabled: false, badges: badges).notify(for: change, services: services)
+        notifier(FakePoster(), background: false, badges: badges).notify(for: change, services: services)
+        notifier(FakePoster(), badges: badges).notify(for: ApplyReport(), services: services)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(badges.shown.isEmpty)
     }
 
     @Test func staysQuietWhenDisabledOrInTheForegroundOrNotAllowed() async throws {

@@ -3,7 +3,8 @@ import SpltCore
 import UIKit
 
 /// Shows a friendly local notification when a change from another person arrives while the app is
-/// in the background. It reads the activity entries that sync delivered, so no server is involved.
+/// in the background, and keeps the number on the app icon up to date. It reads the activity
+/// entries that sync delivered, so no server is involved.
 @MainActor
 final class RemoteChangeNotifier {
     private let poster: any LocalNotificationPosting
@@ -11,6 +12,7 @@ final class RemoteChangeNotifier {
     private let isInBackground: @MainActor () -> Bool
     private let now: @MainActor () -> Date
     private let leftGroups: LeftGroupsStore
+    private let iconBadge: AppIconBadge
 
     init(
         poster: any LocalNotificationPosting = SystemNotificationPoster(),
@@ -19,13 +21,15 @@ final class RemoteChangeNotifier {
         },
         isInBackground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState != .active },
         now: @escaping @MainActor () -> Date = { Date() },
-        leftGroups: LeftGroupsStore = LeftGroupsStore()
+        leftGroups: LeftGroupsStore = LeftGroupsStore(),
+        iconBadge: AppIconBadge = AppIconBadge()
     ) {
         self.poster = poster
         self.isEnabled = isEnabled
         self.isInBackground = isInBackground
         self.now = now
         self.leftGroups = leftGroups
+        self.iconBadge = iconBadge
     }
 
     func notify(for report: ApplyReport, services: DataServices?) {
@@ -36,6 +40,10 @@ final class RemoteChangeNotifier {
                 && !(payload.fields.uuid("groupID").map { leftGroups.contains(GroupID(rawValue: $0)) } ?? false)
         }
         guard !activities.isEmpty else { return }
+        // the Activity tab isn't on screen to update the icon, so the number is set here
+        let unread = (try? services.activity.unreadCount()) ?? 0
+        let iconBadge = iconBadge
+        Task { await iconBadge.show(unread: unread) }
         let names = ChangeMessages.Names(
             me: try? services.people.me()?.id,
             person: { (try? services.people.person(id: $0))?.name },
