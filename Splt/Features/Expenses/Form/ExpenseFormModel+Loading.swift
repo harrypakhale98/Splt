@@ -97,7 +97,12 @@ extension ExpenseFormModel {
         // so they must not stay in what it saves.
         let present = Set(members.map(\.id))
         let payers = draft.payers.filter { present.contains($0.key) }
-        if !payers.isEmpty { payer = PayerState(payers: payers, locale: locale) }
+        if !payers.isEmpty {
+            payer = PayerState(payers: payers, locale: locale)
+        } else if !draft.payers.isEmpty {
+            // whoever paid has left, so Save asks who paid rather than quietly making it you
+            payer = PayerState()
+        }
         if let definition = draft.split {
             let inSplit = definition.participants.intersection(present)
             participants = inSplit.isEmpty ? participants : inSplit
