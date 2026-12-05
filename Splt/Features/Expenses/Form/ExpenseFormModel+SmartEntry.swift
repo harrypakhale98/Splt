@@ -466,6 +466,7 @@ extension ExpenseFormModel {
             if !Calendar.current.isDate(receiptDate, inSameDayAs: date) { changedDay = receiptDate }
             date = receiptDate
         }
+        let changedCurrency = parsed.currencyCode != currencyCode
         currencyCode = parsed.currencyCode
         split.items = charged.map {
             ItemDraft(name: $0.name, amountText: AmountInput.text(for: $0.total, locale: locale), assignees: [])
@@ -488,6 +489,9 @@ extension ExpenseFormModel {
         if let changedDay {
             let day = changedDay.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))
             notice += " " + String(localized: "The date is now \(day), from the receipt.")
+        }
+        if changedCurrency {
+            notice += " " + String(localized: "The currency is now \(parsed.currencyCode), from the receipt.")
         }
         scanNotice = notice
     }
