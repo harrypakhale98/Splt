@@ -106,11 +106,15 @@ final class FriendDetailModel {
         return legs.filter { !$0.youOwe }.map(\.groupName).filter { seen.insert($0).inserted }
     }
 
-    /// What you paid minus what you owe for one expense. Nil when you are not part of it.
-    func myNet(in expense: Expense) -> Money? {
+    /// What this friend owes you for one expense (positive), or you owe them (negative), not your net in the
+    /// whole expense. Nil when you are not part of it or the balances can't use it.
+    func netWithFriend(in expense: Expense) -> Money? {
         if let known = nets[expense.id] { return known }
         let net: Money? = me.flatMap { me in
-            expense.participants.contains(me.id) ? (try? expense.netBalances())?[me.id] : nil
+            guard expense.participants.contains(me.id) else { return nil }
+            let ledger = Ledger(expenses: [expense])
+            guard ledger.issues.isEmpty else { return nil }
+            return ledger.balances(with: me.id)[friendID]?.first ?? .zero(currencyCode: expense.total.currencyCode)
         }
         nets[expense.id] = net
         return net

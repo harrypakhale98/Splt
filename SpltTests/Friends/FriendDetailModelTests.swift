@@ -117,8 +117,13 @@ struct FriendDetailModelTests {
         let dinner = try fixture.addExpense("Dinner", cents: 3000)
         let taxi = try fixture.addExpense("Taxi", cents: 600, paidBy: fixture.priya, splitBetween: [fixture.priya.id, fixture.sam.id])
         let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
-        #expect(model.myNet(in: dinner) == usdAmount(2000))
-        #expect(model.myNet(in: taxi) == nil)
+        // you paid 30 for three people: your net is 20, but Sam owes you 10 of it
+        #expect(model.netWithFriend(in: dinner) == usdAmount(1000))
+        #expect(model.netWithFriend(in: taxi) == nil)
+        let lunch = try fixture.addExpense("Lunch", cents: 900, paidBy: fixture.sam)
+        #expect(model.netWithFriend(in: lunch) == usdAmount(-300))
+        let cab = try fixture.addExpense("Cab", cents: 900, paidBy: fixture.priya)
+        #expect(model.netWithFriend(in: cab) == usdAmount(0))
         #expect(model.payerText(for: dinner) == "you")
         #expect(model.payerText(for: taxi) == "Priya")
     }
