@@ -157,6 +157,12 @@ extension ChangeTracker {
            let note = SyncConflictNotes.note(local: expense, remote: payload, localWins: localWins, now: now()) {
             conflictNotes.record(note, for: ExpenseID(rawValue: expense.id))
         }
+        if let payment = local as? PaymentRecord,
+           let note = SyncConflictNotes.note(
+               local: payment, remote: payload, localWins: localWins, now: now(), claims: claimedPlaceholders.all
+           ) {
+            conflictNotes.record(note, for: PaymentID(rawValue: payment.id))
+        }
         guard !localWins else { return .keptLocal }
         adopt(payload, into: local)
         return .replacedLocalChanges

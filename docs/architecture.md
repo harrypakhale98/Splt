@@ -37,7 +37,7 @@ Sync is built on `CKSyncEngine`.
 - Each group is a record zone. Groups you create live in your private database.
 - Inviting a friend shares the zone with `CKShare`. Accepted groups appear in the shared database.
 - People without the app are placeholders inside a group. They can be claimed later when they join.
-- Conflicts resolve per record, last writer wins, so concurrent edits to one record can lose a change. The phone whose change lost says so on the expense. Expenses are soft deleted so history is kept.
+- Conflicts resolve per record, last writer wins, so concurrent edits to one record can lose a change. The phone whose change lost says so on the expense or payment. Expenses are soft deleted so history is kept.
 - Change notifications use CloudKit subscriptions, which cost nothing.
 - Phones in one group can run different app versions, and each reads the same records. An older version can't read a `SplitDefinition` case it doesn't know, so the expense drops out of its balances. To add a new kind of split, never write it into `split`. Put it in a new field, such as `splitV2`, and keep writing the same split as exact amounts into `split`. Newer versions use `splitV2` only while its amounts still match `split`. If an older phone edited the expense, `split` wins. Add the field to `Config/CloudKitSchema.ckdb` and deploy the schema before you ship the release.
 

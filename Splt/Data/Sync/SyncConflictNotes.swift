@@ -1,9 +1,9 @@
 import Foundation
 import SpltCore
 
-/// Notes about an expense where a change made on this device lost to a newer one from another
-/// device, or brought back an expense someone deleted. They stay on this device and never sync,
-/// so the record format is unchanged; the expense shows the note until it is dismissed.
+/// Notes about an expense or payment where a change made on this device lost to a newer one from
+/// another device, or brought back one someone deleted. They stay on this device and never sync,
+/// so the record format is unchanged; the expense or payment shows the note until it is dismissed.
 struct SyncConflictNotes {
     struct Note: Codable, Hashable, Sendable {
         enum Kind: String, Codable, Sendable {
@@ -13,6 +13,9 @@ struct SyncConflictNotes {
             case revived
             /// The expense was deleted elsewhere after your change, so your change was not kept.
             case deletedElsewhere
+            /// It arrived naming a placeholder claimed here, but that person and the one who claimed
+            /// them both hold an amount in it, so it could not be moved over.
+            case claimBlocked
         }
 
         var kind: Kind
@@ -43,8 +46,28 @@ struct SyncConflictNotes {
     }
 
     func record(_ note: Note, for expense: ExpenseID) {
+        record(note, key: expense.rawValue.uuidString)
+    }
+
+    func dismiss(_ expense: ExpenseID) {
+        dismiss(key: expense.rawValue.uuidString)
+    }
+
+    func note(for payment: PaymentID) -> Note? {
+        all[payment.rawValue.uuidString]
+    }
+
+    func record(_ note: Note, for payment: PaymentID) {
+        record(note, key: payment.rawValue.uuidString)
+    }
+
+    func dismiss(_ payment: PaymentID) {
+        dismiss(key: payment.rawValue.uuidString)
+    }
+
+    private func record(_ note: Note, key: String) {
         var notes = all
-        notes[expense.rawValue.uuidString] = note
+        notes[key] = note
         // only the latest few matter
         if notes.count > 50, let oldest = notes.min(by: { $0.value.date < $1.value.date })?.key {
             notes.removeValue(forKey: oldest)
@@ -52,9 +75,9 @@ struct SyncConflictNotes {
         save(notes)
     }
 
-    func dismiss(_ expense: ExpenseID) {
+    private func dismiss(key: String) {
         var notes = all
-        guard notes.removeValue(forKey: expense.rawValue.uuidString) != nil else { return }
+        guard notes.removeValue(forKey: key) != nil else { return }
         save(notes)
     }
 
@@ -78,5 +101,31 @@ struct SyncConflictNotes {
         }
         let title = remote.fields.string("title") ?? local.title
         return Note(kind: .replaced, title: title, editor: theirs.last?.editor, date: now)
+    }
+
+    /// The note for a payment this device changed while another version arrived, or nil when
+    /// nothing done here was lost or revived. A payment keeps no history, so a change counts when
+    /// the two copies differ. `claims` are the placeholders claimed here: a copy that differs only
+    /// by naming one of them is the same payment, so a claim moving it over is no change of yours.
+    static func note(local: PaymentRecord, remote: SyncPayload, localWins: Bool, now: Date, claims: [UUID: UUID] = [:]) -> Note? {
+        var theirs = remote.fields
+        for key in ["payerID", "receiverID"] {
+            guard let id = theirs.uuid(key), let person = ClaimedPlaceholders.resolve(id, in: claims) else { continue }
+            theirs.set(key, person)
+        }
+        let mine = local.syncFields
+        let fieldsDiffer = mine.values.contains { theirs.values[$0.key] != $0.value }
+        let localDeleted = local.deletedAt != nil
+        let remoteDeleted = remote.deletedAt != nil
+        if localWins {
+            guard !localDeleted, remoteDeleted else { return nil }
+            return Note(kind: .revived, title: "", editor: nil, date: now)
+        }
+        if remoteDeleted {
+            guard !localDeleted else { return nil }
+            return Note(kind: .deletedElsewhere, title: "", editor: nil, date: now)
+        }
+        guard fieldsDiffer || localDeleted else { return nil }
+        return Note(kind: .replaced, title: "", editor: nil, date: now)
     }
 }

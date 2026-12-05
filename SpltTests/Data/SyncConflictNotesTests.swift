@@ -75,4 +75,91 @@ struct SyncConflictNotesTests {
         #expect(try tracker.applyRemote(withHistory) == .replacedLocalChanges)
         #expect(SyncConflictNotes().note(for: expense.id) == nil)
     }
+
+    // MARK: Payments
+
+    /// A payment from Sam to me, synced, with the server's copy as it was then.
+    private func syncedPayment(_ fixture: Fixture) throws -> (record: PaymentRecord, server: SyncPayload) {
+        let tracker = fixture.services.environment.tracker
+        let payment = Payment(
+            groupID: fixture.group.id, payer: fixture.sam.id, receiver: fixture.me.id, amount: usdAmount(500), date: fixture.clock.start
+        )
+        try fixture.services.payments.record(payment)
+        let record = try #require(try PaymentRecord.find(recordName: payment.id.rawValue.uuidString, in: tracker.context))
+        let server = try #require(try tracker.payload(recordType: .payment, recordName: record.recordName))
+        try tracker.markSynced(recordType: .payment, recordName: record.recordName, sentModifiedAt: record.modifiedAt, systemFields: Data([1]))
+        return (record, server)
+    }
+
+    @Test func anUndoReplacedByANewerEditIsNotedOnThePayment() throws {
+        let fixture = try Fixture()
+        let (record, server) = try syncedPayment(fixture)
+        let id = PaymentID(rawValue: record.id)
+        let notes = SyncConflictNotes()
+        defer { notes.dismiss(id) }
+        try fixture.services.payments.undo(id: id)
+
+        var theirs = server
+        theirs.modifiedAt = record.modifiedAt.addingTimeInterval(60)
+        theirs.fields.set("note", "Cash")
+        #expect(try fixture.services.environment.tracker.applyRemote(theirs) == .replacedLocalChanges)
+        #expect(notes.note(for: id)?.kind == .replaced)
+
+        let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
+        #expect(model.conflictText(for: id) == "Your change to this payment was replaced by a newer edit.")
+        model.dismissConflictNote(for: id)
+        #expect(model.conflictText(for: id) == nil)
+        #expect(notes.note(for: id) == nil)
+    }
+
+    @Test func aRestoreThatBringsBackAnUndonePaymentIsNoted() throws {
+        let fixture = try Fixture()
+        let (record, _) = try syncedPayment(fixture)
+        let id = PaymentID(rawValue: record.id)
+        let notes = SyncConflictNotes()
+        defer { notes.dismiss(id) }
+        let tracker = fixture.services.environment.tracker
+        try fixture.services.payments.undo(id: id)
+        let undone = try #require(try tracker.payload(recordType: .payment, recordName: record.recordName))
+        try tracker.markSynced(recordType: .payment, recordName: record.recordName, sentModifiedAt: record.modifiedAt, systemFields: Data([1]))
+        try fixture.services.payments.restore(id: id)
+
+        #expect(try tracker.applyRemote(undone) == .keptLocal)
+        #expect(notes.note(for: id)?.kind == .revived)
+        let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
+        #expect(model.conflictText(for: id) == "This payment was undone on another device, but your change brought it back.")
+    }
+
+    @Test func aChangeLostToANewerUndoIsNoted() throws {
+        let fixture = try Fixture()
+        let (record, server) = try syncedPayment(fixture)
+        let id = PaymentID(rawValue: record.id)
+        let notes = SyncConflictNotes()
+        defer { notes.dismiss(id) }
+        let tracker = fixture.services.environment.tracker
+        // undone and restored here, so a change waits to be sent
+        try fixture.services.payments.undo(id: id)
+        try fixture.services.payments.restore(id: id)
+        #expect(record.isDirty)
+
+        var deleted = server
+        deleted.modifiedAt = record.modifiedAt.addingTimeInterval(60)
+        deleted.deletedAt = deleted.modifiedAt
+        #expect(try tracker.applyRemote(deleted) == .replacedLocalChanges)
+        #expect(notes.note(for: id)?.kind == .deletedElsewhere)
+        let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
+        #expect(model.conflictText(for: id) == "This payment was undone on another device, so your change wasn't kept.")
+    }
+
+    @Test func aPaymentThatDiffersOnlyByAClaimedPlaceholderLeavesNoNote() {
+        let placeholder = UUID(), claimer = UUID(), me = UUID()
+        let local = PaymentRecord(payerID: claimer, receiverID: me, amountMinorUnits: 500, currencyCode: "USD", date: .now)
+        local.isDirty = true
+        var theirs = local.syncPayload
+        theirs.modifiedAt = local.modifiedAt.addingTimeInterval(60)
+        theirs.fields.set("payerID", placeholder)
+
+        #expect(SyncConflictNotes.note(local: local, remote: theirs, localWins: false, now: .now)?.kind == .replaced)
+        #expect(SyncConflictNotes.note(local: local, remote: theirs, localWins: false, now: .now, claims: [placeholder: claimer]) == nil)
+    }
 }

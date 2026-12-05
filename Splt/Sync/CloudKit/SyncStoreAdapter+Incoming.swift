@@ -96,6 +96,13 @@ extension SyncStoreAdapter {
             }
         }
         if !photosToSend.isEmpty { try tracker.save() }
+        // a record added offline can still name a placeholder claimed here; the edit goes out with the reconcile that follows
+        do {
+            try ClaimFollowUp(tracker: tracker).rewrite(arrived: payloads)
+        } catch {
+            // what arrived is saved; the rewrite is tried again when the record next arrives
+            tracker.rollback()
+        }
 
         for deletion in deletions where !isImpostor(deletion.id.zoneID) {
             try applyDeletion(id: deletion.id, recordType: deletion.recordType)
