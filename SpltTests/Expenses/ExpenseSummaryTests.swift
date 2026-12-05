@@ -45,6 +45,17 @@ struct ExpenseSummaryTests {
         #expect(bystander.myPayment == nil)
     }
 
+    @Test func anExpenseTheBalancesCantUseSaysSo() {
+        let broken = Expense(
+            title: "Dinner", total: usd(3000), date: Date(timeIntervalSince1970: 0), payers: [me: usd(2000)],
+            split: .equal(participants: [me, sam, priya])
+        )
+        let summary = ExpenseSummary(expense: broken, currentPerson: me, names: [:])
+        #expect(!summary.isCounted)
+        #expect(summary.myShare == usd(1000))
+        #expect(ExpenseSummary(expense: expense(payers: [me: usd(3000)]), currentPerson: me, names: [:]).isCounted)
+    }
+
     @Test func noCurrentPersonHasNoShare() {
         let summary = ExpenseSummary(expense: expense(payers: [sam: usd(3000)]), currentPerson: nil, names: [:])
         #expect(summary.myShare == nil)

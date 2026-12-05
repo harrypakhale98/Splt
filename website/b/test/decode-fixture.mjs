@@ -242,12 +242,26 @@ await check("reads amounts the way people type them", () => {
     ["24.50", 2, 2450], ["24,50", 2, 2450], ["24", 2, 2400], ["24.5", 2, 2450], ["€ 24,50", 2, 2450],
     ["1,234.50", 2, 123450], ["1.234,50", 2, 123450], ["1 234,50", 2, 123450], ["1,500", 2, 150000],
     ["1,500", 0, 1500], ["1500", 0, 1500], [".5", 2, 50], ["24.", 2, 2400], ["1.234", 3, 1234],
-    // a lone separator with more digits after it than the currency has is grouping, as in "24.505" in Germany
-    ["24.505", 2, 2450500]
+    // a lone comma before three digits groups thousands where the browser groups with a comma, also in a
+    // three-decimal currency; extra decimals that are zeros are fine, as in the app
+    ["1,234", 3, 1234000], ["10.500", 2, 1050], ["1,23,456", 2, 12345600]
   ];
   for (const [typed, digits, minor] of cases) assert.equal(page$.parseAmount(typed, digits), minor, typed);
-  for (const [typed, digits] of [["", 2], ["0", 2], ["abc", 2], ["24.5055", 2], ["1.5", 0], ["12,34,56", 2], ["-5", 2], ["\u22125", 2], ["1e3", 2], ["1000000000000", 2]]) {
+  for (const [typed, digits] of [
+    ["", 2], ["0", 2], ["abc", 2], ["24.5055", 2], ["1.5", 0], ["12,34,56", 2], ["-5", 2], ["\u22125", 2], ["1e3", 2],
+    ["1000000000000", 2], ["10.005", 2], ["24.505", 2], ["0,500", 0], ["1.2.3,45.6", 2]
+  ]) {
     assert.equal(page$.parseAmount(typed, digits), null, typed);
+  }
+  // in Germany a dot groups thousands and a comma is the decimal point
+  page$.setLocale("de-DE");
+  try {
+    for (const [typed, digits, minor] of [["24.505", 2, 2450500], ["1.234", 3, 1234000], ["1,234", 3, 1234], ["10,5", 2, 1050]]) {
+      assert.equal(page$.parseAmount(typed, digits), minor, `de-DE ${typed}`);
+    }
+    assert.equal(page$.parseAmount("10,005", 2), null, "de-DE 10,005");
+  } finally {
+    page$.setLocale("en-GB");
   }
   assert.equal(page$.plainAmount(8420, 2), "84.20");
   assert.equal(page$.plainAmount(1200, 0), "1200");

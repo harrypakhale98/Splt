@@ -84,6 +84,10 @@ struct ExpenseRowView: View {
                     .font(.caption)
                     .foregroundStyle(Ink.secondary)
             }
+        } else if !summary.isCounted {
+            Text("Can't be counted")
+                .font(.subheadline)
+                .foregroundStyle(Ink.secondary)
         } else {
             Text("Not involved")
                 .font(.subheadline)
@@ -101,6 +105,8 @@ struct ExpenseRowView: View {
         } else if let share = summary.myShare {
             let amount = MoneyFormatting.magnitudeString(share, locale: locale)
             parts.append(String(localized: "Your share \(amount)"))
+        } else if !summary.isCounted {
+            parts.append(String(localized: "This expense can't be counted"))
         } else {
             parts.append(String(localized: "You are not involved"))
         }
