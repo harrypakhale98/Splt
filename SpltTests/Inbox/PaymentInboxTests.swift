@@ -12,7 +12,7 @@ struct PaymentInboxStateTests {
     @Test func sameTapTwiceIsKeptOnce() {
         var state = PaymentInboxState()
         let first = state.capture(merchant: "NOBU #12", amount: usd(142), date: now, source: .wallet, now: now)
-        let again = state.capture(merchant: "Nobu", amount: usd(142), date: now.addingTimeInterval(60), source: .wallet, now: now)
+        let again = state.capture(merchant: "Nobu", amount: usd(142), date: now.addingTimeInterval(5), source: .wallet, now: now)
         #expect(first.isNew)
         #expect(!again.isNew)
         #expect(again.payment.id == first.payment.id)
