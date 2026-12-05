@@ -87,6 +87,19 @@ private struct ExpenseDetailScreen: View {
     private func content(_ expense: Expense) -> some View {
         List {
             ExpenseHeaderSection(model: model, expense: expense)
+            if let text = model.conflictText {
+                Section {
+                    RaisedRows {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(text)
+                                .font(.subheadline)
+                                .foregroundStyle(Ink.secondary)
+                            Button("OK") { model.dismissConflictNote() }
+                                .font(.subheadline.weight(.semibold))
+                        }
+                    }
+                }
+            }
             ShareBreakdownSection(model: model, expense: expense)
             if model.showsItemPicks, let split = model.itemizedSplit {
                 ItemPicksSection(model: model, split: split)

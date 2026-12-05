@@ -1,4 +1,5 @@
 import Foundation
+import SpltCore
 import SwiftData
 
 /// The hooks the sync engine uses. Nothing here marks a record dirty except what the engine asks for.
@@ -150,9 +151,13 @@ extension ChangeTracker {
             adopt(payload, into: local)
             return .updated
         }
-        guard MergePolicy.winner(local: local.syncStamp, remote: payload.stamp) == .remote else {
-            return .keptLocal
+        let localWins = MergePolicy.winner(local: local.syncStamp, remote: payload.stamp) == .local
+        // the merge keeps one whole version, so tell the person when what they typed lost or undid a delete
+        if let expense = local as? ExpenseRecord,
+           let note = SyncConflictNotes.note(local: expense, remote: payload, localWins: localWins, now: now()) {
+            conflictNotes.record(note, for: ExpenseID(rawValue: expense.id))
         }
+        guard !localWins else { return .keptLocal }
         adopt(payload, into: local)
         return .replacedLocalChanges
     }
