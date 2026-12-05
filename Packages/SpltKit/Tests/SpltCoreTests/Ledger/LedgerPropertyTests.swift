@@ -82,6 +82,16 @@ struct LedgerPropertyTests {
         }
     }
 
+    @Test func payingTheSimplifiedDebtsLeavesNoDirectDebts() {
+        for seed in 0..<300 {
+            let (ledger, expenses, payments) = randomLedger(seed: UInt64(seed))
+            let shortcuts = ledger.simplifiedDebts.map { Payment(settling: $0, date: date) }
+            let settled = Ledger(expenses: expenses, payments: payments + shortcuts)
+            #expect(settled.isSettled)
+            #expect(settled.debts.isEmpty)
+        }
+    }
+
     @Test func eachPairAppearsInOnlyOneDirection() {
         for seed in 0..<200 {
             let (ledger, _, _) = randomLedger(seed: UInt64(seed))
