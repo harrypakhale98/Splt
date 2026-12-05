@@ -29,9 +29,27 @@ final class BalanceCache: Sendable {
         try value(at: \.ledgers, for: group, compute: compute)
     }
 
-    /// The cached count of expenses the group stores but can't read, or the result of `compute`, which is then cached.
-    func unreadableCount(for group: GroupID, compute: () throws -> Int) rethrows -> Int {
-        try value(at: \.unreadable, for: group, compute: compute)
+    /// The cached ledger and count of expenses the group stores but can't read, or the result of `compute`, which
+    /// is then cached. Both come from one read of the rows, so the count costs nothing on top of the ledger.
+    func balances(
+        for group: GroupID, compute: () throws -> (ledger: Ledger, unreadable: Int)
+    ) rethrows -> (ledger: Ledger, unreadable: Int) {
+        let lookup = state.withLock { state -> Lookup<(ledger: Ledger, unreadable: Int)> in
+            if let ledger = state.ledgers[group], let unreadable = state.unreadable[group] { return .hit((ledger, unreadable)) }
+            return .miss(generation: state.generations[group, default: 0], epoch: state.epoch)
+        }
+        guard case .miss(let generation, let epoch) = lookup else {
+            if case .hit(let value) = lookup { return value }
+            return try compute()
+        }
+        let value = try compute()
+        state.withLock { state in
+            if state.generations[group, default: 0] == generation, state.epoch == epoch {
+                state.ledgers[group] = value.ledger
+                state.unreadable[group] = value.unreadable
+            }
+        }
+        return value
     }
 
     private func value<Value: Sendable>(

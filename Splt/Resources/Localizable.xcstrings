@@ -1162,6 +1162,9 @@
     "Amounts" : {
 
     },
+    "An equal split doesn't fit exact percentages, so the amounts changed by a few cents." : {
+      "comment" : "Notice in the expense form after switching an equal split to percentages moved a few cents between people."
+    },
     "Any Time" : {
 
     },
@@ -3969,6 +3972,9 @@
     "The Receipt Changed" : {
 
     },
+    "The adjustments leave %@ owing money on a refund." : {
+      "comment" : "Form error on a refund whose adjustments would leave someone paying. %@ is the person's name."
+    },
     "The adjustments leave %@ with a negative share." : {
 
     },
@@ -4148,6 +4154,12 @@
     },
     "This month" : {
 
+    },
+    "This payment was undone on another device, but your change brought it back." : {
+      "comment" : "Notice under a payment: a change on this phone brought back a payment undone on another device."
+    },
+    "This payment was undone on another device, so your change wasn't kept." : {
+      "comment" : "Notice under a payment: it was undone on another device after this phone changed it."
     },
     "This person is part of the recurring expense “%@”. Change or delete it first." : {
 
@@ -4651,6 +4663,7 @@
 
     },
     "Your change to %@ was replaced by %@'s newer edit." : {
+      "comment" : "Notice on an expense: a newer edit replaced this phone's change. First %@ is the expense title, second the person.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4658,11 +4671,13 @@
             "value" : "Your change to %1$@ was replaced by %2$@'s newer edit."
           }
         }
-      },
-      "comment" : "Notice on an expense: a newer edit replaced this phone's change. First %@ is the expense title, second the person."
+      }
     },
     "Your change to %@ was replaced by a newer edit." : {
       "comment" : "Notice on an expense: a newer edit replaced this phone's change. %@ is the expense title."
+    },
+    "Your change to this payment was replaced by a newer edit." : {
+      "comment" : "Notice under a payment: a newer edit replaced this phone's change."
     },
     "Your friends are hidden or blocked. Bring them back from Hidden and Blocked." : {
 

@@ -69,6 +69,10 @@ final class RepositoryContext {
     }
 
     func expenses(inGroup groupID: GroupID, includeDeleted: Bool = false) throws -> [Expense] {
+        try expenseRecords(inGroup: groupID, includeDeleted: includeDeleted).compactMap { try? Expense($0) }
+    }
+
+    private func expenseRecords(inGroup groupID: GroupID, includeDeleted: Bool) throws -> [ExpenseRecord] {
         let gid: UUID? = groupID.rawValue
         let descriptor = FetchDescriptor<ExpenseRecord>(
             predicate: includeDeleted
@@ -76,7 +80,7 @@ final class RepositoryContext {
                 : #Predicate { $0.groupID == gid && $0.deletedAt == nil },
             sortBy: [SortDescriptor(\.date, order: .reverse), SortDescriptor(\.createdAt, order: .reverse)]
         )
-        return try context.fetch(descriptor).compactMap { try? Expense($0) }
+        return try context.fetch(descriptor)
     }
 
     func payments(inGroup groupID: GroupID, includeDeleted: Bool = false) throws -> [Payment] {
@@ -92,7 +96,7 @@ final class RepositoryContext {
 
     /// The group's ledger, from the cache when nothing in the group changed since it was built.
     func ledger(forGroup groupID: GroupID) throws -> Ledger {
-        try balanceCache.ledger(for: groupID) { try freshLedger(forGroup: groupID) }
+        try balances(forGroup: groupID).ledger
     }
 
     /// Builds the ledger from the stored rows, ignoring the cache.
@@ -102,12 +106,15 @@ final class RepositoryContext {
 
     /// How many live expenses the group stores that this version can't read, so its ledger leaves them out.
     func unreadableExpenseCount(inGroup groupID: GroupID) throws -> Int {
-        try balanceCache.unreadableCount(for: groupID) {
-            let gid: UUID? = groupID.rawValue
-            let stored = try context.fetchCount(FetchDescriptor<ExpenseRecord>(
-                predicate: #Predicate { $0.groupID == gid && $0.deletedAt == nil }
-            ))
-            return max(0, stored - (try expenses(inGroup: groupID).count))
+        try balances(forGroup: groupID).unreadable
+    }
+
+    /// The ledger and the unreadable count from one read of the rows, cached until the group changes.
+    private func balances(forGroup groupID: GroupID) throws -> (ledger: Ledger, unreadable: Int) {
+        try balanceCache.balances(for: groupID) {
+            let records = try expenseRecords(inGroup: groupID, includeDeleted: false)
+            let expenses = records.compactMap { try? Expense($0) }
+            return (Ledger(expenses: expenses, payments: try payments(inGroup: groupID)), records.count - expenses.count)
         }
     }
 
