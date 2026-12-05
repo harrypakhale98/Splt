@@ -11,7 +11,8 @@ extension ExpenseFormModel {
         return splitIssue
     }
 
-    var canSave: Bool { issue == nil && group != nil }
+    /// Off while a receipt is being scanned too, as saving then would lose what the scan finds.
+    var canSave: Bool { issue == nil && group != nil && !isScanning }
 
     var blockingReason: String? { issue?.message(locale: locale) }
 
