@@ -77,7 +77,7 @@ enum ScreenshotPaymentReader {
     private static let furniture = [
         "\\b(?:text message|imessage|sms)\\b", "\\bending(?: in)?\\b", "•••", "\\b(?:visa|mastercard|amex) [•*x]",
         "^to:", "\\byour\\b", "\\bthanks?\\b", "\\bthank you\\b", "\\border\\b", "\\breceipt\\b", "\\bcheckout\\b",
-        "\\b(?:balance|available|avl|limit|payment due)\\b"
+        "\\b(?:balance|available|avl|limit|payment due|kontostand|saldo|guthaben|verfügbar|solde|disponible|disponibile|beschikbaar|limite)\\b"
     ]
 
     private static func merchant(in lines: [String], amountRow: Int?) -> String? {
