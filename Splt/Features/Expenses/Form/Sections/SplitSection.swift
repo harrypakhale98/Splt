@@ -75,12 +75,15 @@ struct SharePreviewSection: View {
                             AvatarView(person: row.person, members: model.members.map(\.id), size: 28)
                             Text(model.displayName(for: row.person.id))
                             Spacer(minLength: 8)
-                            MoneyLabel(money: row.amount).font(Typeface.figure)
+                            // a refund's shares are money back, so they keep their minus sign
+                            SignedAmount(money: row.amount)
+                                .font(Typeface.figure)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .layoutPriority(1)
                         }
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(
-                            "\(model.displayName(for: row.person.id)) pays \(MoneyFormatting.magnitudeString(row.amount, locale: model.locale))"
-                        )
+                        .accessibilityLabel(Self.spokenRow(name: model.displayName(for: row.person.id), amount: row.amount, locale: model.locale))
                     }
                 }
             } header: {
@@ -88,5 +91,10 @@ struct SharePreviewSection: View {
             }
             .raisedSection()
         }
+    }
+
+    /// One row for VoiceOver, with "minus" on a refund's share.
+    static func spokenRow(name: String, amount: Money, locale: Locale) -> String {
+        String(localized: "\(name) pays \(SignedAmount.spoken(amount, locale: locale))")
     }
 }
