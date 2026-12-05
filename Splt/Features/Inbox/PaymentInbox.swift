@@ -63,11 +63,15 @@ final class PaymentInbox {
 
     /// Saves a payment with its category already worked out, so the nudge and a quick split use it.
     @discardableResult
-    func capture(merchant: String, amount: Money, date: Date, source: PendingPayment.Source) async -> PendingPayment? {
+    func capture(
+        merchant: String, amount: Money, date: Date, source: PendingPayment.Source, timeKnown: Bool = true
+    ) async -> PendingPayment? {
         let category = await detectCategory(merchant: merchant)
         let now = now()
         guard let result = file.update({
-            $0.capture(merchant: merchant, amount: amount, date: date, source: source, category: category, now: now)
+            $0.capture(
+                merchant: merchant, amount: amount, date: date, source: source, category: category, timeKnown: timeKnown, now: now
+            )
         }) else { return nil }
         reload()
         if result.isNew { afterChange(new: result.payment) }
