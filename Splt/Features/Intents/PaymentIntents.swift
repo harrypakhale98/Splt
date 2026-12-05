@@ -60,7 +60,11 @@ struct LogPaymentTextIntent: AppIntent {
         guard let parsed = PaymentTextParser.parse(limited) else { return .result() }
         var merchant = parsed.merchant
         if merchant == nil { merchant = await MerchantGuesser.guess(from: limited) }
-        await PaymentInbox.shared.capture(merchant: merchant ?? "", amount: parsed.amount, date: Date(), source: .text)
+        // the day and time the text gives, or now
+        await PaymentInbox.shared.capture(
+            merchant: merchant ?? "", amount: parsed.amount, date: parsed.date?.date ?? Date(), source: .text,
+            timeKnown: parsed.date?.hasTime ?? true
+        )
         return .result()
     }
 }
