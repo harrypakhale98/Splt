@@ -48,6 +48,7 @@ Prefer `swift test` in SpltKit when a change only touches SpltCore. Builds witho
 | `Config/` | Info.plist, `CloudKitSchema.ckdb` |
 | `website/` | splt-app.com (Jekyll on GitHub Pages), including the balance link page in `website/b/` |
 | `AppStore/` | Screenshot sets and the tools that compose them |
+| `Tools/ReceiptBench/` | Measures receipt scanning accuracy on the Mac (see its README) |
 
 ## Rules that are easy to break
 

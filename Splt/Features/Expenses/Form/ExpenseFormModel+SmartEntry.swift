@@ -435,7 +435,8 @@ extension ExpenseFormModel {
         // shrinking, decoding and stitching photos is slow, so none of it runs on the main actor
         let prepared = await Task.detached(priority: .userInitiated) { () -> (pages: [Data], images: [CGImage], photo: Data?) in
             let compressed = pages.compactMap { PhotoStore.compressed($0) }
-            let images = compressed.compactMap(Self.cgImage)
+            // the full photo is read, since the small copy kept with the expense blurs small print
+            let images = pages.compactMap { ReceiptImage.readable($0) }
             let photo = compressed.count > 1 ? PhotoStore.stitched(compressed) : compressed.first
             return (compressed, images, photo)
         }.value
@@ -489,11 +490,6 @@ extension ExpenseFormModel {
             notice += " " + String(localized: "The date is now \(day), from the receipt.")
         }
         scanNotice = notice
-    }
-
-    nonisolated private static func cgImage(from data: Data) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 }
 

@@ -15,6 +15,15 @@ private struct StubRecognizer: ReceiptTextRecognizing {
     }
 }
 
+/// Reads one set of lines from the receipt cut out of the photo and another from the whole photo.
+private struct TwoWayRecognizer: ReceiptTextRecognizing {
+    var straightened: [ReceiptTextLine]?
+    var whole: [ReceiptTextLine]
+
+    func recognizeLines(in image: CGImage) async throws -> [ReceiptTextLine] { whole }
+    func recognizeStraightenedLines(in image: CGImage) async throws -> [ReceiptTextLine]? { straightened }
+}
+
 private struct StubRepairer: ReceiptNameRepairing {
     func repairNames(in receipt: ParsedReceipt) async -> ParsedReceipt {
         var changed = receipt
@@ -31,10 +40,10 @@ private func blankImage() -> CGImage {
     return context.makeImage()!
 }
 
-private func fixtureLines() -> [ReceiptTextLine] {
+private func fixtureLines(dropping dropped: String? = nil, total: String = "Total 4.40") -> [ReceiptTextLine] {
     let rows: [(String, CGFloat)] = [
-        ("CAFE ROMA", 0.9), ("Espresso 2.50", 0.8), ("Croissant 1.90", 0.75), ("Total 4.40", 0.6)
-    ]
+        ("CAFE ROMA", 0.9), ("Espresso 2.50", 0.8), ("Croissant 1.90", 0.75), (total, 0.6)
+    ].filter { $0.0 != dropped }
     return rows.map { ReceiptTextLine(text: $0.0, boundingBox: CGRect(x: 0.1, y: $0.1, width: 0.5, height: 0.03)) }
 }
 
@@ -83,6 +92,32 @@ struct ReceiptScannerTests {
         #expect(await scanner.scan([blankImage()]).merchant == "Repaired")
         let empty = VisionReceiptScanner(recognizer: StubRecognizer(lines: []), repairer: StubRepairer())
         #expect(await empty.scan([blankImage()]).merchant == nil)
+    }
+
+    @Test func aStraightenedReadingThatAddsUpIsKept() async {
+        let recognizer = TwoWayRecognizer(straightened: fixtureLines(), whole: fixtureLines(dropping: "Croissant 1.90", total: "Total 2.50"))
+        let receipt = await VisionReceiptScanner(recognizer: recognizer, repairer: nil).scan([blankImage()])
+        #expect(receipt.items.count == 2)
+        #expect(receipt.total?.minorUnits == 440)
+    }
+
+    @Test func theWholePhotoIsReadWhenTheCutOutDoesNotAddUp() async {
+        let recognizer = TwoWayRecognizer(straightened: fixtureLines(dropping: "Croissant 1.90"), whole: fixtureLines())
+        let receipt = await VisionReceiptScanner(recognizer: recognizer, repairer: nil).scan([blankImage()])
+        #expect(receipt.items.count == 2)
+        #expect(receipt.isConsistent)
+    }
+
+    @Test func theCutOutStaysWhenTheWholePhotoReadsWorse() async {
+        let recognizer = TwoWayRecognizer(straightened: fixtureLines(dropping: "Croissant 1.90"), whole: fixtureLines(dropping: "Total 4.40"))
+        let receipt = await VisionReceiptScanner(recognizer: recognizer, repairer: nil).scan([blankImage()])
+        #expect(receipt.total?.minorUnits == 440)
+        #expect(receipt.items.count == 1)
+    }
+
+    @Test func aPhotoWithNoReceiptToCutOutIsReadWhole() async {
+        let recognizer = TwoWayRecognizer(straightened: nil, whole: fixtureLines())
+        #expect(await VisionReceiptScanner(recognizer: recognizer, repairer: nil).scan([blankImage()]).isConsistent)
     }
 
     /// Text recognition models are not dependable inside the simulator, so this runs on real hardware and the Mac.
@@ -143,5 +178,55 @@ struct ReceiptNameRepairTests {
         #expect(!ReceiptNameCheck.accepts("1234", replacing: "Latte"))
         #expect(!ReceiptNameCheck.accepts(String(repeating: "a", count: 80), replacing: "aaaa"))
         #expect(ReceiptNameCheck.accepts("Latte", replacing: "LATTE"))
+    }
+}
+
+@Suite("Receipt bands")
+struct ReceiptBandTests {
+    @Test func aPageThatIsNotTallIsReadWhole() {
+        let bands = ReceiptBand.bands(width: 1000, height: 1000)
+        #expect(bands.count == 1)
+        #expect(bands[0].rect == CGRect(x: 0, y: 0, width: 1000, height: 1000))
+    }
+
+    @Test func bandsCoverATallPageAndOverlap() {
+        let bands = ReceiptBand.bands(width: 1000, height: 4300)
+        #expect(bands.count > 1)
+        #expect(bands.first?.rect.minY == 0)
+        #expect(bands.last?.rect.maxY == 4300)
+        for (upper, lower) in zip(bands, bands.dropFirst()) {
+            #expect(lower.rect.minY < upper.rect.maxY)
+            // each line belongs to exactly one band
+            #expect(upper.kept.upperBound == lower.kept.lowerBound)
+            #expect(upper.kept.upperBound > lower.rect.minY && upper.kept.upperBound < upper.rect.maxY)
+        }
+        #expect(bands.first?.kept.lowerBound == 0)
+        #expect((bands.last?.kept.upperBound ?? 0) > 4300)
+    }
+
+    @Test func aLineIsPlacedOnTheWholePage() {
+        let band = ReceiptBand(rect: CGRect(x: 0, y: 1000, width: 1000, height: 1000), kept: 1000..<2000)
+        // the top half of the band, in Vision's coordinates from the bottom
+        let line = ReceiptTextLine(text: "Tea 3.00", boundingBox: CGRect(x: 0.1, y: 0.5, width: 0.5, height: 0.5))
+        let placed = band.place(line, pageHeight: 4000)
+        #expect(abs(placed.boundingBox.minY - 0.625) < 0.0001)
+        #expect(abs(placed.boundingBox.height - 0.125) < 0.0001)
+        #expect(placed.boundingBox.minX == 0.1)
+        #expect(band.keeps(placed, pageHeight: 4000))
+    }
+
+    @Test func aLineReadTwiceInTheOverlapIsTheSameLine() {
+        let one = ReceiptTextLine(text: "8.81", boundingBox: CGRect(x: 0.7, y: 0.40, width: 0.1, height: 0.01))
+        let again = ReceiptTextLine(text: "8.8l", boundingBox: CGRect(x: 0.7, y: 0.401, width: 0.1, height: 0.01))
+        let next = ReceiptTextLine(text: "5.40", boundingBox: CGRect(x: 0.7, y: 0.385, width: 0.1, height: 0.01))
+        #expect(ReceiptBand.isSameLine(one, again))
+        #expect(!ReceiptBand.isSameLine(one, next))
+        #expect(ReceiptBand.isWhole(ReceiptTextLine(text: "a", boundingBox: CGRect(x: 0, y: 0.5, width: 0.1, height: 0.1))))
+        #expect(!ReceiptBand.isWhole(ReceiptTextLine(text: "a", boundingBox: CGRect(x: 0, y: 0.95, width: 0.1, height: 0.05))))
+    }
+
+    @Test func theCutOutShareOfThePhoto() {
+        let corners = [CGPoint(x: 0.25, y: 0.75), CGPoint(x: 0.75, y: 0.75), CGPoint(x: 0.75, y: 0.25), CGPoint(x: 0.25, y: 0.25)]
+        #expect(abs(ReceiptImage.area(of: corners) - 0.25) < 0.0001)
     }
 }

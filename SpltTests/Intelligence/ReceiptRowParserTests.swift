@@ -428,4 +428,13 @@ struct ReceiptRowParserTests {
         #expect(parsed.total?.minorUnits == 6800)
         #expect(parsed.isConsistent)
     }
+
+    @Test func aGapBesideTheDecimalPointIsClosed() {
+        let parsed = receipt(["Market", "Bread 4.20", "Milk 2 .99", "Subtotal 7.19", "Sales Tax 8.25% 0. 59", "Total 7.78"])
+        #expect(parsed.items.map(\.total.minorUnits) == [420, 299])
+        #expect(parsed.tax == usdMoney(59))
+        #expect(parsed.isConsistent)
+        // a count before a price keeps its own digits
+        #expect(receipt(["Cafe", "Bagels 6 2.40", "Total 2.40"]).items.first?.total.minorUnits == 240)
+    }
 }

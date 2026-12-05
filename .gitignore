@@ -28,3 +28,6 @@ Packages/*/.build/
 AuthKey_*
 .env
 .env.*
+
+# Real receipt photos for the receipt bench, never committed
+Tools/ReceiptBench/Samples/
