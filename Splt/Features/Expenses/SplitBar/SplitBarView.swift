@@ -105,7 +105,7 @@ struct SplitBarView: View {
     private func spokenValue(for segment: SplitBarSegment) -> String {
         let percent = SplitBarLabels.percent(segment, scale: data.scale, locale: locale)
         guard let amount = segment.amount else { return String(localized: "\(percent)") }
-        let money = MoneyFormatting.magnitudeString(amount, locale: locale)
+        let money = SignedAmount.spoken(amount, locale: locale)
         return String(localized: "\(money), \(percent)")
     }
 

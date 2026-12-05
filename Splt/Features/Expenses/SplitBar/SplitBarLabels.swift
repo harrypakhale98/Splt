@@ -12,7 +12,7 @@ enum SplitBarLabels {
     static func make(
         method: SplitMethod, segment: SplitBarSegment, scale: Int64, wide: Bool, locale: Locale = .current
     ) -> SplitBarLabel {
-        let money = segment.amount.map { MoneyFormatting.magnitudeString($0, locale: locale) }
+        let money = segment.amount.map { SignedAmount.text($0, locale: locale) }
         switch method {
         case .equal:
             return SplitBarLabel(primary: money ?? percent(segment, scale: scale, locale: locale), secondary: wide ? String(localized: "equal") : nil)

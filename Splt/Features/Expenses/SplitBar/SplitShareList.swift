@@ -82,7 +82,7 @@ struct SplitShareList: View {
     private func amounts(_ segment: SplitBarSegment, percent: Double) -> some View {
         VStack(alignment: .trailing, spacing: 0) {
             if let amount = segment.amount {
-                MoneyLabel(money: amount).font(Typeface.figure)
+                SignedAmount(money: amount).font(Typeface.figure)
                     .contentTransition(.numericText(value: Double(amount.minorUnits)))
             }
             Text((percent / 100).formatted(.percent.locale(locale).precision(.fractionLength(0))))
@@ -117,6 +117,6 @@ struct SplitShareList: View {
     private func spoken(_ segment: SplitBarSegment, percent: Double) -> String {
         let percentText = percent.formatted(.number.precision(.fractionLength(0)))
         guard let amount = segment.amount else { return String(localized: "\(percentText) percent") }
-        return String(localized: "\(MoneyFormatting.magnitudeString(amount, locale: locale)), \(percentText) percent")
+        return String(localized: "\(SignedAmount.spoken(amount, locale: locale)), \(percentText) percent")
     }
 }
