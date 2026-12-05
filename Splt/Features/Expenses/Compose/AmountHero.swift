@@ -127,7 +127,11 @@ struct AmountHero: View {
             VStack(spacing: 2) {
                 HStack(spacing: 6) {
                     Text("About")
-                    MoneyLabel(money: converted)
+                    // a refund converts to money back, so it keeps its minus sign
+                    SignedAmount(money: converted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .layoutPriority(1)
                     if let rate = model.rateText { Text("(\(rate))") }
                 }
                 // an old or later rate says so, so the converted figure isn't taken as that day's

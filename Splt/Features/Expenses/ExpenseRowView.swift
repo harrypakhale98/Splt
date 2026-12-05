@@ -53,7 +53,7 @@ struct ExpenseRowView: View {
         .strikethrough(expense.isDeleted)
         .opacity(expense.isDeleted ? 0.6 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText(summary))
+        .accessibilityLabel(Self.accessibilityText(expense: expense, summary: summary, locale: locale))
         .task(id: unresolvedPayers) { await resolvePayers() }
     }
 
@@ -78,8 +78,12 @@ struct ExpenseRowView: View {
                 .foregroundStyle(Ink.secondary)
         } else if let share = summary.myShare {
             VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-                MoneyLabel(money: share)
+                // a refund's share is money back, so it keeps its minus sign
+                SignedAmount(money: share)
                     .font(Typeface.figure)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .layoutPriority(1)
                 Text("Your share")
                     .font(.caption)
                     .foregroundStyle(Ink.secondary)
@@ -91,7 +95,7 @@ struct ExpenseRowView: View {
         }
     }
 
-    private func accessibilityText(_ summary: ExpenseSummary) -> String {
+    static func accessibilityText(expense: Expense, summary: ExpenseSummary, locale: Locale) -> String {
         let amount = MoneyFormatting.magnitudeString(expense.total, locale: locale)
         let total = expense.isRefund ? String(localized: "refund \(amount)") : amount
         let date = expense.date.formatted(date: .long, time: .omitted)
@@ -99,7 +103,7 @@ struct ExpenseRowView: View {
         if expense.isDeleted {
             parts.append(String(localized: "Deleted"))
         } else if let share = summary.myShare {
-            let amount = MoneyFormatting.magnitudeString(share, locale: locale)
+            let amount = SignedAmount.spoken(share, locale: locale)
             parts.append(String(localized: "Your share \(amount)"))
         } else {
             parts.append(String(localized: "You are not involved"))
