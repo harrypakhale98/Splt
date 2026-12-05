@@ -28,6 +28,8 @@ final class ShareModel {
     var currencyCode = PaymentAmount.localCurrencyCode
     var isReading = true
     var foundNothing = false
+    /// When the screenshot or text says it was paid. Nil means now.
+    var paidAt: PaymentDate?
 
     private let context: NSExtensionContext?
 
@@ -66,7 +68,7 @@ final class ShareModel {
                   let data = await Self.data(from: provider, type: .plainText),
                   let text = String(data: data, encoding: .utf8) {
             if let parsed = PaymentTextParser.parse(text) {
-                fill(ScreenshotPaymentReader.Reading(merchant: parsed.merchant, amount: parsed.amount))
+                fill(ScreenshotPaymentReader.Reading(merchant: parsed.merchant, amount: parsed.amount, date: parsed.date))
             } else {
                 fill(ScreenshotPaymentReader.reading(from: text.components(separatedBy: .newlines)))
             }
@@ -76,6 +78,7 @@ final class ShareModel {
 
     private func fill(_ reading: ScreenshotPaymentReader.Reading) {
         merchant = reading.merchant ?? ""
+        paidAt = reading.date
         if let found = reading.amount {
             currencyCode = found.currencyCode
             // written as the app writes amounts: "12.50", or "12,50" where that is the way
@@ -85,9 +88,12 @@ final class ShareModel {
 
     func save() {
         guard let amount else { return }
-        let name = merchant
+        let name = merchant, paidAt = paidAt, now = Date()
         PaymentInboxFile.shared.update {
-            $0.capture(merchant: name, amount: amount, date: Date(), source: .screenshot, now: Date())
+            $0.capture(
+                merchant: name, amount: amount, date: paidAt?.date ?? now, source: .screenshot,
+                timeKnown: paidAt?.hasTime ?? true, now: now
+            )
         }
         WidgetCenter.shared.reloadAllTimelines()
         context?.completeRequest(returningItems: nil)

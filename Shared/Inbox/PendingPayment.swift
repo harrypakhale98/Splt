@@ -98,7 +98,10 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         }
     }
 
-    static let duplicateWindow: TimeInterval = 120
+    /// The same capture delivered twice, such as a Wallet automation that runs again.
+    static let retryWindow: TimeInterval = 10
+    /// Wallet, a bank text and a screenshot of one payment arrive within this of each other.
+    static let otherSourceWindow: TimeInterval = 600
     static let keepResolvedFor: TimeInterval = 30 * 86_400
     static let keepPendingFor: TimeInterval = 90 * 86_400
     static let mostKept = 500
@@ -116,11 +119,12 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         merchants[payment.merchantKey]
     }
 
-    /// Adds a payment, or returns the one already caught when the same tap arrives twice.
+    /// Adds a payment, or returns the one already caught when the same payment arrives again.
+    /// `timeKnown` is false when only the day of the payment is known.
     @discardableResult
     mutating func capture(
         merchant: String, amount: Money, date: Date, source: PendingPayment.Source,
-        category: ExpenseCategory? = nil, now: Date
+        category: ExpenseCategory? = nil, timeKnown: Bool = true, now: Date
     ) -> (payment: PendingPayment, isNew: Bool) {
         let name = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         let candidate = PendingPayment(
@@ -131,16 +135,27 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
             source: source,
             category: category
         )
-        if let existing = payments.first(where: {
-            $0.merchantKey == candidate.merchantKey && $0.amount == amount
-                && abs($0.date.timeIntervalSince(date)) <= Self.duplicateWindow
-        }) {
+        if let existing = payments.first(where: { Self.isRepeat(candidate, of: $0, timeKnown: timeKnown) }) {
             return (existing, false)
         }
         payments.append(candidate)
         if source == .wallet { lastWalletCaptureAt = now }
         prune(now: now)
         return (candidate, true)
+    }
+
+    /// Whether a new capture is a payment already caught. Two captures from one source are two payments,
+    /// like two coffees a minute apart, unless the same one arrives again within seconds. From different
+    /// sources, Wallet and a bank text name the shop differently, so the same amount within ten minutes
+    /// is the same payment. When only the day is known, it takes the same amount at the same shop that day.
+    static func isRepeat(_ candidate: PendingPayment, of existing: PendingPayment, timeKnown: Bool) -> Bool {
+        guard existing.amount == candidate.amount else { return false }
+        let gap = abs(existing.date.timeIntervalSince(candidate.date))
+        let sameShop = MerchantKey.loose(existing.merchant) == MerchantKey.loose(candidate.merchant)
+        if existing.source == candidate.source { return gap <= retryWindow && sameShop }
+        if timeKnown { return gap <= otherSourceWindow }
+        return sameShop && !MerchantKey.loose(candidate.merchant).isEmpty
+            && Calendar.current.isDate(existing.date, inSameDayAs: candidate.date)
     }
 
     /// Marks a payment split or yours alone and learns from it. Returns true when this merchant has just been muted.
@@ -224,5 +239,16 @@ enum MerchantKey {
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { word in word.unicodeScalars.contains { CharacterSet.letters.contains($0) } }
             .joined(separator: " ")
+    }
+
+    /// Looser, for telling whether two captures are one payment: accents folded and card processor
+    /// prefixes dropped, so "Café" and "CAFE", and "SQ *STARBUCKS 1234" and "Starbucks", match.
+    /// Never stored, so remembered merchants keep their keys.
+    static func loose(_ name: String) -> String {
+        var folded = name.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: nil)
+        folded = folded.replacingOccurrences(
+            of: "^\\s*(?:sq|tst|paypal|sp|pp)\\s*\\*\\s*", with: "", options: .regularExpression
+        )
+        return make(folded)
     }
 }
