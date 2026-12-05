@@ -8,6 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
+    # async functions run where they are called unless marked @concurrent
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
     IPHONEOS_DEPLOYMENT_TARGET: "26.0"
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "1.3"

@@ -21,7 +21,9 @@ struct GroupIndexer: Sendable {
     var index: any GroupSearchIndex = SystemGroupSearchIndex()
 
     /// Replaces everything Splt put in Spotlight with the groups worth finding.
+    /// Off the main actor, since it draws a thumbnail for every group.
     @discardableResult
+    @concurrent
     func update(groups: [SplitGroup], people: [PersonID: Person]) async -> Int {
         let items = groups.filter(GroupSpotlight.isIndexed).map { group in
             GroupSpotlight.item(for: group, memberNames: group.memberIDs.compactMap { id in
