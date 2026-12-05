@@ -197,7 +197,7 @@ struct SearchModelTests {
         var reading = SearchIntentReading()
         reading.month = 3
         let model = model(fixture, reader: FakeReader(reading: reading))
-        model.query = "pizza from the third month"
+        model.query = "pizza from märz"
         await model.search()
         #expect(Set(model.expenses.map(\.title)) == ["Dinner at Joe's", "Dinner downtown", "Taxi home"])
         #expect(model.understood.contains { $0.contains("March") })
