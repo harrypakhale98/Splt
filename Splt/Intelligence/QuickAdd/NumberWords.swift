@@ -30,6 +30,15 @@ enum NumberWords {
         var index = 0
         while index < pieces.count {
             if let run = parseRun(in: pieces, from: index) {
+                // "twelve fifty" and "twenty three fifty" are spoken prices: dollars, then cents
+                let after = index + run.length
+                if (1...99).contains(run.value), !run.hasScale, run.trailingPunctuation.isEmpty, after < pieces.count,
+                   tens[clean(pieces[after])] != nil || (units[clean(pieces[after])] ?? 0) >= 10,
+                   let cents = parseRun(in: pieces, from: after), (10...99).contains(cents.value), !cents.hasScale {
+                    output.append("\(run.value).\(cents.value)" + cents.trailingPunctuation)
+                    index = after + cents.length
+                    continue
+                }
                 let next = index + run.length < pieces.count ? pieces[index + run.length] : ""
                 let followedByCurrency = currencyWords.contains(clean(next))
                 if run.isLarge || followedByCurrency {
@@ -48,6 +57,8 @@ enum NumberWords {
         var value: Int
         var length: Int
         var isLarge: Bool
+        /// True when the run has "hundred" or "thousand" in it.
+        var hasScale: Bool
         var trailingPunctuation: String
     }
 
@@ -65,6 +76,7 @@ enum NumberWords {
         var current = 0
         var consumed = 0
         var sawLarge = false
+        var sawScale = false
         var index = start
         var lastWordIndex = start
 
@@ -81,11 +93,13 @@ enum NumberWords {
                 if (current == 0 && index == start) || current >= 100 { break }
                 current = max(current, 1) * 100
                 sawLarge = true
+                sawScale = true
             } else if word == "thousand" {
                 if total > 0 { break }
                 total += max(current, 1) * 1000
                 current = 0
                 sawLarge = true
+                sawScale = true
             } else if word == "a", index == start, index + 1 < pieces.count,
                       ["hundred", "thousand"].contains(clean(pieces[index + 1])) {
                 index += 1
@@ -109,6 +123,7 @@ enum NumberWords {
             value: value,
             length: lastWordIndex - start + 1,
             isLarge: sawLarge,
+            hasScale: sawScale,
             trailingPunctuation: trailing(pieces[lastWordIndex])
         )
     }
