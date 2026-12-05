@@ -96,7 +96,7 @@ struct ExpenseFormAccuracyTests {
         #expect(model.methodNotice == nil)
     }
 
-    @Test func anEqualSplitThatPercentagesCantKeepStaysEqual() throws {
+    @Test func anEqualSplitThatPercentagesCantKeepSwitchesWithANote() throws {
         let harness = try ExpenseFormHarness()
         let model = harness.filledDinner()
         model.amountText = "100.01"
@@ -110,9 +110,12 @@ struct ExpenseFormAccuracyTests {
         #expect(people.map { percentages.share(for: $0) } != people.map { equal.share(for: $0) })
 
         model.selectMethod(.percentage)
-        #expect(model.split.method == .equal)
-        #expect(owed(model, harness) == before)
-        #expect(model.methodNotice == "These amounts don't fit exact percentages, so the split stays as it is.")
+        #expect(model.split.method == .percentage)
+        #expect(owed(model, harness) != before)
+        #expect(model.methodNotice == "An equal split doesn't fit exact percentages, so the amounts changed by a few cents.")
+        // the note goes once the split is changed again
+        model.selectMethod(.equal)
+        #expect(model.methodNotice == nil)
     }
 
     @Test func draggingAnEqualBarThatPercentagesCantKeepStillSwitches() throws {

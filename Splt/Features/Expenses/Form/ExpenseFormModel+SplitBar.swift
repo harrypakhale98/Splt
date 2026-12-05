@@ -222,8 +222,9 @@ extension ExpenseFormModel {
 
     /// Switches the split method and carries the current split over, so the bar keeps its shape.
     /// `fromBar` is for a drag or a step on an equal bar: that moves money anyway, so the switch to percentages
-    /// goes ahead even when they can't keep every cent where the equal split put it.
+    /// goes ahead without a note even when they can't keep every cent where the equal split put it.
     func selectMethod(_ method: SplitMethod, fromBar: Bool = false) {
+        var note: String?
         let previous = split.method
         guard method != previous else { return }
         let fractions = barFractions()
@@ -236,12 +237,18 @@ extension ExpenseFormModel {
             switch method {
             case .percentage:
                 // Percentages go to the hundredth, so amounts often can't be kept to the cent, even an equal
-                // split's, such as $100.01 three ways. Rather than move money quietly, the split stays as it is.
-                // The bar is the exception: a drag from an equal split moves money anyway.
-                if !(previous == .equal && fromBar), let currentShares, let total,
+                // split's, such as $100.01 or $300 three ways. Typed amounts stay as they are rather than move.
+                // An equal split still switches, since thirds never fit percentages, but says the amounts changed.
+                // A drag from an equal bar moves money anyway, so it needs no note.
+                if let currentShares, let total,
                    charges(.percentages(basisPoints: Dictionary(uniqueKeysWithValues: zip(people.map(\.id), fractions))), people: people, total: total) != currentShares {
-                    keepMethod(String(localized: "These amounts don't fit exact percentages, so the split stays as it is."))
-                    return
+                    if previous != .equal {
+                        keepMethod(String(localized: "These amounts don't fit exact percentages, so the split stays as it is."))
+                        return
+                    }
+                    if !fromBar {
+                        note = String(localized: "An equal split doesn't fit exact percentages, so the amounts changed by a few cents.")
+                    }
                 }
                 for (person, weight) in zip(people, fractions) {
                     split.percent[person.id] = AmountInput.hundredthsText(weight, locale: locale)
@@ -287,6 +294,7 @@ extension ExpenseFormModel {
         }
         splitNotice = nil
         split.method = method
+        if let note { keepMethod(note) }
     }
 
     /// The most shares anyone gets when a split switches to shares and keeps its exact ratio.
