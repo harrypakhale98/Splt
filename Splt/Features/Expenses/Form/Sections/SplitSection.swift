@@ -29,7 +29,12 @@ struct SplitSection: View {
                 }
             }
         } footer: {
-            Text(model.split.method.explanation).foregroundStyle(Ink.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                // a method that would move money is turned down, and this says why
+                if let notice = model.methodNotice { Text(notice) }
+                Text(model.split.method.explanation)
+            }
+            .foregroundStyle(Ink.secondary)
         }
         .raisedSection()
 

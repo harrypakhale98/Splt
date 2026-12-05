@@ -233,6 +233,13 @@ extension ExpenseFormModel {
         if converts {
             switch method {
             case .percentage:
+                // Percentages go to the hundredth, so typed amounts often can't be kept to the cent. Rather than
+                // move money quietly, the split stays as it is. An equal split carries over as before.
+                if previous != .equal, let currentShares, let total,
+                   charges(.percentages(basisPoints: Dictionary(uniqueKeysWithValues: zip(people.map(\.id), fractions))), people: people, total: total) != currentShares {
+                    keepMethod(String(localized: "These amounts don't fit exact percentages, so the split stays as it is."))
+                    return
+                }
                 for (person, weight) in zip(people, fractions) {
                     split.percent[person.id] = AmountInput.hundredthsText(weight, locale: locale)
                 }
@@ -252,25 +259,64 @@ extension ExpenseFormModel {
                     }
                 }
             case .shares:
-                // The exact ratio when it comes to a few whole shares, such as 3 to 2 for 60 and 40, else one near it.
-                let parts = barProportions()
-                let common = parts.reduce(0) { Self.gcd($0, $1) }
-                let reduced = common > 0 && parts.allSatisfy({ $0 > 0 }) ? parts.map { $0 / common } : []
-                let wanted = !reduced.isEmpty && reduced.allSatisfy({ $0 <= Self.mostShares })
-                    ? reduced : SplitBarMath.scaled(fractions, to: Int64(people.count) * 4)
-                let divisor = wanted.reduce(0) { Self.gcd($0, max($1, 1)) }
+                // The exact ratio when it comes to a few whole shares, such as 3 to 2 for 60 and 40. Someone
+                // paying nothing gets no share. A ratio that needs more shares than that would move money, so the
+                // split stays as it is; with no amount yet there is nothing to move, and a ratio near it will do.
+                let wanted: [Int64]
+                if let exact = sharesKeepingAmounts(people: people, currentShares: currentShares) {
+                    wanted = exact
+                } else if currentShares == nil {
+                    let parts = barProportions()
+                    let near = SplitBarMath.scaled(fractions, to: Int64(people.count) * 4)
+                    let rounded = zip(parts, near).map { part, weight in part == 0 && parts.contains { $0 > 0 } ? 0 : max(weight, 1) }
+                    let divisor = rounded.reduce(0) { Self.gcd($0, $1) }
+                    wanted = rounded.map { $0 / max(divisor, 1) }
+                } else {
+                    keepMethod(String(localized: "These amounts don't fit a few whole shares, so the split stays as it is."))
+                    return
+                }
                 for (person, weight) in zip(people, wanted) {
-                    split.weights[person.id] = String(max(weight, 1) / max(divisor, 1))
+                    split.weights[person.id] = String(weight)
                 }
             case .equal, .itemized:
                 break
             }
         }
+        splitNotice = nil
         split.method = method
     }
 
     /// The most shares anyone gets when a split switches to shares and keeps its exact ratio.
     private static let mostShares: Int64 = 20
+
+    /// Share counts, at most `mostShares` each, that charge everyone what they pay now. Nil when none do.
+    /// Without an amount yet, the counts only have to keep the method's own ratio.
+    private func sharesKeepingAmounts(people: [Person], currentShares: [Int64]?) -> [Int64]? {
+        // the method's own ratio first, such as 3 to 2 for 60 and 40 percent, then the amounts themselves
+        var candidates = [barProportions()]
+        if let currentShares { candidates.append(currentShares.map { abs($0) }) }
+        for parts in candidates where parts.count == people.count && parts.allSatisfy({ $0 >= 0 }) {
+            let common = parts.reduce(0) { Self.gcd($0, $1) }
+            guard common > 0 else { continue }
+            let reduced = parts.map { $0 / common }
+            guard reduced.allSatisfy({ $0 <= Self.mostShares }) else { continue }
+            guard let currentShares, let total else { return reduced }
+            let weights = Dictionary(uniqueKeysWithValues: zip(people.map(\.id), reduced))
+            if charges(.shares(weights: weights), people: people, total: total) == currentShares { return reduced }
+        }
+        return nil
+    }
+
+    /// What `definition` charges each of `people`, in order, or nil when it does not work out.
+    private func charges(_ definition: SplitDefinition, people: [Person], total: Money) -> [Int64]? {
+        guard let result = try? SplitCalculator.calculate(definition, total: total) else { return nil }
+        return people.map { result.share(for: $0.id).minorUnits }
+    }
+
+    /// Leaves the method as it is and says why, until the split or the amount changes.
+    private func keepMethod(_ reason: String) {
+        splitNotice = MethodNotice(text: reason, split: split, amountText: amountText, participants: participants)
+    }
 
     private static func gcd(_ a: Int64, _ b: Int64) -> Int64 {
         var (x, y) = (abs(a), abs(b))
@@ -330,5 +376,22 @@ extension ExpenseFormModel {
         case .exact, .adjustment: String(localized: "One \(currencyCode) unit")
         case .itemized: ""
         }
+    }
+}
+
+/// Why a switch of split method was turned down, with the split as it stood, so the line goes once the split changes.
+struct MethodNotice: Equatable {
+    var text: String
+    var split: SplitEditorState
+    var amountText: String
+    var participants: Set<PersonID>
+}
+
+extension ExpenseFormModel {
+    /// Why the split kept its method, while the split and the amount are as they were.
+    var methodNotice: String? {
+        guard let splitNotice, splitNotice.split == split, splitNotice.amountText == amountText,
+              splitNotice.participants == participants else { return nil }
+        return splitNotice.text
     }
 }
