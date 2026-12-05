@@ -143,6 +143,19 @@ struct LedgerTests {
         ])
     }
 
+    @Test func aLoopOfDirectDebtsLosesItsSmallestLegAndKeepsTheNets() {
+        let ledger = Ledger(expenses: [
+            Expense(title: "x", total: usd(1000), date: date, paidBy: b, split: .exact(amounts: [a: usd(1000)])),
+            Expense(title: "y", total: usd(700), date: date, paidBy: c, split: .exact(amounts: [b: usd(700)])),
+            Expense(title: "z", total: usd(400), date: date, paidBy: a, split: .exact(amounts: [c: usd(400)]))
+        ])
+        #expect(ledger.netBalances["USD"] == [a: usd(-600), b: usd(300), c: usd(300)])
+        #expect(ledger.debts == [
+            Debt(debtor: a, creditor: b, amount: usd(600)),
+            Debt(debtor: b, creditor: c, amount: usd(300))
+        ])
+    }
+
     @Test func balancesOfAPersonSkipZeros() {
         let ledger = Ledger(expenses: [expense(1000, paidBy: a, among: [a, b])])
         #expect(ledger.balances(of: a) == [usd(500)])
@@ -247,7 +260,9 @@ struct LedgerTests {
         let after = Ledger(expenses: expenses, payments: before.simplifiedDebts.map { Payment(settling: $0, date: date) })
         #expect(after.isSettled)
         #expect(after.balances(with: a, simplified: true).isEmpty)
-        #expect(after.balances(with: a).count == 2)
+        #expect(after.balances(with: a).isEmpty)
+        #expect(after.balances(with: b).isEmpty)
+        #expect(after.debts.isEmpty)
     }
 
     @Test func latestSharedDatesCountOnlyEntriesBothPeopleAreOn() {

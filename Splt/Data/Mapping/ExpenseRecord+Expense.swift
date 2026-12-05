@@ -55,7 +55,10 @@ extension ExpenseRecord {
         totalMinorUnits = expense.total.minorUnits
         currencyCode = expense.total.currencyCode
         date = expense.date
-        categoryRaw = expense.category.rawValue
+        // a category from a newer version reads as other here, so other keeps what is stored
+        if expense.category != .other || ExpenseCategory(rawValue: categoryRaw) != nil {
+            categoryRaw = expense.category.rawValue
+        }
         payersData = RecordCoding.encode(expense.payers)
         splitData = RecordCoding.encode(expense.split)
         note = expense.note

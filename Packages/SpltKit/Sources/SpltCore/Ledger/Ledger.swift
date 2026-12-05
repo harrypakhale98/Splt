@@ -13,9 +13,9 @@ public struct Ledger: Sendable {
     /// Net balance per person, keyed by currency code. Each currency's balances add up to zero.
     public let netBalances: [String: [PersonID: Money]]
     /// Direct debts between pairs of people, netted in both directions, never zero.
-    /// Sorted by currency, then debtor, then creditor. After paying the shortcuts from
-    /// `simplifiedDebts` everyone is settled but these direct debts can remain; they then
-    /// cancel out when added up per person.
+    /// Loops (A owes B, B owes C, C owes A) are cancelled, which leaves every net as it was, so a
+    /// settled group has no debts left, also after paying the shortcuts from `simplifiedDebts`.
+    /// Sorted by currency, then debtor, then creditor.
     public let debts: [Debt]
     /// Entries that were skipped, in the order they were found.
     public let issues: [LedgerIssue]
@@ -95,13 +95,19 @@ public struct Ledger: Sendable {
     private static func debts(from accumulator: LedgerAccumulator) -> [Debt] {
         var debts: [Debt] = []
         for (currency, table) in accumulator.pairs {
+            var owed: DebtCycles.Owed = [:]
             for (pair, signed) in table where signed != 0 {
-                let amount = Money(minorUnits: Int64(clamping: signed.magnitude), currencyCode: currency)
-                debts.append(
-                    signed > 0
-                        ? Debt(debtor: pair.low, creditor: pair.high, amount: amount)
-                        : Debt(debtor: pair.high, creditor: pair.low, amount: amount)
-                )
+                let amount = Int64(clamping: signed.magnitude)
+                if signed > 0 {
+                    owed[pair.low, default: [:]][pair.high] = amount
+                } else {
+                    owed[pair.high, default: [:]][pair.low] = amount
+                }
+            }
+            for (debtor, creditors) in DebtCycles.cancel(owed) {
+                for (creditor, amount) in creditors {
+                    debts.append(Debt(debtor: debtor, creditor: creditor, amount: Money(minorUnits: amount, currencyCode: currency)))
+                }
             }
         }
         return debts.sorted { lhs, rhs in

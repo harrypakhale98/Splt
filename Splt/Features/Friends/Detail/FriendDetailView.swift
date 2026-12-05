@@ -176,7 +176,7 @@ private struct FriendDetailContent: View {
                             NavigationLink(value: Route.expense(expense.id.rawValue)) {
                                 FriendTimelineRow(
                                     expense: expense, payerName: model.payerText(for: expense),
-                                    myNet: model.myNet(in: expense)
+                                    withFriend: model.netWithFriend(in: expense)
                                 )
                             }
                         }
