@@ -163,15 +163,9 @@ final class ActivityModel {
         ActivityDestination.route(for: entry, me: me?.id, groups: groups)
     }
 
+    /// "Today", "Yesterday" or "Sat, Nov 14", as an expense list's day headings say it.
     func title(for section: DaySection, now: Date = Date(), locale: Locale = .current) -> String {
-        if calendar.isDate(section.day, inSameDayAs: now) { return String(localized: "Today") }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(section.day, inSameDayAs: yesterday) {
-            return String(localized: "Yesterday")
-        }
-        var style = Date.FormatStyle(date: .complete, time: .omitted).locale(locale)
-        style.calendar = calendar
-        style.timeZone = calendar.timeZone
-        return section.day.formatted(style)
+        ListDates.dayTitle(section.day, now: now, calendar: calendar, locale: locale)
     }
 
     // MARK: Changes

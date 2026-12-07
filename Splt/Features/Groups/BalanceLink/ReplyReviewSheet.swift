@@ -7,6 +7,7 @@ import SwiftUI
 struct ReplyReviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Router.self) private var router
+    @Environment(\.locale) private var locale
     @State private var model: ReplyReviewModel
 
     init(fragment: String, services: DataServices) {
@@ -208,7 +209,7 @@ struct ReplyReviewSheet: View {
         switch proposal.item {
         case .expense(let expense, let payer, _):
             let who = ExpenseSummary.payerText(expense.payers, currentPerson: proposal.me, names: [payer.id: payer.name])
-            return [who, expense.date.formatted(.dateTime.day().month(.abbreviated).year())].joined(separator: " \u{00B7} ")
+            return [who, ListDates.day(expense.date, locale: locale)].joined(separator: " \u{00B7} ")
         case .payment(let payment, let from, let to):
             let who: String = if from.id == proposal.me {
                 String(localized: "You paid \(to.name)")
@@ -217,7 +218,7 @@ struct ReplyReviewSheet: View {
             } else {
                 String(localized: "\(from.name) paid \(to.name)")
             }
-            return [who, payment.date.formatted(.dateTime.day().month(.abbreviated).year())].joined(separator: " \u{00B7} ")
+            return [who, ListDates.day(payment.date, locale: locale)].joined(separator: " \u{00B7} ")
         case .picks(_, let picker, let items, _):
             let name = proposal.name(of: picker)
             return items.count == 1

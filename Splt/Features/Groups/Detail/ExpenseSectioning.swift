@@ -27,6 +27,22 @@ struct ExpenseSection: Identifiable, Equatable, Sendable {
 }
 
 enum ExpenseSectioning {
+    /// The longest stretch, in days from the first expense to the last, that is still listed day by day.
+    static let daySpanLimit = 31
+
+    /// Day headings for a trip, or for expenses that all fall within about a month, such as a weekend
+    /// away kept as an ordinary group. Month headings for anything longer, where most days would hold
+    /// one expense each. Decided from every expense, so a search or filter doesn't change the headings.
+    static func grouping(for expenses: [Expense], isTrip: Bool, calendar: Calendar) -> ExpenseGrouping {
+        if isTrip { return .day }
+        guard let first = expenses.min(by: { $0.date < $1.date }),
+              let last = expenses.max(by: { $0.date < $1.date }) else { return .month }
+        let span = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: first.date), to: calendar.startOfDay(for: last.date)
+        ).day ?? .max
+        return span <= daySpanLimit ? .day : .month
+    }
+
     /// Groups expenses by month or day, newest section first and newest expense first inside each.
     static func sections(_ expenses: [Expense], grouping: ExpenseGrouping, calendar: Calendar) -> [ExpenseSection] {
         let component: Calendar.Component = grouping == .month ? .month : .day
@@ -36,20 +52,20 @@ enum ExpenseSectioning {
             buckets[start, default: []].append(expense)
         }
         return buckets.keys.sorted(by: >).map { start in
-            ExpenseSection(start: start, expenses: (buckets[start] ?? []).sorted { $0.date > $1.date })
+            ExpenseSection(start: start, expenses: (buckets[start] ?? []).sorted { ($0.date, $0.id) > ($1.date, $1.id) })
         }
     }
 
-    /// "May 2026", or for trips "Day 3, Sat, May 10".
+    /// "May 2026", "Today", "Sat, May 10", or for trips "Day 3, Sat, May 10".
     static func title(
-        for section: ExpenseSection, grouping: ExpenseGrouping, tripStart: Date?, calendar: Calendar, locale: Locale
+        for section: ExpenseSection, grouping: ExpenseGrouping, tripStart: Date?, now: Date, calendar: Calendar,
+        locale: Locale
     ) -> String {
-        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
         switch grouping {
         case .month:
-            return section.start.formatted(style.month(.wide).year())
+            return ListDates.monthTitle(section.start, calendar: calendar, locale: locale)
         case .day:
-            let day = section.start.formatted(style.weekday(.abbreviated).month(.abbreviated).day())
+            let day = ListDates.dayTitle(section.start, now: now, calendar: calendar, locale: locale)
             guard let number = dayNumber(of: section.start, tripStart: tripStart, calendar: calendar), number >= 1 else {
                 return day
             }

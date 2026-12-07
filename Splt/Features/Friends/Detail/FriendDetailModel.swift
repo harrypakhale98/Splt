@@ -27,10 +27,16 @@ final class FriendDetailModel {
     /// Live expenses that you and the friend both take part in, newest first.
     private(set) var expenses: [Expense] = [] {
         // worked out once per load, not on every redraw of the timeline
-        didSet { timeline = FriendTimeline.months(expenses); nets = [:] }
+        didSet {
+            timelineGrouping = ExpenseSectioning.grouping(for: expenses, isTrip: false, calendar: .current)
+            timeline = ExpenseSectioning.sections(expenses, grouping: timelineGrouping, calendar: .current)
+            nets = [:]
+        }
     }
-    /// The shared expenses by month, newest first.
-    private(set) var timeline: [FriendTimeline.Month] = []
+    /// Days when the shared expenses fall within about a month, months otherwise, as in a group.
+    private(set) var timelineGrouping: ExpenseGrouping = .month
+    /// The shared expenses by day or month, newest first.
+    private(set) var timeline: [ExpenseSection] = []
     /// Payments between the two of you, newest first. Undone ones stay in the list.
     private(set) var payments: [Payment] = []
     /// Payments where a change made on this device lost to another device's version, or undid an undo.
@@ -47,6 +53,13 @@ final class FriendDetailModel {
     @ObservationIgnored private var refreshScheduled = false
     /// Your net in each expense, kept once a row has asked, so a redraw doesn't split every expense again.
     @ObservationIgnored private var nets: [ExpenseID: Money?] = [:]
+
+    /// "November 2026", "Today" or "Sat, Nov 14".
+    func timelineTitle(_ section: ExpenseSection, now: Date = Date(), locale: Locale = .current) -> String {
+        ExpenseSectioning.title(
+            for: section, grouping: timelineGrouping, tripStart: nil, now: now, calendar: .current, locale: locale
+        )
+    }
 
     init(friendID: PersonID, services: DataServices) {
         self.friendID = friendID

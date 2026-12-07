@@ -147,7 +147,10 @@ struct ActivityModelTests {
         let english = Locale(identifier: "en_US")
         #expect(model.title(for: today, now: now, locale: english) == "Today")
         #expect(model.title(for: yesterday, now: now, locale: english) == "Yesterday")
-        #expect(model.title(for: older, now: now, locale: english).contains("2025"))
+        // the same day headings as an expense list: no year this year, the year before then
+        #expect(model.title(for: older, now: now, locale: english) == "Tue, Jun 10")
+        let lastYear = ActivityModel.DaySection(day: calendar.startOfDay(for: now.addingTimeInterval(-370 * 86_400)), entries: [])
+        #expect(model.title(for: lastYear, now: now, locale: english).contains("2024"))
     }
 
     @Test func filtersByTypeAndGroup() throws {

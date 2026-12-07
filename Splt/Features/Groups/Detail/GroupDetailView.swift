@@ -238,7 +238,7 @@ private struct GroupDetailContent: View {
                             NavigationLink(value: Route.expense(expense.id.rawValue)) {
                                 GroupExpenseRow(
                                     expense: expense, summary: model.rowSummary(for: expense),
-                                    memberIDs: model.group?.memberIDs ?? []
+                                    memberIDs: model.group?.memberIDs ?? [], showsDate: model.rowsShowDates
                                 )
                             }
                         }

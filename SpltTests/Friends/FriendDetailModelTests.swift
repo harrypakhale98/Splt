@@ -149,13 +149,13 @@ struct FriendDetailModelTests {
                 paidBy: PersonID(), split: .equal(participants: [PersonID()])
             )
         }
-        let months = FriendTimeline.months(
-            [expense("a", 3, 4), expense("b", 5, 1), expense("c", 3, 20), expense("d", 5, 28)], calendar: calendar
-        )
+        let expenses = [expense("a", 3, 4), expense("b", 5, 1), expense("c", 3, 20), expense("d", 5, 28)]
+        #expect(ExpenseSectioning.grouping(for: expenses, isTrip: false, calendar: calendar) == .month)
+        let months = ExpenseSectioning.sections(expenses, grouping: .month, calendar: calendar)
         #expect(months.count == 2)
         #expect(months[0].expenses.map(\.title) == ["d", "b"])
         #expect(months[1].expenses.map(\.title) == ["c", "a"])
         #expect(months[0].start > months[1].start)
-        #expect(FriendTimeline.months([], calendar: calendar).isEmpty)
+        #expect(ExpenseSectioning.sections([], grouping: .month, calendar: calendar).isEmpty)
     }
 }

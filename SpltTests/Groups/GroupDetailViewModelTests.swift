@@ -182,13 +182,40 @@ struct GroupDetailViewModelTests {
         let fixture = try Fixture()
         _ = try fixture.add("Dinner", cents: 6000, on: utcDate(2026, 5, 10))
         _ = try fixture.add("Museum", cents: 1500, on: utcDate(2026, 5, 2))
-        _ = try fixture.add("Taxi", cents: 2000, on: utcDate(2026, 4, 20))
+        _ = try fixture.add("Taxi", cents: 2000, on: utcDate(2026, 3, 20))
         let model = makeModel(fixture)
 
         let sections = model.sections
         #expect(sections.map { $0.expenses.map(\.title) } == [["Dinner", "Museum"], ["Taxi"]])
         #expect(model.grouping == .month)
-        #expect(sections.map { model.sectionTitle($0, locale: GroupsTestCalendar.english) } == ["May 2026", "April 2026"])
+        #expect(model.rowsShowDates)
+        #expect(sections.map { model.sectionTitle($0, locale: GroupsTestCalendar.english) } == ["May 2026", "March 2026"])
+    }
+
+    @Test func aShortStretchGroupsByDayEvenOutsideATrip() throws {
+        let fixture = try Fixture()
+        _ = try fixture.add("Breakfast", cents: 2400, on: utcDate(2026, 5, 15, hour: 9))
+        _ = try fixture.add("Motel", cents: 12000, on: utcDate(2026, 5, 14))
+        _ = try fixture.add("Gas", cents: 5000, on: utcDate(2026, 5, 2))
+        let model = makeModel(fixture)
+
+        #expect(fixture.group.kind != .trip)
+        #expect(model.grouping == .day)
+        #expect(!model.rowsShowDates)
+        let titles = model.sections.map { model.sectionTitle($0, locale: GroupsTestCalendar.english) }
+        #expect(titles == ["Today", "Yesterday", "Sat, May 2"])
+    }
+
+    @Test func aFilterDoesNotChangeTheHeadings() throws {
+        let fixture = try Fixture()
+        _ = try fixture.add("Dinner", cents: 6000, on: utcDate(2026, 5, 10))
+        _ = try fixture.add("Museum", cents: 1500, on: utcDate(2026, 5, 2))
+        _ = try fixture.add("Taxi", cents: 2000, on: utcDate(2026, 3, 20))
+        let model = makeModel(fixture)
+
+        model.filter.query = "museum"
+        #expect(model.grouping == .month)
+        #expect(model.sections.map { $0.expenses.map(\.title) } == [["Museum"]])
     }
 
     @Test func tripsGroupByDayWithDayNumbers() throws {

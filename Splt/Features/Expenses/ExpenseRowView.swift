@@ -64,7 +64,7 @@ struct ExpenseRowView: View {
             Text("\(summary.paidBy) \(MoneyFormatting.string(expense.total, locale: locale, showsSign: expense.isRefund))")
                 .font(.subheadline)
                 .foregroundStyle(Ink.secondary)
-            Text(expense.date, format: .dateTime.day().month(.abbreviated).year())
+            Text(ListDates.day(expense.date, locale: locale))
                 .font(.caption)
                 .foregroundStyle(Ink.secondary)
         }

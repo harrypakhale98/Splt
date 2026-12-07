@@ -170,20 +170,21 @@ private struct FriendDetailContent: View {
                 GroupPaperNote("Nothing shared yet.")
             }
         } else {
-            ForEach(model.timeline) { month in
+            ForEach(model.timeline) { section in
                 Section {
                     RaisedRows {
-                        ForEach(month.expenses, id: \.id) { expense in
+                        ForEach(section.expenses, id: \.id) { expense in
                             NavigationLink(value: Route.expense(expense.id.rawValue)) {
                                 FriendTimelineRow(
                                     expense: expense, payerName: model.payerText(for: expense),
-                                    withFriend: model.netWithFriend(in: expense)
+                                    withFriend: model.netWithFriend(in: expense),
+                                    showsDate: model.timelineGrouping == .month
                                 )
                             }
                         }
                     }
                 } header: {
-                    Text(month.start, format: .dateTime.month(.wide).year()).sectionHeaderStyle()
+                    Text(model.timelineTitle(section, locale: locale)).sectionHeaderStyle()
                 }
             }
         }

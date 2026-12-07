@@ -7,6 +7,8 @@ struct FriendTimelineRow: View {
     let payerName: String
     /// What the friend owes you for it (positive) or you owe them (negative).
     let withFriend: Money?
+    /// Under month headings the row says its day; under day headings the heading says it.
+    var showsDate = true
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -37,9 +39,15 @@ struct FriendTimelineRow: View {
             Text(expense.title)
                 .font(.body)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-            Text("Paid by \(payerName) \u{00B7} \(expense.date.formatted(.dateTime.day().month(.abbreviated)))")
-                .font(.footnote)
-                .foregroundStyle(Ink.secondary)
+            Group {
+                if showsDate {
+                    Text("Paid by \(payerName) \u{00B7} \(ListDates.day(expense.date, locale: locale))")
+                } else {
+                    Text("Paid by \(payerName)")
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(Ink.secondary)
         }
     }
 

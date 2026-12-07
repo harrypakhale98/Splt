@@ -80,6 +80,13 @@ final class GroupDetailViewModel {
             var range: SpendingRange
         }
 
+        var groupingKey: GroupingKey?
+        var grouping: ExpenseGrouping = .month
+        struct GroupingKey: Equatable {
+            var revision: Int
+            var isTrip: Bool
+        }
+
         var sectionsKey: SectionsKey?
         var sections: [ExpenseSection] = []
         var summariesRevision = -1
@@ -170,9 +177,19 @@ final class GroupDetailViewModel {
 
     // MARK: Expenses
 
+    /// Days for a trip or a short stretch of expenses, months for anything longer.
     var grouping: ExpenseGrouping {
-        group?.kind == .trip ? .day : .month
+        let key = Memo.GroupingKey(revision: revision, isTrip: group?.kind == .trip)
+        _ = expenses
+        if memo.groupingKey == key { return memo.grouping }
+        let built = ExpenseSectioning.grouping(for: expenses, isTrip: key.isTrip, calendar: calendar)
+        memo.groupingKey = key
+        memo.grouping = built
+        return built
     }
+
+    /// Rows carry their day only when no day heading above them already says it.
+    var rowsShowDates: Bool { grouping == .month }
 
     var visibleExpenses: [Expense] {
         filter.apply(to: expenses, names: names, now: now(), calendar: calendar, searchTexts: searchTexts)
@@ -216,7 +233,7 @@ final class GroupDetailViewModel {
 
     func sectionTitle(_ section: ExpenseSection, locale: Locale) -> String {
         ExpenseSectioning.title(
-            for: section, grouping: grouping, tripStart: group?.tripStart, calendar: calendar, locale: locale
+            for: section, grouping: grouping, tripStart: group?.tripStart, now: now(), calendar: calendar, locale: locale
         )
     }
 

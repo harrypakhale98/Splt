@@ -79,6 +79,28 @@ struct ExpenseFilterTests {
         #expect(sections.map(\.start) == sections.map(\.start).sorted(by: >))
     }
 
+    @Test func shortStretchesGroupByDayAndLongerOnesByMonth() {
+        let first = expense("first", on: utcDate(2026, 5, 1, hour: 23))
+        let monthLater = expense("later", on: utcDate(2026, 6, 1, hour: 1))
+        let dayAfter = expense("after", on: utcDate(2026, 6, 2))
+        #expect(ExpenseSectioning.grouping(for: [first, monthLater], isTrip: false, calendar: calendar) == .day)
+        #expect(ExpenseSectioning.grouping(for: [first, monthLater, dayAfter], isTrip: false, calendar: calendar) == .month)
+        #expect(ExpenseSectioning.grouping(for: [first, dayAfter], isTrip: true, calendar: calendar) == .day)
+        #expect(ExpenseSectioning.grouping(for: [], isTrip: false, calendar: calendar) == .month)
+    }
+
+    @Test func listDatesNameTheYearOnlyWhenItIsNotThisOne() {
+        let english = GroupsTestCalendar.english
+        let now = utcDate(2026, 5, 15)
+        #expect(ListDates.day(utcDate(2026, 5, 2), now: now, calendar: calendar, locale: english) == "May 2")
+        #expect(ListDates.day(utcDate(2025, 5, 3), now: now, calendar: calendar, locale: english) == "May 3, 2025")
+        #expect(ListDates.dayTitle(utcDate(2026, 5, 15, hour: 1), now: now, calendar: calendar, locale: english) == "Today")
+        #expect(ListDates.dayTitle(utcDate(2026, 5, 14), now: now, calendar: calendar, locale: english) == "Yesterday")
+        #expect(ListDates.dayTitle(utcDate(2026, 5, 2), now: now, calendar: calendar, locale: english) == "Sat, May 2")
+        #expect(ListDates.dayTitle(utcDate(2025, 5, 3), now: now, calendar: calendar, locale: english) == "Sat, May 3, 2025")
+        #expect(ListDates.monthTitle(utcDate(2026, 5, 1), calendar: calendar, locale: english) == "May 2026")
+    }
+
     @Test func dayNumbersStartAtOne() {
         let start = utcDate(2026, 5, 8)
         #expect(ExpenseSectioning.dayNumber(of: utcDate(2026, 5, 8), tripStart: start, calendar: calendar) == 1)

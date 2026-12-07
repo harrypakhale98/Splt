@@ -44,6 +44,8 @@ struct GroupExpenseRow: View {
     let summary: ExpenseRowSummary
     /// The group's members, so payers get their color within this group.
     var memberIDs: [PersonID] = []
+    /// Under month headings the row says its day, as every list does when no day heading says it.
+    var showsDate = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
@@ -64,7 +66,7 @@ struct GroupExpenseRow: View {
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 HStack(spacing: 6) {
                     payerMarkers(summary.payers)
-                    Text(summary.payerText)
+                    Text(payerLine(summary))
                         .font(.subheadline)
                         .foregroundStyle(Ink.secondary)
                 }
@@ -108,6 +110,12 @@ struct GroupExpenseRow: View {
             }
         }
         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+    }
+
+    /// "Dimitri paid", or "Dimitri paid · Nov 14" when the row says its day.
+    private func payerLine(_ summary: ExpenseRowSummary) -> String {
+        guard showsDate else { return summary.payerText }
+        return String(localized: "\(summary.payerText) · \(ListDates.day(expense.date, locale: locale))")
     }
 
     private func payerMarkers(_ ids: [PersonID]) -> some View {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-k7ad+BjnEzBaK68A7wjwU+HCYpAEQ0NnQM5bS3O5cEI='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yFmVO7x9lCLye9Bt1khzb0qNqYuIFmluXf95kvVfOL0='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -492,9 +492,12 @@ function snapshotTime(date) {
   }).format(date);
 }
 
+// A row's date as the app says it: "Nov 7", or "Nov 7, 2025" when it isn't this year.
 // A short date never breaks across lines, so "Nov 7" can't wrap to "Nov" and "7" in a narrow row.
-function shortDay(date) {
-  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(date).replace(/\s/g, "\u00A0");
+function shortDay(date, now = new Date()) {
+  const options = { day: "numeric", month: "short", timeZone: "UTC" };
+  if (date.getUTCFullYear() !== now.getFullYear()) options.year = "numeric";
+  return new Intl.DateTimeFormat(locale, options).format(date).replace(/\s/g, "\u00A0");
 }
 
 function subtitle(snapshot) {

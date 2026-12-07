@@ -11,6 +11,7 @@ Splt looks like a well-kept paper ledger: ink on warm paper, with big printed nu
 5. **One primary action per screen.** Everything else is plain text or sits in a menu.
 6. **Removing beats restyling.** If a screen works without an element, take the element out.
 7. **Motion confirms.** Things move because the user did something. Settling up is the one moment allowed to celebrate.
+8. **Every list says when.** Lists of expenses have day headings for a trip, or when all the expenses fall within about a month. Longer lists have month headings. Under a month heading, or in a list with no headings, each row ends with its day, as in "Dimitri paid · Nov 14". `ExpenseSectioning` picks the headings and `ListDates` writes the dates: "Today", "Yesterday", "Sat, Nov 14", and the year only when it isn't this year. The balance link page's `shortDay` follows the same rule.
 
 ## Widgets
 
