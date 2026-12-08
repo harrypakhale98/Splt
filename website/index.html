@@ -2,21 +2,14 @@
 kind: home
 script: /assets/split-demo.js
 style: /assets/orbit.css
-description: Split costs with friends, roommates and travel groups. Free forever, with no daily limit on expenses, no ads, no account and no subscription.
+description: Splt is a free bill splitting app for iPhone. Split expenses with friends, roommates and travel groups, with no daily limit, no ads, no account and no subscription.
 ---
 <section class="wrap hero">
   <div class="strip" aria-hidden="true"><i class="p0"></i><i class="p2"></i><i class="p4"></i><i class="p6"></i><i class="p8"></i></div>
-  <h1 class="display">Split costs with anyone</h1>
-  <p class="lead">For trips, roommates and friends. Every feature is free, and it stays free: no daily limit on expenses, no ads, no account and no subscription.</p>
+  <h1 class="display">Split bills with anyone</h1>
+  <p class="lead">The bill splitting app for trips, roommates and friends. Every feature is free, and it stays free: no daily limit on expenses, no ads, no account and no subscription.</p>
   <p class="aside">Friends without an iPhone can follow along in any browser. <a href="{{ site.data.sample.balanceLink }}">See what they see</a></p>
-  <div class="get">
-    {%- if site.app_store_url != "" %}
-    <a class="primary" href="{{ site.app_store_url }}">Get Splt on the App Store</a>
-    <p class="small">For iPhone, with iOS 26 or later.</p>
-    {%- else %}
-    <p class="soon"><strong>Coming soon to the App Store.</strong> For iPhone, with iOS 26 or later. <a href="{{ site.repository_url }}">Follow along on GitHub</a></p>
-    {%- endif %}
-  </div>
+  {% include get.html %}
   <ul class="facts" aria-label="At a glance">
     <li>No account</li>
     <li>Your data stays in your iCloud</li>
@@ -101,16 +94,17 @@ description: Split costs with friends, roommates and travel groups. Free forever
 <section class="wrap section">
   <h2>Made for</h2>
   <div class="uses">
-    <div class="card"><h3>Trips</h3><p>Any currency per expense, a rate you set for the trip, and a recap of where the money went.</p></div>
-    <div class="card"><h3>Roommates</h3><p>Recurring expenses for rent and the bills you share, and one running balance.</p></div>
-    <div class="card"><h3>Friends and couples</h3><p>Add an expense with one friend straight from the Friends tab. No group needed.</p></div>
+    <div class="card"><h3><a href="/split-travel-expenses">Trips</a></h3><p>Any currency per expense, a rate you set for the trip, and a recap of where the money went.</p></div>
+    <div class="card"><h3><a href="/split-rent-with-roommates">Roommates</a></h3><p>Recurring expenses for rent and the bills you share, and one running balance.</p></div>
+    <div class="card"><h3><a href="/split-expenses-as-a-couple">Friends and couples</a></h3><p>Add an expense with one friend straight from the Friends tab. No group needed.</p></div>
   </div>
+  <p class="more">Splitting a bill right now? Use the <a href="/bill-split-calculator">bill split calculator</a>, or read the <a href="/guides">guides</a>.</p>
 </section>
 
 <section class="wrap section">
   <h2>Everything included</h2>
   <p>Add an expense and say who paid and who shares it. Splt keeps a running balance and shows the fewest payments that settle everyone up. Search, charts, receipt scanning and currency conversion are all included.</p>
-  <p>Moving from another app? Import its CSV export and keep your history.</p>
+  <p>Moving from another app? <a href="/free-bill-splitting-app#moving-from-another-app">Import its CSV export</a> and keep your history.</p>
 
   <div class="groups">
     <div>
@@ -194,12 +188,5 @@ description: Split costs with friends, roommates and travel groups. Free forever
 
 <section class="wrap section">
   <p class="closing">Splt does not move money. It keeps the books, and you pay each other the way you already do.</p>
-  <div class="get">
-    {%- if site.app_store_url != "" %}
-    <a class="primary" href="{{ site.app_store_url }}">Get Splt on the App Store</a>
-    <p class="small">For iPhone, with iOS 26 or later.</p>
-    {%- else %}
-    <p class="soon"><strong>Coming soon to the App Store.</strong> For iPhone, with iOS 26 or later. <a href="{{ site.repository_url }}">Follow along on GitHub</a></p>
-    {%- endif %}
-  </div>
+  {% include get.html %}
 </section>

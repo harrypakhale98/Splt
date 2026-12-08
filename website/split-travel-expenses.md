@@ -1,0 +1,65 @@
+---
+title: How to Split Travel Expenses with Friends
+description: A simple way to split trip costs with friends, in any currency. Agree on the rules, add each cost as it's paid, and settle up in the fewest payments.
+permalink: /split-travel-expenses
+guide: true
+updated: 2026-12-07
+---
+# How to split travel expenses with friends
+
+Group trips go wrong over money when nobody writes it down. The fix is simple: agree on a few rules before you go, record each cost when it's paid, and settle once at the end.
+
+## Before you go
+
+- **Make one shared list.** One person per trip should not be the bank. Put everyone in one group, so anyone can add a cost.
+- **Agree on what's shared.** Rooms, cars and fuel are usually split equally. Meals and drinks are often split by who had what.
+- **Pick a rate for foreign money.** If you pay in another currency, agree on one exchange rate for the trip, or use the day's rate for each cost.
+- **Decide when to settle.** At the end of the trip is easiest. For long trips, settle each week.
+
+## During the trip
+
+Add a cost as soon as it's paid. Note who paid it and who shares it. If someone skipped the boat tour, leave them out of that one.
+
+For a long restaurant bill, split it by item: each person takes what they ordered, and tax and tip are shared in proportion.
+
+## Settling up
+
+At the end, add up what each person paid and what each person owes. The difference is their balance. Then pay off the balances in as few payments as possible.
+
+Here's a three-person weekend:
+
+| Cost | Paid by | Split |
+| --- | --- | --- |
+| Cabin, $450 | Sam | Equally, 3 ways |
+| Car rental, $150 | Priya | Equally, 3 ways |
+| Dinner, $90 | Alex | Equally, 3 ways |
+{: .sums}
+
+The trip cost $690, so each share is $230.
+
+- Sam paid $450, so Sam is owed $220.
+- Priya paid $150, so Priya owes $80.
+- Alex paid $90, so Alex owes $140.
+
+Two payments settle it: Priya pays Sam $80 and Alex pays Sam $140. With more people and more costs, the number of payments grows quickly unless you simplify them like this.
+
+## Doing it with Splt
+
+[Splt](/) is a free iPhone app that does the sums for you, with no daily limit on expenses.
+
+- **Any currency per expense.** Use reference exchange rates, or set one rate for the whole trip.
+- **Scan a receipt** with the camera and split it by item.
+- **Type a sentence** like "dinner 60 with Sam and Priya", or say it out loud.
+- **Settle Up** shows the fewest payments that settle the whole group.
+- **A recap** shows where the money went once you're home.
+- **Friends without an iPhone** follow along with a balance link that opens in any browser.
+
+There's no account to make. Invite the group with a link or a QR code, and everything syncs through each person's own iCloud.
+
+{% include get.html %}
+
+## More guides
+
+- [Bill split calculator](/bill-split-calculator)
+- [How to split rent with roommates fairly](/split-rent-with-roommates)
+- [How to split expenses as a couple](/split-expenses-as-a-couple)

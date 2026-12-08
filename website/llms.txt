@@ -1,0 +1,23 @@
+# Splt
+
+> Splt is a free bill splitting app for iPhone (iOS 26 or later). It splits costs with friends, roommates, partners and travel groups. Every feature is free, with no daily limit on expenses, no ads, no account and no subscription. Groups sync through each person's own iCloud; there is no Splt server, and smart features run on the device.
+
+Key facts:
+- Split equally, by exact amounts, percentages, shares, adjustments, or item by item, or by dragging a split bar.
+- Any currency per expense, with reference exchange rates or a rate set for the trip.
+- Scan a receipt and split it by item. Add an expense by typing a sentence like "dinner 60 with Sam and Priya", or by voice.
+- Shows the fewest payments that settle a group. Records payments; it does not move money.
+- Friends without an iPhone can follow a group in any browser with a balance link, and send expenses back.
+- Imports a group from another app's CSV export. Exports to a spreadsheet or PDF.
+- No analytics or tracking. The source code is public.
+
+## Pages
+
+- [Home](https://splt-app.com/): what Splt does, with interactive demos
+- [Bill split calculator](https://splt-app.com/bill-split-calculator): split a bill and tip between people, to the cent
+- [How to split travel expenses](https://splt-app.com/split-travel-expenses)
+- [How to split rent with roommates](https://splt-app.com/split-rent-with-roommates)
+- [How to split expenses as a couple](https://splt-app.com/split-expenses-as-a-couple)
+- [A free bill splitting app with no daily limit](https://splt-app.com/free-bill-splitting-app): what's included, and importing from another app
+- [Support](https://splt-app.com/support): questions and answers
+- [Privacy Policy](https://splt-app.com/privacy)

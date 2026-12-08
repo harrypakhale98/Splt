@@ -1,0 +1,8 @@
+<div class="get">
+  {%- if site.app_store_url != "" %}
+  <a class="primary" href="{{ site.app_store_url }}">Get Splt on the App Store</a>
+  <p class="small">Free for iPhone, with iOS 26 or later.</p>
+  {%- else %}
+  <p class="soon"><strong>Coming soon to the App Store.</strong> Free for iPhone, with iOS 26 or later. <a href="{{ site.repository_url }}">Follow along on GitHub</a></p>
+  {%- endif %}
+</div>

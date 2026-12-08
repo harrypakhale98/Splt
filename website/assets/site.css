@@ -429,6 +429,33 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   .prose .glance td:nth-child(3)::before { content: "Seen by: "; color: var(--secondary); }
 }
 
+/* Guides: worked sums, the App Store line and the calculator */
+
+.prose ol { padding-left: 22px; }
+.prose ol li + li { margin-top: 6px; }
+.prose p + ol, .prose ol + p, .prose ul + ul, .prose table + p, .prose p + table { margin-top: 12px; }
+.prose .lead { margin-bottom: 4px; }
+.prose .get { margin-top: 30px; }
+.prose .sums { width: 100%; border-collapse: collapse; font-size: 15px; letter-spacing: -.24px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.prose .sums th { text-align: left; font-weight: 400; font-size: 13px; letter-spacing: -.08px; color: var(--secondary); padding: 0 10px 6px 0; }
+.prose .sums td { padding: 10px 10px 10px 0; border-top: .5px solid var(--hairline); vertical-align: top; }
+
+.calc { margin-top: 22px; padding: 16px var(--inset) 18px; }
+.calc[hidden] { display: none; }
+.calc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.calc label { display: grid; gap: 6px; font-size: 13px; letter-spacing: -.08px; color: var(--secondary); }
+.calc input, .calc select {
+  width: 100%; min-height: 44px; padding: 0 12px; border: .5px solid var(--hairline); border-radius: 10px;
+  background: var(--paper); color: var(--text); font: inherit; font-size: 17px; letter-spacing: -.4px;
+}
+.calc input:focus-visible, .calc select:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.calc input[aria-invalid="true"] { border-color: var(--text); border-width: 1.5px; }
+.calc-result { margin-top: 20px; padding-top: 14px; border-top: .5px solid var(--hairline); }
+.calc-each { font-family: var(--serif); font-size: 52px; line-height: 1.1; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 var(--letterpress); }
+.calc-detail { margin-top: 4px; font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
+.calc .share { margin-top: 10px; }
+.calc-off { margin-top: 16px; color: var(--secondary); }
+
 /* A page that isn't there */
 
 .missing { padding-top: 14vh; padding-bottom: 10vh; text-align: center; }

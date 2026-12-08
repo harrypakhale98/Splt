@@ -1,0 +1,59 @@
+---
+title: Bill Split Calculator with Tip
+description: Free bill split calculator. Enter the bill, the tip and how many people, and see what each person pays, to the cent. No sign-up and nothing to install.
+permalink: /bill-split-calculator
+script: /assets/calculator.js
+guide: true
+updated: 2026-12-07
+---
+<h1>Bill split calculator</h1>
+<p class="lead">Enter the bill, the tip and how many people. See what each person pays, to the cent.</p>
+
+<form class="calc card" data-calculator hidden>
+  <div class="calc-fields">
+    <label><span>Bill</span><input name="bill" inputmode="decimal" autocomplete="off" placeholder="0.00" value="96.40"></label>
+    <label><span>Tip %</span><input name="tip" inputmode="decimal" autocomplete="off" value="18"></label>
+    <label><span>People</span><input name="people" type="number" inputmode="numeric" min="1" max="50" step="1" value="4"></label>
+    <label><span>Currency</span><select name="currency">
+      <option value="USD" selected>US dollar</option>
+      <option value="EUR">Euro</option>
+      <option value="GBP">British pound</option>
+      <option value="CAD">Canadian dollar</option>
+      <option value="AUD">Australian dollar</option>
+      <option value="INR">Indian rupee</option>
+      <option value="JPY">Japanese yen</option>
+    </select></label>
+  </div>
+  <div class="calc-result" aria-live="polite">
+    <p class="sh">Each person pays</p>
+    <p class="calc-each"><output data-out="each"></output></p>
+    <p class="calc-detail" data-out="detail"></p>
+    <p class="share"><span>Tip</span><output class="figure" data-out="tip"></output></p>
+    <p class="share"><span>Total with tip</span><output class="figure" data-out="total"></output></p>
+  </div>
+</form>
+<noscript><p class="calc-off">The calculator needs JavaScript. To split by hand, follow the steps below.</p></noscript>
+
+<h2 id="how-to-split-a-bill">How to split a bill by hand</h2>
+<ol>
+  <li>Work out the tip: multiply the bill by the tip percentage. On a $96.40 bill, an 18% tip is $17.35.</li>
+  <li>Add it to the bill: $96.40 + $17.35 = $113.75.</li>
+  <li>Divide by the number of people: $113.75 ÷ 4 = $28.4375.</li>
+  <li>Round to the cent so it adds up. Four shares of $28.44 would come to $113.76, a cent too many. So three people pay $28.44 and one pays $28.43.</li>
+</ol>
+
+<h2 id="tip-on-tax">Should you tip on the tax?</h2>
+<p>In the US, many people tip on the amount before tax, and many tip on the total. Tipping on the total is simpler and a little more generous. Enter whichever amount you tip on, and add the tax back to the bill if you left it out.</p>
+
+<h2 id="uneven-splits">When it isn't an even split</h2>
+<p>An even split is fair when everyone had about the same. When one person had the steak and another had a salad, split the bill by item instead: each person pays for what they ordered, and tax and tip are shared in the same proportion.</p>
+<p><a href="/">Splt</a> does this for you on iPhone. Scan the receipt with the camera, tap who had what, and Splt shares tax and tip in proportion. It keeps a running balance with each friend, so you can settle up later in the fewest payments. It's free, with no daily limit on expenses, no ads and no account.</p>
+
+{% include get.html %}
+
+<h2 id="more-guides">More guides</h2>
+<ul>
+  <li><a href="/split-travel-expenses">How to split travel expenses with friends</a></li>
+  <li><a href="/split-rent-with-roommates">How to split rent with roommates fairly</a></li>
+  <li><a href="/split-expenses-as-a-couple">How to split expenses as a couple</a></li>
+</ul>

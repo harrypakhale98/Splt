@@ -3,7 +3,11 @@ layout: null
 ---
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>{{ site.url }}/</loc></url>
-  <url><loc>{{ site.url }}/support</loc></url>
-  <url><loc>{{ site.url }}/privacy</loc></url>
+{%- comment %} Every page meant to be found: the home page and each titled page not marked noindex. b/ has no front matter, so it isn't here. {% endcomment %}
+{%- assign pages = site.pages | sort: "url" %}
+{%- for entry in pages %}
+{%- if entry.noindex != true and entry.layout != null %}{% if entry.url == "/" or entry.title %}
+  <url><loc>{{ site.url }}{{ entry.url | replace: "index.html", "" }}</loc>{% if entry.updated %}<lastmod>{{ entry.updated | date: "%Y-%m-%d" }}</lastmod>{% endif %}</url>
+{%- endif %}{% endif %}
+{%- endfor %}
 </urlset>

@@ -28,11 +28,17 @@ const fixtures = JSON.parse(read(join(here, "split-demo-fixtures.json")));
 const home = read(join(site, "index.html"));
 const layout = read(join(site, "_layouts", "default.html"));
 const sample = JSON.parse(read(join(site, "_data", "sample.json")));
+const calculatorScript = read(join(site, "assets", "calculator.js"));
+const calculatorPage = read(join(site, "bill-split-calculator.html"));
+const guides = ["guides.md", "split-travel-expenses.md", "split-rent-with-roommates.md", "split-expenses-as-a-couple.md", "free-bill-splitting-app.md"];
 
 // the script hands its arithmetic to `module` when there is no page, so it can be checked here
 const sandbox = { module: { exports: {} }, Intl, BigInt, Math, Number, Array, Set };
 vm.runInNewContext(script, sandbox);
 const demo = sandbox.module.exports;
+const calculatorSandbox = { module: { exports: {} }, Math, Number, Array, String };
+vm.runInNewContext(calculatorScript, calculatorSandbox);
+const calculator = calculatorSandbox.module.exports;
 
 let failures = 0;
 function check(name, body) {
@@ -138,17 +144,67 @@ check("only a page that names a script may run one, and only from this site", ()
   assert.ok(/\{% if page\.script %\} script-src 'self'; require-trusted-types-for 'script';\{% endif %\}/.test(csp));
   assert.ok(!/https?:|\*|unsafe/.test(csp), "no hosts, wildcards or unsafe sources");
   assert.ok(/^script: \/assets\/split-demo\.js$/m.test(home), "the home page names its script");
-  for (const page of ["support.md", "privacy.md", "404.html"]) {
+  assert.ok(/^script: \/assets\/calculator\.js$/m.test(calculatorPage), "the calculator names its script");
+  for (const page of ["support.md", "privacy.md", "404.html", ...guides]) {
     assert.ok(!/^script:/m.test(read(join(site, page))), `${page} runs no script`);
   }
 });
 
-check("the script never writes HTML, stores anything or talks to the network", () => {
+check("the scripts never write HTML, store anything or talk to the network", () => {
   for (const banned of [
     "innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function",
     "localStorage", "sessionStorage", "indexedDB", "document.cookie", "fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket",
   ]) {
-    assert.ok(!script.includes(banned), `uses ${banned}`);
+    assert.ok(!script.includes(banned), `split-demo.js uses ${banned}`);
+    assert.ok(!calculatorScript.includes(banned), `calculator.js uses ${banned}`);
+  }
+});
+
+// MARK: The bill split calculator
+
+check("the calculator's shares always add up to the bill and tip, a cent apart at most", () => {
+  for (const bill of [0, 1, 7, 999, 9640, 12345, 100000, 99999999]) {
+    for (const points of [0, 1000, 1250, 1500, 1800, 2000, 10000]) {
+      for (let people = 1; people <= calculator.MAX_PEOPLE; people += 1) {
+        const { tip, total, shares } = calculator.calculate(bill, points, people);
+        assert.equal(total, bill + tip);
+        assert.equal(shares.length, people);
+        assert.equal(shares.reduce((sum, share) => sum + share, 0), total);
+        assert.ok(Math.max(...shares) - Math.min(...shares) <= 1);
+        assert.ok(shares.every(Number.isSafeInteger));
+      }
+    }
+  }
+  // the worked example on the page
+  assert.deepEqual(plain(calculator.calculate(9640, 1800, 4)), { bill: 9640, tip: 1735, total: 11375, shares: [2844, 2844, 2844, 2843] });
+  assert.ok(calculatorPage.includes('value="96.40"') && calculatorPage.includes('value="18"') && calculatorPage.includes('value="4"'));
+  assert.ok(calculatorPage.includes("$17.35") && calculatorPage.includes("$113.75") && calculatorPage.includes("$28.43"));
+});
+
+check("the calculator reads amounts in minor units, as people type them", () => {
+  const cases = [["96.40", 2, 9640], ["1,234.56", 2, 123456], ["1.234,56", 2, 123456], ["12,5", 2, 1250],
+    ["$40", 2, 4000], ["1,000", 2, 100000], ["1,000", 0, 1000], [".5", 2, 50], ["", 2, null], ["abc", 2, null], ["1234567890", 2, null]];
+  for (const [text, digits, minor] of cases) assert.equal(calculator.parseMinor(text, digits), minor, `"${text}"`);
+  for (const [text, points] of [["15", 1500], ["12.5", 1250], ["12,5", 1250], ["18%", 1800], ["", 0], ["100", 10000], ["101", null], ["x", null]]) {
+    assert.equal(calculator.parsePercent(text), points, `"${text}"`);
+  }
+});
+
+check("every guide is found: in the sitemap, linked from the guides page, with its own title and description", () => {
+  const sitemap = read(join(site, "sitemap.xml"));
+  assert.ok(sitemap.includes("entry.noindex != true"), "the sitemap lists every page not marked noindex");
+  const hub = read(join(site, "guides.md"));
+  const seen = new Set();
+  for (const page of [...guides, "bill-split-calculator.html"]) {
+    const text = read(join(site, page));
+    const permalink = text.match(/^permalink: (\/[\w-]+)$/m)[1];
+    const title = text.match(/^title: (.+)$/m)[1];
+    const description = text.match(/^description: (.+)$/m)[1];
+    assert.ok(!seen.has(title), `${page} repeats a title`);
+    seen.add(title);
+    assert.ok(description.length >= 70 && description.length <= 165, `${page}'s description is ${description.length} characters`);
+    if (page !== "guides.md") assert.ok(hub.includes(`](${permalink})`), `the guides page doesn't link ${permalink}`);
+    if (page !== "guides.md") assert.ok(layout.includes(`href="${permalink}"`), `the footer doesn't link ${permalink}`);
   }
 });
 
@@ -371,7 +427,7 @@ check("no curve or duration is copied by hand outside the tokens", () => {
     assert.ok(!/cubic-bezier\(|linear\(|steps\(|\b(ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end)\b/.test(value), `a hand-written curve in ${where}`);
     assert.ok(!/(^|[\s,(])(\d*\.\d+|[1-9]\d*)m?s\b/.test(value), `a hand-written duration in ${where}`);
   }
-  for (const page of ["index.html", "404.html", "b/index.html", "_layouts/default.html", "_includes/orbit-demo.html", "_includes/settle-demo.html"]) {
+  for (const page of ["index.html", "404.html", "b/index.html", "bill-split-calculator.html", "_layouts/default.html", "_includes/orbit-demo.html", "_includes/settle-demo.html", "_includes/get.html"]) {
     const html = read(join(site, page));
     assert.ok(!/<style|style="[^"]*(transition|animation)/i.test(html), `${page} styles motion inline`);
     for (const banned of [".animate(", "requestAnimationFrame", "setInterval", "style.transition", "style.animation", "behavior: \"smooth\""]) {
@@ -380,6 +436,7 @@ check("no curve or duration is copied by hand outside the tokens", () => {
   }
   for (const banned of [".animate(", "requestAnimationFrame", "setTimeout", "setInterval", "style.transition", "style.animation", "behavior: \"smooth\""]) {
     assert.ok(!script.includes(banned), `split-demo.js animates from script with ${banned}`);
+    assert.ok(!calculatorScript.includes(banned), `calculator.js animates from script with ${banned}`);
   }
   assert.ok(!allDeclarations.some(({ property, value }) => property === "scroll-behavior" && value === "smooth"), "no smooth scrolling");
 });
