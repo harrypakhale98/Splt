@@ -1,54 +1,17 @@
-/* The split by item calculator (split-bill-by-item.html), on top of the calculator in site.css. Colors
-   are ink.css tokens, controls are at least 44px tall, and nothing moves. */
+/* The split by item calculator (split-bill-by-item.html): how its rows are laid out. The controls, the
+   figures and the table come from the calculator in site.css. Colors are ink.css tokens, and nothing moves. */
 
-.ic-section { min-width: 0; margin: 0; padding: 0; border: 0; }
-.ic-section + .ic-section { margin-top: 22px; }
-.ic-section > legend { padding: 0 0 6px; }
-
-/* People: a name and a remove button on each row */
+/* People: a name and Remove on each row */
 .ic-row { display: flex; align-items: center; gap: 8px; }
 .ic-row + .ic-row { margin-top: 8px; }
 .calc .ic-grow { min-width: 0; flex: 1; }
 
-.ic-button {
-  display: inline-grid; place-items: center; flex: none; min-height: 44px; padding: 0 14px;
-  border: .5px solid var(--hairline); border-radius: 10px; background: var(--paper); color: var(--text);
-  font: inherit; font-size: 15px; letter-spacing: -.24px; cursor: pointer;
-}
-.ic-button:hover { border-color: var(--secondary); }
-.ic-button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.ic-button:disabled { color: var(--tertiary); border-color: var(--hairline); cursor: default; }
-.ic-add { margin-top: 10px; }
-
-/* Items: a name, a price and a remove button, then who had it */
+/* Items: a name, a price and Remove, then who had it */
 .ic-item { padding: 14px 0; border-top: .5px solid var(--hairline); }
 .ic-item:first-child { padding-top: 0; border-top: 0; }
 .ic-item-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 6.5em) auto; align-items: end; gap: 8px; }
-.ic-who { min-width: 0; margin: 10px 0 0; padding: 0; border: 0; }
-.ic-who legend { padding: 0 0 6px; font-size: 13px; letter-spacing: -.08px; color: var(--secondary); }
-.ic-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.calc .ic-chip {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 0 14px 0 12px;
-  border: .5px solid var(--hairline); border-radius: 22px; background: var(--paper);
-  color: var(--text); font-size: 15px; letter-spacing: -.24px; cursor: pointer;
-}
-.calc .ic-chip:has(input:checked) { border-color: var(--text); }
-.calc .ic-chip:has(input:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
-.calc .ic-chip input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; accent-color: var(--text); }
-.calc .ic-chip input:focus-visible { outline: none; }
-.calc .ic-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.ic-extras { margin-top: 22px; }
 
 /* What each person pays: a table, and on a phone a card per person */
-.prose .calc .ic-table th:not(:first-child), .prose .calc .ic-table td { text-align: right; }
-.prose .calc .ic-table :is(th, td):last-child { padding-right: 0; }
-.prose .calc .ic-table tbody th {
-  padding: 10px 10px 10px 0; border-top: .5px solid var(--hairline); vertical-align: top;
-  font-size: 15px; letter-spacing: -.24px; color: var(--text); overflow-wrap: anywhere;
-}
-.prose .calc .ic-table .ic-total { font-weight: 600; }
-
 @media (max-width: 520px) {
   .prose .calc .ic-table, .prose .calc .ic-table tbody { display: block; }
   .prose .calc .ic-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -57,9 +20,5 @@
   .prose .calc .ic-table tbody th { flex: 1 1 calc(60% - 6px); min-width: 0; }
   .prose .calc .ic-table .ic-total { order: 1; flex: 1 1 calc(40% - 6px); text-align: right; font-size: 17px; }
   .prose .calc .ic-table .ic-part { order: 2; font-size: 13px; letter-spacing: -.08px; color: var(--secondary); }
-  .prose .calc .ic-table .ic-part::before { content: attr(data-label) " "; }
-}
-
-@media (forced-colors: active) {
-  .calc .ic-chip:has(input:checked) { border-width: 2px; }
+  .prose .calc .ic-table .ic-part::before { content: attr(data-label) " "; font-family: var(--sans); }
 }

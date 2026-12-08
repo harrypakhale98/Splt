@@ -43,6 +43,9 @@
 <link rel="stylesheet" href="{{ page.style }}">
 {%- endif %}
 {%- if page.script %}
+{%- if page.money %}
+<script src="/assets/money.js" defer></script>
+{%- endif %}
 <script src="{{ page.script }}" defer></script>
 {%- endif %}
 {%- comment %} What the page is, for search engines. Not run as script, so the CSP doesn't apply. {% endcomment %}
@@ -78,9 +81,9 @@
   <div class="wrap">
     <a class="brand" href="/" aria-label="Splt home"><span class="mark" aria-hidden="true"><i></i><i></i></span>Splt</a>
     <nav aria-label="Site">
-      <a href="/guides"{% if page.url == "/guides" or page.guide %} aria-current="page"{% endif %}>Guides</a>
+      <a href="/guides"{% if page.url == "/guides" %} aria-current="page"{% elsif page.guide %} aria-current="true"{% endif %}>Guides</a>
       <a href="/support"{% if page.url == "/support" %} aria-current="page"{% endif %}>Support</a>
-      <a href="/privacy"{% if page.url == "/privacy" %} aria-current="page"{% endif %}>Privacy Policy</a>
+      <a href="/privacy"{% if page.url == "/privacy" %} aria-current="page"{% endif %}>Privacy</a>
     </nav>
   </div>
 </header>

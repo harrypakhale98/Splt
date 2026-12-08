@@ -3,6 +3,7 @@ title: Bill Split Calculator with Tip
 description: Free bill split calculator. Enter the bill, the tip and how many people, and see what each person pays, to the cent. No sign-up and nothing to install.
 permalink: /bill-split-calculator
 script: /assets/calculator.js
+money: true
 guide: true
 published: 2026-12-07
 updated: 2026-12-08
@@ -25,10 +26,10 @@ updated: 2026-12-08
       <option value="JPY">Japanese yen</option>
     </select></label>
   </div>
-  <div class="calc-result" aria-live="polite">
+  <div class="calc-result">
     <p class="sh">Each person pays</p>
     <p class="calc-each"><output data-out="each">$28.44</output></p>
-    <p class="calc-detail" data-out="detail">3 people pay $28.44 and 1 pays $28.43, so it adds up exactly.</p>
+    <p class="calc-detail" data-out="detail" aria-live="polite" aria-atomic="true">3 people pay $28.44 and 1 pays $28.43, so it adds up exactly.</p>
     <p class="share"><span>Tip</span><output class="figure" data-out="tip">$17.35</output></p>
     <p class="share"><span>Total with tip</span><output class="figure" data-out="total">$113.75</output></p>
   </div>

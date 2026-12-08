@@ -38,7 +38,8 @@ const tools = ["bill-split-calculator.html", "split-bill-by-item.html", "who-owe
 const sandbox = { module: { exports: {} }, Intl, BigInt, Math, Number, Array, Set };
 vm.runInNewContext(script, sandbox);
 const demo = sandbox.module.exports;
-const calculatorSandbox = { module: { exports: {} }, Math, Number, Array, String };
+const calculatorSandbox = { module: { exports: {} }, Math, Number, Array, String, Object };
+vm.runInNewContext(read(join(site, "assets", "money.js")), calculatorSandbox);
 vm.runInNewContext(calculatorScript, calculatorSandbox);
 const calculator = calculatorSandbox.module.exports;
 
@@ -192,6 +193,96 @@ check("the calculator reads amounts in minor units, as people type them", () => 
   }
 });
 
+// MARK: What every calculator shares
+
+const toolScripts = tools.map((page) => read(join(site, "assets", `${read(join(site, page)).match(/^script: \/assets\/([\w-]+)\.js$/m)[1]}.js`)));
+const toolStyles = tools.map((page) => {
+  const style = read(join(site, page)).match(/^style: (\/assets\/[\w-]+\.css)$/m);
+  return style ? read(join(site, style[1])) : "";
+});
+const forms = tools.map((page) => read(join(site, page)).match(/<form[\s\S]*?<\/form>/)[0]);
+
+check("every calculator reads money and words its problems the same way", () => {
+  const block = (text) => text.slice(text.indexOf("  // READ MONEY"), text.indexOf("  // END READ MONEY"));
+  const first = block(toolScripts[0]);
+  assert.ok(first.includes("function readMoney"), "calculator.js has the shared readMoney");
+  toolScripts.forEach((text, index) => assert.equal(block(text), first, `${tools[index]}'s script reads money its own way`));
+  const read = (text, digits, currency = "USD", required = true) => plain(calculator.readMoney(text, digits, currency, "the amount for Cabin", required));
+  assert.deepEqual(read("450.00", 2), { value: 45000 });
+  assert.deepEqual(read("", 2), { value: null, problem: "Enter the amount for Cabin." });
+  assert.deepEqual(read("  ", 2, "USD", false), { value: 0 });
+  assert.deepEqual(read("12.5", 0, "JPY"), { value: null, problem: "Yen has no decimals." });
+  assert.deepEqual(read("1,500", 0, "JPY"), { value: 1500 });
+  assert.deepEqual(read("1000000000", 2), { value: 100000000000 }, "a billion is the most");
+  assert.deepEqual(read("1000000000.01", 2), { value: null, problem: "That amount is too large." });
+  assert.deepEqual(read("2,000,000,000", 2), { value: null, problem: "That amount is too large." });
+  assert.deepEqual(read("1.234.567.890,50", 2, "EUR"), { value: null, problem: "That amount is too large." });
+  assert.deepEqual(read("999999999999", 0, "JPY"), { value: null, problem: "That amount is too large." });
+  assert.deepEqual(read("abc", 2), { value: null, problem: "Check the amount for Cabin." });
+  assert.deepEqual(read("-5", 2), { value: null, problem: "Check the amount for Cabin." });
+  assert.equal(calculator.zero(2), "0.00");
+  assert.equal(calculator.zero(0), "0");
+});
+
+check("every calculator uses the shared controls, labels and live summary", () => {
+  forms.forEach((form, index) => {
+    const where = tools[index];
+    // one live region: the short summary line
+    assert.equal((form.match(/aria-live/g) || []).length, 1, `${where} has more than one live region`);
+    assert.ok(/<p class="calc-detail[^"]*" data-out="detail" aria-live="polite" aria-atomic="true">/.test(form), `${where}'s summary line isn't live`);
+    // groups are fieldsets with a legend, never a paragraph with a role
+    assert.ok(!/role="group"/.test(form), `${where} groups with a role`);
+    for (const [group] of form.matchAll(/<fieldset class="calc-group"[^>]*>\s*<legend[^>]*>/g)) assert.ok(group.includes('<legend class="sh">'), `${where}: ${group}`);
+    // Add says what it adds, Remove says Remove and names the row in hidden words
+    for (const [button] of form.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)) {
+      assert.ok(/^<button[^>]*class="calc-(add|remove)"/.test(button), `${where}: ${button} isn't a shared Add or Remove`);
+      if (button.includes("calc-add")) assert.ok(/>Add (person|item|expense|roommate|guest)<\/button>$/.test(button), `${where}: ${button}`);
+      else assert.ok(/>Remove<span class="hidden"> [^<]+<\/span><\/button>$/.test(button), `${where}: ${button}`);
+      assert.ok(!button.includes("aria-label"), `${where}: ${button} names itself with aria-label`);
+    }
+    // money in the answer is the serif figure
+    const answer = form.slice(form.indexOf('class="calc-result"')).replace(/<p class="calc-each">[\s\S]*?<\/p>/, "");
+    for (const [cell, attributes] of answer.matchAll(/<(?:td|output|span)\b([^>]*)>[^<]*\$\d[^<]*</g)) {
+      assert.ok(/class="[^"]*\bfigure\b/.test(attributes), `${where}: ${cell} isn't a figure`);
+    }
+  });
+  for (const [index, text] of [...toolStyles, ...toolScripts, ...forms].entries()) {
+    assert.ok(!/\b(who-vh|sr-only|who-button|ic-button|ic-chip|who-check|guest-add|guest-remove|rent-shares)\b/.test(text), `a page's own control class is left in file ${index}`);
+  }
+  for (const css of toolStyles) {
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!/:focus|::placeholder|accent-color|\.switch|transition|animation/.test(rules), "a page style sets a control's look");
+  }
+  // the placeholders count the rows
+  assert.ok(forms[1].includes('placeholder="Person 1"') && forms[2].includes('placeholder="Person 1"'));
+  assert.ok(forms[3].includes('placeholder="Roommate 1"') && forms[4].includes('placeholder="Guest 1"'));
+});
+
+check("site.css holds the calculators' one set of controls", () => {
+  const css = read(join(site, "assets", "site.css")).replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = (selector) => {
+    const at = css.indexOf(`\n${selector} {`);
+    assert.ok(at >= 0, `site.css has no ${selector}`);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  assert.ok(/min-height: 44px/.test(rule(".calc-add, .calc-remove")), "Add and Remove are 44px tall");
+  assert.ok(/border-radius: 22px/.test(rule(".calc-add, .calc-remove")), "Add and Remove are pills");
+  assert.ok(/border: \.5px solid var\(--hairline\); background: var\(--paper\)/.test(rule(".calc-add")));
+  assert.ok(/border: 0; background: none; color: var\(--secondary\)/.test(rule(".calc-remove")), "Remove is quiet text");
+  assert.ok(/min-height: 44px/.test(rule(".calc .calc-chip")) && /border-color: var\(--text\)/.test(rule(".calc .calc-chip:has(input:checked)")));
+  assert.ok(/width: 20px; height: 20px;.*accent-color: var\(--text\)/.test(rule(".calc-chip input")));
+  assert.ok(/min-height: 44px/.test(rule(".calc .calc-switch")));
+  assert.ok(/color: var\(--secondary\)/.test(rule(".calc ::placeholder")));
+  assert.ok(/\.calc \.presets input:focus-visible \+ label \{ outline: 2px solid var\(--text\); outline-offset: 2px; \}/.test(css), "one focus ring");
+  // the rent split's hidden radios stay a pixel, so the page never scrolls sideways
+  assert.ok(/width: 1px; height: 1px; min-height: 0; padding: 0; border: 0;/.test(rule(".calc .presets input")));
+  assert.ok(/font-family: var\(--serif\); font-weight: 400; font-variant-numeric: tabular-nums;/.test(rule(".calc .figure")));
+  // one switch for the site, and it moves only with motion allowed
+  assert.equal((css.match(/\n\.switch \{/g) || []).length, 1, "one switch");
+  const contrast = css.slice(css.indexOf("@media (prefers-contrast: more)"));
+  assert.ok(/\.calc select[^{]*\{ border-color: var\(--secondary\); \}/.test(contrast) && /\.switch \{ background: var\(--secondary\); \}/.test(contrast), "Increase Contrast edges fields and the switch");
+});
+
 check("every guide is found: in the sitemap, linked from the guides page, with its own title and description", () => {
   const sitemap = read(join(site, "sitemap.xml"));
   assert.ok(sitemap.includes("entry.noindex != true"), "the sitemap lists every page not marked noindex");
@@ -208,10 +299,11 @@ check("every guide is found: in the sitemap, linked from the guides page, with i
     if (page !== "guides.md") assert.ok(hub.includes(`](${permalink})`), `the guides page doesn't link ${permalink}`);
     if (page !== "guides.md") assert.ok(layout.includes(`href="${permalink}"`), `the footer doesn't link ${permalink}`);
     const script = text.match(/^script: \/assets\/([\w-]+)\.js$/m);
+    if (tools.includes(page)) assert.ok(/^money: true$/m.test(text), `${page} doesn't load money.js, the shared amount reader`);
     if (tools.includes(page) && page !== "bill-split-calculator.html") {
       assert.ok(script, `${page} names no script`);
       assert.ok(existsSync(join(here, `${script[1]}.mjs`)), `${script[1]}.js has no test in assets/test`);
-      assert.ok(read(join(repo, ".github", "workflows", "website.yml")).includes(script[1]), `the Website workflow doesn't run ${script[1]}.mjs`);
+      assert.ok(read(join(repo, ".github", "workflows", "website.yml")).includes("website/assets/test/*.mjs"), "the Website workflow doesn't run every test");
     }
   }
 });

@@ -1,31 +1,8 @@
-/* The who owes who calculator, on the calculator card from site.css: people, expenses with who
-   shared them, then the payments and each person's balance. Every color is an ink.css token, every
-   control is at least 44px tall, and nothing moves. */
+/* The who owes who calculator (who-owes-who-calculator.html): how its rows and its table of balances are
+   laid out. The controls, the figures and the lists come from the calculator in site.css. Every color is
+   an ink.css token, and nothing moves. */
 
-.who-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-.calc fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.calc legend { padding: 0 0 6px; }
-.who-section + .who-section { margin-top: 26px; }
-
-.prose .who ol, .prose .who ul { list-style: none; padding: 0; margin: 0; }
-/* not the list rows .card gives its lists in site.css */
-.prose .who li { display: block; min-height: 0; margin: 0; padding: 0; line-height: inherit; }
-.prose .who li + li::before { content: none; }
-
-/* Buttons, set like the app's secondary controls */
-.who-button {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px;
-  border: .5px solid var(--hairline); border-radius: 22px; background: var(--paper); color: var(--text);
-  font: inherit; font-size: 15px; letter-spacing: -.24px; cursor: pointer;
-}
-.who-button.quiet { background: transparent; color: var(--secondary); }
-.who-button:hover:not(:disabled) { color: var(--text); }
-.who-button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
-.who-button:disabled { color: var(--tertiary); cursor: default; }
-.who-add { margin-top: 12px; }
-
-/* People */
+/* People: a name and Remove each, two or three to a line when there's room */
 .who-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; }
 .prose .who .who-person { display: flex; align-items: center; gap: 8px; }
 .who-person label { flex: 1; min-width: 0; }
@@ -33,28 +10,14 @@
 /* Expenses */
 .who-currency { grid-template-columns: minmax(0, 220px); margin-bottom: 4px; }
 .prose .who .who-expense { padding: 14px 0; border-bottom: .5px solid var(--hairline); }
-.who-shared { margin-top: 12px; }
-.who-shared legend { font-size: 13px; letter-spacing: -.08px; color: var(--secondary); }
-.who-checks { display: flex; flex-wrap: wrap; gap: 8px; }
-.calc .who-check {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 12px;
-  border: .5px solid var(--hairline); border-radius: 22px; background: var(--paper);
-  font-size: 15px; letter-spacing: -.24px; color: var(--text); cursor: pointer;
-}
-.calc .who-check input { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; border: 0; accent-color: var(--text); }
-.calc .who-check input:focus-visible { outline-offset: 2px; }
 .who-expense-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
 
-/* The answer */
-.who-payments { margin-top: 10px; }
-.prose .who .who-payments li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: .5px solid var(--hairline); line-height: 1.35; }
-.who-payments .figure { flex: none; font-family: var(--serif); font-size: 19px; font-variant-numeric: tabular-nums; }
-
-.who-balances { width: 100%; margin-top: 20px; border-collapse: collapse; font-size: 15px; letter-spacing: -.24px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+/* Each person's balance */
+.who-balances { width: 100%; margin-top: 20px; border-collapse: collapse; font-size: 15px; letter-spacing: -.24px; line-height: 1.35; }
 .who-balances caption { text-align: left; }
 .who-balances thead th { font-weight: 400; font-size: 13px; letter-spacing: -.08px; color: var(--secondary); padding: 0 0 6px 10px; text-align: right; }
 .who-balances th:first-child { text-align: left; padding-left: 0; }
-.who-balances tbody th { font-weight: 500; text-align: left; }
+.who-balances tbody th { font-weight: 400; text-align: left; }
 .who-balances tbody th, .who-balances td { padding: 10px 0 10px 10px; border-top: .5px solid var(--hairline); vertical-align: top; }
 .who-balances tbody th { padding-left: 0; overflow-wrap: anywhere; }
 .who-balances td { text-align: right; white-space: nowrap; }
@@ -72,10 +35,6 @@
   .who-balances td:nth-child(2), .who-balances td:nth-child(3) { font-size: 13px; letter-spacing: -.08px; color: var(--secondary); }
   .who-balances td:nth-child(2) { grid-area: 2 / 1; text-align: left; }
   .who-balances td:nth-child(3) { grid-area: 2 / 2; }
-  .who-balances td:nth-child(2)::before { content: "Paid "; }
-  .who-balances td:nth-child(3)::before { content: "Share "; }
-}
-
-@media (forced-colors: active) {
-  .who-button, .calc .who-check { border: 1px solid ButtonText; }
+  .who-balances td:nth-child(2)::before { content: "Paid "; font-family: var(--sans); }
+  .who-balances td:nth-child(3)::before { content: "Share "; font-family: var(--sans); }
 }

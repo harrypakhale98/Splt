@@ -22,6 +22,8 @@ const page = read(join(site, "vacation-rental-split-calculator.html"));
 const layout = read(join(site, "_layouts", "default.html"));
 
 const sandbox = { module: { exports: {} }, Math, Number, Array, String, Boolean };
+// the calculator reads amounts with money.js, which the page loads first
+vm.runInNewContext(readFileSync(new URL("../money.js", import.meta.url), "utf8"), sandbox);
 vm.runInNewContext(script, sandbox);
 const rental = sandbox.module.exports;
 
@@ -190,7 +192,7 @@ check("the guest of honor example: Maya's birthday", () => {
 check("the answer is in the page before the script runs, as the script would write it", () => {
   const result = page.slice(page.indexOf('class="calc-result"'), page.indexOf("</form>"));
   assert.ok(result.includes(`<output data-out="per">${money(example.perNight)}</output>`));
-  assert.ok(result.includes(`data-out="detail">${rental.perNightDetail(example, money)}</p>`));
+  assert.ok(result.includes(`data-out="detail" aria-live="polite" aria-atomic="true">${rental.perNightDetail(example, money)}</p>`));
   assert.ok(result.includes(`data-out="check">${rental.checkLine(example, money)}</p>`));
   const rows = [...result.matchAll(/<li><p class="share"><span>([^<]*)<\/span><span class="figure">([^<]*)<\/span><\/p><p class="small">([^<]*)<\/p><\/li>/g)];
   assert.equal(rows.length, example.guests.length);
@@ -200,7 +202,7 @@ check("the answer is in the page before the script runs, as the script would wri
     assert.equal(total, money(guest.total));
     assert.equal(detail, rental.guestDetail(guest, 0, money));
   });
-  assert.ok(/class="calc-result" aria-live="polite"/.test(page), "the result is announced");
+  assert.equal((page.match(/aria-live/g) || []).length, 1, "only the summary line is live");
   assert.ok(/<form class="calc card" data-rental hidden>/.test(page), "the form waits for the script");
   assert.ok(page.includes("<noscript>"));
 });
@@ -209,13 +211,15 @@ check("each guest row has real labels and a named Remove button", () => {
   const rows = [...page.matchAll(/<fieldset class="guest" data-guest>([\s\S]*?)<\/fieldset>/g)].map((match) => match[1]);
   assert.equal(rows.length, 5);
   rows.forEach((row, index) => {
-    assert.ok(row.includes(`<legend class="sr-only">Guest ${index + 1}</legend>`));
+    assert.ok(row.includes(`<legend class="hidden">Guest ${index + 1}</legend>`));
     assert.equal((row.match(/<label/g) || []).length, 3);
-    assert.ok(row.includes(`aria-label="Remove ${defaults.names[index]}"`));
+    assert.ok(row.includes(`<button class="calc-remove" type="button" data-remove>Remove<span class="hidden"> ${defaults.names[index]}</span></button>`));
+    assert.ok(row.includes('<label class="calc-switch">'));
     assert.ok(row.includes(`placeholder="Guest ${index + 1}"`));
     assert.ok(row.includes('type="checkbox" role="switch"'));
   });
-  assert.ok(page.includes('<button class="guest-add" type="button" data-add>Add a guest</button>'));
+  assert.ok(page.includes('<button class="calc-add" type="button" data-add>Add guest</button>'));
+  assert.ok(/<fieldset class="calc-group" data-guests>\s*<legend class="sh">Guests<\/legend>/.test(page), "the guests are a group with a legend");
 });
 
 check("the front matter names the script and the style, and says what the page is", () => {
@@ -257,19 +261,16 @@ check("the page runs nothing inline and styles nothing inline", () => {
   assert.ok(!/<script|<style|style=|\son[a-z]+=/i.test(page));
 });
 
-check("the style uses ink.css colors only and nothing moves", () => {
+check("the style uses ink.css colors only, nothing moves, and the controls are site.css's", () => {
   const css = style.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(|(?<![\w-])(white|black)(?![\w-])/i.test(css), "a raw color");
   assert.ok(!/transition|animation|scroll-behavior|@keyframes/.test(css), "motion");
   const used = new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map((match) => match[1]));
   const ink = read(join(site, "assets", "ink.css"));
   for (const name of used) assert.ok(ink.includes(`${name}:`), `${name} isn't an ink.css token`);
-  for (const selector of [".calc .guest-remove, .calc .guest-add {", ".calc .guest-honor {"]) {
-    const rule = css.slice(css.indexOf(selector), css.indexOf("}", css.indexOf(selector)));
-    assert.ok(/min-height: 44px/.test(rule), `${selector} is at least 44px tall`);
-  }
-  assert.ok(css.includes(".guest-honor input:focus-visible + .switch { outline: 2px solid var(--text)"));
-  assert.ok(css.includes("prefers-color-scheme: dark"));
+  // buttons, the switch, focus and placeholders are the calculators' shared controls in site.css
+  assert.ok(!/button|focus|placeholder|switch|min-height|border-radius/.test(css), "rental-split.css styles a control of its own");
+  assert.ok(!style.includes(".sr-only"), "one visually hidden class, .hidden from site.css");
 });
 
 if (failures > 0) {

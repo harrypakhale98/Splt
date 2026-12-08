@@ -10,39 +10,37 @@
 
   // MARK: The arithmetic
 
-  const MAX_DIGITS = 9;
   const MAX_PEOPLE = 50;
 
-  // "1,234.56", "1.234,56", "12,5" or "$40" in minor units, or null. A separator with more digits after
-  // it than the currency has is a thousands separator.
-  function parseMinor(text, digits) {
-    const cleaned = String(text).replace(/[^\d.,]/g, "");
-    if (!/\d/.test(cleaned)) return null;
-    const last = Math.max(cleaned.lastIndexOf("."), cleaned.lastIndexOf(","));
-    let whole = cleaned;
-    let fraction = "";
-    if (last >= 0) {
-      const after = cleaned.slice(last + 1);
-      if (digits > 0 && after.length <= digits && /^\d*$/.test(after)) {
-        whole = cleaned.slice(0, last);
-        fraction = after;
-      }
+  // money.js reads typed amounts the way the app does
+  const parseMinor = (...args) => SpltMoney.parseMinor(...args);
+
+  const parsePercent = (...args) => SpltMoney.parsePercent(...args);
+
+  // READ MONEY: the same in every calculator, which demos.mjs checks.
+  // Reads a typed amount with money.js. Gives { value } in minor units, or { value: null, problem } in the
+  // calculators' words: what to enter when it's empty and needed, that it's too large past money.js's
+  // billion, that the currency has no decimals, or else to check it. `what` names the field, as in "the
+  // amount for Cabin". An empty amount that isn't needed is 0.
+  const NO_DECIMALS = { JPY: "Yen" };
+  function readMoney(text, digits, currency, what, required) {
+    const typed = String(text).trim();
+    if (typed === "") return required ? { value: null, problem: `Enter ${what}.` } : { value: 0 };
+    const value = SpltMoney.parseMinor(typed, digits);
+    if (value !== null) return { value };
+    if (digits < 2 && SpltMoney.parseMinor(typed, 2) !== null) {
+      return { value: null, problem: `${NO_DECIMALS[currency] || "This currency"} has no decimals.` };
     }
-    whole = whole.replace(/[.,]/g, "").replace(/^0+(?=\d)/, "");
-    if (!/^\d*$/.test(whole) || whole.length > MAX_DIGITS) return null;
-    const minor = Number(whole || "0") * 10 ** digits + Number((fraction + "0".repeat(digits)).slice(0, digits) || "0");
-    return Number.isSafeInteger(minor) ? minor : null;
+    const body = typed.replace(/[^\d.,]/g, "");
+    const point = /[.,]\d{1,2}$/.test(body) ? Math.max(body.lastIndexOf("."), body.lastIndexOf(",")) : body.length;
+    const whole = body.slice(0, point).replace(/\D/g, "");
+    if (whole !== "" && Number(whole) * 10 ** digits >= SpltMoney.MAX_MINOR) return { value: null, problem: "That amount is too large." };
+    return { value: null, problem: `Check ${what}.` };
   }
 
-  // "15" or "12.5" percent in basis points, or null
-  function parsePercent(text) {
-    const cleaned = String(text).trim().replace(",", ".").replace(/%$/, "").trim();
-    if (cleaned === "") return 0;
-    if (!/^\d{1,3}(\.\d{0,2})?$/.test(cleaned)) return null;
-    const [whole, fraction = ""] = cleaned.split(".");
-    const points = Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
-    return points <= 10000 ? points : null;
-  }
+  // What an amount field shows when it's empty: no decimals for a currency without them
+  const zero = (digits) => (digits > 0 ? `0.${"0".repeat(digits)}` : "0");
+  // END READ MONEY
 
   // The tip on an amount, rounded half up to the minor unit
   function tipFor(minor, points) {
@@ -62,7 +60,7 @@
     return { bill, tip, total, shares: split(total, people) };
   }
 
-  const math = { parseMinor, parsePercent, tipFor, split, calculate, MAX_PEOPLE };
+  const math = { parseMinor, parsePercent, readMoney, zero, tipFor, split, calculate, MAX_PEOPLE };
   if (typeof module === "object" && module && module.exports) {
     module.exports = math;
     return;
@@ -89,22 +87,25 @@
     const format = formatter(currencyInput.value);
     const digits = format.resolvedOptions().maximumFractionDigits;
     const money = (minor) => format.format(minor / 10 ** digits);
-    const bill = parseMinor(billInput.value, digits);
+    const bill = readMoney(billInput.value, digits, currencyInput.value, "the bill", true);
     const points = parsePercent(tipInput.value);
-    const people = Math.trunc(Number(peopleInput.value));
-    billInput.setAttribute("aria-invalid", String(bill === null && billInput.value.trim() !== ""));
+    const people = Number(peopleInput.value);
+    billInput.setAttribute("placeholder", zero(digits));
+    billInput.setAttribute("aria-invalid", String(bill.value === null));
     tipInput.setAttribute("aria-invalid", String(points === null));
     const peopleValid = Number.isInteger(people) && people >= 1 && people <= MAX_PEOPLE;
     peopleInput.setAttribute("aria-invalid", String(!peopleValid));
 
-    if (bill === null || points === null || !peopleValid) {
+    const problem = bill.problem || (points === null ? "Enter a tip from 0 to 100%." : null)
+      || (!peopleValid ? `Enter 1 to ${MAX_PEOPLE} people.` : null);
+    if (problem) {
       out("each").textContent = "–";
-      out("detail").textContent = !peopleValid ? `Enter 1 to ${MAX_PEOPLE} people.` : "Enter the bill and the tip.";
+      out("detail").textContent = problem;
       out("tip").textContent = "–";
       out("total").textContent = "–";
       return;
     }
-    const result = calculate(bill, points, people);
+    const result = calculate(bill.value, points, people);
     const high = result.shares[0];
     const low = result.shares[result.shares.length - 1];
     const more = result.shares.filter((share) => share === high).length;

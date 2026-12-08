@@ -3,6 +3,7 @@ title: Rent Split Calculator by Room Size and Income
 description: Free rent split calculator. Split rent by room size, square footage or income, add extras like a private bathroom, and see each share to the cent.
 permalink: /rent-split-calculator
 script: /assets/rent-split.js
+money: true
 style: /assets/rent-split.css
 guide: true
 published: 2026-12-08
@@ -29,7 +30,7 @@ updated: 2026-12-08
     </select></label>
   </div>
 
-  <fieldset class="rent-method">
+  <fieldset class="calc-group">
     <legend class="sh">Split the rent</legend>
     <div class="presets">
       <input type="radio" name="method" id="method-equal" value="equal"><label for="method-equal">Equally</label>
@@ -39,44 +40,44 @@ updated: 2026-12-08
     </div>
   </fieldset>
 
-  <fieldset class="mates" data-mates>
+  <fieldset class="calc-group" data-mates>
     <legend class="sh">Roommates</legend>
     <div class="mate" data-mate>
       <label class="mate-name"><span>Name</span><input name="mate-name" autocomplete="off" placeholder="Roommate 1" value="Alex"></label>
       <label><span data-size-label>Room, sq ft</span><input name="mate-size" inputmode="decimal" autocomplete="off" value="150"></label>
       <label hidden><span>Income a month</span><input name="mate-income" inputmode="decimal" autocomplete="off" value="6000"></label>
-      <label><span>Extra a month</span><input name="mate-extra" inputmode="decimal" autocomplete="off" placeholder="0"></label>
-      <button type="button" class="remove" data-remove aria-label="Remove Alex">Remove</button>
+      <label><span>Extra a month</span><input name="mate-extra" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+      <button type="button" class="calc-remove" data-remove>Remove<span class="hidden"> Alex</span></button>
     </div>
     <div class="mate" data-mate>
       <label class="mate-name"><span>Name</span><input name="mate-name" autocomplete="off" placeholder="Roommate 2" value="Sam"></label>
       <label><span data-size-label>Room, sq ft</span><input name="mate-size" inputmode="decimal" autocomplete="off" value="120"></label>
       <label hidden><span>Income a month</span><input name="mate-income" inputmode="decimal" autocomplete="off" value="4000"></label>
-      <label><span>Extra a month</span><input name="mate-extra" inputmode="decimal" autocomplete="off" placeholder="0"></label>
-      <button type="button" class="remove" data-remove aria-label="Remove Sam">Remove</button>
+      <label><span>Extra a month</span><input name="mate-extra" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+      <button type="button" class="calc-remove" data-remove>Remove<span class="hidden"> Sam</span></button>
     </div>
     <div class="mate" data-mate>
       <label class="mate-name"><span>Name</span><input name="mate-name" autocomplete="off" placeholder="Roommate 3" value="Riley"></label>
       <label><span data-size-label>Room, sq ft</span><input name="mate-size" inputmode="decimal" autocomplete="off" value="90"></label>
       <label hidden><span>Income a month</span><input name="mate-income" inputmode="decimal" autocomplete="off" value="2000"></label>
-      <label><span>Extra a month</span><input name="mate-extra" inputmode="decimal" autocomplete="off" placeholder="0"></label>
-      <button type="button" class="remove" data-remove aria-label="Remove Riley">Remove</button>
+      <label><span>Extra a month</span><input name="mate-extra" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+      <button type="button" class="calc-remove" data-remove>Remove<span class="hidden"> Riley</span></button>
     </div>
+    <button type="button" class="calc-add" data-add>Add roommate</button>
   </fieldset>
-  <button type="button" class="add" data-add>Add a roommate</button>
   <p class="small hint">An extra, like a private bathroom or parking, is added to that person and taken off the others in proportion to their rent.</p>
 
-  <div class="calc-result" aria-live="polite">
+  <div class="calc-result">
     <p class="sh">Each person pays</p>
     <table class="sums">
-      <thead><tr><th scope="col">Roommate</th><th scope="col" class="num">Rent</th><th scope="col" class="num">Share</th><th scope="col" class="num" data-rate>Per sq ft</th></tr></thead>
+      <thead><tr><th scope="col">Roommate</th><th scope="col">Rent</th><th scope="col">Share</th><th scope="col" data-rate>Per sq ft</th></tr></thead>
       <tbody data-out="rows">
-        <tr><td>Alex</td><td class="num">$1,000</td><td class="num">41.7%</td><td class="num">$6.67</td></tr>
-        <tr><td>Sam</td><td class="num">$800</td><td class="num">33.3%</td><td class="num">$6.67</td></tr>
-        <tr><td>Riley</td><td class="num">$600</td><td class="num">25%</td><td class="num">$6.67</td></tr>
+        <tr><th scope="row">Alex</th><td class="figure">$1,000</td><td>41.7%</td><td class="figure">$6.67</td></tr>
+        <tr><th scope="row">Sam</th><td class="figure">$800</td><td>33.3%</td><td class="figure">$6.67</td></tr>
+        <tr><th scope="row">Riley</th><td class="figure">$600</td><td>25%</td><td class="figure">$6.67</td></tr>
       </tbody>
     </table>
-    <p class="calc-detail" data-out="detail">$1,000 + $800 + $600 = $2,400, so it adds up exactly.</p>
+    <p class="calc-detail" data-out="detail" aria-live="polite" aria-atomic="true">$1,000 + $800 + $600 = $2,400, so it adds up exactly.</p>
   </div>
 </form>
 <noscript><p class="calc-off">The calculator needs JavaScript. To split by hand, follow the methods below.</p></noscript>

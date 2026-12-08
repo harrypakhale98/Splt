@@ -22,6 +22,8 @@ const css = read(join(site, "assets", "split-by-item.css"));
 const page = read(join(site, "split-bill-by-item.html"));
 
 const sandbox = { module: { exports: {} } };
+// the calculator reads amounts with money.js, which the page loads first
+vm.runInNewContext(readFileSync(new URL("../money.js", import.meta.url), "utf8"), sandbox);
 vm.runInNewContext(script, sandbox);
 const calc = sandbox.module.exports;
 
@@ -233,7 +235,7 @@ check("the calculator's first answer is what the script works out from its first
       items: usd(result.items[index]), tax: usd(result.taxes[index]), tip: usd(result.tips[index]), total: usd(result.totals[index]),
     }, `${name}'s row`);
   });
-  const output = (name) => form.match(new RegExp(`data-out="${name}">([^<]*)<`))[1];
+  const output = (name) => form.match(new RegExp(`data-out="${name}"[^>]*>([^<]*)<`))[1];
   assert.equal(output("subtotal"), usd(result.subtotal));
   assert.equal(output("tax"), usd(result.tax));
   assert.equal(output("tip"), usd(result.tip));
@@ -256,7 +258,8 @@ check("the page is a guide with its own script and style, and enough to read", (
   assert.equal([...page.matchAll(/<h1>/g)].length, 1);
   assert.ok(/<form class="calc card" data-item-calculator hidden>/.test(page), "the form waits for the script");
   assert.ok(page.includes("<noscript>"));
-  assert.ok(page.includes('<div class="calc-result" aria-live="polite">'));
+  assert.ok(page.includes('<p class="calc-detail" data-out="detail" aria-live="polite" aria-atomic="true">'), "the summary line is announced");
+  assert.equal((page.match(/aria-live/g) || []).length, 1, "only the summary line is live");
   assert.ok(page.includes("{% include get.html %}"));
   for (const link of ["/", "/bill-split-calculator", "/who-owes-who-calculator", "/split-travel-expenses"]) {
     assert.ok(page.includes(`href="${link}"`), `links ${link}`);
@@ -280,16 +283,14 @@ check("the script never writes HTML, stores anything, talks to the network or an
   assert.ok(!/https?:\/\//.test(script), "the script names no address");
 });
 
-check("the style uses ink.css colors only, keeps controls 44px tall and never moves", () => {
+check("the style uses ink.css colors only, lays out rows only and never moves", () => {
   const body = css.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(|(?<![\w-])(white|black|gray|grey|red|blue|green)(?![\w-])/i.test(body), "a raw color");
   assert.ok(!/transition|animation|scroll-behavior/.test(body), "motion");
-  for (const [, selector, block] of body.matchAll(/([^{}]*\.ic-(?:button|chip)[^{}]*)\{([^}]*)\}/g)) {
-    if (/display:\s*inline-(grid|flex)/.test(block)) assert.ok(/min-height:\s*44px/.test(block), `${selector.trim()} is shorter than 44px`);
-  }
   const ink = read(join(site, "assets", "ink.css"));
   for (const [, name] of body.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(ink.includes(`${name}:`), `${name} isn't an ink.css token`);
-  assert.ok(/\.ic-button:focus-visible \{ outline: 2px solid var\(--text\)/.test(body), "buttons show focus");
+  // buttons, chips, focus and placeholders are the calculators' shared controls in site.css
+  assert.ok(!/button|focus|placeholder|accent-color|\.calc-(add|remove|chip)/.test(body), "split-by-item.css styles a control of its own");
 });
 
 if (failures > 0) {

@@ -13,41 +13,39 @@
 
   // MARK: The arithmetic
 
-  const MAX_DIGITS = 9;
   const MIN_PEOPLE = 2;
   const MAX_PEOPLE = 20;
   const MAX_ITEMS = 50;
 
-  // "1,234.56", "1.234,56", "12,5" or "$40" in minor units, or null. A separator with more digits after
-  // it than the currency has is a thousands separator. As parseMinor in calculator.js.
-  function parseMinor(text, digits) {
-    const cleaned = String(text).replace(/[^\d.,]/g, "");
-    if (!/\d/.test(cleaned)) return null;
-    const last = Math.max(cleaned.lastIndexOf("."), cleaned.lastIndexOf(","));
-    let whole = cleaned;
-    let fraction = "";
-    if (last >= 0) {
-      const after = cleaned.slice(last + 1);
-      if (digits > 0 && after.length <= digits && /^\d*$/.test(after)) {
-        whole = cleaned.slice(0, last);
-        fraction = after;
-      }
+  // money.js reads typed amounts the way the app does
+  const parseMinor = (...args) => SpltMoney.parseMinor(...args);
+
+  const parsePercent = (...args) => SpltMoney.parsePercent(...args);
+
+  // READ MONEY: the same in every calculator, which demos.mjs checks.
+  // Reads a typed amount with money.js. Gives { value } in minor units, or { value: null, problem } in the
+  // calculators' words: what to enter when it's empty and needed, that it's too large past money.js's
+  // billion, that the currency has no decimals, or else to check it. `what` names the field, as in "the
+  // amount for Cabin". An empty amount that isn't needed is 0.
+  const NO_DECIMALS = { JPY: "Yen" };
+  function readMoney(text, digits, currency, what, required) {
+    const typed = String(text).trim();
+    if (typed === "") return required ? { value: null, problem: `Enter ${what}.` } : { value: 0 };
+    const value = SpltMoney.parseMinor(typed, digits);
+    if (value !== null) return { value };
+    if (digits < 2 && SpltMoney.parseMinor(typed, 2) !== null) {
+      return { value: null, problem: `${NO_DECIMALS[currency] || "This currency"} has no decimals.` };
     }
-    whole = whole.replace(/[.,]/g, "").replace(/^0+(?=\d)/, "");
-    if (!/^\d*$/.test(whole) || whole.length > MAX_DIGITS) return null;
-    const minor = Number(whole || "0") * 10 ** digits + Number((fraction + "0".repeat(digits)).slice(0, digits) || "0");
-    return Number.isSafeInteger(minor) ? minor : null;
+    const body = typed.replace(/[^\d.,]/g, "");
+    const point = /[.,]\d{1,2}$/.test(body) ? Math.max(body.lastIndexOf("."), body.lastIndexOf(",")) : body.length;
+    const whole = body.slice(0, point).replace(/\D/g, "");
+    if (whole !== "" && Number(whole) * 10 ** digits >= SpltMoney.MAX_MINOR) return { value: null, problem: "That amount is too large." };
+    return { value: null, problem: `Check ${what}.` };
   }
 
-  // "15" or "12.5" percent in basis points, or null. As parsePercent in calculator.js.
-  function parsePercent(text) {
-    const cleaned = String(text).trim().replace(",", ".").replace(/%$/, "").trim();
-    if (cleaned === "") return 0;
-    if (!/^\d{1,3}(\.\d{0,2})?$/.test(cleaned)) return null;
-    const [whole, fraction = ""] = cleaned.split(".");
-    const points = Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
-    return points <= 10000 ? points : null;
-  }
+  // What an amount field shows when it's empty: no decimals for a currency without them
+  const zero = (digits) => (digits > 0 ? `0.${"0".repeat(digits)}` : "0");
+  // END READ MONEY
 
   // A percent in basis points of an amount, rounded half up to the minor unit
   function percentOf(minor, points) {
@@ -104,7 +102,7 @@
     return { subtotal, tax: taxTotal, tip: tipTotal, total: subtotal + taxTotal + tipTotal, items: itemShares, taxes, tips, totals };
   }
 
-  const math = { parseMinor, parsePercent, percentOf, allocate, calculate, MIN_PEOPLE, MAX_PEOPLE, MAX_ITEMS };
+  const math = { parseMinor, parsePercent, readMoney, zero, percentOf, allocate, calculate, MIN_PEOPLE, MAX_PEOPLE, MAX_ITEMS };
   if (typeof module === "object" && module && module.exports) {
     module.exports = math;
     return;
@@ -151,7 +149,7 @@
   const itemName = (row, index) => row.querySelector('[name="item"]').value.trim() || `item ${index + 1}`;
 
   function chip(personId, name, checked) {
-    const label = el("label", { class: "ic-chip" });
+    const label = el("label", { class: "calc-chip" });
     const box = el("input", { type: "checkbox", value: personId });
     box.checked = checked;
     label.append(box, el("span", { "data-name": personId }, name));
@@ -159,7 +157,7 @@
   }
 
   function removeButton(action, name) {
-    const button = el("button", { type: "button", class: "ic-button", "data-action": action }, "Remove");
+    const button = el("button", { type: "button", class: "calc-remove", "data-action": action }, "Remove");
     button.append(el("span", { class: "hidden" }, ` ${name}`));
     return button;
   }
@@ -183,10 +181,10 @@
     const price = el("label");
     price.append(el("span", {}, "Price"), el("input", { name: "price", inputmode: "decimal", autocomplete: "off", placeholder: "0.00" }));
     top.append(name, price, removeButton("remove-item", `item ${index + 1}`));
-    const who = el("fieldset", { class: "ic-who" });
+    const who = el("fieldset", { class: "calc-who" });
     const legend = el("legend");
     legend.append(el("span", { "aria-hidden": "true" }, "Who had it"), el("span", { class: "hidden" }, `Who had item ${index + 1}`));
-    const chips = el("div", { class: "ic-chips" });
+    const chips = el("div", { class: "calc-chips" });
     personRows().forEach((person, at) => chips.append(chip(person.getAttribute("data-person"), personName(person, at), false)));
     who.append(legend, chips);
     row.append(top, who);
@@ -197,10 +195,10 @@
     const row = el("tr", { "data-person": id });
     row.append(
       el("th", { scope: "row" }),
-      el("td", { class: "ic-part", "data-label": "Items", "data-part": "items" }),
-      el("td", { class: "ic-part", "data-label": "Tax", "data-part": "tax" }),
-      el("td", { class: "ic-part", "data-label": "Tip", "data-part": "tip" }),
-      el("td", { class: "ic-total", "data-part": "total" }),
+      el("td", { class: "ic-part figure", "data-label": "Items", "data-part": "items" }),
+      el("td", { class: "ic-part figure", "data-label": "Tax", "data-part": "tax" }),
+      el("td", { class: "ic-part figure", "data-label": "Tip", "data-part": "tip" }),
+      el("td", { class: "ic-total figure", "data-part": "total" }),
     );
     return row;
   }
@@ -258,32 +256,43 @@
     const money = (minor) => format.format(minor / 10 ** digits);
     let problem = null;
 
+    const currency = currencyInput.value;
     const items = [];
+    let skipped = 0;
     itemRows().forEach((row, index) => {
       const priceInput = row.querySelector('[name="price"]');
-      const text = priceInput.value.trim();
-      const price = text === "" ? 0 : parseMinor(text, digits);
-      priceInput.setAttribute("aria-invalid", String(price === null));
+      priceInput.setAttribute("placeholder", zero(digits));
+      const name = itemName(row, index);
+      // a new row left empty doesn't count yet
+      if (priceInput.value.trim() === "" && row.querySelector('[name="item"]').value.trim() === "") {
+        priceInput.setAttribute("aria-invalid", "false");
+        skipped += 1;
+        return;
+      }
+      const price = readMoney(priceInput.value, digits, currency, `the price for ${name}`, true);
+      priceInput.setAttribute("aria-invalid", String(price.value === null));
       const who = [...row.querySelectorAll('input[type="checkbox"]:checked')]
         .map((box) => position.get(box.value))
         .filter((at) => at !== undefined);
-      if (price === null) {
-        problem = problem || `Check the price of ${itemName(row, index)}.`;
+      if (price.value === null) {
+        problem = problem || price.problem;
       } else if (who.length === 0) {
-        if (price > 0) problem = problem || `Tick who had ${itemName(row, index)}.`;
+        if (price.value > 0) problem = problem || `Tick who had ${name}.`;
       } else {
-        items.push({ price, who });
+        items.push({ price: price.value, who });
       }
     });
 
     const percentTax = taxMode.value === "percent";
-    const taxText = taxInput.value.trim();
-    const tax = percentTax ? parsePercent(taxText) : taxText === "" ? 0 : parseMinor(taxText, digits);
+    const taxRead = percentTax
+      ? { value: parsePercent(taxInput.value), problem: "Enter a tax from 0 to 100%." }
+      : readMoney(taxInput.value, digits, currency, "the tax", false);
+    const tax = taxRead.value;
     taxInput.setAttribute("aria-invalid", String(tax === null));
-    taxInput.setAttribute("placeholder", percentTax ? "0" : "0.00");
+    taxInput.setAttribute("placeholder", percentTax ? "0" : zero(digits));
     const tipPoints = parsePercent(tipInput.value);
     tipInput.setAttribute("aria-invalid", String(tipPoints === null));
-    if (tax === null) problem = problem || (percentTax ? "Enter a tax from 0 to 100%." : "Check the tax.");
+    if (tax === null) problem = problem || taxRead.problem;
     if (tipPoints === null) problem = problem || "Enter a tip from 0 to 100%.";
     if (!problem && !items.some((item) => item.price > 0)) problem = "Enter what each item cost, and tick who had it.";
 
@@ -303,9 +312,10 @@
     });
     showRows(people, result, money);
     const sum = result.totals.reduce((a, b) => a + b, 0);
-    setText(out("detail"), sum === result.total
+    const left = skipped === 0 ? "" : ` ${skipped === 1 ? "1 empty item is" : `${skipped} empty items are`} left out.`;
+    setText(out("detail"), (sum === result.total
       ? `Everyone's totals add up to ${money(sum)}, exactly the bill with tax and tip.`
-      : `The totals come to ${money(sum)}, but the bill is ${money(result.total)}.`);
+      : `The totals come to ${money(sum)}, but the bill is ${money(result.total)}.`) + left);
     setText(out("subtotal"), money(result.subtotal));
     setText(out("tax"), money(result.tax));
     setText(out("tip"), money(result.tip));
@@ -322,7 +332,7 @@
     const id = `p${nextPerson++}`;
     const row = personRow(id, personRows().length);
     peopleList.append(row);
-    for (const item of itemRows()) item.querySelector(".ic-chips").append(chip(id, "", false));
+    for (const item of itemRows()) item.querySelector(".calc-chips").append(chip(id, "", false));
     row.querySelector("input").focus();
   }
 
@@ -331,7 +341,7 @@
     const id = row.getAttribute("data-person");
     const next = row.nextElementSibling || row.previousElementSibling;
     row.remove();
-    for (const box of itemList.querySelectorAll(`input[value="${id}"]`)) box.closest(".ic-chip").remove();
+    for (const box of itemList.querySelectorAll(`input[value="${id}"]`)) box.closest(".calc-chip").remove();
     focusIn(next, "person", addPersonButton);
   }
 

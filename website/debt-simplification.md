@@ -1,5 +1,5 @@
 ---
-title: "Debt Simplification: Settle a Group in the Fewest Payments"
+title: "Debt Simplification: Settle in the Fewest Payments"
 description: How simplifying debts works. Net balances, why a group never needs more than one payment fewer than its size, and why the true minimum is hard.
 permalink: /debt-simplification
 guide: true

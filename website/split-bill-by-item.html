@@ -3,6 +3,7 @@ title: Split Bill by Item Calculator with Tax and Tip
 description: Split a bill by what each person ordered. Shared dishes split evenly, and tax and tip are shared in proportion, to the cent. Free, no sign-up.
 permalink: /split-bill-by-item
 script: /assets/split-by-item.js
+money: true
 style: /assets/split-by-item.css
 guide: true
 published: 2026-12-08
@@ -12,40 +13,40 @@ updated: 2026-12-08
 <p class="lead">Enter what each person ordered, the tax and the tip. See what each person pays, to the cent.</p>
 
 <form class="calc card" data-item-calculator hidden>
-  <fieldset class="ic-section">
+  <fieldset class="calc-group">
     <legend class="sh">People</legend>
     <div data-people>
-      <div class="ic-row" data-person="p1"><label class="ic-grow"><span class="hidden">Person 1</span><input name="person" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Person 1" value="Maya"></label><button type="button" class="ic-button" data-action="remove-person">Remove<span class="hidden"> Maya</span></button></div>
-      <div class="ic-row" data-person="p2"><label class="ic-grow"><span class="hidden">Person 2</span><input name="person" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Person 2" value="Sam"></label><button type="button" class="ic-button" data-action="remove-person">Remove<span class="hidden"> Sam</span></button></div>
-      <div class="ic-row" data-person="p3"><label class="ic-grow"><span class="hidden">Person 3</span><input name="person" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Person 3" value="Leo"></label><button type="button" class="ic-button" data-action="remove-person">Remove<span class="hidden"> Leo</span></button></div>
+      <div class="ic-row" data-person="p1"><label class="ic-grow"><span class="hidden">Person 1</span><input name="person" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Person 1" value="Maya"></label><button type="button" class="calc-remove" data-action="remove-person">Remove<span class="hidden"> Maya</span></button></div>
+      <div class="ic-row" data-person="p2"><label class="ic-grow"><span class="hidden">Person 2</span><input name="person" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Person 2" value="Sam"></label><button type="button" class="calc-remove" data-action="remove-person">Remove<span class="hidden"> Sam</span></button></div>
+      <div class="ic-row" data-person="p3"><label class="ic-grow"><span class="hidden">Person 3</span><input name="person" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Person 3" value="Leo"></label><button type="button" class="calc-remove" data-action="remove-person">Remove<span class="hidden"> Leo</span></button></div>
     </div>
-    <button type="button" class="ic-button ic-add" data-action="add-person">Add person</button>
+    <button type="button" class="calc-add" data-action="add-person">Add person</button>
   </fieldset>
 
-  <fieldset class="ic-section">
+  <fieldset class="calc-group">
     <legend class="sh">Items</legend>
     <div data-items>
       <div class="ic-item" data-item="i1">
-        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 1" value="Nachos"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="13.50"></label><button type="button" class="ic-button" data-action="remove-item">Remove<span class="hidden"> Nachos</span></button></div>
-        <fieldset class="ic-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Nachos</span></legend><div class="ic-chips"><label class="ic-chip"><input type="checkbox" value="p1" checked><span data-name="p1">Maya</span></label><label class="ic-chip"><input type="checkbox" value="p2" checked><span data-name="p2">Sam</span></label><label class="ic-chip"><input type="checkbox" value="p3" checked><span data-name="p3">Leo</span></label></div></fieldset>
+        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 1" value="Nachos"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="13.50"></label><button type="button" class="calc-remove" data-action="remove-item">Remove<span class="hidden"> Nachos</span></button></div>
+        <fieldset class="calc-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Nachos</span></legend><div class="calc-chips"><label class="calc-chip"><input type="checkbox" value="p1" checked><span data-name="p1">Maya</span></label><label class="calc-chip"><input type="checkbox" value="p2" checked><span data-name="p2">Sam</span></label><label class="calc-chip"><input type="checkbox" value="p3" checked><span data-name="p3">Leo</span></label></div></fieldset>
       </div>
       <div class="ic-item" data-item="i2">
-        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 2" value="Burger"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="16.00"></label><button type="button" class="ic-button" data-action="remove-item">Remove<span class="hidden"> Burger</span></button></div>
-        <fieldset class="ic-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Burger</span></legend><div class="ic-chips"><label class="ic-chip"><input type="checkbox" value="p1" checked><span data-name="p1">Maya</span></label><label class="ic-chip"><input type="checkbox" value="p2"><span data-name="p2">Sam</span></label><label class="ic-chip"><input type="checkbox" value="p3"><span data-name="p3">Leo</span></label></div></fieldset>
+        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 2" value="Burger"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="16.00"></label><button type="button" class="calc-remove" data-action="remove-item">Remove<span class="hidden"> Burger</span></button></div>
+        <fieldset class="calc-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Burger</span></legend><div class="calc-chips"><label class="calc-chip"><input type="checkbox" value="p1" checked><span data-name="p1">Maya</span></label><label class="calc-chip"><input type="checkbox" value="p2"><span data-name="p2">Sam</span></label><label class="calc-chip"><input type="checkbox" value="p3"><span data-name="p3">Leo</span></label></div></fieldset>
       </div>
       <div class="ic-item" data-item="i3">
-        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 3" value="Pasta"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="19.50"></label><button type="button" class="ic-button" data-action="remove-item">Remove<span class="hidden"> Pasta</span></button></div>
-        <fieldset class="ic-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Pasta</span></legend><div class="ic-chips"><label class="ic-chip"><input type="checkbox" value="p1"><span data-name="p1">Maya</span></label><label class="ic-chip"><input type="checkbox" value="p2" checked><span data-name="p2">Sam</span></label><label class="ic-chip"><input type="checkbox" value="p3"><span data-name="p3">Leo</span></label></div></fieldset>
+        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 3" value="Pasta"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="19.50"></label><button type="button" class="calc-remove" data-action="remove-item">Remove<span class="hidden"> Pasta</span></button></div>
+        <fieldset class="calc-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Pasta</span></legend><div class="calc-chips"><label class="calc-chip"><input type="checkbox" value="p1"><span data-name="p1">Maya</span></label><label class="calc-chip"><input type="checkbox" value="p2" checked><span data-name="p2">Sam</span></label><label class="calc-chip"><input type="checkbox" value="p3"><span data-name="p3">Leo</span></label></div></fieldset>
       </div>
       <div class="ic-item" data-item="i4">
-        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 4" value="Salad"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="12.00"></label><button type="button" class="ic-button" data-action="remove-item">Remove<span class="hidden"> Salad</span></button></div>
-        <fieldset class="ic-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Salad</span></legend><div class="ic-chips"><label class="ic-chip"><input type="checkbox" value="p1"><span data-name="p1">Maya</span></label><label class="ic-chip"><input type="checkbox" value="p2"><span data-name="p2">Sam</span></label><label class="ic-chip"><input type="checkbox" value="p3" checked><span data-name="p3">Leo</span></label></div></fieldset>
+        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 4" value="Salad"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="12.00"></label><button type="button" class="calc-remove" data-action="remove-item">Remove<span class="hidden"> Salad</span></button></div>
+        <fieldset class="calc-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Salad</span></legend><div class="calc-chips"><label class="calc-chip"><input type="checkbox" value="p1"><span data-name="p1">Maya</span></label><label class="calc-chip"><input type="checkbox" value="p2"><span data-name="p2">Sam</span></label><label class="calc-chip"><input type="checkbox" value="p3" checked><span data-name="p3">Leo</span></label></div></fieldset>
       </div>
     </div>
-    <button type="button" class="ic-button ic-add" data-action="add-item">Add item</button>
+    <button type="button" class="calc-add" data-action="add-item">Add item</button>
   </fieldset>
 
-  <div class="calc-fields ic-extras">
+  <div class="calc-fields calc-group">
     <label><span>Tax</span><input name="tax" inputmode="decimal" autocomplete="off" placeholder="0.00" value="5.49"></label>
     <label><span>Tax as</span><select name="tax-mode">
       <option value="amount" selected>Amount</option>
@@ -67,17 +68,17 @@ updated: 2026-12-08
     </select></label>
   </div>
 
-  <div class="calc-result" aria-live="polite">
+  <div class="calc-result">
     <p class="sh">Each person pays</p>
     <table class="sums ic-table">
       <thead><tr><th scope="col">Person</th><th scope="col">Items</th><th scope="col">Tax</th><th scope="col">Tip</th><th scope="col">Total</th></tr></thead>
       <tbody data-out="rows">
-        <tr data-person="p1"><th scope="row">Maya</th><td class="ic-part" data-label="Items" data-part="items">$20.50</td><td class="ic-part" data-label="Tax" data-part="tax">$1.85</td><td class="ic-part" data-label="Tip" data-part="tip">$3.69</td><td class="ic-total" data-part="total">$26.04</td></tr>
-        <tr data-person="p2"><th scope="row">Sam</th><td class="ic-part" data-label="Items" data-part="items">$24.00</td><td class="ic-part" data-label="Tax" data-part="tax">$2.16</td><td class="ic-part" data-label="Tip" data-part="tip">$4.32</td><td class="ic-total" data-part="total">$30.48</td></tr>
-        <tr data-person="p3"><th scope="row">Leo</th><td class="ic-part" data-label="Items" data-part="items">$16.50</td><td class="ic-part" data-label="Tax" data-part="tax">$1.48</td><td class="ic-part" data-label="Tip" data-part="tip">$2.97</td><td class="ic-total" data-part="total">$20.95</td></tr>
+        <tr data-person="p1"><th scope="row">Maya</th><td class="ic-part figure" data-label="Items" data-part="items">$20.50</td><td class="ic-part figure" data-label="Tax" data-part="tax">$1.85</td><td class="ic-part figure" data-label="Tip" data-part="tip">$3.69</td><td class="ic-total figure" data-part="total">$26.04</td></tr>
+        <tr data-person="p2"><th scope="row">Sam</th><td class="ic-part figure" data-label="Items" data-part="items">$24.00</td><td class="ic-part figure" data-label="Tax" data-part="tax">$2.16</td><td class="ic-part figure" data-label="Tip" data-part="tip">$4.32</td><td class="ic-total figure" data-part="total">$30.48</td></tr>
+        <tr data-person="p3"><th scope="row">Leo</th><td class="ic-part figure" data-label="Items" data-part="items">$16.50</td><td class="ic-part figure" data-label="Tax" data-part="tax">$1.48</td><td class="ic-part figure" data-label="Tip" data-part="tip">$2.97</td><td class="ic-total figure" data-part="total">$20.95</td></tr>
       </tbody>
     </table>
-    <p class="calc-detail" data-out="detail">Everyone's totals add up to $77.47, exactly the bill with tax and tip.</p>
+    <p class="calc-detail" data-out="detail" aria-live="polite" aria-atomic="true">Everyone's totals add up to $77.47, exactly the bill with tax and tip.</p>
     <p class="share"><span>Items</span><output class="figure" data-out="subtotal">$61.00</output></p>
     <p class="share"><span>Tax</span><output class="figure" data-out="tax">$5.49</output></p>
     <p class="share"><span>Tip</span><output class="figure" data-out="tip">$10.98</output></p>

@@ -15,33 +15,39 @@
 
   // MARK: The arithmetic
 
-  const MAX_DIGITS = 9;
   const MIN_PEOPLE = 2;
   const MAX_PEOPLE = 20;
   const MAX_EXPENSES = 50;
   // Most people with open balances the exact search handles. The work grows as 2 to the power of the head count.
   const EXACT_LIMIT = 12;
 
-  // "1,234.56", "1.234,56", "12,5" or "$40" in minor units, or null. A separator with more digits after
-  // it than the currency has is a thousands separator.
-  function parseMinor(text, digits) {
-    const cleaned = String(text).replace(/[^\d.,]/g, "");
-    if (!/\d/.test(cleaned)) return null;
-    const last = Math.max(cleaned.lastIndexOf("."), cleaned.lastIndexOf(","));
-    let whole = cleaned;
-    let fraction = "";
-    if (last >= 0) {
-      const after = cleaned.slice(last + 1);
-      if (digits > 0 && after.length <= digits && /^\d*$/.test(after)) {
-        whole = cleaned.slice(0, last);
-        fraction = after;
-      }
+  // money.js reads typed amounts the way the app does
+  const parseMinor = (...args) => SpltMoney.parseMinor(...args);
+
+  // READ MONEY: the same in every calculator, which demos.mjs checks.
+  // Reads a typed amount with money.js. Gives { value } in minor units, or { value: null, problem } in the
+  // calculators' words: what to enter when it's empty and needed, that it's too large past money.js's
+  // billion, that the currency has no decimals, or else to check it. `what` names the field, as in "the
+  // amount for Cabin". An empty amount that isn't needed is 0.
+  const NO_DECIMALS = { JPY: "Yen" };
+  function readMoney(text, digits, currency, what, required) {
+    const typed = String(text).trim();
+    if (typed === "") return required ? { value: null, problem: `Enter ${what}.` } : { value: 0 };
+    const value = SpltMoney.parseMinor(typed, digits);
+    if (value !== null) return { value };
+    if (digits < 2 && SpltMoney.parseMinor(typed, 2) !== null) {
+      return { value: null, problem: `${NO_DECIMALS[currency] || "This currency"} has no decimals.` };
     }
-    whole = whole.replace(/[.,]/g, "").replace(/^0+(?=\d)/, "");
-    if (!/^\d*$/.test(whole) || whole.length > MAX_DIGITS) return null;
-    const minor = Number(whole || "0") * 10 ** digits + Number((fraction + "0".repeat(digits)).slice(0, digits) || "0");
-    return Number.isSafeInteger(minor) ? minor : null;
+    const body = typed.replace(/[^\d.,]/g, "");
+    const point = /[.,]\d{1,2}$/.test(body) ? Math.max(body.lastIndexOf("."), body.lastIndexOf(",")) : body.length;
+    const whole = body.slice(0, point).replace(/\D/g, "");
+    if (whole !== "" && Number(whole) * 10 ** digits >= SpltMoney.MAX_MINOR) return { value: null, problem: "That amount is too large." };
+    return { value: null, problem: `Check ${what}.` };
   }
+
+  // What an amount field shows when it's empty: no decimals for a currency without them
+  const zero = (digits) => (digits > 0 ? `0.${"0".repeat(digits)}` : "0");
+  // END READ MONEY
 
   // Equal shares that add up: the first `extra` people pay one minor unit more
   function split(total, people) {
@@ -169,7 +175,7 @@
     return { ...result, total, payments: settle(result.balance) };
   }
 
-  const math = { parseMinor, split, balancesFor, greedy, settle, compute, MIN_PEOPLE, MAX_PEOPLE, MAX_EXPENSES, EXACT_LIMIT };
+  const math = { parseMinor, readMoney, zero, split, balancesFor, greedy, settle, compute, MIN_PEOPLE, MAX_PEOPLE, MAX_EXPENSES, EXACT_LIMIT };
   if (typeof module === "object" && module && module.exports) {
     module.exports = math;
     return;
@@ -217,6 +223,17 @@
     return element;
   }
 
+  // Remove, with whose row it is in words only a screen reader says
+  function removeButton(data) {
+    const element = button("calc-remove", data, "Remove");
+    element.append(make("span", "hidden"));
+    return element;
+  }
+
+  function setText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
+
   const personRows = () => Array.from(peopleList.children);
   const expenseRows = () => Array.from(expenseList.children);
 
@@ -232,13 +249,13 @@
     const row = make("li", "who-person");
     row.setAttribute("data-person", key);
     const label = make("label");
-    label.append(make("span", "who-vh"), input("name", { maxlength: "40", placeholder: "Name" }));
-    row.append(label, button("who-button quiet", "data-remove-person", "Remove"));
+    label.append(make("span", "hidden"), input("name", { maxlength: "40" }));
+    row.append(label, removeButton("data-remove-person"));
     return row;
   }
 
   function sharerCheck(key, checked) {
-    const label = make("label", "who-check");
+    const label = make("label", "calc-chip");
     const box = input("sharer", { type: "checkbox", value: key });
     box.checked = checked;
     label.append(box, make("span"));
@@ -250,21 +267,21 @@
     row.setAttribute("data-expense", key);
     const fields = make("div", "calc-fields");
     const what = make("label");
-    what.append(make("span", null, "What for"), input("description", { maxlength: "60", placeholder: "Dinner" }));
+    what.append(make("span", null, "What for"), input("description", { maxlength: "60" }));
     const amount = make("label");
-    amount.append(make("span", null, "Amount"), input("amount", { inputmode: "decimal", placeholder: "0.00" }));
+    amount.append(make("span", null, "Amount"), input("amount", { inputmode: "decimal" }));
     const payer = make("label");
     const select = make("select");
     select.setAttribute("data-field", "payer");
     payer.append(make("span", null, "Paid by"), select);
     fields.append(what, amount, payer);
-    const shared = make("fieldset", "who-shared");
-    const checks = make("div", "who-checks");
+    const shared = make("fieldset", "calc-who");
+    const checks = make("div", "calc-chips");
     checks.setAttribute("data-sharers", "");
     shared.append(make("legend", null, "Split equally between"), checks);
     for (const person of list) checks.append(sharerCheck(person.key, true));
     const foot = make("div", "who-expense-foot");
-    foot.append(button("who-button quiet", "data-remove-expense", "Remove expense"));
+    foot.append(removeButton("data-remove-expense"));
     row.append(fields, shared, foot);
     return row;
   }
@@ -293,18 +310,22 @@
     for (const person of list) {
       const label = existing.get(person.key) || sharerCheck(person.key, true);
       existing.delete(person.key);
-      label.querySelector("span").textContent = person.name;
+      setText(label.querySelector("span"), person.name);
       container.append(label);
     }
     for (const label of existing.values()) label.remove();
   }
 
+  const expenseName = (row, index) => row.querySelector('[data-field="description"]').value.trim() || `expense ${index + 1}`;
+
+  // Labels, placeholders and Remove buttons follow the order and the names, and the buttons the limits
   function sync() {
     const list = people();
     list.forEach((person, index) => {
-      person.row.querySelector(".who-vh").textContent = `Person ${index + 1} name`;
+      setText(person.row.querySelector("label .hidden"), `Person ${index + 1}`);
+      person.row.querySelector('[data-field="name"]').setAttribute("placeholder", `Person ${index + 1}`);
       const remove = person.row.querySelector("[data-remove-person]");
-      remove.setAttribute("aria-label", `Remove ${person.name}`);
+      setText(remove.querySelector(".hidden"), ` ${person.name}`);
       remove.disabled = list.length <= MIN_PEOPLE;
     });
     addPersonButton.disabled = list.length >= MAX_PEOPLE;
@@ -312,9 +333,9 @@
     rows.forEach((row, index) => {
       syncPayer(row.querySelector('[data-field="payer"]'), list);
       syncSharers(row.querySelector("[data-sharers]"), list);
-      const description = row.querySelector('[data-field="description"]').value.trim();
+      row.querySelector('[data-field="description"]').setAttribute("placeholder", `Expense ${index + 1}`);
       const remove = row.querySelector("[data-remove-expense]");
-      remove.setAttribute("aria-label", `Remove expense ${index + 1}${description ? `, ${description}` : ""}`);
+      setText(remove.querySelector(".hidden"), ` ${expenseName(row, index)}`);
       remove.disabled = rows.length <= 1;
     });
     addExpenseButton.disabled = rows.length >= MAX_EXPENSES;
@@ -329,36 +350,46 @@
   }
 
   function update() {
-    const format = formatter(currencyInput.value);
+    const currency = currencyInput.value;
+    const format = formatter(currency);
     const digits = format.resolvedOptions().maximumFractionDigits;
     const money = (minor) => format.format(minor / 10 ** digits);
     const list = people();
     const place = new Map(list.map((person, index) => [person.key, index]));
     const expenses = [];
     let problem = null;
+    let skipped = 0;
 
     expenseRows().forEach((row, index) => {
       const amountInput = row.querySelector('[data-field="amount"]');
       const select = row.querySelector('[data-field="payer"]');
-      const name = row.querySelector('[data-field="description"]').value.trim() || `expense ${index + 1}`;
-      const text = amountInput.value.trim();
-      const amount = text === "" ? 0 : parseMinor(text, digits);
-      amountInput.setAttribute("aria-invalid", String(amount === null));
+      const description = row.querySelector('[data-field="description"]');
+      const name = expenseName(row, index);
+      amountInput.setAttribute("placeholder", zero(digits));
+      // a new row left empty doesn't count yet
+      if (amountInput.value.trim() === "" && description.value.trim() === "") {
+        amountInput.setAttribute("aria-invalid", "false");
+        select.setAttribute("aria-invalid", "false");
+        skipped += 1;
+        return;
+      }
+      const amount = readMoney(amountInput.value, digits, currency, `the amount for ${name}`, true);
+      amountInput.setAttribute("aria-invalid", String(amount.value === null));
       const payer = place.get(select.value);
-      select.setAttribute("aria-invalid", String(amount !== 0 && payer === undefined));
+      select.setAttribute("aria-invalid", String(amount.value !== 0 && payer === undefined));
       const sharers = Array.from(row.querySelectorAll('[data-field="sharer"]'))
         .filter((box) => box.checked && place.has(box.value))
         .map((box) => place.get(box.value));
-      if (amount === null) {
-        if (!problem) problem = `Check the amount for ${name}.`;
-      } else if (amount === 0) {
-        // an empty expense doesn't count yet
+      if (amount.value === null) {
+        if (!problem) problem = amount.problem;
+      } else if (amount.value === 0) {
+        // nothing spent, nothing to share
       } else if (payer === undefined) {
         if (!problem) problem = `Choose who paid for ${name}.`;
       } else if (sharers.length === 0) {
         if (!problem) problem = `Tick who shared ${name}.`;
       } else {
-        expenses.push({ amount, payer, sharers });
+        expenses.push({ amount: amount.value, payer, sharers });
       }
     });
 
@@ -367,20 +398,23 @@
     clear(payments);
     clear(balances);
     if (problem || expenses.length === 0) {
-      out("count").textContent = "–";
+      out("total").textContent = "–";
       out("detail").textContent = problem || "Add an amount to an expense.";
       return;
     }
 
     const result = compute(list.length, expenses);
     const count = result.payments.length;
-    out("count").textContent = `${count} ${count === 1 ? "payment" : "payments"}`;
-    out("detail").textContent = count === 0
-      ? `${money(result.total)} spent, and everyone is even. Nothing to settle.`
-      : `${money(result.total)} spent in all. ${count === 1 ? "This payment settles" : "These payments settle"} everyone.`;
+    const left = skipped === 0 ? "" : ` ${skipped === 1 ? "1 empty expense is" : `${skipped} empty expenses are`} left out.`;
+    out("total").textContent = money(result.total);
+    out("detail").textContent = (count === 0
+      ? "Everyone is even. Nothing to settle."
+      : `${count} ${count === 1 ? "payment settles" : "payments settle"} everyone.`) + left;
     for (const payment of result.payments) {
       const item = make("li");
-      item.append(make("span", null, `${list[payment.from].name} pays ${list[payment.to].name}`), make("span", "figure", money(payment.amount)));
+      const line = make("p", "share");
+      line.append(make("span", null, `${list[payment.from].name} pays ${list[payment.to].name}`), make("span", "figure", money(payment.amount)));
+      item.append(line);
       payments.append(item);
     }
     list.forEach((person, index) => {
@@ -388,9 +422,10 @@
       const name = make("th", null, person.name);
       name.setAttribute("scope", "row");
       const balance = result.balance[index];
-      const status = balance > 0 ? ["who-owed", `Owed ${money(balance)}`]
-        : balance < 0 ? ["who-owes", `Owes ${money(-balance)}`] : ["who-even", "Even"];
-      row.append(name, make("td", null, money(result.paid[index])), make("td", null, money(result.share[index])), make("td", status[0], status[1]));
+      const status = balance > 0 ? make("td", "who-owed", "Owed ")
+        : balance < 0 ? make("td", "who-owes", "Owes ") : make("td", "who-even", "Even");
+      if (balance !== 0) status.append(make("span", "figure", money(Math.abs(balance))));
+      row.append(name, make("td", "figure", money(result.paid[index])), make("td", "figure", money(result.share[index])), status);
       balances.append(row);
     });
   }
@@ -418,6 +453,15 @@
     row.querySelector("input").focus();
   }
 
+  // Takes a row away and moves focus to the next row's first field, or the previous row's if it was last
+  function removeRow(row, field) {
+    const next = row.nextElementSibling || row.previousElementSibling;
+    row.remove();
+    sync();
+    update();
+    next.querySelector(`[data-field="${field}"]`).focus();
+  }
+
   form.addEventListener("submit", (event) => event.preventDefault());
   form.addEventListener("input", (event) => {
     const field = event.target.getAttribute("data-field");
@@ -434,21 +478,11 @@
   });
   form.addEventListener("click", (event) => {
     const control = event.target.closest("button");
-    if (!control || !form.contains(control)) return;
+    if (!control || !form.contains(control) || control.disabled) return;
     if (control.hasAttribute("data-add-person")) addPerson();
     if (control.hasAttribute("data-add-expense")) addExpense();
-    if (control.hasAttribute("data-remove-person") && personRows().length > MIN_PEOPLE) {
-      control.closest("li").remove();
-      sync();
-      update();
-      addPersonButton.focus();
-    }
-    if (control.hasAttribute("data-remove-expense") && expenseRows().length > 1) {
-      control.closest("li").remove();
-      sync();
-      update();
-      addExpenseButton.focus();
-    }
+    if (control.hasAttribute("data-remove-person") && personRows().length > MIN_PEOPLE) removeRow(control.closest("li"), "name");
+    if (control.hasAttribute("data-remove-expense") && expenseRows().length > 1) removeRow(control.closest("li"), "description");
   });
   form.hidden = false;
   sync();

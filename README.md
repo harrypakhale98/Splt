@@ -54,7 +54,7 @@ Splt is free forever: no daily limit on expenses, no ads, no account and no subs
 
 ## Build
 
-You need Xcode 26 or later and iOS 26 or later.
+You need Xcode 27.2 or later and iOS 26 or later.
 
 ```sh
 git clone https://github.com/harrypakhale98/Splt.git

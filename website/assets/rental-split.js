@@ -12,31 +12,37 @@
 
   // MARK: The arithmetic
 
-  const MAX_DIGITS = 9;
   const MIN_GUESTS = 2;
   const MAX_GUESTS = 20;
   const MAX_NIGHTS = 365;
 
-  // "1,234.56", "1.234,56", "12,5" or "$40" in minor units, or null. A separator with more digits after
-  // it than the currency has is a thousands separator. The same as calculator.js.
-  function parseMinor(text, digits) {
-    const cleaned = String(text).replace(/[^\d.,]/g, "");
-    if (!/\d/.test(cleaned)) return null;
-    const last = Math.max(cleaned.lastIndexOf("."), cleaned.lastIndexOf(","));
-    let whole = cleaned;
-    let fraction = "";
-    if (last >= 0) {
-      const after = cleaned.slice(last + 1);
-      if (digits > 0 && after.length <= digits && /^\d*$/.test(after)) {
-        whole = cleaned.slice(0, last);
-        fraction = after;
-      }
+  // money.js reads typed amounts the way the app does
+  const parseMinor = (...args) => SpltMoney.parseMinor(...args);
+
+  // READ MONEY: the same in every calculator, which demos.mjs checks.
+  // Reads a typed amount with money.js. Gives { value } in minor units, or { value: null, problem } in the
+  // calculators' words: what to enter when it's empty and needed, that it's too large past money.js's
+  // billion, that the currency has no decimals, or else to check it. `what` names the field, as in "the
+  // amount for Cabin". An empty amount that isn't needed is 0.
+  const NO_DECIMALS = { JPY: "Yen" };
+  function readMoney(text, digits, currency, what, required) {
+    const typed = String(text).trim();
+    if (typed === "") return required ? { value: null, problem: `Enter ${what}.` } : { value: 0 };
+    const value = SpltMoney.parseMinor(typed, digits);
+    if (value !== null) return { value };
+    if (digits < 2 && SpltMoney.parseMinor(typed, 2) !== null) {
+      return { value: null, problem: `${NO_DECIMALS[currency] || "This currency"} has no decimals.` };
     }
-    whole = whole.replace(/[.,]/g, "").replace(/^0+(?=\d)/, "");
-    if (!/^\d*$/.test(whole) || whole.length > MAX_DIGITS) return null;
-    const minor = Number(whole || "0") * 10 ** digits + Number((fraction + "0".repeat(digits)).slice(0, digits) || "0");
-    return Number.isSafeInteger(minor) ? minor : null;
+    const body = typed.replace(/[^\d.,]/g, "");
+    const point = /[.,]\d{1,2}$/.test(body) ? Math.max(body.lastIndexOf("."), body.lastIndexOf(",")) : body.length;
+    const whole = body.slice(0, point).replace(/\D/g, "");
+    if (whole !== "" && Number(whole) * 10 ** digits >= SpltMoney.MAX_MINOR) return { value: null, problem: "That amount is too large." };
+    return { value: null, problem: `Check ${what}.` };
   }
+
+  // What an amount field shows when it's empty: no decimals for a currency without them
+  const zero = (digits) => (digits > 0 ? `0.${"0".repeat(digits)}` : "0");
+  // END READ MONEY
 
   // a ÷ b for whole numbers, as a whole quotient and remainder, without trusting float division
   function divide(a, b) {
@@ -126,7 +132,7 @@
   }
 
   const math = {
-    parseMinor, allocate, longerFirst, calculate, perNightDetail, guestDetail, checkLine,
+    parseMinor, readMoney, zero, allocate, longerFirst, calculate, perNightDetail, guestDetail, checkLine,
     MIN_GUESTS, MAX_GUESTS, MAX_NIGHTS,
   };
   if (typeof module === "object" && module && module.exports) {
@@ -162,7 +168,8 @@
       row.querySelector("legend").textContent = `Guest ${number}`;
       part(row, "name").setAttribute("placeholder", `Guest ${number}`);
       const remove = row.querySelector("[data-remove]");
-      remove.setAttribute("aria-label", `Remove ${name || `guest ${number}`}`);
+      const hidden = remove.querySelector(".hidden");
+      if (hidden.textContent !== ` ${name || `guest ${number}`}`) hidden.textContent = ` ${name || `guest ${number}`}`;
       remove.disabled = all.length <= MIN_GUESTS;
     });
     addButton.disabled = all.length >= MAX_GUESTS;
@@ -187,16 +194,16 @@
     const format = new Intl.NumberFormat(locale, { style: "currency", currency: currencyInput.value });
     const digits = format.resolvedOptions().maximumFractionDigits;
     const money = (minor) => format.format(minor / 10 ** digits);
-    const amount = (input, empty) => (input.value.trim() === "" ? empty : parseMinor(input.value, digits));
-
-    const stay = amount(stayInput, null);
-    const cleaning = amount(cleaningInput, 0);
-    const other = amount(otherInput, 0);
+    const currency = currencyInput.value;
+    const stay = readMoney(stayInput.value, digits, currency, "the cost of the nights", true);
+    const cleaning = readMoney(cleaningInput.value, digits, currency, "the cleaning fee", false);
+    const other = readMoney(otherInput.value, digits, currency, "the other fees", false);
+    for (const input of [stayInput, cleaningInput, otherInput]) input.setAttribute("placeholder", zero(digits));
     const nightsValue = Number(nightsInput.value);
     const nightsValid = Number.isInteger(nightsValue) && nightsValue >= 1 && nightsValue <= MAX_NIGHTS;
-    stayInput.setAttribute("aria-invalid", String(stay === null && stayInput.value.trim() !== ""));
-    cleaningInput.setAttribute("aria-invalid", String(cleaning === null));
-    otherInput.setAttribute("aria-invalid", String(other === null));
+    stayInput.setAttribute("aria-invalid", String(stay.value === null));
+    cleaningInput.setAttribute("aria-invalid", String(cleaning.value === null));
+    otherInput.setAttribute("aria-invalid", String(other.value === null));
     nightsInput.setAttribute("aria-invalid", String(!nightsValid));
 
     const guests = rows().map((row, index) => {
@@ -208,11 +215,11 @@
       return { name: part(row, "name").value.trim() || `Guest ${index + 1}`, nights: count, valid, honored: part(row, "honor").checked };
     });
 
-    if (stay === null) return showNothing("Enter the cost of the nights.");
-    if (cleaning === null || other === null) return showNothing("Check the fees.");
+    const moneyProblem = stay.problem || cleaning.problem || other.problem;
+    if (moneyProblem) return showNothing(moneyProblem);
     if (!nightsValid) return showNothing(`Enter 1 to ${MAX_NIGHTS} nights booked.`);
     if (!guests.every((guest) => guest.valid)) return showNothing(`Each guest stays 1 to ${plural(nightsValue, "night", "nights")}.`);
-    const result = calculate(stay, cleaning + other, guests.map((guest) => guest.nights), guests.map((guest) => guest.honored));
+    const result = calculate(stay.value, cleaning.value + other.value, guests.map((guest) => guest.nights), guests.map((guest) => guest.honored));
     if (!result) return showNothing("At least one guest has to pay.");
 
     const honorCount = result.guests.filter((guest) => guest.honored).length;
@@ -241,14 +248,14 @@
     nights.value = String(Number.isInteger(stayed) && stayed >= 1 && stayed <= MAX_NIGHTS ? stayed : 1);
     honor.removeAttribute("checked");
     honor.checked = false;
-    list.append(row);
+    all[all.length - 1].after(row);
     update();
     name.focus();
   }
 
   list.addEventListener("click", (event) => {
     const button = event.target.closest("[data-remove]");
-    if (!button || rows().length <= MIN_GUESTS) return;
+    if (!button || button.disabled || rows().length <= MIN_GUESTS) return;
     const row = button.closest("[data-guest]");
     const index = rows().indexOf(row);
     row.remove();

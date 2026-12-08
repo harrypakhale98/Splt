@@ -22,6 +22,8 @@ const guide = read(join(site, "split-rent-with-roommates.md"));
 
 // the script hands its arithmetic to `module` when there is no page, so it can be checked here
 const sandbox = { module: { exports: {} }, Math, Number, Array, String, BigInt };
+// the calculator reads amounts with money.js, which the page loads first
+vm.runInNewContext(readFileSync(new URL("../money.js", import.meta.url), "utf8"), sandbox);
 vm.runInNewContext(script, sandbox);
 const rent = sandbox.module.exports;
 
@@ -197,10 +199,11 @@ check("the page shows the answer before the script runs, and works without it", 
   assert.ok(page.includes('value="2400"') && page.includes('value="150"') && page.includes('value="120"') && page.includes('value="90"'));
   assert.ok(page.includes('value="6000"') && page.includes('value="4000"') && page.includes('value="2000"'));
   assert.ok(/id="method-size" value="size" checked/.test(page), "by room size is chosen");
-  const cells = [...page.matchAll(/<tr><td>(\w+)<\/td><td class="num">([^<]+)<\/td><td class="num">([^<]+)<\/td><td class="num">([^<]+)<\/td><\/tr>/g)].map((match) => match.slice(1));
+  const cells = [...page.matchAll(/<tr><th scope="row">(\w+)<\/th><td class="figure">([^<]+)<\/td><td>([^<]+)<\/td><td class="figure">([^<]+)<\/td><\/tr>/g)].map((match) => match.slice(1));
   assert.deepEqual(cells, [["Alex", "$1,000", "41.7%", "$6.67"], ["Sam", "$800", "33.3%", "$6.67"], ["Riley", "$600", "25%", "$6.67"]]);
   assert.ok(page.includes("$1,000 + $800 + $600 = $2,400, so it adds up exactly."));
-  assert.ok(/class="calc-result" aria-live="polite"/.test(page));
+  assert.ok(/<p class="calc-detail" data-out="detail" aria-live="polite" aria-atomic="true">/.test(page), "the summary line is announced");
+  assert.equal((page.match(/aria-live/g) || []).length, 1, "only the summary line is live");
 });
 
 check("every field has a label and every button a name", () => {
@@ -211,7 +214,9 @@ check("every field has a label and every button a name", () => {
   for (const radio of radios) assert.ok(form.includes(`<label for="${radio.match(/id="([\w-]+)"/)[1]}">`));
   const wrapped = [...form.matchAll(/<label[^>]*><span[^>]*>[^<]+<\/span><(input|select) /g)].length;
   assert.equal(wrapped, inputs.length - radios.length + 2, "each field sits in its label");
-  for (const button of form.matchAll(/<button [^>]*>([^<]*)<\/button>/g)) assert.ok(button[1].trim(), "a button with no text");
+  for (const [button] of form.matchAll(/<button [^>]*>[\s\S]*?<\/button>/g)) {
+    assert.ok(/^<button type="button"[^>]*>(Add roommate|Remove<span class="hidden"> \w+<\/span>)<\/button>$/.test(button), `${button} isn't Add or a named Remove`);
+  }
   assert.ok(/<fieldset[^>]*>\s*<legend/.test(form));
 });
 
@@ -241,15 +246,15 @@ check("the script never writes HTML, stores anything, talks to the network or an
   assert.ok(!/<script|style=|on[a-z]+=/i.test(page.replace(/^---[\s\S]*?---/, "")), "the page runs and styles nothing inline");
 });
 
-check("the style uses only ink.css colors, moves nothing, and keeps buttons big enough to tap", () => {
+check("the style uses only ink.css colors, moves nothing, and leaves the controls to site.css", () => {
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(white|black|Canvas|CanvasText)\b/i.test(rules), "a raw color");
   assert.ok(!/transition|animation|scroll-behavior|@keyframes/.test(rules), "something moves");
   for (const [, name] of rules.matchAll(/var\((--[\w-]+)\)/g)) {
     assert.ok(read(join(site, "assets", "ink.css")).includes(`${name}:`) || read(join(site, "assets", "site.css")).includes(`${name}:`), `${name} isn't a token`);
   }
-  assert.ok(/\.rent button \{[^}]*min-height: 44px/.test(rules), "buttons are at least 44px tall");
-  assert.ok(/\.rent button:focus-visible \{ outline: 2px solid var\(--text\)/.test(rules));
+  // buttons, the method's choices, focus and placeholders are the calculators' shared controls in site.css
+  assert.ok(!/button|focus|placeholder|presets|min-height|border-radius/.test(rules), "rent-split.css styles a control of its own");
 });
 
 if (failures > 0) {

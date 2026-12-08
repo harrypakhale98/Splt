@@ -3,6 +3,7 @@ title: "Who Owes Who Calculator: Settle Group Expenses"
 description: Free who owes who calculator. Add who paid for what on a trip or in a shared home, and see the fewest payments that settle the group.
 permalink: /who-owes-who-calculator
 script: /assets/who-owes-who.js
+money: true
 style: /assets/who-owes-who.css
 guide: true
 published: 2026-12-08
@@ -12,17 +13,17 @@ updated: 2026-12-08
 <p class="lead">Add the people and what each one paid. See who owes who, and the fewest payments that settle the group.</p>
 
 <form class="calc card who" data-who-owes-who hidden>
-  <fieldset class="who-section">
+  <fieldset class="calc-group">
     <legend class="sh">People</legend>
     <ol class="who-people" data-people>
-      <li class="who-person" data-person="p1"><label><span class="who-vh">Person 1 name</span><input data-field="name" autocomplete="off" maxlength="40" placeholder="Name" value="Sam"></label><button class="who-button quiet" type="button" data-remove-person aria-label="Remove Sam">Remove</button></li>
-      <li class="who-person" data-person="p2"><label><span class="who-vh">Person 2 name</span><input data-field="name" autocomplete="off" maxlength="40" placeholder="Name" value="Priya"></label><button class="who-button quiet" type="button" data-remove-person aria-label="Remove Priya">Remove</button></li>
-      <li class="who-person" data-person="p3"><label><span class="who-vh">Person 3 name</span><input data-field="name" autocomplete="off" maxlength="40" placeholder="Name" value="Alex"></label><button class="who-button quiet" type="button" data-remove-person aria-label="Remove Alex">Remove</button></li>
+      <li class="who-person" data-person="p1"><label><span class="hidden">Person 1</span><input data-field="name" autocomplete="off" maxlength="40" placeholder="Person 1" value="Sam"></label><button class="calc-remove" type="button" data-remove-person>Remove<span class="hidden"> Sam</span></button></li>
+      <li class="who-person" data-person="p2"><label><span class="hidden">Person 2</span><input data-field="name" autocomplete="off" maxlength="40" placeholder="Person 2" value="Priya"></label><button class="calc-remove" type="button" data-remove-person>Remove<span class="hidden"> Priya</span></button></li>
+      <li class="who-person" data-person="p3"><label><span class="hidden">Person 3</span><input data-field="name" autocomplete="off" maxlength="40" placeholder="Person 3" value="Alex"></label><button class="calc-remove" type="button" data-remove-person>Remove<span class="hidden"> Alex</span></button></li>
     </ol>
-    <button class="who-button who-add" type="button" data-add-person>Add person</button>
+    <button class="calc-add" type="button" data-add-person>Add person</button>
   </fieldset>
 
-  <fieldset class="who-section">
+  <fieldset class="calc-group">
     <legend class="sh">Expenses</legend>
     <div class="calc-fields who-currency">
       <label><span>Currency</span><select name="currency">
@@ -38,64 +39,62 @@ updated: 2026-12-08
     <ol class="who-expenses" data-expenses>
       <li class="who-expense" data-expense="e4">
         <div class="calc-fields">
-          <label><span>What for</span><input data-field="description" autocomplete="off" maxlength="60" placeholder="Dinner" value="Cabin"></label>
+          <label><span>What for</span><input data-field="description" autocomplete="off" maxlength="60" placeholder="Expense 1" value="Cabin"></label>
           <label><span>Amount</span><input data-field="amount" autocomplete="off" inputmode="decimal" placeholder="0.00" value="450.00"></label>
           <label><span>Paid by</span><select data-field="payer"><option value="p1" selected>Sam</option><option value="p2">Priya</option><option value="p3">Alex</option></select></label>
         </div>
-        <fieldset class="who-shared"><legend>Split equally between</legend><div class="who-checks" data-sharers>
-          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
-          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
-          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
+        <fieldset class="calc-who"><legend>Split equally between</legend><div class="calc-chips" data-sharers>
+          <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
+          <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
+          <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
         </div></fieldset>
-        <div class="who-expense-foot"><button class="who-button quiet" type="button" data-remove-expense aria-label="Remove expense 1, Cabin">Remove expense</button></div>
+        <div class="who-expense-foot"><button class="calc-remove" type="button" data-remove-expense>Remove<span class="hidden"> Cabin</span></button></div>
       </li>
       <li class="who-expense" data-expense="e5">
         <div class="calc-fields">
-          <label><span>What for</span><input data-field="description" autocomplete="off" maxlength="60" placeholder="Dinner" value="Car rental"></label>
+          <label><span>What for</span><input data-field="description" autocomplete="off" maxlength="60" placeholder="Expense 2" value="Car rental"></label>
           <label><span>Amount</span><input data-field="amount" autocomplete="off" inputmode="decimal" placeholder="0.00" value="150.00"></label>
           <label><span>Paid by</span><select data-field="payer"><option value="p1">Sam</option><option value="p2" selected>Priya</option><option value="p3">Alex</option></select></label>
         </div>
-        <fieldset class="who-shared"><legend>Split equally between</legend><div class="who-checks" data-sharers>
-          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
-          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
-          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
+        <fieldset class="calc-who"><legend>Split equally between</legend><div class="calc-chips" data-sharers>
+          <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
+          <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
+          <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
         </div></fieldset>
-        <div class="who-expense-foot"><button class="who-button quiet" type="button" data-remove-expense aria-label="Remove expense 2, Car rental">Remove expense</button></div>
+        <div class="who-expense-foot"><button class="calc-remove" type="button" data-remove-expense>Remove<span class="hidden"> Car rental</span></button></div>
       </li>
       <li class="who-expense" data-expense="e6">
         <div class="calc-fields">
-          <label><span>What for</span><input data-field="description" autocomplete="off" maxlength="60" placeholder="Dinner" value="Dinner"></label>
+          <label><span>What for</span><input data-field="description" autocomplete="off" maxlength="60" placeholder="Expense 3" value="Dinner"></label>
           <label><span>Amount</span><input data-field="amount" autocomplete="off" inputmode="decimal" placeholder="0.00" value="90.00"></label>
           <label><span>Paid by</span><select data-field="payer"><option value="p1">Sam</option><option value="p2">Priya</option><option value="p3" selected>Alex</option></select></label>
         </div>
-        <fieldset class="who-shared"><legend>Split equally between</legend><div class="who-checks" data-sharers>
-          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
-          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
-          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
+        <fieldset class="calc-who"><legend>Split equally between</legend><div class="calc-chips" data-sharers>
+          <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
+          <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
+          <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
         </div></fieldset>
-        <div class="who-expense-foot"><button class="who-button quiet" type="button" data-remove-expense aria-label="Remove expense 3, Dinner">Remove expense</button></div>
+        <div class="who-expense-foot"><button class="calc-remove" type="button" data-remove-expense>Remove<span class="hidden"> Dinner</span></button></div>
       </li>
     </ol>
-    <button class="who-button who-add" type="button" data-add-expense>Add expense</button>
+    <button class="calc-add" type="button" data-add-expense>Add expense</button>
   </fieldset>
 
   <div class="calc-result">
-    <div aria-live="polite">
-      <p class="sh">Fewest payments to settle</p>
-      <p class="calc-each"><output data-out="count">2 payments</output></p>
-      <p class="calc-detail" data-out="detail">$690.00 spent in all. These payments settle everyone.</p>
-      <ul class="who-payments" data-out="payments">
-        <li><span>Alex pays Sam</span><span class="figure">$140.00</span></li>
-        <li><span>Priya pays Sam</span><span class="figure">$80.00</span></li>
-      </ul>
-    </div>
+    <p class="sh">Spent in all</p>
+    <p class="calc-each"><output data-out="total">$690.00</output></p>
+    <p class="calc-detail" data-out="detail" aria-live="polite" aria-atomic="true">2 payments settle everyone.</p>
+    <ul class="calc-list" data-out="payments">
+      <li><p class="share"><span>Alex pays Sam</span><span class="figure">$140.00</span></p></li>
+      <li><p class="share"><span>Priya pays Sam</span><span class="figure">$80.00</span></p></li>
+    </ul>
     <table class="who-balances">
       <caption class="sh">Balances</caption>
       <thead><tr><th scope="col">Person</th><th scope="col">Paid</th><th scope="col">Share</th><th scope="col">Balance</th></tr></thead>
       <tbody data-out="balances">
-        <tr><th scope="row">Sam</th><td>$450.00</td><td>$230.00</td><td class="who-owed">Owed $220.00</td></tr>
-        <tr><th scope="row">Priya</th><td>$150.00</td><td>$230.00</td><td class="who-owes">Owes $80.00</td></tr>
-        <tr><th scope="row">Alex</th><td>$90.00</td><td>$230.00</td><td class="who-owes">Owes $140.00</td></tr>
+        <tr><th scope="row">Sam</th><td class="figure">$450.00</td><td class="figure">$230.00</td><td class="who-owed">Owed <span class="figure">$220.00</span></td></tr>
+        <tr><th scope="row">Priya</th><td class="figure">$150.00</td><td class="figure">$230.00</td><td class="who-owes">Owes <span class="figure">$80.00</span></td></tr>
+        <tr><th scope="row">Alex</th><td class="figure">$90.00</td><td class="figure">$230.00</td><td class="who-owes">Owes <span class="figure">$140.00</span></td></tr>
       </tbody>
     </table>
   </div>

@@ -37,9 +37,9 @@ Yes, if it exports a group as a CSV file. Export the group from that app, save t
 
 ### Do my friends need Splt?
 
-To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they appear in the group as a placeholder. If they join later, you can claim the placeholder so their history carries over.
+To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they appear in the group as a placeholder. If they join later, Splt asks which one they are, so their history carries over.
 
-A friend without an iPhone can still follow along. Open the group's share menu and choose Share as a Link. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link, and nothing changes until you check it in Splt.
+A friend without an iPhone can still follow along. Open the group and tap the share button at the top, Share as a Link. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link, and nothing changes until you check it in Splt.
 
 ### Why is sync not working?
 
@@ -53,13 +53,13 @@ Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts au
 
 ### How do I lock Splt?
 
-Open Account and turn on Require Face ID. Splt then asks for Face ID each time it opens, and keeps names and amounts out of notifications, widgets and Spotlight.
+Open Account and turn on Require Face ID. Splt then asks for Face ID when it opens, and again after you've been away for 30 seconds, and keeps names and amounts out of notifications, widgets and Spotlight.
 
 ## Your data
 
 ### Where is my data?
 
-On your device and in your own iCloud. There is no Splt server, and the developer cannot see your groups. Read the [privacy page](privacy) for the details.
+On your device and in your own iCloud. There is no Splt server, and the developer cannot see your groups. Read the [privacy page](/privacy) for the details.
 
 ### Can I move my data out?
 
@@ -81,4 +81,4 @@ Open Account, then Restore from Backup, and pick the file, or tap the file in th
 
 ### How do I delete my data?
 
-Delete a group in its Group Settings. To clear everything Splt has stored in iCloud, see [Deleting your data](privacy#deleting-your-data).
+Delete a group in its Group Settings. To clear everything Splt has stored in iCloud, see [Deleting your data](/privacy#deleting-your-data).

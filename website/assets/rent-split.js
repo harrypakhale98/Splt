@@ -14,31 +14,37 @@
 
   // MARK: The arithmetic
 
-  const MAX_DIGITS = 9;
   const MIN_PEOPLE = 2;
   const MAX_PEOPLE = 10;
   const METHODS = ["equal", "size", "half", "income"];
 
-  // "1,234.56", "1.234,56", "12,5" or "$40" in minor units, or null. A separator with more digits after
-  // it than the currency has is a thousands separator. The same as calculator.js.
-  function parseMinor(text, digits) {
-    const cleaned = String(text).replace(/[^\d.,]/g, "");
-    if (!/\d/.test(cleaned)) return null;
-    const last = Math.max(cleaned.lastIndexOf("."), cleaned.lastIndexOf(","));
-    let whole = cleaned;
-    let fraction = "";
-    if (last >= 0) {
-      const after = cleaned.slice(last + 1);
-      if (digits > 0 && after.length <= digits && /^\d*$/.test(after)) {
-        whole = cleaned.slice(0, last);
-        fraction = after;
-      }
+  // money.js reads typed amounts the way the app does
+  const parseMinor = (...args) => SpltMoney.parseMinor(...args);
+
+  // READ MONEY: the same in every calculator, which demos.mjs checks.
+  // Reads a typed amount with money.js. Gives { value } in minor units, or { value: null, problem } in the
+  // calculators' words: what to enter when it's empty and needed, that it's too large past money.js's
+  // billion, that the currency has no decimals, or else to check it. `what` names the field, as in "the
+  // amount for Cabin". An empty amount that isn't needed is 0.
+  const NO_DECIMALS = { JPY: "Yen" };
+  function readMoney(text, digits, currency, what, required) {
+    const typed = String(text).trim();
+    if (typed === "") return required ? { value: null, problem: `Enter ${what}.` } : { value: 0 };
+    const value = SpltMoney.parseMinor(typed, digits);
+    if (value !== null) return { value };
+    if (digits < 2 && SpltMoney.parseMinor(typed, 2) !== null) {
+      return { value: null, problem: `${NO_DECIMALS[currency] || "This currency"} has no decimals.` };
     }
-    whole = whole.replace(/[.,]/g, "").replace(/^0+(?=\d)/, "");
-    if (!/^\d*$/.test(whole) || whole.length > MAX_DIGITS) return null;
-    const minor = Number(whole || "0") * 10 ** digits + Number((fraction + "0".repeat(digits)).slice(0, digits) || "0");
-    return Number.isSafeInteger(minor) ? minor : null;
+    const body = typed.replace(/[^\d.,]/g, "");
+    const point = /[.,]\d{1,2}$/.test(body) ? Math.max(body.lastIndexOf("."), body.lastIndexOf(",")) : body.length;
+    const whole = body.slice(0, point).replace(/\D/g, "");
+    if (whole !== "" && Number(whole) * 10 ** digits >= SpltMoney.MAX_MINOR) return { value: null, problem: "That amount is too large." };
+    return { value: null, problem: `Check ${what}.` };
   }
+
+  // What an amount field shows when it's empty: no decimals for a currency without them
+  const zero = (digits) => (digits > 0 ? `0.${"0".repeat(digits)}` : "0");
+  // END READ MONEY
 
   // An amount that may be left empty: 0 when it is, otherwise as parseMinor
   function parseOptional(text, digits) {
@@ -117,7 +123,7 @@
     return Math.floor((share * 200 + size) / (2 * size));
   }
 
-  const math = { parseMinor, parseOptional, parseSize, allocate, weightsFor, calculate, rate, METHODS, MIN_PEOPLE, MAX_PEOPLE };
+  const math = { parseMinor, readMoney, zero, parseOptional, parseSize, allocate, weightsFor, calculate, rate, METHODS, MIN_PEOPLE, MAX_PEOPLE };
   if (typeof module === "object" && module && module.exports) {
     module.exports = math;
     return;
@@ -142,10 +148,9 @@
   const UNITS = { sqft: "sq ft", m2: "m²" };
   const MESSAGES = {
     people: `Add ${MIN_PEOPLE} to ${MAX_PEOPLE} roommates.`,
-    rent: "Enter the rent.",
+    rent: "Check the rent.",
     size: "Enter a size for every room.",
-    income: "Enter each person's income.",
-    extraText: "Check the extras. Leave one empty if there isn't one.",
+    income: "Enter at least one income.",
     extra: "The extras come to more than the others pay.",
   };
 
@@ -154,12 +159,13 @@
   const flag = (input, bad) => input.setAttribute("aria-invalid", String(bad));
   const filled = (input) => input.value.trim() !== "";
 
-  function cell(text, numeric, hidden) {
-    const td = document.createElement("td");
-    td.textContent = text;
-    if (numeric) td.className = "num";
-    if (hidden) td.hidden = true;
-    return td;
+  function cell(tag, text, className, hidden) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    if (tag === "th") node.setAttribute("scope", "row");
+    if (hidden) node.hidden = true;
+    return node;
   }
 
   function update() {
@@ -178,8 +184,10 @@
     rateHead.hidden = !bySize;
     rateHead.textContent = `Per ${unit}`;
 
-    const rent = parseMinor(rentInput.value, digits);
-    flag(rentInput, rent === null && filled(rentInput));
+    const rent = readMoney(rentInput.value, digits, currency, "the rent", true);
+    rentInput.setAttribute("placeholder", zero(digits));
+    flag(rentInput, rent.value === null);
+    let problem = rent.problem || null;
     const list = mateRows();
     const people = list.map((row, index) => {
       const nameInput = part(row, "name");
@@ -188,34 +196,39 @@
       const extraInput = part(row, "extra");
       const name = nameInput.value.trim() || `Roommate ${index + 1}`;
       nameInput.setAttribute("placeholder", `Roommate ${index + 1}`);
+      incomeInput.setAttribute("placeholder", zero(digits));
+      extraInput.setAttribute("placeholder", zero(digits));
       sizeInput.closest("label").hidden = !bySize;
       incomeInput.closest("label").hidden = method !== "income";
       row.querySelector("[data-size-label]").textContent = `Room, ${unit}`;
       const size = parseSize(sizeInput.value);
-      const income = parseMinor(incomeInput.value, digits);
-      const extra = parseOptional(extraInput.value, digits);
-      flag(sizeInput, bySize && filled(sizeInput) && !(size > 0));
-      flag(incomeInput, method === "income" && filled(incomeInput) && income === null);
-      flag(extraInput, extra === null);
+      const income = readMoney(incomeInput.value, digits, currency, `the income for ${name}`, true);
+      const extra = readMoney(extraInput.value, digits, currency, `the extra for ${name}`, false);
+      const badSize = bySize && !(size > 0);
+      flag(sizeInput, badSize);
+      flag(incomeInput, method === "income" && income.value === null);
+      flag(extraInput, extra.value === null);
+      if (!problem && badSize) problem = `${filled(sizeInput) ? "Check" : "Enter"} the room size for ${name}.`;
+      if (!problem && method === "income" && income.value === null) problem = income.problem;
+      if (!problem && extra.value === null) problem = extra.problem;
       const remove = row.querySelector("[data-remove]");
-      remove.setAttribute("aria-label", `Remove ${name}`);
+      remove.querySelector(".hidden").textContent = ` ${name}`;
       remove.disabled = list.length <= MIN_PEOPLE;
-      return { name, size, income, extra };
+      return { name, size, income: income.value, extra: extra.value };
     });
     addButton.disabled = list.length >= MAX_PEOPLE;
 
     let result;
-    if (rent === null) result = { error: "rent" };
-    else if (people.some((person) => person.extra === null)) result = { error: "extraText" };
-    else result = calculate(rent, method, people);
+    if (problem) result = { error: problem };
+    else result = calculate(rent.value, method, people);
 
     if (result.error) {
       rows.replaceChildren(...people.map((person) => {
         const tr = document.createElement("tr");
-        tr.append(cell(person.name), cell("–", true), cell("–", true), cell("–", true, !bySize));
+        tr.append(cell("th", person.name), cell("td", "–"), cell("td", "–"), cell("td", "–", "", !bySize));
         return tr;
       }));
-      detail.textContent = MESSAGES[result.error];
+      detail.textContent = MESSAGES[result.error] || result.error;
       return;
     }
 
@@ -227,10 +240,10 @@
       const share = shares[index];
       const tr = document.createElement("tr");
       tr.append(
-        cell(person.name),
-        cell(money(share), true),
-        cell(percent.format(rent === 0 ? 0 : share / rent), true),
-        cell(bySize ? format.format(rate(share, person.size) / scale) : "–", true, !bySize),
+        cell("th", person.name),
+        cell("td", money(share), "figure"),
+        cell("td", percent.format(rent.value === 0 ? 0 : share / rent.value)),
+        cell("td", bySize ? format.format(rate(share, person.size) / scale) : "–", "figure", !bySize),
       );
       return tr;
     }));
@@ -249,14 +262,14 @@
       input.value = "";
       input.setAttribute("aria-invalid", "false");
     }
-    mates.append(row);
+    list[list.length - 1].after(row);
     update();
     part(row, "name").focus();
   });
 
   mates.addEventListener("click", (event) => {
     const button = event.target.closest("[data-remove]");
-    if (!button) return;
+    if (!button || button.disabled) return;
     const list = mateRows();
     if (list.length <= MIN_PEOPLE) return;
     const index = list.indexOf(button.closest("[data-mate]"));

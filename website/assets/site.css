@@ -28,11 +28,11 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 /* The bar */
 
 .bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; }
-.brand { display: inline-flex; align-items: center; gap: 8px; font-family: var(--serif); font-size: 20px; letter-spacing: 0; text-decoration: none; }
+.brand { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; font-family: var(--serif); font-size: 20px; letter-spacing: 0; text-decoration: none; }
 .bar nav { display: flex; gap: 20px; font-size: 15px; letter-spacing: -.24px; }
-.bar nav a { color: var(--secondary); text-decoration: none; padding: 10px 0; }
-.bar nav a:hover, .bar nav a[aria-current="page"] { color: var(--text); }
-.bar nav a[aria-current="page"] { text-decoration: underline; text-decoration-color: var(--hairline); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.bar nav a { color: var(--secondary); text-decoration: none; padding: 12px 0; white-space: nowrap; }
+.bar nav a:hover, .bar nav a[aria-current] { color: var(--text); }
+.bar nav a[aria-current] { text-decoration: underline; text-decoration-color: var(--hairline); text-decoration-thickness: 2px; text-underline-offset: 6px; }
 
 /* Type, from Typeface */
 
@@ -287,13 +287,20 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .hue-4 { fill: var(--p4); } .hue-5 { fill: var(--p5); } .hue-6 { fill: var(--p6); } .hue-7 { fill: var(--p7); }
 .hue-8 { fill: var(--p8); } .hue-9 { fill: var(--p9); } .hue-10 { fill: var(--p10); } .hue-11 { fill: var(--p11); }
 
-/* Simplify Debts: the app's toggle, a switch in ink when it's on */
+/* The app's Toggle, one switch for the whole site: a hairline track that turns Ink.switchOn when it's on,
+   and a knob of sheet white (light ink in dark mode, as iOS draws it). Simplify Debts uses it, and so do
+   the calculators, through .calc-switch below. */
 .switch-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 520px; margin: 22px auto 0; padding: 0 var(--inset); min-height: 52px; cursor: pointer; }
 .switch { position: relative; flex: none; width: 51px; height: 31px; border-radius: 16px; background: var(--hairline); }
-.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 4px rgba(0, 0, 0, .18), 0 0 0 .5px rgba(0, 0, 0, .04); }
-.orbit-demo:has(#simplify:checked) .switch { background: var(--switch-on); }
-.orbit-demo:has(#simplify:checked) .switch::after { translate: 20px 0; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: var(--sheet); box-shadow: var(--shadow); }
+@media (prefers-color-scheme: dark) {
+  .switch::after { background: var(--text); }
+}
+.orbit-demo:has(#simplify:checked) .switch, .calc-switch input:checked + .switch { background: var(--switch-on); }
+.orbit-demo:has(#simplify:checked) .switch::after, .calc-switch input:checked + .switch::after { translate: 20px 0; }
+
+/* Simplify Debts */
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 520px; margin: 22px auto 0; padding: 0 var(--inset); min-height: 52px; cursor: pointer; }
 .orbit-demo:has(#simplify:focus-visible) .toggle-row { outline: 2px solid var(--text); outline-offset: 3px; }
 .toggle-note { max-width: 520px; margin: 10px auto 0; padding: 0 var(--inset); font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
 .toggle-note .on, .orbit-demo:has(#simplify:checked) .toggle-note .off { display: none; }
@@ -413,7 +420,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .prose .contents a { display: block; padding: 9px var(--inset); text-decoration: none; }
 .prose .contents a:hover { text-decoration: underline; }
 .prose .contents ul { list-style: none; padding: 0 0 6px 14px; }
-.prose .contents ul a { padding: 6px var(--inset); font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
+.prose .contents ul a { padding: 12px var(--inset); font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
 .prose .contents ul a:hover { color: var(--text); }
 
 /* At a glance: a table that reads as rows on a phone */
@@ -440,21 +447,101 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .prose .sums th { text-align: left; font-weight: 400; font-size: 13px; letter-spacing: -.08px; color: var(--secondary); padding: 0 10px 6px 0; }
 .prose .sums td { padding: 10px 10px 10px 0; border-top: .5px solid var(--hairline); vertical-align: top; }
 
+/* The calculators. Every one of them uses these controls, so they look and behave alike: fields on the
+   paper, Add as the app's QuietButtonStyle, Remove as plain secondary text, a chip for each person who
+   shares something, and the switch above. Each page's own style sheet only lays out its rows. */
 .calc { margin-top: 22px; padding: 16px var(--inset) 18px; }
-.calc[hidden] { display: none; }
+.calc[hidden], .calc [hidden] { display: none; }
 .calc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.calc fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.calc legend { padding: 0 0 6px; }
+.calc .calc-group { margin-top: 22px; }
+.calc .calc-group:first-child { margin-top: 0; }
 .calc label { display: grid; gap: 6px; font-size: 13px; letter-spacing: -.08px; color: var(--secondary); }
-.calc input, .calc select {
+.calc input:not([type="checkbox"], [type="radio"]), .calc select {
   width: 100%; min-height: 44px; padding: 0 12px; border: .5px solid var(--hairline); border-radius: 10px;
   background: var(--paper); color: var(--text); font: inherit; font-size: 17px; letter-spacing: -.4px;
 }
-.calc input:focus-visible, .calc select:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
-.calc input[aria-invalid="true"] { border-color: var(--text); border-width: 1.5px; }
+.calc ::placeholder { color: var(--secondary); opacity: 1; }
+.calc :is(input, select)[aria-invalid="true"] { border-color: var(--text); border-width: 1.5px; }
+
+/* Add and Remove */
+.calc-add, .calc-remove {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 44px; min-height: 44px;
+  border-radius: 22px; font: inherit; font-size: 15px; letter-spacing: -.24px; cursor: pointer;
+}
+.calc-add { margin-top: 12px; padding: 0 16px; border: .5px solid var(--hairline); background: var(--paper); color: var(--text); }
+.calc-remove { padding: 0 12px; border: 0; background: none; color: var(--secondary); }
+.calc-add:hover:not(:disabled) { border-color: var(--secondary); }
+.calc-remove:hover:not(:disabled) { color: var(--text); }
+.calc-add:disabled, .calc-remove:disabled { color: var(--tertiary); cursor: default; }
+
+/* A chip for each person: a box to tick and their name, with an ink edge once ticked */
+.calc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.calc .calc-chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 0 14px 0 12px;
+  border: .5px solid var(--hairline); border-radius: 22px; background: var(--paper);
+  color: var(--text); font-size: 15px; letter-spacing: -.24px; cursor: pointer;
+}
+.calc .calc-chip:has(input:checked) { border-color: var(--text); }
+.calc-chip input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--text); }
+.calc-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* who shares it: a small legend over the chips */
+.calc .calc-who { margin-top: 10px; }
+.calc .calc-who legend { font-size: 13px; letter-spacing: -.08px; color: var(--secondary); }
+
+/* A switch with its words, the whole row a 44px target */
+.calc .calc-switch {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer;
+  font-size: 15px; letter-spacing: -.24px; color: var(--text);
+}
+.calc-switch input { position: absolute; left: 0; top: 50%; width: 1px; height: 1px; margin: 0; opacity: 0; }
+
+/* A choice of one, like the app's segmented control: on the paper, in ink once chosen */
+.calc .presets label {
+  display: inline-grid; gap: 0; padding: 0 16px; border: .5px solid var(--hairline);
+  background: var(--paper); box-shadow: none; color: var(--text); font-size: 15px; letter-spacing: -.24px; text-align: center;
+}
+.calc .presets input:checked + label { border-color: var(--text); }
+.calc .presets input { width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; }
+
+/* One focus ring for every control */
+.calc :is(input, select, button):focus-visible,
+.calc .calc-chip:has(input:focus-visible),
+.calc .calc-switch input:focus-visible + .switch,
+.calc .presets input:focus-visible + label { outline: 2px solid var(--text); outline-offset: 2px; }
+.calc :is(.calc-chip, .calc-switch, .presets) input:focus-visible { outline: none; }
+
+/* The answer. Money is always the serif figure, set in tabular numbers. */
 .calc-result { margin-top: 20px; padding-top: 14px; border-top: .5px solid var(--hairline); }
-.calc-each { font-family: var(--serif); font-size: 52px; line-height: 1.1; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 var(--letterpress); }
+.calc-each { font-family: var(--serif); font-weight: 400; font-size: 52px; line-height: 1.1; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 var(--letterpress); overflow-wrap: anywhere; }
 .calc-detail { margin-top: 4px; font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
+.calc .figure { font-family: var(--serif); font-weight: 400; font-variant-numeric: tabular-nums; }
 .calc .share { margin-top: 10px; }
 .calc-off { margin-top: 16px; color: var(--secondary); }
+/* lists of people and what they pay: plain rows with a hairline, not the card's list rows */
+.prose .calc :is(ol, ul) { list-style: none; margin: 0; padding: 0; }
+.prose .calc li { display: block; min-height: 0; margin: 0; padding: 0; line-height: inherit; }
+.prose .calc li + li::before { content: none; }
+.prose .calc .calc-list { margin-top: 12px; }
+.prose .calc .calc-list > li { padding: 10px 0; border-top: .5px solid var(--hairline); line-height: 1.35; }
+.calc-list .share { margin-top: 0; }
+.calc-list .share > span:first-child { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+.calc-list .figure { flex: none; }
+.calc-list .small { margin-top: 2px; }
+/* tables of shares: the person's name, then figures to the right */
+.prose .calc .sums :is(th, td):not(:first-child) { text-align: right; }
+.prose .calc .sums :is(th, td):last-child { padding-right: 0; }
+.prose .calc .sums tbody th {
+  padding: 10px 10px 10px 0; border-top: .5px solid var(--hairline); vertical-align: top;
+  font-size: 15px; font-weight: 400; letter-spacing: -.24px; color: var(--text); text-align: left; overflow-wrap: anywhere;
+}
+
+/* Increase Contrast: fields and the switch get an edge that reads */
+@media (prefers-contrast: more) {
+  .calc input:not([type="checkbox"], [type="radio"]), .calc select, .calc-add, .calc .calc-chip, .calc .presets label { border-color: var(--secondary); }
+  .switch { background: var(--secondary); }
+}
 
 /* A page that isn't there */
 
@@ -474,12 +561,16 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .footer .rule { border-top: .5px solid var(--hairline); padding-top: 10px; }
 .footer p + p { margin-top: 8px; }
 .footer .links { display: flex; flex-wrap: wrap; gap: 0 18px; }
-.footer a { display: inline-block; color: var(--secondary); text-decoration: none; padding: 12px 0; }
+.footer a { display: inline-block; color: var(--secondary); text-decoration: none; padding: 13px 0; }
 .footer a:hover { color: var(--text); text-decoration: underline; }
 
 /* Windows High Contrast drops shadows, so cards and controls get a plain outline there */
 @media (forced-colors: active) {
   .card, .primary, .skip, .reel-pause { border: 1px solid CanvasText; }
   .strip i { background: CanvasText; }
+  .switch { border: 1px solid CanvasText; }
+  .switch::after { background: CanvasText; }
+  .calc-add, .calc .calc-chip { border: 1px solid ButtonText; }
+  .calc .calc-chip:has(input:checked), .calc .presets input:checked + label { border-width: 3px; }
 }
 

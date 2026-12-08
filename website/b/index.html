@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yFmVO7x9lCLye9Bt1khzb0qNqYuIFmluXf95kvVfOL0='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fOKmnkQK2skUEMYJ+BXNyb5+XiyVZQO4+jZdP4AfJy4='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -664,9 +664,9 @@ function drawPicker(root, snapshot, state) {
   order.sort((a, b) => (a.index === snapshot.sharedBy) - (b.index === snapshot.sharedBy));
   for (const { member, index } of order) {
     const row = rowButton(() => state.choose(index), true);
-    const label = el("div", "grow", member.name);
-    if (index === snapshot.sharedBy) label.appendChild(el("div", "foot", "Shared this link"));
-    else if (member.left) label.appendChild(el("div", "foot", "Left the group"));
+    const label = el("span", "grow", member.name);
+    if (index === snapshot.sharedBy) label.appendChild(el("span", "foot", "Shared this link"));
+    else if (member.left) label.appendChild(el("span", "foot", "Left the group"));
     add(row, disc(member, false), label, icon("chevron", 14));
     card.appendChild(row);
   }
@@ -730,9 +730,9 @@ function drawPerson(root, snapshot, index, state) {
     root.appendChild(el("h2", "sh", sharer ? "Send " + sharer + " something to add" : "Send something to add"));
     const actions = el("div", "card");
     const expense = rowButton(() => state.compose("e"), false);
-    add(expense, add(el("div", "grow", "Add an expense"), el("div", "foot", "Something paid for the group")), icon("chevron", 14));
+    add(expense, add(el("span", "grow", "Add an expense"), el("span", "foot", "Something paid for the group")), icon("chevron", 14));
     const payment = rowButton(() => state.compose("p"), false);
-    add(payment, add(el("div", "grow", "Record a payment"), el("div", "foot", "Money you paid someone back")), icon("chevron", 14));
+    add(payment, add(el("span", "grow", "Record a payment"), el("span", "foot", "Money you paid someone back")), icon("chevron", 14));
     root.appendChild(add(actions, expense, payment));
   }
 
@@ -868,7 +868,7 @@ function drawJoin(root, snapshot, state) {
     });
     add(root, open, get);
     const note = el("p", "foot note");
-    note.textContent = "No account, no ads, no limits. Getting Splt copies this invite, so it's waiting when you open the app.";
+    note.textContent = "No account, no ads, no daily limit. Getting Splt copies this invite, so it's waiting when you open the app.";
     root.appendChild(note);
     const look = el("button", "link quiet", "Just see the balances");
     look.type = "button";
@@ -1395,6 +1395,7 @@ async function start() {
     chosen: remembered(key, snapshot.members.length),
     view: snapshot.join ? "join" : snapshot.groupJoin ? "joinPicker" : null
   };
+  let firstDraw = true;
   const draw = () => {
     root.replaceChildren();
     if (state.view === "join") drawJoin(root, snapshot, state);
@@ -1406,6 +1407,12 @@ async function start() {
     else if (state.chosen === null) drawPicker(root, snapshot, state);
     else drawPerson(root, snapshot, state.chosen, state);
     window.scrollTo(0, 0);
+    // after a tap, keyboard and screen reader focus moves to the new view's heading instead of falling to the page
+    if (!firstDraw) {
+      const heading = root.querySelector("h1, h2");
+      if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+    }
+    firstDraw = false;
   };
   state.choose = (index) => { state.chosen = index; state.view = null; remember(key, index); draw(); };
   state.show = (view) => {

@@ -24,6 +24,8 @@ const css = read(join(site, "assets", "who-owes-who.css"));
 
 // the script hands its arithmetic to `module` when there is no page, so it can be checked here
 const sandbox = { module: { exports: {} }, Math, Number, Array, String, Set, Map, Object };
+// the calculator reads amounts with money.js, which the page loads first
+vm.runInNewContext(readFileSync(new URL("../money.js", import.meta.url), "utf8"), sandbox);
 vm.runInNewContext(script, sandbox);
 const who = sandbox.module.exports;
 
@@ -238,18 +240,19 @@ check("the weekend on the page is what the script works out", () => {
   assert.deepEqual(result.payments, [{ from: 2, to: 0, amount: 14000 }, { from: 1, to: 0, amount: 8000 }]);
 
   // the form starts with it, and its answer is in the page before the script runs
-  for (const name of ["Sam", "Priya", "Alex"]) assert.ok(page.includes(`placeholder="Name" value="${name}"`), `the form doesn't start with ${name}`);
+  ["Sam", "Priya", "Alex"].forEach((name, index) => assert.ok(page.includes(`placeholder="Person ${index + 1}" value="${name}"`), `the form doesn't start with ${name}`));
   for (const [what, amount] of [["Cabin", "450.00"], ["Car rental", "150.00"], ["Dinner", "90.00"]]) {
     assert.ok(page.includes(`value="${what}"`) && page.includes(`value="${amount}"`), `the form doesn't start with ${what}`);
   }
-  assert.ok(page.includes('<output data-out="count">2 payments</output>'));
-  assert.ok(page.includes("$690.00 spent in all."));
-  assert.ok(page.includes("<li><span>Alex pays Sam</span><span class=\"figure\">$140.00</span></li>"));
-  assert.ok(page.includes("<li><span>Priya pays Sam</span><span class=\"figure\">$80.00</span></li>"));
+  // the big serif figure is money, what was spent; the count of payments is words
+  assert.ok(page.includes('<p class="calc-each"><output data-out="total">$690.00</output></p>'));
+  assert.ok(page.includes('data-out="detail" aria-live="polite" aria-atomic="true">2 payments settle everyone.</p>'));
+  assert.ok(page.includes('<li><p class="share"><span>Alex pays Sam</span><span class="figure">$140.00</span></p></li>'));
+  assert.ok(page.includes('<li><p class="share"><span>Priya pays Sam</span><span class="figure">$80.00</span></p></li>'));
   assert.ok(page.indexOf("Alex pays Sam") < page.indexOf("Priya pays Sam"), "the larger payment comes first");
-  assert.ok(page.includes('<tr><th scope="row">Sam</th><td>$450.00</td><td>$230.00</td><td class="who-owed">Owed $220.00</td></tr>'));
-  assert.ok(page.includes('<tr><th scope="row">Priya</th><td>$150.00</td><td>$230.00</td><td class="who-owes">Owes $80.00</td></tr>'));
-  assert.ok(page.includes('<tr><th scope="row">Alex</th><td>$90.00</td><td>$230.00</td><td class="who-owes">Owes $140.00</td></tr>'));
+  assert.ok(page.includes('<tr><th scope="row">Sam</th><td class="figure">$450.00</td><td class="figure">$230.00</td><td class="who-owed">Owed <span class="figure">$220.00</span></td></tr>'));
+  assert.ok(page.includes('<tr><th scope="row">Priya</th><td class="figure">$150.00</td><td class="figure">$230.00</td><td class="who-owes">Owes <span class="figure">$80.00</span></td></tr>'));
+  assert.ok(page.includes('<tr><th scope="row">Alex</th><td class="figure">$90.00</td><td class="figure">$230.00</td><td class="who-owes">Owes <span class="figure">$140.00</span></td></tr>'));
 
   // and the worked example says the same
   assert.ok(page.includes("The weekend cost $690, so each share is $230."));
@@ -322,16 +325,18 @@ check("the page names its script, its style and what search finds", () => {
 check("the form is accessible: labels, named buttons, a live answer, hidden until the script runs", () => {
   assert.ok(/<form class="calc card who" data-who-owes-who hidden>/.test(page));
   assert.ok(page.includes("<noscript>"));
-  assert.ok(page.includes('aria-live="polite"'));
+  assert.equal((page.match(/aria-live="polite" aria-atomic="true"/g) || []).length, 1, "only the summary line is live");
+  assert.ok(/<p class="calc-detail" data-out="detail" aria-live="polite" aria-atomic="true">/.test(page));
   const form = page.split("</form>")[0];
   for (const control of form.match(/<(input|select)\b[^>]*>/g)) {
     const at = form.indexOf(control);
     assert.ok(form.lastIndexOf("<label", at) > form.lastIndexOf("</label>", at), `${control} has no label`);
   }
-  for (const control of form.match(/<button\b[^>]*>[^<]*<\/button>/g)) {
+  for (const control of form.match(/<button\b[^>]*>[\s\S]*?<\/button>/g)) {
     assert.ok(/type="button"/.test(control), `${control} would submit`);
-    assert.ok(/aria-label="[^"]+"|>[^<]+</.test(control), `${control} has no name`);
+    assert.ok(/^<button[^>]*>(Add (person|expense)|Remove<span class="hidden"> [^<]+<\/span>)<\/button>$/.test(control), `${control} isn't Add or a named Remove`);
   }
+  assert.ok(script.includes("next.querySelector(`[data-field=\"${field}\"]`).focus()"), "Remove moves focus to the next row");
 });
 
 // MARK: What the script and the style may do
@@ -360,9 +365,8 @@ check("the style uses ink.css colors only, and buttons a finger can hit", () => 
     const variable = name.slice(4, -1);
     assert.ok(ink.includes(`${variable}:`) || read(join(site, "assets", "site.css")).includes(`${variable}:`), `${variable} isn't a token`);
   }
-  assert.ok(/\.who-button \{[^}]*min-height: 44px/.test(css));
-  assert.ok(/\.calc \.who-check \{[^}]*min-height: 44px/.test(css));
-  assert.ok(/\.who-button:focus-visible \{ outline: 2px solid var\(--text\)/.test(css));
+  // buttons, chips, focus and placeholders are the calculators' shared controls in site.css
+  assert.ok(!/button|focus|placeholder|accent-color|\.calc-(add|remove|chip)/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "who-owes-who.css styles a control of its own");
 });
 
 if (failures > 0) {
