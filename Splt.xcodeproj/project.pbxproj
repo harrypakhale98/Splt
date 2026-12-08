@@ -69,16 +69,6 @@
 		CDDDB533A1F58604276D7DE0 /* SpltTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SpltTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
-/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		994FCC5F42583173FB30E276 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Sync/Splt.entitlements,
-			);
-			target = 8FC5153111E7AA4790072F82 /* Splt */;
-		};
-/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
-
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		2B39A14E9FF9F0229F06CBE7 /* Inbox */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -120,9 +110,6 @@
 		};
 		91AB7BEAAEAA8000769548EE /* Splt */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				994FCC5F42583173FB30E276 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-			);
 			explicitFileTypes = {
 			};
 			explicitFolders = (
@@ -199,8 +186,8 @@
 			isa = PBXGroup;
 			children = (
 				25816D36B1DC00496B3F2DF0 /* Packages */,
-				BE442D9FA124502E3519A30B /* Shared */,
 				84C353BD83172D3540F647C5 /* Shared */,
+				BE442D9FA124502E3519A30B /* Shared */,
 				91AB7BEAAEAA8000769548EE /* Splt */,
 				73F0F7C09D7691A633081478 /* SpltShare */,
 				FDABB17870C7B5C7334A5750 /* SpltTests */,
@@ -532,7 +519,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = Splt/Sync/Splt.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Config/Splt.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_PREVIEWS = YES;
@@ -791,7 +778,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = Splt/Sync/Splt.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Config/Splt.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_PREVIEWS = YES;

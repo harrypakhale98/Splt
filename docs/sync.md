@@ -8,7 +8,7 @@ Builds without the iCloud entitlement (the simulator, previews, tests, unsigned 
 
 1. Open `Splt.xcodeproj`, select the `Splt` target, Signing & Capabilities, and pick your team.
 2. Change the bundle identifier to one you own, for example `com.yourname.splt`.
-3. Open `Splt/Sync/Splt.entitlements` and change the container to `iCloud.` plus your bundle identifier. The app reads the container name from the signed entitlements, so this is the only place to change.
+3. Open `Config/Splt.entitlements` and change the container to `iCloud.` plus your bundle identifier. The app reads the container name from the signed entitlements, so this is the only place to change.
 4. Build to a real device that is signed in to iCloud. Xcode creates the container and the push entitlement for you.
 
 If you regenerate the project with XcodeGen, `project.yml` already points at the entitlements file.

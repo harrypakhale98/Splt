@@ -90,7 +90,7 @@ targets:
         ENABLE_PREVIEWS: YES
         CODE_SIGN_STYLE: Automatic
         SWIFT_EMIT_LOC_STRINGS: YES
-        CODE_SIGN_ENTITLEMENTS: Splt/Sync/Splt.entitlements
+        CODE_SIGN_ENTITLEMENTS: Config/Splt.entitlements
   SpltWidgets:
     type: app-extension
     platform: iOS
