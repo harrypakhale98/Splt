@@ -55,15 +55,26 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO
 
+      # the runner's simulator sometimes never connects, before any test starts: only that is
+      # tried once more, so a failing test still fails the run
       - name: Run the app tests
         run: |
-          xcodebuild test-without-building \
-            -project Splt.xcodeproj \
-            -scheme Splt \
-            -destination "id=$SIMULATOR_ID" \
-            -derivedDataPath build \
-            -only-testing:SpltTests \
-            CODE_SIGNING_ALLOWED=NO
+          set -o pipefail
+          run_tests() {
+            xcodebuild test-without-building \
+              -project Splt.xcodeproj \
+              -scheme Splt \
+              -destination "id=$SIMULATOR_ID" \
+              -derivedDataPath build \
+              -only-testing:SpltTests \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/app-tests.log"
+          }
+          if ! run_tests; then
+            grep -qE 'before establishing connection|timed out while preparing to run tests' "$RUNNER_TEMP/app-tests.log" || exit 1
+            echo "::warning::The simulator never connected. Running the app tests once more."
+            xcrun simctl shutdown "$SIMULATOR_ID" || true
+            run_tests
+          fi
 
       # some tests write what the website checks itself against: the balance link fixtures and the
       # split bar demo's. If the app changed and those files came out different, commit them.
