@@ -1,0 +1,61 @@
+/* The vacation rental split calculator: a row for each guest, the app's switch for a guest of honor,
+   and each guest's share. It builds on .calc in site.css. Colors come from ink.css, and nothing moves:
+   the switch changes at once, so there's nothing to turn off for Reduce Motion. */
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.calc .calc-hint { margin-top: 12px; }
+.calc .guests-title { margin-top: 20px; padding-bottom: 0; }
+
+/* A guest: the name and nights on one line, the switch and Remove under them */
+.calc .guest {
+  display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px 12px; align-items: center;
+  min-width: 0; margin: 0; padding: 12px 0; border: 0; border-bottom: .5px solid var(--hairline);
+}
+.calc .guest-name, .calc .guest-nights { align-self: end; }
+
+.calc .guest-honor {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer;
+  font-size: 15px; letter-spacing: -.24px; color: var(--text);
+}
+.calc .guest-honor input {
+  position: absolute; left: 0; top: 50%; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0;
+}
+.switch { position: relative; flex: none; width: 51px; height: 31px; border-radius: 16px; background: var(--hairline); }
+.switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+  background: var(--sheet); box-shadow: var(--shadow);
+}
+.guest-honor input:checked + .switch { background: var(--switch-on); }
+.guest-honor input:checked + .switch::after { translate: 20px 0; }
+.guest-honor input:focus-visible + .switch { outline: 2px solid var(--text); outline-offset: 3px; }
+@media (prefers-color-scheme: dark) {
+  .switch::after { background: var(--text); }
+}
+
+/* Buttons: Remove is quiet, Add a guest sits like a field */
+.calc .guest-remove, .calc .guest-add {
+  min-height: 44px; border-radius: 22px; font: inherit; font-size: 15px; letter-spacing: -.24px; cursor: pointer;
+}
+.calc .guest-remove { justify-self: end; min-width: 44px; padding: 0 12px; border: 0; background: none; color: var(--secondary); }
+.calc .guest-remove:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.calc .guest-add { margin-top: 14px; padding: 0 18px; border: .5px solid var(--hairline); background: var(--paper); color: var(--text); }
+.calc .guest-remove:disabled, .calc .guest-add:disabled { color: var(--tertiary); cursor: default; text-decoration: none; }
+.calc .guest-remove:focus-visible, .calc .guest-add:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* Each guest's share */
+.calc .rent-shares { list-style: none; margin-top: 12px; padding: 0; }
+/* the form is a .card, whose rows are flex lines with their own hairline; these are plain blocks */
+.calc .rent-shares li { display: block; min-height: 0; margin: 0; padding: 10px 0; border-top: .5px solid var(--hairline); }
+.calc .rent-shares li + li::before { content: none; }
+.calc .rent-shares .share { margin-top: 0; }
+.calc .rent-shares .share > span:first-child { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+.calc .rent-shares .figure { flex: none; }
+.calc .rent-shares .small { margin-top: 2px; }
+.calc .rent-check { margin-top: 0; padding-top: 10px; border-top: .5px solid var(--hairline); }
+
+@media (forced-colors: active) {
+  .switch { border: 1px solid CanvasText; }
+  .switch::after { background: CanvasText; }
+  .calc .guest-add { border: 1px solid CanvasText; }
+}

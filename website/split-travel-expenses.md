@@ -3,7 +3,8 @@ title: How to Split Travel Expenses with Friends
 description: A simple way to split trip costs with friends, in any currency. Agree on the rules, add each cost as it's paid, and settle up in the fewest payments.
 permalink: /split-travel-expenses
 guide: true
-updated: 2026-12-07
+published: 2026-12-07
+updated: 2026-12-08
 ---
 # How to split travel expenses with friends
 
@@ -41,7 +42,7 @@ The trip cost $690, so each share is $230.
 - Priya paid $150, so Priya owes $80.
 - Alex paid $90, so Alex owes $140.
 
-Two payments settle it: Priya pays Sam $80 and Alex pays Sam $140. With more people and more costs, the number of payments grows quickly unless you simplify them like this.
+Two payments settle it: Priya pays Sam $80 and Alex pays Sam $140. Try your own trip in the [who owes who calculator](/who-owes-who-calculator). With more people and more costs, the number of payments grows quickly unless you simplify them like this.
 
 ## Doing it with Splt
 
@@ -60,6 +61,9 @@ There's no account to make. Invite the group with a link or a QR code, and every
 
 ## More guides
 
+- [Who owes who calculator](/who-owes-who-calculator)
+- [Vacation rental split calculator](/vacation-rental-split-calculator)
+- [Debt simplification](/debt-simplification)
 - [Bill split calculator](/bill-split-calculator)
 - [How to split rent with roommates fairly](/split-rent-with-roommates)
 - [How to split expenses as a couple](/split-expenses-as-a-couple)

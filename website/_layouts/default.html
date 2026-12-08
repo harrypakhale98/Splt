@@ -36,7 +36,6 @@
 <meta name="apple-itunes-app" content="app-id={{ site.app_store_id }}">
 {%- endif %}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/fonts/SourceSerif4-Latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/ink.css">
 <link rel="stylesheet" href="/assets/site.css">
@@ -69,7 +68,7 @@
 {%- endif %}
 {%- if page.guide and page.noindex != true %}
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "Article", "headline": {{ page.title | jsonify }}, "description": {{ description | jsonify }}, "url": "{{ canonical }}", "image": "{{ site.url }}/images/share.png", "dateModified": "{{ page.updated | date: '%Y-%m-%d' }}", "author": {"@type": "Person", "name": "Hardik Pakhale"}, "publisher": {"@type": "Organization", "name": "Splt", "logo": {"@type": "ImageObject", "url": "{{ site.url }}/apple-touch-icon.png"}}}
+{"@context": "https://schema.org", "@type": "Article", "headline": {{ page.title | jsonify }}, "description": {{ description | jsonify }}, "url": "{{ canonical }}", "image": "{{ site.url }}/images/share.png", "datePublished": "{{ page.published | default: page.updated | date: '%Y-%m-%d' }}", "dateModified": "{{ page.updated | date: '%Y-%m-%d' }}", "author": {"@type": "Person", "name": "Hardik Pakhale"}, "publisher": {"@type": "Organization", "name": "Splt", "logo": {"@type": "ImageObject", "url": "{{ site.url }}/apple-touch-icon.png"}}}
 </script>
 {%- endif %}
 </head>
@@ -92,10 +91,18 @@
   <div class="rule">
     <p class="links">
       <a href="/bill-split-calculator">Bill Split Calculator</a>
+      <a href="/split-bill-by-item">Split by Item</a>
+      <a href="/who-owes-who-calculator">Who Owes Who</a>
+      <a href="/rent-split-calculator">Rent Split</a>
+      <a href="/vacation-rental-split-calculator">Vacation Rental Split</a>
+    </p>
+    <p class="links">
       <a href="/split-travel-expenses">Trips</a>
       <a href="/split-rent-with-roommates">Roommates</a>
       <a href="/split-expenses-as-a-couple">Couples</a>
-      <a href="/free-bill-splitting-app">Free, with No Limits</a>
+      <a href="/debt-simplification">Debt Simplification</a>
+      <a href="/free-bill-splitting-app">No Daily Limit</a>
+      <a href="/guides">All Guides</a>
     </p>
     <p class="links">
       <a href="/support">Support</a>

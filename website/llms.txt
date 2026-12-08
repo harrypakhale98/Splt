@@ -14,10 +14,16 @@ Key facts:
 ## Pages
 
 - [Home](https://splt-app.com/): what Splt does, with interactive demos
+- [Guides](https://splt-app.com/guides): every guide and tool
 - [Bill split calculator](https://splt-app.com/bill-split-calculator): split a bill and tip between people, to the cent
+- [Split a bill by item](https://splt-app.com/split-bill-by-item): items, shared dishes, tax and tip, to the cent
+- [Who owes who calculator](https://splt-app.com/who-owes-who-calculator): the fewest payments that settle a group, using Splt's own method
+- [Rent split calculator](https://splt-app.com/rent-split-calculator): equal, by room size, or by income
+- [Vacation rental split calculator](https://splt-app.com/vacation-rental-split-calculator): split a rental by nights stayed
+- [Debt simplification](https://splt-app.com/debt-simplification): how a group settles in the fewest payments
 - [How to split travel expenses](https://splt-app.com/split-travel-expenses)
 - [How to split rent with roommates](https://splt-app.com/split-rent-with-roommates)
 - [How to split expenses as a couple](https://splt-app.com/split-expenses-as-a-couple)
-- [A free bill splitting app with no daily limit](https://splt-app.com/free-bill-splitting-app): what's included, and importing from another app
+- [A bill splitting app with no daily limit or ads](https://splt-app.com/free-bill-splitting-app): what's included, and importing from another app
 - [Support](https://splt-app.com/support): questions and answers
 - [Privacy Policy](https://splt-app.com/privacy)

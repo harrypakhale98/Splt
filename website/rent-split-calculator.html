@@ -1,0 +1,129 @@
+---
+title: Rent Split Calculator by Room Size and Income
+description: Free rent split calculator. Split rent by room size, square footage or income, add extras like a private bathroom, and see each share to the cent.
+permalink: /rent-split-calculator
+script: /assets/rent-split.js
+style: /assets/rent-split.css
+guide: true
+published: 2026-12-08
+updated: 2026-12-08
+---
+<h1>Rent split calculator by room size or income</h1>
+<p class="lead">Split the rent equally, by room size or by income. See what each roommate pays, to the cent.</p>
+
+<form class="calc card rent" data-rent hidden>
+  <div class="calc-fields">
+    <label><span>Monthly rent</span><input name="rent" inputmode="decimal" autocomplete="off" placeholder="0.00" value="2400"></label>
+    <label><span>Currency</span><select name="currency">
+      <option value="USD" selected>US dollar</option>
+      <option value="EUR">Euro</option>
+      <option value="GBP">British pound</option>
+      <option value="CAD">Canadian dollar</option>
+      <option value="AUD">Australian dollar</option>
+      <option value="INR">Indian rupee</option>
+      <option value="JPY">Japanese yen</option>
+    </select></label>
+    <label><span>Room sizes in</span><select name="unit">
+      <option value="sqft" selected>Square feet</option>
+      <option value="m2">Square meters</option>
+    </select></label>
+  </div>
+
+  <fieldset class="rent-method">
+    <legend class="sh">Split the rent</legend>
+    <div class="presets">
+      <input type="radio" name="method" id="method-equal" value="equal"><label for="method-equal">Equally</label>
+      <input type="radio" name="method" id="method-size" value="size" checked><label for="method-size">By room size</label>
+      <input type="radio" name="method" id="method-half" value="half"><label for="method-half">Half shared, half by room size</label>
+      <input type="radio" name="method" id="method-income" value="income"><label for="method-income">By income</label>
+    </div>
+  </fieldset>
+
+  <fieldset class="mates" data-mates>
+    <legend class="sh">Roommates</legend>
+    <div class="mate" data-mate>
+      <label class="mate-name"><span>Name</span><input name="mate-name" autocomplete="off" placeholder="Roommate 1" value="Alex"></label>
+      <label><span data-size-label>Room, sq ft</span><input name="mate-size" inputmode="decimal" autocomplete="off" value="150"></label>
+      <label hidden><span>Income a month</span><input name="mate-income" inputmode="decimal" autocomplete="off" value="6000"></label>
+      <label><span>Extra a month</span><input name="mate-extra" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+      <button type="button" class="remove" data-remove aria-label="Remove Alex">Remove</button>
+    </div>
+    <div class="mate" data-mate>
+      <label class="mate-name"><span>Name</span><input name="mate-name" autocomplete="off" placeholder="Roommate 2" value="Sam"></label>
+      <label><span data-size-label>Room, sq ft</span><input name="mate-size" inputmode="decimal" autocomplete="off" value="120"></label>
+      <label hidden><span>Income a month</span><input name="mate-income" inputmode="decimal" autocomplete="off" value="4000"></label>
+      <label><span>Extra a month</span><input name="mate-extra" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+      <button type="button" class="remove" data-remove aria-label="Remove Sam">Remove</button>
+    </div>
+    <div class="mate" data-mate>
+      <label class="mate-name"><span>Name</span><input name="mate-name" autocomplete="off" placeholder="Roommate 3" value="Riley"></label>
+      <label><span data-size-label>Room, sq ft</span><input name="mate-size" inputmode="decimal" autocomplete="off" value="90"></label>
+      <label hidden><span>Income a month</span><input name="mate-income" inputmode="decimal" autocomplete="off" value="2000"></label>
+      <label><span>Extra a month</span><input name="mate-extra" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+      <button type="button" class="remove" data-remove aria-label="Remove Riley">Remove</button>
+    </div>
+  </fieldset>
+  <button type="button" class="add" data-add>Add a roommate</button>
+  <p class="small hint">An extra, like a private bathroom or parking, is added to that person and taken off the others in proportion to their rent.</p>
+
+  <div class="calc-result" aria-live="polite">
+    <p class="sh">Each person pays</p>
+    <table class="sums">
+      <thead><tr><th scope="col">Roommate</th><th scope="col" class="num">Rent</th><th scope="col" class="num">Share</th><th scope="col" class="num" data-rate>Per sq ft</th></tr></thead>
+      <tbody data-out="rows">
+        <tr><td>Alex</td><td class="num">$1,000</td><td class="num">41.7%</td><td class="num">$6.67</td></tr>
+        <tr><td>Sam</td><td class="num">$800</td><td class="num">33.3%</td><td class="num">$6.67</td></tr>
+        <tr><td>Riley</td><td class="num">$600</td><td class="num">25%</td><td class="num">$6.67</td></tr>
+      </tbody>
+    </table>
+    <p class="calc-detail" data-out="detail">$1,000 + $800 + $600 = $2,400, so it adds up exactly.</p>
+  </div>
+</form>
+<noscript><p class="calc-off">The calculator needs JavaScript. To split by hand, follow the methods below.</p></noscript>
+
+<h2 id="methods">Four ways to split rent</h2>
+<p>The examples use a $2,400 flat with three bedrooms: 150, 120 and 90 square feet.</p>
+
+<h3 id="equally">Equally</h3>
+<p>Everyone pays the same: $800 each. It's the simplest, and it's fair when the rooms are about the same size and no one has a private bathroom.</p>
+
+<h3 id="by-room-size">By room size</h3>
+<p>Each person pays in proportion to their bedroom. Add up the rooms, divide each room by the total, and multiply by the rent. The rooms come to 360 square feet, so they pay $1,000, $800 and $600. Everyone pays the same rate, about $6.67 a square foot. It's fair when the bedrooms are very different and the shared space is small.</p>
+
+<h3 id="half-and-half">Half shared, half by room size</h3>
+<p>The kitchen, living room and bathroom belong to everyone. So split half the rent equally and the other half by bedroom size. Half the rent, $1,200, is $400 each. The other $1,200 by size is $500, $400 and $300. So the rooms pay $900, $800 and $700. Many households find this the fairest, because the smallest room still gets the whole kitchen.</p>
+
+<h3 id="by-income">By income</h3>
+<p>Each person pays the same share of what they earn. If you earn $6,000 a month and your roommates earn $4,000 and $2,000, you earn half of the total, so you pay half the rent, $1,200. They pay $800 and $400. It's fair when incomes are far apart and everyone agrees to it, as with a couple or close friends.</p>
+
+<h2 id="extras">How to value a private bathroom or parking</h2>
+<p>Some things only one person gets. Put a monthly price on them, then add it to that person.</p>
+<ul>
+  <li><strong>Private bathroom:</strong> start with 5 to 10 percent of the rent, then agree on a figure. On $2,400, that's $120 to $240.</li>
+  <li><strong>Parking:</strong> use what a space nearby rents for. If one down the street costs $100 a month, that's a fair extra.</li>
+  <li><strong>A balcony or a big closet:</strong> a smaller extra, like $25 to $50.</li>
+  <li><strong>A room with no window,</strong> or one people walk through: count it as a little smaller than it is.</li>
+</ul>
+<p>The calculator adds the extra to that person and takes it off the others in proportion to their rent, so the total stays the same. By room size, with $60 for Alex's parking, Alex pays $1,060, Sam pays $765.71 and Riley pays $574.29.</p>
+
+<h2 id="prorating">Prorating rent when someone moves in mid-month</h2>
+<p>For part of a month, pay the daily rate for the days you live there.</p>
+<ol>
+  <li>Find the daily rate: the room's monthly rent divided by the days in that month.</li>
+  <li>Count the days the person lives there, including the move-in day.</li>
+  <li>Multiply the two.</li>
+</ol>
+<p>Say Riley moves into the $600 room on September 21. September has 30 days, and Riley lives there for 10 of them, the 21st to the 30th. The daily rate is $600 ÷ 30 = $20, so Riley pays $200 for September. The other $400 is paid by whoever had the room before, or shared by the others. Some households count every month as 30 days to keep it simple. Pick one way and use it every time.</p>
+
+<h2 id="keep-it-going">Keep it going every month</h2>
+<p><a href="/">Splt</a> is a free iPhone app for sharing a home. Add the rent once as a recurring expense, split by exact amounts, percentages or shares, and it comes back every month. Bills and groceries go in the same running balance, and Splt works out the fewest payments to settle up. It can catch card payments from Wallet or a bank text. A roommate without an iPhone can follow along with a balance link. It's free, with no daily limit on expenses, no ads and no account.</p>
+<p>For bills, groceries and settling up, read the full guide: <a href="/split-rent-with-roommates">how to split rent with roommates fairly</a>.</p>
+
+{% include get.html %}
+
+<h2 id="more-guides">More guides</h2>
+<ul>
+  <li><a href="/split-rent-with-roommates">How to split rent with roommates fairly</a></li>
+  <li><a href="/split-expenses-as-a-couple">How to split expenses as a couple</a></li>
+  <li><a href="/bill-split-calculator">Bill split calculator</a></li>
+</ul>

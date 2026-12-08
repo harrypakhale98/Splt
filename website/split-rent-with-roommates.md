@@ -3,11 +3,12 @@ title: How to Split Rent with Roommates Fairly
 description: Four fair ways to split rent with roommates, by room size, by income or equally, with worked examples, plus how to share bills and groceries without arguments.
 permalink: /split-rent-with-roommates
 guide: true
-updated: 2026-12-07
+published: 2026-12-07
+updated: 2026-12-08
 ---
 # How to split rent with roommates fairly
 
-There's no single fair way to split rent. There's the way your household agrees on. These are the four most common, with the numbers worked out.
+There's no single fair way to split rent. There's the way your household agrees on. These are the four most common, with the numbers worked out. To use your own numbers, try the [rent split calculator](/rent-split-calculator).
 
 The examples use a $2,400 flat with three bedrooms: 150, 120 and 90 square feet.
 
@@ -63,6 +64,7 @@ Rent is one payment a month. The trouble is usually everything else.
 
 ## More guides
 
+- [Rent split calculator](/rent-split-calculator)
 - [Bill split calculator](/bill-split-calculator)
 - [How to split expenses as a couple](/split-expenses-as-a-couple)
 - [How to split travel expenses with friends](/split-travel-expenses)

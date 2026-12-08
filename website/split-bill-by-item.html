@@ -1,0 +1,134 @@
+---
+title: Split Bill by Item Calculator with Tax and Tip
+description: Split a bill by what each person ordered. Shared dishes split evenly, and tax and tip are shared in proportion, to the cent. Free, no sign-up.
+permalink: /split-bill-by-item
+script: /assets/split-by-item.js
+style: /assets/split-by-item.css
+guide: true
+published: 2026-12-08
+updated: 2026-12-08
+---
+<h1>Split a bill by item</h1>
+<p class="lead">Enter what each person ordered, the tax and the tip. See what each person pays, to the cent.</p>
+
+<form class="calc card" data-item-calculator hidden>
+  <fieldset class="ic-section">
+    <legend class="sh">People</legend>
+    <div data-people>
+      <div class="ic-row" data-person="p1"><label class="ic-grow"><span class="hidden">Person 1</span><input name="person" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Person 1" value="Maya"></label><button type="button" class="ic-button" data-action="remove-person">Remove<span class="hidden"> Maya</span></button></div>
+      <div class="ic-row" data-person="p2"><label class="ic-grow"><span class="hidden">Person 2</span><input name="person" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Person 2" value="Sam"></label><button type="button" class="ic-button" data-action="remove-person">Remove<span class="hidden"> Sam</span></button></div>
+      <div class="ic-row" data-person="p3"><label class="ic-grow"><span class="hidden">Person 3</span><input name="person" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Person 3" value="Leo"></label><button type="button" class="ic-button" data-action="remove-person">Remove<span class="hidden"> Leo</span></button></div>
+    </div>
+    <button type="button" class="ic-button ic-add" data-action="add-person">Add person</button>
+  </fieldset>
+
+  <fieldset class="ic-section">
+    <legend class="sh">Items</legend>
+    <div data-items>
+      <div class="ic-item" data-item="i1">
+        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 1" value="Nachos"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="13.50"></label><button type="button" class="ic-button" data-action="remove-item">Remove<span class="hidden"> Nachos</span></button></div>
+        <fieldset class="ic-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Nachos</span></legend><div class="ic-chips"><label class="ic-chip"><input type="checkbox" value="p1" checked><span data-name="p1">Maya</span></label><label class="ic-chip"><input type="checkbox" value="p2" checked><span data-name="p2">Sam</span></label><label class="ic-chip"><input type="checkbox" value="p3" checked><span data-name="p3">Leo</span></label></div></fieldset>
+      </div>
+      <div class="ic-item" data-item="i2">
+        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 2" value="Burger"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="16.00"></label><button type="button" class="ic-button" data-action="remove-item">Remove<span class="hidden"> Burger</span></button></div>
+        <fieldset class="ic-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Burger</span></legend><div class="ic-chips"><label class="ic-chip"><input type="checkbox" value="p1" checked><span data-name="p1">Maya</span></label><label class="ic-chip"><input type="checkbox" value="p2"><span data-name="p2">Sam</span></label><label class="ic-chip"><input type="checkbox" value="p3"><span data-name="p3">Leo</span></label></div></fieldset>
+      </div>
+      <div class="ic-item" data-item="i3">
+        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 3" value="Pasta"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="19.50"></label><button type="button" class="ic-button" data-action="remove-item">Remove<span class="hidden"> Pasta</span></button></div>
+        <fieldset class="ic-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Pasta</span></legend><div class="ic-chips"><label class="ic-chip"><input type="checkbox" value="p1"><span data-name="p1">Maya</span></label><label class="ic-chip"><input type="checkbox" value="p2" checked><span data-name="p2">Sam</span></label><label class="ic-chip"><input type="checkbox" value="p3"><span data-name="p3">Leo</span></label></div></fieldset>
+      </div>
+      <div class="ic-item" data-item="i4">
+        <div class="ic-item-top"><label class="ic-grow"><span>Item</span><input name="item" autocomplete="off" maxlength="60" placeholder="Item 4" value="Salad"></label><label><span>Price</span><input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00" value="12.00"></label><button type="button" class="ic-button" data-action="remove-item">Remove<span class="hidden"> Salad</span></button></div>
+        <fieldset class="ic-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Salad</span></legend><div class="ic-chips"><label class="ic-chip"><input type="checkbox" value="p1"><span data-name="p1">Maya</span></label><label class="ic-chip"><input type="checkbox" value="p2"><span data-name="p2">Sam</span></label><label class="ic-chip"><input type="checkbox" value="p3" checked><span data-name="p3">Leo</span></label></div></fieldset>
+      </div>
+    </div>
+    <button type="button" class="ic-button ic-add" data-action="add-item">Add item</button>
+  </fieldset>
+
+  <div class="calc-fields ic-extras">
+    <label><span>Tax</span><input name="tax" inputmode="decimal" autocomplete="off" placeholder="0.00" value="5.49"></label>
+    <label><span>Tax as</span><select name="tax-mode">
+      <option value="amount" selected>Amount</option>
+      <option value="percent">Percent</option>
+    </select></label>
+    <label><span>Tip %</span><input name="tip" inputmode="decimal" autocomplete="off" value="18"></label>
+    <label><span>Tip on</span><select name="tip-on">
+      <option value="subtotal" selected>Before tax</option>
+      <option value="total">With tax</option>
+    </select></label>
+    <label><span>Currency</span><select name="currency">
+      <option value="USD" selected>US dollar</option>
+      <option value="EUR">Euro</option>
+      <option value="GBP">British pound</option>
+      <option value="CAD">Canadian dollar</option>
+      <option value="AUD">Australian dollar</option>
+      <option value="INR">Indian rupee</option>
+      <option value="JPY">Japanese yen</option>
+    </select></label>
+  </div>
+
+  <div class="calc-result" aria-live="polite">
+    <p class="sh">Each person pays</p>
+    <table class="sums ic-table">
+      <thead><tr><th scope="col">Person</th><th scope="col">Items</th><th scope="col">Tax</th><th scope="col">Tip</th><th scope="col">Total</th></tr></thead>
+      <tbody data-out="rows">
+        <tr data-person="p1"><th scope="row">Maya</th><td class="ic-part" data-label="Items" data-part="items">$20.50</td><td class="ic-part" data-label="Tax" data-part="tax">$1.85</td><td class="ic-part" data-label="Tip" data-part="tip">$3.69</td><td class="ic-total" data-part="total">$26.04</td></tr>
+        <tr data-person="p2"><th scope="row">Sam</th><td class="ic-part" data-label="Items" data-part="items">$24.00</td><td class="ic-part" data-label="Tax" data-part="tax">$2.16</td><td class="ic-part" data-label="Tip" data-part="tip">$4.32</td><td class="ic-total" data-part="total">$30.48</td></tr>
+        <tr data-person="p3"><th scope="row">Leo</th><td class="ic-part" data-label="Items" data-part="items">$16.50</td><td class="ic-part" data-label="Tax" data-part="tax">$1.48</td><td class="ic-part" data-label="Tip" data-part="tip">$2.97</td><td class="ic-total" data-part="total">$20.95</td></tr>
+      </tbody>
+    </table>
+    <p class="calc-detail" data-out="detail">Everyone's totals add up to $77.47, exactly the bill with tax and tip.</p>
+    <p class="share"><span>Items</span><output class="figure" data-out="subtotal">$61.00</output></p>
+    <p class="share"><span>Tax</span><output class="figure" data-out="tax">$5.49</output></p>
+    <p class="share"><span>Tip</span><output class="figure" data-out="tip">$10.98</output></p>
+    <p class="share"><span>Bill total</span><output class="figure" data-out="total">$77.47</output></p>
+  </div>
+</form>
+<noscript><p class="calc-off">The calculator needs JavaScript. To split by item by hand, follow the steps below.</p></noscript>
+
+<h2 id="how-to-split-a-bill-by-item">How to split a bill by item</h2>
+<ol>
+  <li>Give each person the items they ordered. Add them up to get each person's items subtotal.</li>
+  <li>Split each shared dish evenly among the people who had it, and add each part to their subtotal.</li>
+  <li>Share the tax in proportion: each person pays the tax times their subtotal, divided by the whole subtotal.</li>
+  <li>Work out the tip on the whole bill, then share it the same way.</li>
+  <li>Round each share down to the cent. Then hand out the cents left over, one each, to the people whose shares lost the most in rounding. Now the shares add up to the bill exactly.</li>
+</ol>
+<p>Sharing tax and tip in proportion is fair because the tax and a percentage tip both grow with what you order. If your meal was a third of the food, you pay a third of the tax and a third of the tip.</p>
+
+<h2 id="worked-example">A worked example</h2>
+<p>Maya, Sam and Leo go out to dinner. They share nachos for $13.50. Maya has a burger for $16.00, Sam has pasta for $19.50 and Leo has a salad for $12.00. The items come to $61.00. Tax is $5.49, and they tip 18% before tax, which is $10.98. The bill is $77.47.</p>
+<p>The nachos split three ways, so each person adds $4.50. That makes Maya's items $20.50, Sam's $24.00 and Leo's $16.50.</p>
+<table class="sums">
+  <thead><tr><th scope="col">Person</th><th scope="col">Items</th><th scope="col">Tax</th><th scope="col">Tip</th><th scope="col">Total</th></tr></thead>
+  <tbody>
+    <tr><td>Maya</td><td>$20.50</td><td>$1.85</td><td>$3.69</td><td>$26.04</td></tr>
+    <tr><td>Sam</td><td>$24.00</td><td>$2.16</td><td>$4.32</td><td>$30.48</td></tr>
+    <tr><td>Leo</td><td>$16.50</td><td>$1.48</td><td>$2.97</td><td>$20.95</td></tr>
+    <tr><td>Bill</td><td>$61.00</td><td>$5.49</td><td>$10.98</td><td>$77.47</td></tr>
+  </tbody>
+</table>
+<p>The tax is 9% of the items, so each person's tax is 9% of their items. Maya's comes to $1.845 and Leo's to $1.485, and neither is a whole cent. Rounding both down leaves one cent of tax unpaid, so it goes to Maya, the first of the two. The totals add up to $77.47, exactly the bill.</p>
+
+<h2 id="tip-before-or-after-tax">Tip before or after tax?</h2>
+<p>Both are common in the US. Tipping on the amount before tax rewards the service, not the tax. Tipping on the total is simpler, since it's the number at the bottom of the receipt, and a little more generous.</p>
+<p>The difference is small. In the dinner above, 18% on the $61.00 before tax is $10.98. On the $66.49 with tax it's $11.97, just 99 cents more for the table. Pick one in the calculator under <strong>Tip on</strong>. Either way, the tip is shared in proportion to what each person ordered.</p>
+
+<h2 id="shared-dishes">How to handle shared dishes</h2>
+<p>Tick everyone who had a shared dish, and it's split evenly among them. Leave out anyone who didn't have any. If two people shared a bottle of wine and the third didn't drink, tick just the two.</p>
+<p>When a shared dish doesn't divide to the cent, the odd cent goes to one of the people who shared it. Over several shared dishes, the odd cents take turns, so no one pays them all.</p>
+<p>If one person had most of a dish, enter it as two items: their part, and the rest shared. A pitcher of drinks or a dessert for the table works the same way.</p>
+
+<h2 id="even-split">When an even split is fine</h2>
+<p>If everyone ordered about the same, splitting by item is more work than it's worth. Use the <a href="/bill-split-calculator">bill split calculator</a> and divide the total evenly. Split by item when the orders are far apart, when someone skipped the drinks, or when one dish was shared by only some of the table.</p>
+
+<p><a href="/">Splt</a> does all of this for you on iPhone. Scan the receipt with the camera, tap who had what, and Splt shares tax and tip in proportion. It works in any currency and keeps a running balance with each friend, so you can settle up later in the fewest payments. It's free, with no daily limit, no ads and no account.</p>
+
+{% include get.html %}
+
+<h2 id="more-guides">More guides</h2>
+<ul>
+  <li><a href="/bill-split-calculator">Bill split calculator with tip</a></li>
+  <li><a href="/who-owes-who-calculator">Who owes who calculator</a></li>
+  <li><a href="/split-travel-expenses">How to split travel expenses with friends</a></li>
+</ul>

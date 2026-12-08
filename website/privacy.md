@@ -1,6 +1,7 @@
 ---
 title: Privacy Policy
 description: Splt does not collect your data. There is no Splt server, no account and no analytics. Your groups stay on your device and in your own iCloud.
+updated: 2026-12-08
 permalink: /privacy
 ---
 # Privacy Policy

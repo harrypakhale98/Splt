@@ -1,0 +1,131 @@
+---
+title: Vacation Rental Split Calculator by Nights Stayed
+description: Split an Airbnb or vacation rental by nights stayed. Enter the cost, the fees and each guest's nights, and see every share to the cent.
+permalink: /vacation-rental-split-calculator
+script: /assets/rental-split.js
+style: /assets/rental-split.css
+guide: true
+published: 2026-12-08
+updated: 2026-12-08
+---
+<h1>Vacation rental split calculator</h1>
+<p class="lead">Split a rental house by the nights each person stayed. Fees are shared evenly, and every share adds up to the cent.</p>
+
+<form class="calc card" data-rental hidden>
+  <div class="calc-fields">
+    <label><span>Cost of the nights</span><input name="stay" inputmode="decimal" autocomplete="off" placeholder="0.00" value="1200"></label>
+    <label><span>Nights booked</span><input name="nights" type="number" inputmode="numeric" min="1" max="365" step="1" value="3"></label>
+    <label><span>Cleaning fee</span><input name="cleaning" inputmode="decimal" autocomplete="off" placeholder="0.00" value="150"></label>
+    <label><span>Service and other fees</span><input name="other" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+    <label><span>Currency</span><select name="currency">
+      <option value="USD" selected>US dollar</option>
+      <option value="EUR">Euro</option>
+      <option value="GBP">British pound</option>
+      <option value="CAD">Canadian dollar</option>
+      <option value="AUD">Australian dollar</option>
+      <option value="INR">Indian rupee</option>
+      <option value="JPY">Japanese yen</option>
+    </select></label>
+  </div>
+  <p class="small calc-hint">The cost of the nights is the nightly rate times the nights, with any tax on them. It's shared by nights stayed. The fees are shared evenly.</p>
+
+  <p class="sh guests-title" id="guests-title">Guests</p>
+  <div class="guests" data-guests role="group" aria-labelledby="guests-title">
+    <fieldset class="guest" data-guest>
+      <legend class="sr-only">Guest 1</legend>
+      <label class="guest-name"><span>Name</span><input name="guest-name" autocomplete="off" placeholder="Guest 1" value="Maya"></label>
+      <label class="guest-nights"><span>Nights</span><input name="guest-nights" type="number" inputmode="numeric" min="1" max="3" step="1" value="3"></label>
+      <label class="guest-honor"><input name="guest-honor" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span>Guest of honor, pays nothing</span></label>
+      <button class="guest-remove" type="button" data-remove aria-label="Remove Maya">Remove</button>
+    </fieldset>
+    <fieldset class="guest" data-guest>
+      <legend class="sr-only">Guest 2</legend>
+      <label class="guest-name"><span>Name</span><input name="guest-name" autocomplete="off" placeholder="Guest 2" value="Jordan"></label>
+      <label class="guest-nights"><span>Nights</span><input name="guest-nights" type="number" inputmode="numeric" min="1" max="3" step="1" value="3"></label>
+      <label class="guest-honor"><input name="guest-honor" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span>Guest of honor, pays nothing</span></label>
+      <button class="guest-remove" type="button" data-remove aria-label="Remove Jordan">Remove</button>
+    </fieldset>
+    <fieldset class="guest" data-guest>
+      <legend class="sr-only">Guest 3</legend>
+      <label class="guest-name"><span>Name</span><input name="guest-name" autocomplete="off" placeholder="Guest 3" value="Priya"></label>
+      <label class="guest-nights"><span>Nights</span><input name="guest-nights" type="number" inputmode="numeric" min="1" max="3" step="1" value="3"></label>
+      <label class="guest-honor"><input name="guest-honor" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span>Guest of honor, pays nothing</span></label>
+      <button class="guest-remove" type="button" data-remove aria-label="Remove Priya">Remove</button>
+    </fieldset>
+    <fieldset class="guest" data-guest>
+      <legend class="sr-only">Guest 4</legend>
+      <label class="guest-name"><span>Name</span><input name="guest-name" autocomplete="off" placeholder="Guest 4" value="Sam"></label>
+      <label class="guest-nights"><span>Nights</span><input name="guest-nights" type="number" inputmode="numeric" min="1" max="3" step="1" value="2"></label>
+      <label class="guest-honor"><input name="guest-honor" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span>Guest of honor, pays nothing</span></label>
+      <button class="guest-remove" type="button" data-remove aria-label="Remove Sam">Remove</button>
+    </fieldset>
+    <fieldset class="guest" data-guest>
+      <legend class="sr-only">Guest 5</legend>
+      <label class="guest-name"><span>Name</span><input name="guest-name" autocomplete="off" placeholder="Guest 5" value="Leo"></label>
+      <label class="guest-nights"><span>Nights</span><input name="guest-nights" type="number" inputmode="numeric" min="1" max="3" step="1" value="2"></label>
+      <label class="guest-honor"><input name="guest-honor" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span>Guest of honor, pays nothing</span></label>
+      <button class="guest-remove" type="button" data-remove aria-label="Remove Leo">Remove</button>
+    </fieldset>
+  </div>
+  <button class="guest-add" type="button" data-add>Add a guest</button>
+
+  <div class="calc-result" aria-live="polite">
+    <p class="sh">Each night costs, per person</p>
+    <p class="calc-each"><output data-out="per">$92.31</output></p>
+    <p class="calc-detail" data-out="detail">$1,200.00 ÷ 13 person-nights, rounded.</p>
+    <ul class="rent-shares" data-out="shares">
+      <li><p class="share"><span>Maya</span><span class="figure">$306.92</span></p><p class="small">3 nights $276.92 + fees $30.00</p></li>
+      <li><p class="share"><span>Jordan</span><span class="figure">$306.92</span></p><p class="small">3 nights $276.92 + fees $30.00</p></li>
+      <li><p class="share"><span>Priya</span><span class="figure">$306.92</span></p><p class="small">3 nights $276.92 + fees $30.00</p></li>
+      <li><p class="share"><span>Sam</span><span class="figure">$214.62</span></p><p class="small">2 nights $184.62 + fees $30.00</p></li>
+      <li><p class="share"><span>Leo</span><span class="figure">$214.62</span></p><p class="small">2 nights $184.62 + fees $30.00</p></li>
+    </ul>
+    <p class="calc-detail rent-check" data-out="check">The shares add up to $1,350.00, the stay plus the fees, to the cent.</p>
+  </div>
+</form>
+<noscript><p class="calc-off">The calculator needs JavaScript. To split by hand, follow the steps below.</p></noscript>
+
+<h2 id="by-nights">How to split a rental by nights stayed</h2>
+<p>When everyone stays the whole time, divide the cost by the number of people. When some people arrive late or leave early, count person-nights instead. One person staying one night is one person-night. Each person pays for the nights they were there.</p>
+<p>Say five friends book a house from Airbnb or Vrbo for 3 nights. The nights cost $1,200, and there's a $150 cleaning fee. Maya, Jordan and Priya stay all 3 nights. Sam and Leo come for 2.</p>
+<ol>
+  <li>Count the person-nights: 3 + 3 + 3 + 2 + 2 = 13.</li>
+  <li>Find the cost of one person-night: $1,200 ÷ 13 = $92.31, rounded.</li>
+  <li>Work out each share from the exact cost, not the rounded one: $1,200 × 3 ÷ 13 = $276.92 for 3 nights, and $1,200 × 2 ÷ 13 = $184.62 for 2 nights.</li>
+  <li>Check that it adds up: 3 × $276.92 + 2 × $184.62 = $1,200.00. When rounding leaves a cent over or short, one person pays a cent more or less. The calculator does this for you.</li>
+  <li>Split the cleaning fee evenly: $150 ÷ 5 = $30.00 each.</li>
+</ol>
+<table class="sums">
+  <thead><tr><th>Guest</th><th>Stay</th><th>Fees</th><th>Pays</th></tr></thead>
+  <tbody>
+    <tr><td>Maya, Jordan, Priya: 3 nights</td><td>$276.92</td><td>$30.00</td><td>$306.92 each</td></tr>
+    <tr><td>Sam, Leo: 2 nights</td><td>$184.62</td><td>$30.00</td><td>$214.62 each</td></tr>
+  </tbody>
+</table>
+<p>Three shares of $306.92 and two of $214.62 come to $1,350.00, the full cost.</p>
+
+<h2 id="fees">Should fees be split by nights or evenly?</h2>
+<p>A cleaning fee is the same whether the house is full for one night or three, so most groups split it evenly. A service fee is often a percentage of the booking, so it's fair to split it by nights too. Agree before anyone books. To share a fee by nights in this calculator, add it to the cost of the nights instead of the fee boxes. Do the same with taxes charged on the nights.</p>
+
+<h2 id="rooms">Rooms, couches and couples</h2>
+<p>Not every bed is equal. The main bedroom with its own bathroom is worth more than the couch. This calculator counts every night the same. To weight the beds, give each place to sleep a number of shares, say 3 a night for the main bedroom, 2 for a smaller room and 1 for the couch. Add up everyone's shares, and each person pays their shares over the total.</p>
+<p>A couple in one room can count as two guests, or as one room with more shares. Pick whichever the group thinks is fair, and say it up front.</p>
+
+<h2 id="guest-of-honor">Covering a guest of honor</h2>
+<p>For a bachelor or bachelorette party, or a birthday, the group often covers one person's stay. Turn on "Guest of honor" for them. Their share is spread over everyone else in proportion to their nights, so someone who stays 2 nights covers less than someone who stays 3.</p>
+<p>In the example, say it's Maya's birthday. Her $306.92 is covered by the other four. Jordan and Priya each add $92.08 and pay $399.00. Sam and Leo each add $61.38 and pay $276.00. It still adds up to $1,350.00.</p>
+
+<h2 id="deposit">Collect a deposit up front</h2>
+<p>One person usually books and pays for the whole house, often months ahead. Don't leave them waiting. Ask everyone for a deposit when you book, such as an even share of what's been paid so far. After the trip, when everyone's nights are known, work out the real shares and settle the difference. Agree early on what happens if someone drops out, since the house still costs the same.</p>
+
+<h2 id="the-rest-of-the-trip">The rest of the trip</h2>
+<p><a href="/">Splt</a> keeps track of the whole trip on iPhone. Add the house once and split it by shares, with one share for each night a guest stayed. Add the groceries, gas and dinners as you go, in any currency, at a rate you set for the trip. At the end, Splt settles up in the fewest payments. Friends without an iPhone can see their balance from a link. It's free, with no daily limit on expenses, no ads and no account.</p>
+
+{% include get.html %}
+
+<h2 id="more-guides">More guides</h2>
+<ul>
+  <li><a href="/split-travel-expenses">How to split travel expenses with friends</a></li>
+  <li><a href="/who-owes-who-calculator">Who owes who calculator</a></li>
+  <li><a href="/bill-split-calculator">Bill split calculator with tip</a></li>
+</ul>

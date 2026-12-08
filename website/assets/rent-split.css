@@ -1,0 +1,40 @@
+/* The rent split calculator: the method as the app's segmented choice, each roommate as a row of fields,
+   and each share in a table. Colors come from ink.css. Nothing moves. */
+
+.rent [hidden] { display: none; }
+.rent fieldset { min-width: 0; margin-top: 18px; border: 0; }
+.rent legend { padding: 0; }
+
+/* The method: inside a card the choices sit on the paper, like the fields */
+.rent .presets label {
+  display: inline-grid; gap: 0; padding: 0 16px; border: .5px solid var(--hairline);
+  background: var(--paper); box-shadow: none; color: var(--text); font-size: 15px; letter-spacing: -.24px; text-align: center;
+}
+.rent .presets input:checked + label { border-color: var(--text); }
+
+/* A roommate: name, room or income, and extra in one line on a wide screen, two on a phone */
+.rent .mate { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; padding: 12px 0; border-top: .5px solid var(--hairline); }
+.rent .mate > label { flex: 1 1 120px; min-width: 0; }
+.rent .mate > .mate-name { flex-basis: 150px; }
+
+.rent button {
+  min-height: 44px; padding: 0 16px; border: .5px solid var(--hairline); border-radius: 22px;
+  background: var(--paper); color: var(--text); font: inherit; font-size: 15px; letter-spacing: -.24px; cursor: pointer;
+}
+.rent button:hover:not(:disabled) { border-color: var(--secondary); }
+.rent button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.rent button:disabled { color: var(--tertiary); cursor: default; }
+.rent .remove { flex: none; margin-left: auto; }
+.rent .add { margin-top: 4px; }
+.rent .hint { margin-top: 10px; }
+
+/* The shares */
+.rent .sums .num { text-align: right; }
+.rent .sums tr > :last-child { padding-right: 0; }
+.rent .sums td:first-child { overflow-wrap: anywhere; }
+.rent .calc-detail { margin-top: 10px; }
+
+/* High contrast drops the fills, so the chosen method gets a heavier edge */
+@media (forced-colors: active) {
+  .rent .presets input:checked + label { border-width: 3px; }
+}

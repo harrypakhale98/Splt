@@ -1,0 +1,161 @@
+---
+title: "Who Owes Who Calculator: Settle Group Expenses"
+description: Free who owes who calculator. Add who paid for what on a trip or in a shared home, and see the fewest payments that settle the group.
+permalink: /who-owes-who-calculator
+script: /assets/who-owes-who.js
+style: /assets/who-owes-who.css
+guide: true
+published: 2026-12-08
+updated: 2026-12-08
+---
+<h1>Who owes who calculator</h1>
+<p class="lead">Add the people and what each one paid. See who owes who, and the fewest payments that settle the group.</p>
+
+<form class="calc card who" data-who-owes-who hidden>
+  <fieldset class="who-section">
+    <legend class="sh">People</legend>
+    <ol class="who-people" data-people>
+      <li class="who-person" data-person="p1"><label><span class="who-vh">Person 1 name</span><input data-field="name" autocomplete="off" maxlength="40" placeholder="Name" value="Sam"></label><button class="who-button quiet" type="button" data-remove-person aria-label="Remove Sam">Remove</button></li>
+      <li class="who-person" data-person="p2"><label><span class="who-vh">Person 2 name</span><input data-field="name" autocomplete="off" maxlength="40" placeholder="Name" value="Priya"></label><button class="who-button quiet" type="button" data-remove-person aria-label="Remove Priya">Remove</button></li>
+      <li class="who-person" data-person="p3"><label><span class="who-vh">Person 3 name</span><input data-field="name" autocomplete="off" maxlength="40" placeholder="Name" value="Alex"></label><button class="who-button quiet" type="button" data-remove-person aria-label="Remove Alex">Remove</button></li>
+    </ol>
+    <button class="who-button who-add" type="button" data-add-person>Add person</button>
+  </fieldset>
+
+  <fieldset class="who-section">
+    <legend class="sh">Expenses</legend>
+    <div class="calc-fields who-currency">
+      <label><span>Currency</span><select name="currency">
+        <option value="USD" selected>US dollar</option>
+        <option value="EUR">Euro</option>
+        <option value="GBP">British pound</option>
+        <option value="CAD">Canadian dollar</option>
+        <option value="AUD">Australian dollar</option>
+        <option value="INR">Indian rupee</option>
+        <option value="JPY">Japanese yen</option>
+      </select></label>
+    </div>
+    <ol class="who-expenses" data-expenses>
+      <li class="who-expense" data-expense="e4">
+        <div class="calc-fields">
+          <label><span>What for</span><input data-field="description" autocomplete="off" maxlength="60" placeholder="Dinner" value="Cabin"></label>
+          <label><span>Amount</span><input data-field="amount" autocomplete="off" inputmode="decimal" placeholder="0.00" value="450.00"></label>
+          <label><span>Paid by</span><select data-field="payer"><option value="p1" selected>Sam</option><option value="p2">Priya</option><option value="p3">Alex</option></select></label>
+        </div>
+        <fieldset class="who-shared"><legend>Split equally between</legend><div class="who-checks" data-sharers>
+          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
+          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
+          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
+        </div></fieldset>
+        <div class="who-expense-foot"><button class="who-button quiet" type="button" data-remove-expense aria-label="Remove expense 1, Cabin">Remove expense</button></div>
+      </li>
+      <li class="who-expense" data-expense="e5">
+        <div class="calc-fields">
+          <label><span>What for</span><input data-field="description" autocomplete="off" maxlength="60" placeholder="Dinner" value="Car rental"></label>
+          <label><span>Amount</span><input data-field="amount" autocomplete="off" inputmode="decimal" placeholder="0.00" value="150.00"></label>
+          <label><span>Paid by</span><select data-field="payer"><option value="p1">Sam</option><option value="p2" selected>Priya</option><option value="p3">Alex</option></select></label>
+        </div>
+        <fieldset class="who-shared"><legend>Split equally between</legend><div class="who-checks" data-sharers>
+          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
+          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
+          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
+        </div></fieldset>
+        <div class="who-expense-foot"><button class="who-button quiet" type="button" data-remove-expense aria-label="Remove expense 2, Car rental">Remove expense</button></div>
+      </li>
+      <li class="who-expense" data-expense="e6">
+        <div class="calc-fields">
+          <label><span>What for</span><input data-field="description" autocomplete="off" maxlength="60" placeholder="Dinner" value="Dinner"></label>
+          <label><span>Amount</span><input data-field="amount" autocomplete="off" inputmode="decimal" placeholder="0.00" value="90.00"></label>
+          <label><span>Paid by</span><select data-field="payer"><option value="p1">Sam</option><option value="p2">Priya</option><option value="p3" selected>Alex</option></select></label>
+        </div>
+        <fieldset class="who-shared"><legend>Split equally between</legend><div class="who-checks" data-sharers>
+          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
+          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
+          <label class="who-check"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
+        </div></fieldset>
+        <div class="who-expense-foot"><button class="who-button quiet" type="button" data-remove-expense aria-label="Remove expense 3, Dinner">Remove expense</button></div>
+      </li>
+    </ol>
+    <button class="who-button who-add" type="button" data-add-expense>Add expense</button>
+  </fieldset>
+
+  <div class="calc-result">
+    <div aria-live="polite">
+      <p class="sh">Fewest payments to settle</p>
+      <p class="calc-each"><output data-out="count">2 payments</output></p>
+      <p class="calc-detail" data-out="detail">$690.00 spent in all. These payments settle everyone.</p>
+      <ul class="who-payments" data-out="payments">
+        <li><span>Alex pays Sam</span><span class="figure">$140.00</span></li>
+        <li><span>Priya pays Sam</span><span class="figure">$80.00</span></li>
+      </ul>
+    </div>
+    <table class="who-balances">
+      <caption class="sh">Balances</caption>
+      <thead><tr><th scope="col">Person</th><th scope="col">Paid</th><th scope="col">Share</th><th scope="col">Balance</th></tr></thead>
+      <tbody data-out="balances">
+        <tr><th scope="row">Sam</th><td>$450.00</td><td>$230.00</td><td class="who-owed">Owed $220.00</td></tr>
+        <tr><th scope="row">Priya</th><td>$150.00</td><td>$230.00</td><td class="who-owes">Owes $80.00</td></tr>
+        <tr><th scope="row">Alex</th><td>$90.00</td><td>$230.00</td><td class="who-owes">Owes $140.00</td></tr>
+      </tbody>
+    </table>
+  </div>
+</form>
+<noscript><p class="calc-off">The calculator needs JavaScript. To work it out by hand, follow the steps below.</p></noscript>
+
+<h2 id="how-to-use-it">How to use it</h2>
+<ol>
+  <li>Add everyone in the group, from 2 to 20 people.</li>
+  <li>Add each expense: what it was for, the amount and who paid.</li>
+  <li>Untick anyone who didn't share an expense. It's split equally between the people left ticked.</li>
+  <li>Make the payments it lists. After that, everyone is even.</li>
+</ol>
+
+<h2 id="how-balances-work">How balances work</h2>
+<p>Each person's balance is what they paid minus their share. A positive balance means the group owes them money. A negative balance means they owe the group.</p>
+<p>Every dollar someone pays for the group is a dollar that other people owe. So the balances always add up to zero. That's why it doesn't matter who paid for whom: the people who owe pay the people who are owed, and everyone comes out even.</p>
+<p>When an amount doesn't divide evenly, the leftover cents go to the first people in the list. A $100 dinner for three is $33.34, $33.33 and $33.33, so the shares add up to exactly $100.</p>
+
+<h2 id="worked-example">A worked example</h2>
+<p>Sam, Priya and Alex share a weekend away. These are the numbers the calculator starts with.</p>
+<table class="sums">
+  <thead><tr><th>Cost</th><th>Paid by</th><th>Split</th></tr></thead>
+  <tbody>
+    <tr><td>Cabin, $450</td><td>Sam</td><td>Equally, 3 ways</td></tr>
+    <tr><td>Car rental, $150</td><td>Priya</td><td>Equally, 3 ways</td></tr>
+    <tr><td>Dinner, $90</td><td>Alex</td><td>Equally, 3 ways</td></tr>
+  </tbody>
+</table>
+<p>The weekend cost $690, so each share is $230. Take each share from what each person paid:</p>
+<ul>
+  <li>Sam paid $450, so Sam is owed $220.</li>
+  <li>Priya paid $150, so Priya owes $80.</li>
+  <li>Alex paid $90, so Alex owes $140.</li>
+</ul>
+<p>Two payments settle it: Alex pays Sam $140 and Priya pays Sam $80. Then all three have paid exactly $230.</p>
+
+<h2 id="fewest-payments">Why simplifying cuts the number of payments</h2>
+<p>Paying back each person for each cost would take six payments in the weekend above. Netting out each pair of friends still takes three: Priya pays Sam $100, Alex pays Sam $120, and Alex pays Priya $20. Working from balances takes two.</p>
+<p>A group of n people never needs more than n − 1 payments. Take the person who owes the most and the person who is owed the most, and have one pay the other the smaller of their two amounts. That clears at least one of them. Repeat, and after n − 1 payments only one person can be left. Their balance must be zero, because the balances add up to zero.</p>
+<p>Often it takes fewer. Say five friends end a trip like this: Maya is owed $90, Jo is owed $80, Ben owes $80, Leo owes $70 and Kim owes $20. Paying the largest debt to the largest credit each time takes four payments. But Ben owes exactly what Jo is owed, so the two of them can settle on their own. That leaves three payments:</p>
+<ul>
+  <li>Ben pays Jo $80.</li>
+  <li>Leo pays Maya $70.</li>
+  <li>Kim pays Maya $20.</li>
+</ul>
+<p>Each smaller group whose balances add up to zero saves one payment. So the calculator looks for the way to split the group into the most such circles. For up to 12 people with money left to settle, it checks every way and keeps the best. For bigger groups it pays largest to largest, which still never takes more than n − 1 payments.</p>
+
+<h2 id="same-method">The same method as the Splt app</h2>
+<p>This calculator settles a group the same way the Splt app does. It pays the largest debt to the largest credit, then looks for an answer with fewer payments and keeps it if there is one. Ties are always broken in the same order, so the same group always gets the same answer. Splt's source code is public, and you can read the method in <a href="https://github.com/harrypakhale98/Splt/blob/main/Packages/SpltKit/Sources/SpltCore/Ledger/DebtSimplifier.swift">DebtSimplifier.swift</a>.</p>
+<p>The calculator runs in your browser. Nothing you type is stored or sent anywhere.</p>
+
+<h2 id="keep-track">Keeping track as you go</h2>
+<p><a href="/">Splt</a> does this on iPhone for a whole trip or a shared home. Add each expense in any currency as it happens, scan a receipt, or set up recurring expenses like rent. When it's time to settle up, it shows the fewest payments that settle the group. Friends without an iPhone can follow along with a balance link that opens in a browser. It's free, with no daily limit on expenses, no ads and no account.</p>
+
+{% include get.html %}
+
+<h2 id="more-guides">More guides</h2>
+<ul>
+  <li><a href="/split-travel-expenses">How to split travel expenses with friends</a></li>
+  <li><a href="/bill-split-calculator">Bill split calculator</a></li>
+  <li><a href="/debt-simplification">How debt simplification works</a></li>
+</ul>

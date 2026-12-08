@@ -1,6 +1,7 @@
 ---
 title: Support
 description: Help with Splt, and answers about sharing groups, friends without an iPhone, importing, backups, catching card payments and deleting your data.
+updated: 2026-12-08
 permalink: /support
 ---
 # Support

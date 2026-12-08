@@ -3,7 +3,8 @@ title: How to Split Expenses as a Couple
 description: Fifty-fifty, by income or a joint account? Three fair ways for couples to split shared expenses, with worked examples, and an easy way to keep track.
 permalink: /split-expenses-as-a-couple
 guide: true
-updated: 2026-12-07
+published: 2026-12-07
+updated: 2026-12-08
 ---
 # How to split expenses as a couple
 
@@ -51,5 +52,6 @@ Whatever the split, don't settle every purchase. Keep a running balance and even
 ## More guides
 
 - [How to split rent with roommates fairly](/split-rent-with-roommates)
+- [Rent split calculator](/rent-split-calculator)
 - [Bill split calculator](/bill-split-calculator)
 - [How to split travel expenses with friends](/split-travel-expenses)

@@ -12,7 +12,7 @@
 // motion tokens, which motion.mjs writes from Motion.swift and SettleCeremony.swift. Needs Node 18.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -30,7 +30,9 @@ const layout = read(join(site, "_layouts", "default.html"));
 const sample = JSON.parse(read(join(site, "_data", "sample.json")));
 const calculatorScript = read(join(site, "assets", "calculator.js"));
 const calculatorPage = read(join(site, "bill-split-calculator.html"));
-const guides = ["guides.md", "split-travel-expenses.md", "split-rent-with-roommates.md", "split-expenses-as-a-couple.md", "free-bill-splitting-app.md"];
+const guides = ["guides.md", "split-travel-expenses.md", "split-rent-with-roommates.md", "split-expenses-as-a-couple.md", "free-bill-splitting-app.md", "debt-simplification.md"];
+// each calculator has its own test in assets/test, named after its script
+const tools = ["bill-split-calculator.html", "split-bill-by-item.html", "who-owes-who-calculator.html", "rent-split-calculator.html", "vacation-rental-split-calculator.html"];
 
 // the script hands its arithmetic to `module` when there is no page, so it can be checked here
 const sandbox = { module: { exports: {} }, Intl, BigInt, Math, Number, Array, Set };
@@ -195,16 +197,22 @@ check("every guide is found: in the sitemap, linked from the guides page, with i
   assert.ok(sitemap.includes("entry.noindex != true"), "the sitemap lists every page not marked noindex");
   const hub = read(join(site, "guides.md"));
   const seen = new Set();
-  for (const page of [...guides, "bill-split-calculator.html"]) {
+  for (const page of [...guides, ...tools]) {
     const text = read(join(site, page));
     const permalink = text.match(/^permalink: (\/[\w-]+)$/m)[1];
-    const title = text.match(/^title: (.+)$/m)[1];
+    const title = text.match(/^title: "?(.+?)"?$/m)[1];
     const description = text.match(/^description: (.+)$/m)[1];
     assert.ok(!seen.has(title), `${page} repeats a title`);
     seen.add(title);
-    assert.ok(description.length >= 70 && description.length <= 165, `${page}'s description is ${description.length} characters`);
+    assert.ok(description.length >= 70 && description.length <= 160, `${page}'s description is ${description.length} characters`);
     if (page !== "guides.md") assert.ok(hub.includes(`](${permalink})`), `the guides page doesn't link ${permalink}`);
     if (page !== "guides.md") assert.ok(layout.includes(`href="${permalink}"`), `the footer doesn't link ${permalink}`);
+    const script = text.match(/^script: \/assets\/([\w-]+)\.js$/m);
+    if (tools.includes(page) && page !== "bill-split-calculator.html") {
+      assert.ok(script, `${page} names no script`);
+      assert.ok(existsSync(join(here, `${script[1]}.mjs`)), `${script[1]}.js has no test in assets/test`);
+      assert.ok(read(join(repo, ".github", "workflows", "website.yml")).includes(script[1]), `the Website workflow doesn't run ${script[1]}.mjs`);
+    }
   }
 });
 
