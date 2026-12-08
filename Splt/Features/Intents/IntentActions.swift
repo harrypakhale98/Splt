@@ -5,7 +5,6 @@ import SpltCore
 @MainActor
 struct IntentActions {
     enum Failure: Error, Equatable {
-        case noStorage
         case noGroup
         case badAmount
         case unknownFriend

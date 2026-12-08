@@ -12,8 +12,6 @@ struct SyncStamp: Hashable, Sendable {
         self.deletedAt = deletedAt
         self.tieBreaker = tieBreaker
     }
-
-    var isDeleted: Bool { deletedAt != nil }
 }
 
 enum MergeWinner: Hashable, Sendable {

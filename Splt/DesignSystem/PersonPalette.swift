@@ -49,20 +49,11 @@ enum PersonPalette {
         color(at: index(for: person))
     }
 
-    /// A color for something that only has a name, such as a typed placeholder.
-    static func color(forName name: String) -> Color {
-        color(at: preferredIndex(forName: name))
-    }
-
     /// The fill of hue `index`, wrapping around the twelve hues.
     static func color(at index: Int) -> Color {
         let pair = fills[((index % count) + count) % count]
         return dynamic(light: pair.light, dark: pair.dark)
     }
-
-    /// The text color to put on a person color when you do not know which one. Prefer `onColor(at:)`,
-    /// which picks black or white for the actual fill.
-    static let onColor = dynamic(light: 0xFFFFFF, dark: 0x0E0E12)
 
     private static let white: UInt32 = 0xFFFFFF
     private static let nearBlack: UInt32 = 0x0E0E12
@@ -72,11 +63,6 @@ enum PersonPalette {
     static func onColor(at index: Int) -> Color {
         let pair = fills[((index % count) + count) % count]
         return dynamic(light: foregroundHex(onFill: pair.light), dark: foregroundHex(onFill: pair.dark))
-    }
-
-    /// The text color for a person, matching `color(for:)`.
-    static func onColor(for person: PersonID) -> Color {
-        onColor(at: index(for: person))
     }
 
     /// The fill and text colors of a hue as hex values, for checking contrast.
@@ -234,7 +220,7 @@ extension UIColor {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(PersonPalette.color(at: index))
                 .frame(height: 64)
-                .overlay { Text("\(index + 1)").font(.headline).foregroundStyle(PersonPalette.onColor) }
+                .overlay { Text("\(index + 1)").font(.headline).foregroundStyle(PersonPalette.onColor(at: index)) }
         }
     }
     .padding()

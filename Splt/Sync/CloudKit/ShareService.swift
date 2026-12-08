@@ -1,11 +1,10 @@
 import CloudKit
 import Foundation
 
-/// The three database calls sharing needs, so the logic can run against in memory records.
+/// The two database calls sharing needs, so the logic can run against in memory records.
 protocol ShareDatabase: Sendable {
     func fetchRecord(_ id: CKRecord.ID) async throws -> CKRecord
     func saveRecord(_ record: CKRecord) async throws -> CKRecord
-    func deleteRecord(_ id: CKRecord.ID) async throws
 }
 
 struct CloudKitShareDatabase: ShareDatabase {
@@ -19,10 +18,6 @@ struct CloudKitShareDatabase: ShareDatabase {
         let result = try await database.modifyRecords(saving: [record], deleting: [])
         guard let saved = try result.saveResults[record.recordID]?.get() else { throw SyncError.notReady }
         return saved
-    }
-
-    func deleteRecord(_ id: CKRecord.ID) async throws {
-        _ = try await database.deleteRecord(withID: id)
     }
 }
 

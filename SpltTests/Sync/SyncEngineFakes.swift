@@ -87,10 +87,6 @@ final class FakeShareDatabase: ShareDatabase, @unchecked Sendable {
         return record
     }
 
-    func deleteRecord(_ id: CKRecord.ID) async throws {
-        guard lock.withLock({ records.removeValue(forKey: id) }) != nil else { throw CKError(.unknownItem) }
-    }
-
     func put(_ record: CKRecord) {
         lock.withLock { records[record.recordID] = record }
     }

@@ -21,7 +21,6 @@ final class AddFriendModel {
     enum Failure: Error, Equatable {
         case emptyName
         case yourself
-        case storage
     }
 
     var name = ""

@@ -21,10 +21,6 @@ final class RestoreBackupModel {
         restorer = BackupRestorer(environment: services.environment)
     }
 
-    init(restorer: BackupRestorer) {
-        self.restorer = restorer
-    }
-
     func load(_ url: URL) async {
         step = .reading
         do {
@@ -62,7 +58,6 @@ struct RestoreBackupSheet: View {
     let file: OpenedBackup
 
     @Environment(\.dataServices) private var services
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {

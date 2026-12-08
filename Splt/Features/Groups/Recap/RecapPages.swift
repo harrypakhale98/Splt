@@ -213,8 +213,6 @@ struct RecapBiggestPage: View {
     let hidesAmounts: Bool
     let active: Bool
 
-    @Environment(\.locale) private var locale
-
     var body: some View {
         if let biggest = stats.biggest {
             VStack(alignment: .leading, spacing: 14) {

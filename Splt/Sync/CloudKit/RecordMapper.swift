@@ -8,10 +8,6 @@ enum RecordMapperError: Error, Equatable {
 
 /// Converts between the sync payloads of the data layer and `CKRecord`s. Pure: no network, no store.
 enum RecordMapper {
-    static func zoneID(zoneName: String, ownerName: String = CKCurrentUserDefaultName) -> CKRecordZone.ID {
-        CKRecordZone.ID(zoneName: zoneName, ownerName: ownerName)
-    }
-
     static func recordID(recordName: String, zoneID: CKRecordZone.ID) -> CKRecord.ID {
         CKRecord.ID(recordName: recordName, zoneID: zoneID)
     }

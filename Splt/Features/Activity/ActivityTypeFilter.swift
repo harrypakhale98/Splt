@@ -30,16 +30,6 @@ enum ActivityTypeFilter: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var symbol: String {
-        switch self {
-        case .all: "list.bullet"
-        case .expenses: "receipt"
-        case .payments: "checkmark.circle"
-        case .comments: "bubble.left"
-        case .groups: "person.3"
-        }
-    }
-
     func includes(_ kind: ActivityKind) -> Bool {
         switch self {
         case .all: true

@@ -91,10 +91,6 @@ struct OrbitScene {
         people.firstIndex(of: person)
     }
 
-    func position(of person: PersonID) -> CGPoint? {
-        index(of: person).map { layout.positions[$0] }
-    }
-
     func width(of transfer: OrbitTransfer) -> CGFloat {
         layout.arcWidth(amount: transfer.amount.minorUnits, largest: largest)
     }

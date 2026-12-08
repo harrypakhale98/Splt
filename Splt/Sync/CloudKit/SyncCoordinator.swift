@@ -8,7 +8,6 @@ protocol EngineQueue: AnyObject {
     func queue(_ plan: OutgoingPlan)
     func queue(saves: [CKRecord.ID])
     func queue(zonesToSave: [CKRecordZone.ID])
-    func sendChanges() async throws
     func fetchChanges() async throws
 }
 

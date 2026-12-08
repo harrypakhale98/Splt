@@ -70,12 +70,6 @@ struct InsightInput: Equatable, Sendable {
     }
 }
 
-/// Describes a group's spending in a sentence or two.
-protocol InsightSummarizing: Sendable {
-    /// Plain text, or nil when there is nothing worth saying yet.
-    func summarize(_ input: InsightInput) async -> String?
-}
-
 /// Writes the sentences from a list of facts. Replaceable so tests need no model.
 protocol InsightWriting: Sendable {
     func write(facts: String) async throws -> String
@@ -106,7 +100,7 @@ struct InsightAnswer: Sendable {
 
 /// Uses the on-device model when it is available and its sentences pass the checks,
 /// and a template otherwise. The two read alike, so people never notice which one ran.
-struct InsightSummarizer: InsightSummarizing {
+struct InsightSummarizer {
     var writer: (any InsightWriting)? = FoundationModelsInsightWriter()
 
     func summarize(_ input: InsightInput) async -> String? {

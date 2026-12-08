@@ -14,7 +14,6 @@ struct TripRecapStoryView: View {
     let summary: String?
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page = 0
     @State private var hidesAmounts = false
     /// Share pictures drawn ahead of time, one per way of showing amounts, so the share sheet opens at once.

@@ -17,7 +17,6 @@ final class FakeQueue: EngineQueue {
     func queue(zonesToSave: [CKRecordZone.ID]) { zonesRequested += zonesToSave }
     private(set) var fetchCount = 0
     var onFetch: (() throws -> Void)?
-    func sendChanges() async throws {}
     func fetchChanges() async throws {
         fetchCount += 1
         try onFetch?()

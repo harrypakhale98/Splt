@@ -36,17 +36,6 @@ enum SettleMethod: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var symbol: String {
-        switch self {
-        case .cash: "banknote"
-        case .bankTransfer: "building.columns"
-        case .appleCash: "apple.logo"
-        case .upi: "indianrupeesign.circle"
-        case .other: "ellipsis.circle"
-        case .venmo, .paypal, .cashApp, .zelle, .revolut, .wise: "dollarsign.circle"
-        }
-    }
-
     /// Whether a button can open an app or page for this method.
     var supportsPayWith: Bool {
         switch self {

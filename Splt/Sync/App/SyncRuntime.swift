@@ -151,7 +151,7 @@ final class SyncRuntime {
         claims.removeValue(forKey: group)
     }
 
-    /// Notes who an invite was for, as if it had just been accepted. For tests and sample data.
+    /// Notes who an invite was for, as if it had just been accepted. For tests.
     func noteClaim(_ claim: JoinAs, in group: GroupID) {
         claims[group] = claim
     }

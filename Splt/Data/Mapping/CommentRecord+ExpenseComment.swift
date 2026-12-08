@@ -28,10 +28,4 @@ extension CommentRecord {
         editedAt = comment.editedAt
         reactionsData = RecordCoding.encode(comment.reactions)
     }
-
-    func update(from comment: ExpenseComment) {
-        text = comment.text
-        editedAt = comment.editedAt
-        reactionsData = RecordCoding.encode(comment.reactions)
-    }
 }

@@ -88,10 +88,6 @@ enum AvatarStyle {
         guard words.count > 1, let last = words.last?.first else { return String(first).uppercased() }
         return (String(first) + String(last)).uppercased()
     }
-
-    static func color(for name: String) -> Color {
-        PersonPalette.color(forName: name)
-    }
 }
 
 #Preview {

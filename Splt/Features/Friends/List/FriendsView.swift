@@ -27,7 +27,6 @@ struct FriendsView: View {
 
 private struct FriendsContent: View {
     @Environment(Router.self) private var router
-    @Environment(\.locale) private var locale
 
     @State private var model: FriendsViewModel
     @State private var settleRequest: SettleRequest?

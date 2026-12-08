@@ -74,13 +74,6 @@ final class JourneyUITests: XCTestCase {
     }
 
     @MainActor
-    private func tapButton(_ title: String, in app: XCUIApplication) {
-        let button = app.buttons[title]
-        reveal(button, in: app)
-        button.tap()
-    }
-
-    @MainActor
     func testSettleInAGroupAndUndo() {
         let app = launchApp("-uitesting", extra: ["-slowfeedback"])
         createGroup(named: "Split Lab", members: ["Alex"], in: app)

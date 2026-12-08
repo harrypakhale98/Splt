@@ -31,15 +31,4 @@ extension PaymentRecord {
         )
         deletedAt = payment.deletedAt
     }
-
-    func update(from payment: Payment) {
-        groupID = payment.groupID?.rawValue
-        zoneName = groupID?.uuidString
-        payerID = payment.payer.rawValue
-        receiverID = payment.receiver.rawValue
-        amountMinorUnits = payment.amount.minorUnits
-        currencyCode = payment.amount.currencyCode
-        date = payment.date
-        note = payment.note
-    }
 }

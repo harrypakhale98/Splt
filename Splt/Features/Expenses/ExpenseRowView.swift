@@ -19,10 +19,6 @@ struct ExpenseRowView: View {
         self.people = people
     }
 
-    init(expense: Expense, currentPerson: Person, people: [Person] = []) {
-        self.init(expense: expense, currentPerson: currentPerson.id, people: people + [currentPerson])
-    }
-
     private var summary: ExpenseSummary {
         var names = Dictionary(fetched.map { ($0.key, $0.value.name) }, uniquingKeysWith: { first, _ in first })
         for person in people { names[person.id] = person.name }

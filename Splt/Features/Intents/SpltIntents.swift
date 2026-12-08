@@ -106,7 +106,7 @@ struct IntentError: Error, CustomLocalizedStringResourceConvertible {
         case .badAmount: self.init(localizedStringResource: "That isn't an amount Splt can add.")
         case .unknownFriend: self.init(localizedStringResource: "Splt can't find that friend.")
         case .unknownGroup: self.init(localizedStringResource: "Splt can't find that group.")
-        case .noStorage, .saveFailed: self.init(localizedStringResource: "Splt couldn't save that. Please try again.")
+        case .saveFailed: self.init(localizedStringResource: "Splt couldn't save that. Please try again.")
         }
     }
 }
