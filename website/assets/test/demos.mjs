@@ -203,10 +203,10 @@ const toolStyles = tools.map((page) => {
 const forms = tools.map((page) => read(join(site, page)).match(/<form[\s\S]*?<\/form>/)[0]);
 
 check("every calculator reads money and words its problems the same way", () => {
-  const block = (text) => text.slice(text.indexOf("  // READ MONEY"), text.indexOf("  // END READ MONEY"));
-  const first = block(toolScripts[0]);
-  assert.ok(first.includes("function readMoney"), "calculator.js has the shared readMoney");
-  toolScripts.forEach((text, index) => assert.equal(block(text), first, `${tools[index]}'s script reads money its own way`));
+  toolScripts.forEach((text, index) => {
+    assert.ok(text.includes("SpltMoney.readMoney("), `${tools[index]}'s script doesn't use the shared readMoney`);
+    assert.ok(!text.includes("function readMoney"), `${tools[index]}'s script reads money its own way`);
+  });
   const read = (text, digits, currency = "USD", required = true) => plain(calculator.readMoney(text, digits, currency, "the amount for Cabin", required));
   assert.deepEqual(read("450.00", 2), { value: 45000 });
   assert.deepEqual(read("", 2), { value: null, problem: "Enter the amount for Cabin." });

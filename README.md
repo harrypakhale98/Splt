@@ -72,12 +72,12 @@ The money, split and balance logic lives in a Swift package and tests without a 
 cd Packages/SpltKit && swift test
 ```
 
-The app tests run from the Splt scheme on a simulator.
+The app tests run from the Splt scheme on a simulator. All the build and test commands, the folder layout and the project rules are in [docs/development.md](docs/development.md).
 
 ## More
 
 - [Website](https://splt-app.com/), [support](https://splt-app.com/support) and [privacy](https://splt-app.com/privacy)
-- [How the app is built](docs/architecture.md) and [the design rules](docs/design.md)
+- [How the app is built](docs/architecture.md), [the design rules](docs/design.md) and [how to work on it](docs/development.md)
 - To report a security problem, see [SECURITY.md](SECURITY.md)
 - Bug reports and ideas are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md)
 

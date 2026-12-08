@@ -1,6 +1,5 @@
-# Publishes website/ to GitHub Pages at splt-app.com: the home page with its demos, the privacy
-# and support pages, the balance link page in website/b/, and the apple-app-site-association file. It
-# runs when the site changes, or the app colors it is checked against.
+# Publishes website/ to GitHub Pages at splt-app.com, after its tests pass. It runs when the site
+# changes, or the app code the site is checked against or copies.
 name: Website
 
 on:

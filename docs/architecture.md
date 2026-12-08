@@ -57,6 +57,8 @@ Everything runs on the device.
 | --- | --- |
 | Quick add ("dinner 60 with Sam and Priya") | Foundation Models |
 | Receipt scanning and line items | VisionKit and Vision |
+| Cleaning up scanned item names | Foundation Models |
+| Spending recap and plain-language search | Foundation Models |
 | Category suggestions | Foundation Models, Natural Language |
 | Voice entry | Speech |
 | Siri and Shortcuts | App Intents |

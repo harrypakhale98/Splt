@@ -36,7 +36,7 @@ jobs:
         working-directory: Packages/SpltKit
         run: swift test
 
-      # an iPhone 17 on the runtime that matches the SDK; the image also has
+      # an iPhone 17 on the runtime that matches the SDK, as in docs/development.md; the image also has
       # other iPhones, like the Duo, that a plain "last iPhone" pick can land on
       - name: Pick an iPhone simulator
         run: |

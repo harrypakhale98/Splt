@@ -7,7 +7,7 @@ Splt looks like a well-kept paper ledger: ink on warm paper, with big printed nu
 1. **Color means something.** Chrome is ink on paper. Color appears only for a person or for the direction of money. Nothing is colored for decoration.
 2. **The number leads.** Each screen has at most one big figure, set in the serif face, on the paper itself. It doesn't sit in a card.
 3. **Lines before boxes.** Inside a card, separate things with space first and a hairline second. A list's rows share one card, with hairlines between them, unless each row is a thing in its own right, like a group.
-4. **Depth is stacked card stock under one light.** Light comes from above, so raised things have a lit top edge and a soft neutral shadow below. Use the helpers under Depth rather than new values. Colored glows, decorative gradients, sparkles and blur on content stay banned. The system's own bars and sheets keep their glass.
+4. **Depth is stacked card stock under one light.** Light comes from above, so raised things have a lit top edge and a soft neutral shadow below. Use the helpers under Depth rather than new values. Colored glows, decorative gradients, decorative sparkles and blur on content stay banned. The one sparkle marks a value Splt filled in for you. The system's own bars and sheets keep their glass.
 5. **One primary action per screen.** Everything else is plain text or sits in a menu.
 6. **Removing beats restyling.** If a screen works without an element, take the element out.
 7. **Motion confirms.** Things move because the user did something. Settling up is the one moment allowed to celebrate.
@@ -89,7 +89,7 @@ The same change moves the same way however it's triggered. A picker or menu that
 
 ## What users ask of this category
 
-Research into competitors' reviews shaped these limits, and Splt keeps them permanently:
+Splt keeps these limits permanently:
 
 - Adding an expense has no caps, ads, countdowns or upsells.
 - There's no account wall: the first screen is your groups.

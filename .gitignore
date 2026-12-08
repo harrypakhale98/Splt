@@ -7,15 +7,12 @@ build-release/
 DerivedData/
 *.xcuserstate
 xcuserdata/
-*.xcscmblueprint
-*.xccheckout
 
 # Swift Package Manager
 .build/
 .swiftpm/
-Packages/*/.build/
 
-# Fastlane and misc
+# Release output
 *.ipa
 *.dSYM.zip
 *.dSYM

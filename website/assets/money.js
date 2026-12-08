@@ -214,5 +214,28 @@
     return points <= 10000 ? points : null;
   }
 
-  root.SpltMoney = { parseMinor, parsePercent, separatorsFor, MAX_MINOR, ENGLISH };
+  // Reads a typed amount for a calculator. Gives { value } in minor units, or { value: null, problem } in the
+  // calculators' words: what to enter when it's empty and needed, that it's too large past MAX_MINOR (a
+  // billion), that the currency has no decimals, or else to check it. `what` names the field, as in "the
+  // amount for Cabin". An empty amount that isn't needed is 0.
+  const NO_DECIMALS = { JPY: "Yen" };
+  function readMoney(text, digits, currency, what, required) {
+    const typed = String(text).trim();
+    if (typed === "") return required ? { value: null, problem: `Enter ${what}.` } : { value: 0 };
+    const value = parseMinor(typed, digits);
+    if (value !== null) return { value };
+    if (digits < 2 && parseMinor(typed, 2) !== null) {
+      return { value: null, problem: `${NO_DECIMALS[currency] || "This currency"} has no decimals.` };
+    }
+    const body = typed.replace(/[^\d.,]/g, "");
+    const point = /[.,]\d{1,2}$/.test(body) ? Math.max(body.lastIndexOf("."), body.lastIndexOf(",")) : body.length;
+    const whole = body.slice(0, point).replace(/\D/g, "");
+    if (whole !== "" && Number(whole) * 10 ** digits >= MAX_MINOR) return { value: null, problem: "That amount is too large." };
+    return { value: null, problem: `Check ${what}.` };
+  }
+
+  // What an amount field shows when it's empty: no decimals for a currency without them
+  const zero = (digits) => (digits > 0 ? `0.${"0".repeat(digits)}` : "0");
+
+  root.SpltMoney = { parseMinor, parsePercent, readMoney, zero, separatorsFor, MAX_MINOR, ENGLISH };
 })(typeof globalThis === "object" ? globalThis : this);

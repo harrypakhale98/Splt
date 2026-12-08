@@ -38,7 +38,6 @@
   /* Depth: stacked card stock under one light */
   --card-radius: 24px;
   --control-radius: 14px;
-  --thumbnail-radius: 8px;
   --shadow: 0 0 0 .5px rgba(42, 33, 24, .05), 0 1px 2px rgba(42, 33, 24, .06), 0 6px 14px -4px rgba(42, 33, 24, .12);
   --toplight: inset 0 1px 0 #fff;
   --letterpress: rgba(255, 255, 255, .85);

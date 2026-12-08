@@ -14,4 +14,4 @@ Splt has no server. The areas that matter are the app itself, how it stores data
 
 ## Supported versions
 
-The latest release on the App Store and the `main` branch.
+The latest TestFlight or App Store build, and the `main` branch.
