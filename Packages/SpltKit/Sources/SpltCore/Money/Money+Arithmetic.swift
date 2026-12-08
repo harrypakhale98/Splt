@@ -43,19 +43,6 @@ extension Money {
         return Money(minorUnits: value, currencyCode: currencyCode)
     }
 
-    /// A share of the amount in basis points (1 basis point is 0.01 percent), rounded half away from zero.
-    /// Handy for tips and tax: `bill.percentage(basisPoints: 1800)` is 18 percent.
-    public func percentage(basisPoints: Int64) throws -> Money {
-        let product = Int128(minorUnits) * Int128(basisPoints)
-        var quotient = product / 10_000
-        let remainder = product % 10_000
-        if remainder.magnitude * 2 >= 10_000 {
-            quotient += product < 0 ? -1 : 1
-        }
-        guard let value = Int64(exactly: quotient) else { throw MoneyError.overflow }
-        return Money(minorUnits: value, currencyCode: currencyCode)
-    }
-
     /// The sum of many amounts. The currency is explicit so an empty list still has a type.
     public static func sum<S: Sequence>(_ values: S, currencyCode: String) throws -> Money where S.Element == Money {
         var total = Money.zero(currencyCode: currencyCode)

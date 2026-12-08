@@ -39,5 +39,3 @@ Put photos in `Tools/ReceiptBench/Samples`. Git ignores that folder, since recei
 ## Made-up receipts
 
 `run.sh make <folder> [count] [seed]` draws test receipts with their answer files. They include whole-receipt phone photos at different distances and slight tilts, and tight document scans from 6 to 60 items. They catch regressions, but only real photos show how the scanner does on crumpled paper, faded ink and odd layouts.
-
-`score <folder> --before` reads photos the way the app did before 2026-12-04, shrunk to 2,000 pixels. To compare against older scanner code, check out that commit in a worktree, copy `main.swift` and `run.sh` into it, and run there.

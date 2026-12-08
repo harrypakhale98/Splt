@@ -226,7 +226,7 @@ enum SplitBarMath {
         return zip(shares, base).map { $0 - $1 }
     }
 
-    private static func gcd(_ a: Int64, _ b: Int64) -> Int64 {
+    static func gcd(_ a: Int64, _ b: Int64) -> Int64 {
         var (x, y) = (abs(a), abs(b))
         while y != 0 { (x, y) = (y, x % y) }
         return x

@@ -79,7 +79,6 @@ struct ExchangeRatesTests {
         let rates = ExchangeRates(baseCurrency: "EUR", rates: ["USD": Decimal(string: "1e120")!, "JPY": Decimal(string: "1e-120")!])
         let amount = money(9_000_000_000_000_000_000, "JPY")
         #expect(throws: ExchangeRatesError.overflow) { try rates.convert(amount, to: "USD") }
-        #expect(throws: ExchangeRatesError.overflow) { try rates.convert([person(1): [amount]], to: "USD") }
     }
 
     @Test func codableRoundTrip() throws {
@@ -93,75 +92,5 @@ struct ExchangeRatesTests {
         #expect(decoded == value)
         #expect(decoded.baseCurrency == "EUR")
         #expect(decoded.rates["USD"] == Decimal(string: "1.0875"))
-    }
-
-    @Test func batchConversionKeepsZeroSumBalancesAtZero() throws {
-        // three people each owed or owing odd amounts, converted so each share has a fraction
-        let balances: [String: [Money]] = [
-            "a": [money(3333, "EUR")],
-            "b": [money(-1111, "EUR")],
-            "c": [money(-2222, "EUR")]
-        ]
-        let converted = try rates.convert(balances, to: "USD")
-        #expect(converted.values.reduce(0) { $0 + $1.minorUnits } == 0)
-        #expect(converted["a"] == money(3666, "USD"))
-        #expect(converted["b"] == money(-1222, "USD"))
-        #expect(converted["c"] == money(-2444, "USD"))
-    }
-
-    @Test func batchConversionReconcilesRounding() throws {
-        let third = ExchangeRates(baseCurrency: "USD", rates: ["EUR": Decimal(string: "0.333")!])
-        let balances: [String: [Money]] = [
-            "a": [money(100, "USD")],
-            "b": [money(100, "USD")],
-            "c": [money(-200, "USD")]
-        ]
-        let converted = try third.convert(balances, to: "EUR")
-        // exact values are 33.3, 33.3 and -66.6; floors are 33, 33, -67 and one unit is spare
-        #expect(converted.values.reduce(0) { $0 + $1.minorUnits } == 0)
-        #expect(converted["a"]?.minorUnits == 33)
-        #expect(converted["b"]?.minorUnits == 33)
-        #expect(converted["c"]?.minorUnits == -66)
-    }
-
-    @Test func batchConversionMixesCurrenciesPerKey() throws {
-        let balances: [String: [Money]] = [
-            "a": [money(1000, "EUR"), money(1100, "USD")],
-            "b": [money(-1000, "EUR"), money(-1100, "USD")]
-        ]
-        let converted = try rates.convert(balances, to: "EUR")
-        #expect(converted["a"] == money(2000, "EUR"))
-        #expect(converted["b"] == money(-2000, "EUR"))
-    }
-
-    @Test func batchConversionFailsOnMissingRate() {
-        let balances: [String: [Money]] = ["a": [money(1, "CAD")]]
-        #expect(throws: ExchangeRatesError.missingRate(from: "CAD", to: "EUR")) {
-            try rates.convert(balances, to: "EUR")
-        }
-    }
-
-    @Test func batchConversionOfNothingIsEmpty() throws {
-        let empty = try rates.convert([String: [Money]](), to: "EUR")
-        #expect(empty.isEmpty)
-    }
-
-    @Test func batchConversionPropertyZeroSumStaysZeroSum() throws {
-        var generator = SeededGenerator(seed: 7)
-        let odd = ExchangeRates(
-            baseCurrency: "USD",
-            rates: ["EUR": Decimal(string: "0.9137")!, "JPY": Decimal(string: "151.37")!, "KWD": Decimal(string: "0.3071")!]
-        )
-        for code in ["EUR", "JPY", "KWD"] {
-            for _ in 0..<200 {
-                let count = Int.random(in: 2...8, using: &generator)
-                var values = (0..<count - 1).map { _ in Int64.random(in: -50_000...50_000, using: &generator) }
-                values.append(-values.reduce(0, +))
-                var input: [Int: [Money]] = [:]
-                for (index, value) in values.enumerated() { input[index] = [money(value, "USD")] }
-                let output = try odd.convert(input, to: code)
-                #expect(output.values.reduce(0) { $0 + $1.minorUnits } == 0)
-            }
-        }
     }
 }

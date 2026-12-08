@@ -58,10 +58,10 @@ struct FriendHero: View {
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
                 if !position.others.isEmpty {
-                    Text("Also \(otherAmounts)")
+                    Text("Also \(position.otherAmounts(locale: locale))")
                         .font(Typeface.figure)
                         .foregroundStyle(Ink.secondary)
-                        .accessibilityLabel(Text("Also \(spokenOthers)"))
+                        .accessibilityLabel(Text("Also \(position.spokenOthers(locale: locale))"))
                 }
             } else {
                 Text(position.settledTitle)
@@ -88,15 +88,5 @@ struct FriendHero: View {
         return amount.isPositive
             ? String(localized: "\(first) owes you")
             : String(localized: "You owe \(first)")
-    }
-
-    private var otherAmounts: String {
-        ListFormatter.localizedString(
-            byJoining: position.others.map { MoneyFormatting.string($0, locale: locale, showsSign: true) }
-        )
-    }
-
-    private var spokenOthers: String {
-        ListFormatter.localizedString(byJoining: position.others.map { MoneyLabel.spokenBalance($0, locale: locale) })
     }
 }

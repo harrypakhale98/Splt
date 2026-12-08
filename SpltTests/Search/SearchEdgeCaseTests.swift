@@ -31,7 +31,6 @@ struct SearchEdgeCaseTests {
         search.query = "2000"
         await search.search()
         #expect(search.expenses.map(\.title) == ["Sofa"])
-        #expect(search.understood.isEmpty)
     }
 
     @Test func aQuestionWithNoMatchStaysEmpty() async throws {
@@ -41,7 +40,6 @@ struct SearchEdgeCaseTests {
         search.query = "dinners last year"
         await search.search()
         #expect(search.expenses.isEmpty)
-        #expect(!search.understood.isEmpty)
     }
 
     @Test func aFriendNamedLikeAMonthIsTheFriend() throws {

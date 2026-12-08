@@ -94,13 +94,6 @@ struct CategorySuggesterTests {
         )
         #expect(await suggester.suggest(title: "  ", merchant: nil) == nil)
     }
-
-    @Test func categoriesHaveSymbolsAndNames() {
-        for category in ExpenseCategoryHint.allCases {
-            #expect(!category.displayName.isEmpty)
-            #expect(!category.symbolName.isEmpty)
-        }
-    }
 }
 
 struct StubSuggester: CategorySuggesting {

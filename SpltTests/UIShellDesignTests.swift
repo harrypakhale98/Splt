@@ -10,7 +10,7 @@ struct UINetPositionTests {
 
     @Test func settledWhenNothingIsOwed() {
         let position = NetPosition(totals: .zero)
-        #expect(position.isSettled)
+        #expect(position.primary == nil)
         #expect(position.others.isEmpty)
     }
 
@@ -26,7 +26,7 @@ struct UINetPositionTests {
 
     @Test func equalAmountsInOneCurrencyAreSquare() {
         let position = NetPosition(totals: BalanceTotals(owedToYou: [usd(1_000)], youOwe: [usd(1_000)]))
-        #expect(position.isSettled)
+        #expect(position.primary == nil)
     }
 
     @Test func evenIsNotCalledSettledUp() {

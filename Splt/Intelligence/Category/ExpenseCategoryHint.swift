@@ -16,42 +16,6 @@ enum ExpenseCategoryHint: String, CaseIterable, Codable, Sendable {
     case gifts
     case other
 
-    var displayName: String {
-        switch self {
-        case .food: "Food"
-        case .groceries: "Groceries"
-        case .drinks: "Drinks"
-        case .transport: "Transport"
-        case .travel: "Travel"
-        case .lodging: "Stay"
-        case .entertainment: "Fun"
-        case .shopping: "Shopping"
-        case .utilities: "Bills"
-        case .rent: "Rent"
-        case .health: "Health"
-        case .gifts: "Gifts"
-        case .other: "Other"
-        }
-    }
-
-    var symbolName: String {
-        switch self {
-        case .food: "fork.knife"
-        case .groceries: "cart"
-        case .drinks: "cup.and.saucer"
-        case .transport: "car"
-        case .travel: "airplane"
-        case .lodging: "bed.double"
-        case .entertainment: "ticket"
-        case .shopping: "bag"
-        case .utilities: "bolt"
-        case .rent: "house"
-        case .health: "cross.case"
-        case .gifts: "gift"
-        case .other: "ellipsis.circle"
-        }
-    }
-
     /// One plain phrase per category for prompts and embedding anchors.
     var promptDescription: String {
         switch self {

@@ -44,8 +44,6 @@ final class FriendDetailModel {
     @ObservationIgnored var conflictNotes = SyncConflictNotes()
     private(set) var people: [PersonID: Person] = [:]
     private(set) var groupNames: [GroupID: String] = [:]
-    /// Groups people made that you and the friend are both in, newest first.
-    private(set) var sharedGroups: [SplitGroup] = []
     private(set) var didLoad = false
 
     @ObservationIgnored private let services: DataServices
@@ -76,12 +74,6 @@ final class FriendDetailModel {
             let allGroups = try services.groups.groups(includeArchived: true)
             let byID = Dictionary(allGroups.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             groupNames = byID.mapValues(SettleLeg.displayName(of:))
-            if let me {
-                let pair: Set<PersonID> = [me.id, friendID]
-                sharedGroups = allGroups.filter { $0.kind != .friend && !$0.isArchived && pair.isSubset(of: $0.memberIDs) }
-            } else {
-                sharedGroups = []
-            }
             let summary = try services.people.friendBalance(with: friendID)
             balance = summary.total
             unreadableCount = try services.people.unreadableExpenseCount(sharedWith: friendID)

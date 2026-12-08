@@ -33,16 +33,14 @@ struct ExpenseSummaryTests {
         #expect(summary.paidBy == "Someone paid")
     }
 
-    @Test func yourShareAndPayment() {
+    @Test func yourShare() {
         let paid = ExpenseSummary(expense: expense(payers: [me: usd(3000)]), currentPerson: me, names: [:])
         #expect(paid.myShare == usd(1000))
-        #expect(paid.myPayment == usd(3000))
 
         let bystander = ExpenseSummary(
             expense: expense(payers: [sam: usd(3000)], split: [sam, priya]), currentPerson: me, names: [:]
         )
         #expect(bystander.myShare == nil)
-        #expect(bystander.myPayment == nil)
     }
 
     @Test func anExpenseTheBalancesCantUseSaysSo() {

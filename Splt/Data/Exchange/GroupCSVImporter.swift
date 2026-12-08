@@ -197,20 +197,15 @@ enum GroupCSVImporter {
         return (paid, shares)
     }
 
-    /// The word for a payment in the languages a group can be exported in, folded like `folded(_:)`.
+    /// The word for a payment in the languages a group can be exported in, folded like `matchKey`.
     private static let paymentWords: Set<String> = [
         "payment", "pago", "pagamento", "paiement", "zahlung", "betaling", "betalning", "maksu", "platba",
         "platnosc", "płatnosc", "plata", "odeme", "pembayaran", "thanh toan", "платеж", "оплата", "תשלום",
         "دفعة", "支払い", "付款", "支付", "결제", "지불"
-    ].reduce(into: []) { $0.insert(folded($1)) }
+    ].reduce(into: []) { $0.insert($1.matchKey) }
 
     private static func isPaymentWord(_ text: String) -> Bool {
-        paymentWords.contains(folded(text))
-    }
-
-    private static func folded(_ text: String) -> String {
-        text.trimmingCharacters(in: .whitespacesAndNewlines)
-            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        paymentWords.contains(text.matchKey)
     }
 
     /// The member columns of a header and a name for each. A name that is already taken gets a

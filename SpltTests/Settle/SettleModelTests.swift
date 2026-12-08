@@ -134,17 +134,6 @@ struct SettleModelTests {
         #expect(try fixture.services.groups.balances(for: fixture.group.id).isSettled)
     }
 
-    @Test func undoReversesTheRecordedPayments() throws {
-        let (fixture, debts) = try scene()
-        let model = model(fixture, debts: debts)
-        model.record()
-        #expect(model.receipt != nil)
-        model.undo()
-        #expect(model.receipt == nil)
-        #expect(try !fixture.services.groups.balances(for: fixture.group.id).isSettled)
-        #expect(model.canRecord)
-    }
-
     @Test func recordsOnlyOnce() throws {
         let (fixture, debts) = try scene()
         let debt = try #require(debts.first)
@@ -288,8 +277,6 @@ struct SettleModelTests {
         #expect(center.undo(using: fixture.services.payments))
         let logged = try fixture.services.activity.entries(in: fixture.group.id, limit: 100).count
         #expect(!center.undo(using: fixture.services.payments))
-        model.undo()
-        model.undo()
         #expect(try fixture.services.activity.entries(in: fixture.group.id, limit: 100).count == logged)
         #expect(try fixture.services.payments.payments(in: fixture.group.id).isEmpty)
     }

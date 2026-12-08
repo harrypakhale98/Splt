@@ -47,16 +47,6 @@ final class SwiftDataCommentRepository: CommentRepository {
         try env.save()
     }
 
-    func edit(id: UUID, text: String) throws {
-        let text = text.limited(to: RecordLimits.text)
-        let record = try find(id)
-        guard record.text != text else { return }
-        record.text = text
-        record.editedAt = env.now()
-        env.tracker.recordEdit(record)
-        try env.save()
-    }
-
     func delete(id: UUID) throws {
         guard let record = try CommentRecord.find(recordName: id.uuidString, in: env.context),
               record.deletedAt == nil else { return }

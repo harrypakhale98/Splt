@@ -16,33 +16,43 @@ struct SpendingChartTests {
         )
     }
 
+    /// The figures behind the charts, with Alice as the person whose share is counted.
+    private func bucket(_ expenses: [Expense]) throws -> SpendingSummary.Bucket {
+        try #require(SpendingSummary.make(
+            expenses: expenses, me: alice, range: .allTime, now: Date(timeIntervalSince1970: 0),
+            calendar: GroupsTestCalendar.utc
+        ).buckets.first)
+    }
+
     /// Alice pays a 100 dollar hotel and Bob logs a 30 dollar refund.
-    private func hotelWithRefund() throws -> GroupTotals {
-        try #require(GroupTotals.make(expenses: [
+    private func hotelWithRefund() throws -> SpendingSummary.Bucket {
+        try bucket([
             expense(10_000, payer: alice, category: .lodging),
             expense(-3_000, payer: bob, category: .entertainment)
-        ], names: names).first)
+        ])
     }
 
     @Test func refundsStayOnTheChartSoTheRowsAddUpToTheTotal() throws {
-        let totals = try hotelWithRefund()
-        #expect(totals.total == usdAmount(7_000))
-        #expect(totals.personRows.map(\.label) == ["Alice", "Bob"])
-        #expect(totals.personRows.map(\.money.minorUnits).reduce(0, +) == totals.total.minorUnits)
-        #expect(totals.categoryRows.map(\.money.minorUnits).reduce(0, +) == totals.total.minorUnits)
-        #expect(totals.personRows.last?.money == usdAmount(-3_000))
+        let hotel = try hotelWithRefund()
+        let people = hotel.personRows(names: names)
+        #expect(hotel.totalMoney == usdAmount(7_000))
+        #expect(people.map(\.label) == ["Alice", "Bob"])
+        #expect(people.map(\.money.minorUnits).reduce(0, +) == hotel.total)
+        #expect(hotel.categoryRows.map(\.money.minorUnits).reduce(0, +) == hotel.share)
+        #expect(people.last?.money == usdAmount(-3_000))
     }
 
     @Test func rowsThatCancelOutAreLeftOff() throws {
-        let totals = try #require(GroupTotals.make(expenses: [
+        let figures = try bucket([
             expense(5_000, payer: alice, category: .dining),
             expense(2_000, payer: bob, category: .dining),
             expense(-2_000, payer: bob, category: .transport),
             expense(2_000, payer: alice, category: .transport)
-        ], names: names).first)
-        #expect(totals.personRows.map(\.label) == ["Alice"])
-        #expect(totals.categoryRows.map(\.label) == [ExpenseCategory.dining.title])
-        #expect(totals.personRows.map(\.money.minorUnits).reduce(0, +) == totals.total.minorUnits)
+        ])
+        let people = figures.personRows(names: names)
+        #expect(people.map(\.label) == ["Alice"])
+        #expect(figures.categoryRows.map(\.label) == [ExpenseCategory.dining.title])
+        #expect(people.map(\.money.minorUnits).reduce(0, +) == figures.total)
     }
 
     @Test func refundBarsRunLeftFromZeroToScale() {
@@ -67,12 +77,12 @@ struct SpendingChartTests {
     }
 
     @Test func aRefundIsPrintedWithAMinusAndSpokenAsARefund() throws {
-        let totals = try hotelWithRefund()
-        let refund = try #require(totals.personRows.last)
+        let people = try hotelWithRefund().personRows(names: names)
+        let refund = try #require(people.last)
         let english = Locale(identifier: "en_US")
         #expect(refund.amountText(locale: english) == "-$30.00")
-        #expect(totals.personRows.first?.amountText(locale: english) == "$100.00")
-        let spoken = SpendingRow.spokenSummary(totals.personRows, locale: english)
+        #expect(people.first?.amountText(locale: english) == "$100.00")
+        let spoken = SpendingRow.spokenSummary(people, locale: english)
         #expect(spoken.contains("Bob, refund $30.00"))
     }
 

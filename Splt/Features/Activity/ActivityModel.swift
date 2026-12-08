@@ -126,8 +126,6 @@ final class ActivityModel {
         sections = result
     }
 
-    var isFiltering: Bool { typeFilter != .all || groupFilter != nil }
-
     func clearFilters() {
         typeFilter = .all
         groupFilter = nil
@@ -149,14 +147,6 @@ final class ActivityModel {
     func groupName(for entry: ActivityEntry) -> String? {
         guard let id = entry.groupID, let group = groups[id], group.kind != .friend else { return nil }
         return group.name
-    }
-
-    /// Who did it, for the avatar on the timeline. Nil when the event has no known actor.
-    func actor(for entry: ActivityEntry) -> (id: PersonID, name: String, isMe: Bool)? {
-        guard let id = entry.actorID else { return nil }
-        let isMe = id == me?.id
-        let name = isMe ? (me?.name ?? String(localized: "You")) : names[id] ?? String(localized: "Someone")
-        return (id, name, isMe)
     }
 
     func destination(for entry: ActivityEntry) -> Route? {

@@ -7,8 +7,6 @@ struct ExpenseSummary: Equatable {
     var paidBy: String
     /// What the current person owes for the expense. Nil when they are not part of it.
     var myShare: Money?
-    /// What the current person paid. Nil when they did not pay.
-    var myPayment: Money?
     /// False when the balances can't use the expense, such as when its payers don't add up to its total.
     var isCounted: Bool
 
@@ -17,9 +15,6 @@ struct ExpenseSummary: Equatable {
         isCounted = (try? expense.netBalances()) != nil
         if let currentPerson, expense.split.participants.contains(currentPerson) {
             myShare = (try? expense.shares())?.shares[currentPerson]
-        }
-        if let currentPerson {
-            myPayment = expense.payers[currentPerson]
         }
     }
 

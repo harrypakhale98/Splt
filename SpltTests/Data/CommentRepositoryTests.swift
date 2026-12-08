@@ -41,17 +41,6 @@ struct CommentRepositoryTests {
         #expect(latest.event == .commentAdded(expense: reference, text: "Yum"))
     }
 
-    @Test func editingChangesTextAndStampsTheEditDate() throws {
-        let fixture = try Fixture()
-        let expense = try fixture.addExpense()
-        let original = comment(fixture, on: expense)
-        try fixture.services.comments.add(original)
-        try fixture.services.comments.edit(id: original.id, text: "Better")
-        let stored = try #require(try fixture.services.comments.comments(on: expense.id).first)
-        #expect(stored.text == "Better")
-        #expect(stored.editedAt != nil)
-    }
-
     @Test func deletingRemovesTheComment() throws {
         let fixture = try Fixture()
         let expense = try fixture.addExpense()
@@ -78,10 +67,5 @@ struct CommentRepositoryTests {
         #expect(try reactions() == [
             CommentReaction(person: fixture.priya.id, emoji: "a"), CommentReaction(person: fixture.me.id, emoji: "b")
         ])
-    }
-
-    @Test func editingAnUnknownCommentThrows() throws {
-        let fixture = try Fixture()
-        #expect(throws: DataError.self) { try fixture.services.comments.edit(id: UUID(), text: "x") }
     }
 }

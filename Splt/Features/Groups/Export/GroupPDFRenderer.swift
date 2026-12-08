@@ -229,9 +229,9 @@ enum GroupPDFRenderer {
         static let headingRuleGap: CGFloat = 7
 
         /// `Ink.text`, `Ink.secondary` and `Ink.hairline` in light mode.
-        static var text: UIColor { color(0x1A1917) }
-        static var secondary: UIColor { color(0x66635B) }
-        static var hairline: UIColor { color(0xE2DED5) }
+        static var text: UIColor { UIColor(hex: 0x1A1917) }
+        static var secondary: UIColor { UIColor(hex: 0x66635B) }
+        static var hairline: UIColor { UIColor(hex: 0xE2DED5) }
 
         private static func serif(size: CGFloat, tabular: Bool = false) -> UIFont {
             var descriptor = UIFont.systemFont(ofSize: size, weight: .regular).fontDescriptor
@@ -245,15 +245,6 @@ enum GroupPDFRenderer {
                 ])
             }
             return UIFont(descriptor: descriptor, size: size)
-        }
-
-        private static func color(_ hex: UInt32) -> UIColor {
-            UIColor(
-                red: CGFloat((hex >> 16) & 0xFF) / 255,
-                green: CGFloat((hex >> 8) & 0xFF) / 255,
-                blue: CGFloat(hex & 0xFF) / 255,
-                alpha: 1
-            )
         }
     }
 }

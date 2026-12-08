@@ -84,7 +84,7 @@ struct ReceiptScannerTests {
         #expect(receipt.items.isEmpty)
         #expect(receipt.issues == [.noItems, .missingTotal])
         #expect(await scanner.scan([]).items.isEmpty)
-        #expect(await scanner.scan(photoData: Data([1, 2, 3])).items.isEmpty)
+        #expect(ReceiptImage.readable(Data([1, 2, 3])) == nil)
     }
 
     @Test func repairerRunsOnlyWhenThereAreItems() async {

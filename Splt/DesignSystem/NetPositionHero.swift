@@ -5,6 +5,17 @@ extension NetPosition {
     init(totals: BalanceTotals) {
         self.init(owedToYou: totals.owedToYou, youOwe: totals.youOwe)
     }
+
+    /// The other currencies, signed, as one list.
+    func otherAmounts(locale: Locale) -> String {
+        ListFormatter.localizedString(byJoining: others.map { MoneyFormatting.string($0, locale: locale, showsSign: true) })
+    }
+
+    /// The same list for VoiceOver, saying which way each amount goes.
+    @MainActor
+    func spokenOthers(locale: Locale) -> String {
+        ListFormatter.localizedString(byJoining: others.map { MoneyLabel.spokenBalance($0, locale: locale) })
+    }
 }
 
 /// The hero of the Groups and Friends tabs: one big number for where you stand, a quiet sentence,
@@ -51,10 +62,10 @@ struct NetPositionHero: View {
         if let primary = position.primary {
             HeroAmount(primary)
             if !position.others.isEmpty {
-                Text("Also \(otherAmounts)")
+                Text("Also \(position.otherAmounts(locale: locale))")
                     .font(.subheadline)
                     .monospacedDigit()
-                    .accessibilityLabel(Text("Also \(spokenOthers)"))
+                    .accessibilityLabel(Text("Also \(position.spokenOthers(locale: locale))"))
             }
         } else {
             Text(position.settledTitle)
@@ -63,16 +74,6 @@ struct NetPositionHero: View {
                 .lineLimit(1)
                 .letterpress()
         }
-    }
-
-    private var otherAmounts: String {
-        ListFormatter.localizedString(
-            byJoining: position.others.map { MoneyFormatting.string($0, locale: locale, showsSign: true) }
-        )
-    }
-
-    private var spokenOthers: String {
-        ListFormatter.localizedString(byJoining: position.others.map { MoneyLabel.spokenBalance($0, locale: locale) })
     }
 
     private var sentence: String {

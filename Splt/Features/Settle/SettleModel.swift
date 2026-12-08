@@ -300,12 +300,6 @@ final class SettleModel {
         return made
     }
 
-    func undo() {
-        guard let receipt else { return }
-        for id in receipt.paymentIDs { try? payments.undo(id: id) }
-        self.receipt = nil
-    }
-
     private func message(for saved: [Payment]) -> String {
         if saved.count == 1, let payment = saved.first {
             let amount = MoneyFormatting.magnitudeString(payment.amount, locale: locale)

@@ -34,7 +34,7 @@ enum GroupCSVExporter {
             let receiver = people.first { $0.id == payment.receiver }?.name ?? "?"
             let cells = people.map { person -> String in
                 if person.id == payment.payer { return amountText(payment.amount) }
-                if person.id == payment.receiver { return amountText(negated(payment.amount)) }
+                if person.id == payment.receiver { return amountText(try? payment.amount.negated()) }
                 return amountText(nil)
             }
             entries.append((payment.date, CSVText.line([
@@ -55,10 +55,6 @@ enum GroupCSVExporter {
 
     private static func amountText(_ money: Money?) -> String {
         money?.plainString(locale: posix) ?? ""
-    }
-
-    private static func negated(_ money: Money) -> Money {
-        Money(minorUnits: -money.minorUnits, currencyCode: money.currencyCode)
     }
 
     private static func dateFormatter(_ timeZone: TimeZone) -> DateFormatter {

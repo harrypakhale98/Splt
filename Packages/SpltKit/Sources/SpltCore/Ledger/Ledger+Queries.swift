@@ -35,23 +35,4 @@ extension Ledger {
         }
         return result
     }
-
-    /// Net balances of everyone, converted into one currency.
-    ///
-    /// The converted balances still add up to zero: rounding is settled across people with the
-    /// largest-remainder method rather than person by person.
-    public func netBalances(in currencyCode: String, rates: ExchangeRates) throws -> [PersonID: Money] {
-        var amounts: [PersonID: [Money]] = [:]
-        for currency in currencies {
-            for (person, amount) in netBalances[currency] ?? [:] {
-                amounts[person, default: []].append(amount)
-            }
-        }
-        return try rates.convert(amounts, to: currencyCode)
-    }
-
-    /// What each other person owes `me`, converted into one currency.
-    public func balances(with me: PersonID, in currencyCode: String, rates: ExchangeRates) throws -> [PersonID: Money] {
-        try rates.convert(balances(with: me), to: currencyCode)
-    }
 }

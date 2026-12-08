@@ -18,6 +18,11 @@ struct DebtSimplifierTests {
         return result
     }
 
+    /// The plain greedy answer, without the exact search, for comparison.
+    private func greedyDebts(_ input: [PersonID: Money]) -> [Debt] {
+        DebtSimplifier.debts(from: GreedySettlement.transfers(for: input.mapValues(\.minorUnits)), currencyCode: "USD")
+    }
+
     @Test func nothingToSettle() throws {
         #expect(try DebtSimplifier.simplify([PersonID: Money]()).isEmpty)
         #expect(try DebtSimplifier.simplify(balances([0, 0, 0])).isEmpty)
@@ -40,8 +45,8 @@ struct DebtSimplifierTests {
         #expect(debts.allSatisfy { $0.creditor == person(1) && $0.amount == usd(300) })
     }
 
-    @Test func greedyPairsLargestWithLargest() throws {
-        let debts = try DebtSimplifier.greedy(balances([1000, 300, -800, -500]))
+    @Test func greedyPairsLargestWithLargest() {
+        let debts = greedyDebts(balances([1000, 300, -800, -500]))
         #expect(debts == [
             Debt(debtor: person(3), creditor: person(1), amount: usd(800)),
             Debt(debtor: person(4), creditor: person(2), amount: usd(300)),
@@ -52,7 +57,7 @@ struct DebtSimplifierTests {
     @Test func exactSearchBeatsGreedyWhenTheGroupSplitsIntoCircles() throws {
         // {+8, -8} and {-2, -7, +9} are separate circles: 3 payments, but greedy needs 4
         let input = balances([800, -800, -200, -700, 900])
-        let greedy = try DebtSimplifier.greedy(input)
+        let greedy = greedyDebts(input)
         let simplified = try DebtSimplifier.simplify(input)
         #expect(greedy.count == 4)
         #expect(simplified.count == 3)
@@ -67,7 +72,7 @@ struct DebtSimplifierTests {
         let input = balances(values)
         #expect(input.count == 14)
         let simplified = try DebtSimplifier.simplify(input)
-        #expect(simplified == (try DebtSimplifier.greedy(input)))
+        #expect(simplified == greedyDebts(input))
         #expect(remaining(input, after: simplified).values.allSatisfy { $0 == 0 })
     }
 
@@ -86,24 +91,11 @@ struct DebtSimplifierTests {
         var input = balances([500, -500])
         input[person(2)] = eur(-500)
         #expect(throws: DebtSimplifierError.self) { try DebtSimplifier.simplify(input) }
-        #expect(throws: DebtSimplifierError.self) { try DebtSimplifier.greedy(input) }
     }
 
     @Test func rejectsABalanceTooLargeToPayBack() {
         let input = balances([.min, .max, 1])
         #expect(throws: DebtSimplifierError.amountOutOfRange) { try DebtSimplifier.simplify(input) }
-        #expect(throws: DebtSimplifierError.amountOutOfRange) { try DebtSimplifier.greedy(input) }
-    }
-
-    @Test func settlesEachCurrencySeparately() throws {
-        let debts = try DebtSimplifier.simplify([
-            "USD": balances([500, -500], code: "USD"),
-            "JPY": balances([-300, 300], code: "JPY")
-        ])
-        #expect(debts == [
-            Debt(debtor: person(1), creditor: person(2), amount: money(300, "JPY")),
-            Debt(debtor: person(2), creditor: person(1), amount: usd(500))
-        ])
     }
 
     @Test func outputOrderIsLargestFirstThenById() throws {
@@ -120,7 +112,7 @@ struct DebtSimplifierTests {
             values.append(-values.reduce(0, +))
             let input = balances(values)
             let simplified = try DebtSimplifier.simplify(input)
-            let greedy = try DebtSimplifier.greedy(input)
+            let greedy = greedyDebts(input)
 
             #expect(remaining(input, after: simplified).values.allSatisfy { $0 == 0 })
             #expect(simplified.count <= greedy.count)

@@ -6,6 +6,11 @@ extension String {
         folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
     }
 
+    /// Trimmed, lowercased and accent-free, for comparing whole names and words.
+    var matchKey: String {
+        trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+
     /// Folded words split on anything that is not a letter or digit.
     var foldedWords: [String] {
         folded.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }

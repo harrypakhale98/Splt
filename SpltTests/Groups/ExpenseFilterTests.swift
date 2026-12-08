@@ -62,9 +62,9 @@ struct ExpenseFilterTests {
         var filter = ExpenseFilter()
         let item = expense("Seafood dinner", on: now)
         filter.query = "sea din"
-        #expect(filter.matches(item, names: [:], now: now, calendar: calendar))
+        #expect(filter.apply(to: [item], names: [:], now: now, calendar: calendar) == [item])
         filter.query = "sea lunch"
-        #expect(!filter.matches(item, names: [:], now: now, calendar: calendar))
+        #expect(filter.apply(to: [item], names: [:], now: now, calendar: calendar).isEmpty)
     }
 
     @Test func sectionsSortNewestFirst() {

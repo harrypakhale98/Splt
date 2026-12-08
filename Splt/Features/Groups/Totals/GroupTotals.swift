@@ -147,25 +147,6 @@ struct SpendingRow: Equatable, Sendable, Identifiable {
     }
 }
 
-extension GroupTotals {
-    /// Everyone whose payments did not cancel out, refunds included, so the rows add up to `total`.
-    var personRows: [SpendingRow] {
-        byPerson.filter { $0.paid.minorUnits != 0 }.map {
-            SpendingRow(id: "person-\($0.personID.rawValue.uuidString)", label: $0.name, money: $0.paid, personID: $0.personID)
-        }
-    }
-
-    /// Every category that did not cancel out, refunds included, so the rows add up to `total`.
-    var categoryRows: [SpendingRow] {
-        byCategory.filter { $0.amount.minorUnits != 0 }.map {
-            SpendingRow(
-                id: "category-\($0.category.rawValue)", label: $0.category.title, money: $0.amount, personID: nil,
-                category: $0.category
-            )
-        }
-    }
-}
-
 /// Where each bar of a spending chart starts and how long it is, as fractions of the chart's width.
 /// Refunds run left from a zero line, so every bar is to scale and together they add up to the total.
 struct SpendingScale: Equatable, Sendable {
@@ -192,7 +173,8 @@ struct SpendingScale: Equatable, Sendable {
     }
 }
 
-private extension Int64 {
+extension Int64 {
+    /// The sum, held at the largest or smallest value instead of overflowing.
     func addingSaturating(_ other: Int64) -> Int64 {
         let (value, overflow) = addingReportingOverflow(other)
         return overflow ? (other < 0 ? .min : .max) : value

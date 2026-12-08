@@ -12,8 +12,6 @@ struct NetPosition: Equatable, Sendable {
     /// Nothing nets out, but money is still owed both ways: you owe one person what another owes you.
     var isEven = false
 
-    var isSettled: Bool { primary == nil }
-
     /// What stands in for the figure when nothing nets out: "All settled up" only when nobody owes anything.
     var settledTitle: String {
         isEven ? String(localized: "You're even") : String(localized: "All settled up")

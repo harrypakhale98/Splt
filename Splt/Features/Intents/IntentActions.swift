@@ -77,7 +77,7 @@ struct IntentActions {
             let balance = try services.people.friendBalance(with: id)
             // what cancels across groups is still owed in each, so it is said both ways rather than "settled up"
             let byGroup = BalanceTotals(amounts: balance.byGroup.flatMap(\.amounts))
-            let amounts = balance.total.isEmpty ? byGroup.owedToYou + byGroup.youOwe.map(Self.negated) : balance.total
+            let amounts = try balance.total.isEmpty ? byGroup.owedToYou + byGroup.youOwe.map { try $0.negated() } : balance.total
             return Self.sentence(about: person.name, amounts: amounts, locale: locale)
         }
         if let group {
@@ -87,7 +87,7 @@ struct IntentActions {
             // as the group's own screen: pair by pair when the group does not simplify, so a debt and a credit
             // that cancel are both said rather than "settled up"
             let totals = BalanceTotals(amounts: balances.settlingAmounts(for: me.id))
-            return Self.groupSentence(name: found.name, amounts: totals.owedToYou + totals.youOwe.map(Self.negated), locale: locale)
+            return try Self.groupSentence(name: found.name, amounts: totals.owedToYou + totals.youOwe.map { try $0.negated() }, locale: locale)
         }
         services.friendsStore.refresh()
         let totals = services.friendsStore.totals
@@ -134,10 +134,6 @@ struct IntentActions {
             let lead = primary.isPositive ? String(localized: "You're owed \(net) overall.") : String(localized: "You owe \(net) overall.")
             return lead + " " + String(localized: "Friends owe you \(owed), and you owe \(owing).")
         }
-    }
-
-    private static func negated(_ money: Money) -> Money {
-        Money(minorUnits: -money.minorUnits, currencyCode: money.currencyCode)
     }
 
     private static func magnitude(_ money: Money) -> Money {

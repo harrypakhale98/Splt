@@ -146,13 +146,6 @@ struct VisionReceiptScanner: ReceiptScanning {
         let options = ReceiptParsingOptions(defaultCurrencyCode: defaultCurrencyCode, locale: locale, referenceDate: Date())
         return ReceiptRowParser.parse(pages: pages, options: options)
     }
-
-    /// A photo from the library or the camera, as encoded image data. Orientation is applied.
-    @concurrent
-    func scan(photoData: Data) async -> ParsedReceipt {
-        guard let image = ReceiptImage.readable(photoData) else { return await scan([]) }
-        return await scan([image])
-    }
 }
 
 /// A horizontal slice of a tall page, read on its own.

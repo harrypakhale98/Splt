@@ -29,12 +29,14 @@ enum Ink {
     /// A color that follows light and dark mode, from hex values.
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
-            uiColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
+            UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
         })
     }
+}
 
-    private static func uiColor(hex: UInt32) -> UIColor {
-        UIColor(
+extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(
             red: CGFloat((hex >> 16) & 0xFF) / 255,
             green: CGFloat((hex >> 8) & 0xFF) / 255,
             blue: CGFloat(hex & 0xFF) / 255,

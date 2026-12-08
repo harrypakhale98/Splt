@@ -11,10 +11,10 @@ enum FriendMatcher {
     /// matter. The whole name comes first, then names that start with it, then ones where a later
     /// word does, each A to Z.
     static func matches(for query: String, in friends: [Person], limit: Int = limit) -> [Person] {
-        let typed = fold(query)
+        let typed = query.matchKey
         guard !typed.isEmpty else { return [] }
         let ranked = friends.compactMap { friend -> (rank: Int, person: Person)? in
-            let name = fold(friend.name)
+            let name = friend.name.matchKey
             if name == typed { return (0, friend) }
             if name.hasPrefix(typed) { return (1, friend) }
             if laterWordStarts(of: name).contains(where: { name[$0...].hasPrefix(typed) }) { return (2, friend) }
@@ -31,13 +31,8 @@ enum FriendMatcher {
 
     /// True when the typed text is a friend's whole name, which already means that friend.
     static func isWholeName(_ query: String, of person: Person) -> Bool {
-        let typed = fold(query)
-        return !typed.isEmpty && fold(person.name) == typed
-    }
-
-    private static func fold(_ text: String) -> String {
-        text.trimmingCharacters(in: .whitespacesAndNewlines)
-            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        let typed = query.matchKey
+        return !typed.isEmpty && person.name.matchKey == typed
     }
 
     /// Where each word after the first begins: after a space, a hyphen or an apostrophe.

@@ -128,7 +128,6 @@ struct SearchModelTests {
         await model.search()
         #expect(model.people.map(\.name) == ["Sam"])
         #expect(model.expenses.count == 4)
-        #expect(model.understood == ["With Sam"])
 
         model.query = "flat"
         await model.search()
@@ -145,9 +144,6 @@ struct SearchModelTests {
         model.query = "dinners Sam paid in March"
         await model.search()
         #expect(model.expenses.map(\.title) == ["Dinner at Joe's"])
-        #expect(model.understood.contains("Dining"))
-        #expect(model.understood.contains("Paid by Sam"))
-        #expect(model.understood.contains { $0.contains("March") })
     }
 
     @Test func amountQuestionsFilterBySize() async throws {
@@ -200,7 +196,6 @@ struct SearchModelTests {
         model.query = "pizza from märz"
         await model.search()
         #expect(Set(model.expenses.map(\.title)) == ["Dinner at Joe's", "Dinner downtown", "Taxi home"])
-        #expect(model.understood.contains { $0.contains("March") })
     }
 
     @Test func aFailingModelFallsBackToPlainResults() async throws {

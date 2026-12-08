@@ -106,9 +106,9 @@ struct SpendingSummary: Equatable, Sendable {
                 if let group = expense.groupID { summary.yourGroups.insert(group) }
                 if isForeign {
                     if share == nil {
-                        summary.notConverted[code, default: 0] = summary.notConverted[code, default: 0].adding(mine.minorUnits)
+                        summary.notConverted[code, default: 0] = summary.notConverted[code, default: 0].addingSaturating(mine.minorUnits)
                     } else {
-                        summary.converted[code, default: 0] = summary.converted[code, default: 0].adding(mine.minorUnits)
+                        summary.converted[code, default: 0] = summary.converted[code, default: 0].addingSaturating(mine.minorUnits)
                         if let group = expense.groupID { summary.convertedByGroup[group, default: []].insert(code) }
                     }
                 }
@@ -118,14 +118,14 @@ struct SpendingSummary: Equatable, Sendable {
 
             var bucket = buckets[bucketCode] ?? Bucket(currencyCode: bucketCode, months: Array(repeating: 0, count: months.count))
             bucket.expenseCount += 1
-            bucket.total = bucket.total.adding(total.minorUnits)
-            bucket.share = bucket.share.adding(share.minorUnits)
-            bucket.months[index] = bucket.months[index].adding(share.minorUnits)
+            bucket.total = bucket.total.addingSaturating(total.minorUnits)
+            bucket.share = bucket.share.addingSaturating(share.minorUnits)
+            bucket.months[index] = bucket.months[index].addingSaturating(share.minorUnits)
             if share.minorUnits != 0 {
                 bucket.categories[expense.category, default: 0] = bucket.categories[expense.category, default: 0]
-                    .adding(share.minorUnits)
+                    .addingSaturating(share.minorUnits)
                 if let group = expense.groupID {
-                    bucket.groups[group, default: 0] = bucket.groups[group, default: 0].adding(share.minorUnits)
+                    bucket.groups[group, default: 0] = bucket.groups[group, default: 0].addingSaturating(share.minorUnits)
                 }
             }
             for (person, paid) in expense.payers {
@@ -136,7 +136,7 @@ struct SpendingSummary: Equatable, Sendable {
                 } else {
                     amount = paid.minorUnits
                 }
-                bucket.payers[person, default: 0] = bucket.payers[person, default: 0].adding(amount)
+                bucket.payers[person, default: 0] = bucket.payers[person, default: 0].addingSaturating(amount)
             }
             buckets[bucketCode] = bucket
         }
@@ -185,12 +185,5 @@ extension SpendingSummary.Bucket {
                     money: Money(minorUnits: $0.value, currencyCode: currencyCode), personID: nil, category: $0.key
                 )
             }
-    }
-}
-
-private extension Int64 {
-    func adding(_ other: Int64) -> Int64 {
-        let (value, overflow) = addingReportingOverflow(other)
-        return overflow ? (other < 0 ? .min : .max) : value
     }
 }

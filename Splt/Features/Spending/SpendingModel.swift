@@ -169,7 +169,7 @@ final class SpendingModel {
     var usedPinnedRate: Bool {
         summary.convertedByGroup.contains { id, codes in
             guard let pinned = groups[id]?.pinnedRate else { return false }
-            return codes.contains { Self.covers(pinned, $0, currencyCode) }
+            return codes.contains { RatesService.covers(pinned, $0, currencyCode) }
         }
     }
 
@@ -201,7 +201,7 @@ final class SpendingModel {
             // only your share is shown, so an expense you have no part in needs no rate
             guard let me, expense.split.participants.contains(me) else { continue }
             if let pinned = expense.groupID.flatMap({ groups[$0]?.pinnedRate }),
-               Self.covers(pinned, expense.total.currencyCode, target) { continue }
+               RatesService.covers(pinned, expense.total.currencyCode, target) { continue }
             let day = RatesService.dayString(expense.date, timeZone: .current)
             let key = day >= today ? Self.latestKey : day
             if tables[key] == nil, !tried.contains(key) { wanted[key] = expense.date }
@@ -260,11 +260,6 @@ final class SpendingModel {
         byCode.filter { $0.value != 0 }
             .map { Money(minorUnits: $0.value, currencyCode: $0.key) }
             .sorted { $0.currencyCode < $1.currencyCode }
-    }
-
-    private static func covers(_ pinned: PinnedRate, _ first: String, _ second: String) -> Bool {
-        let a = first.uppercased(), b = second.uppercased()
-        return (pinned.from == a && pinned.to == b) || (pinned.from == b && pinned.to == a)
     }
 
     private static func today(_ now: Date) -> String {

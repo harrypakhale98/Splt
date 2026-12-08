@@ -76,13 +76,6 @@ struct ExpenseFilter: Equatable, Sendable {
         }
     }
 
-    func matches(_ expense: Expense, names: [PersonID: String], now: Date, calendar: Calendar) -> Bool {
-        let words = trimmedQuery.split(whereSeparator: \.isWhitespace)
-        return matches(expense, range: dateRange(now: now, calendar: calendar), words: words) {
-            Self.searchText(of: expense, names: names)
-        }
-    }
-
     /// Everything a search looks through for one expense: its title, note, category and who paid.
     static func searchText(of expense: Expense, names: [PersonID: String]) -> String {
         ([expense.title, expense.note, expense.category.title] + expense.payers.keys.compactMap { names[$0] })

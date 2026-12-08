@@ -279,7 +279,7 @@ extension ExpenseFormModel {
                     let parts = barProportions()
                     let near = SplitBarMath.scaled(fractions, to: Int64(people.count) * 4)
                     let rounded = zip(parts, near).map { part, weight in part == 0 && parts.contains { $0 > 0 } ? 0 : max(weight, 1) }
-                    let divisor = rounded.reduce(0) { Self.gcd($0, $1) }
+                    let divisor = rounded.reduce(0) { SplitBarMath.gcd($0, $1) }
                     wanted = rounded.map { $0 / max(divisor, 1) }
                 } else {
                     keepMethod(String(localized: "These amounts don't fit a few whole shares, so the split stays as it is."))
@@ -307,7 +307,7 @@ extension ExpenseFormModel {
         var candidates = [barProportions()]
         if let currentShares { candidates.append(currentShares.map { abs($0) }) }
         for parts in candidates where parts.count == people.count && parts.allSatisfy({ $0 >= 0 }) {
-            let common = parts.reduce(0) { Self.gcd($0, $1) }
+            let common = parts.reduce(0) { SplitBarMath.gcd($0, $1) }
             guard common > 0 else { continue }
             let reduced = parts.map { $0 / common }
             guard reduced.allSatisfy({ $0 <= Self.mostShares }) else { continue }
@@ -327,12 +327,6 @@ extension ExpenseFormModel {
     /// Leaves the method as it is and says why, until the split or the amount changes.
     private func keepMethod(_ reason: String) {
         splitNotice = MethodNotice(text: reason, split: split, amountText: amountText, participants: participants)
-    }
-
-    private static func gcd(_ a: Int64, _ b: Int64) -> Int64 {
-        var (x, y) = (abs(a), abs(b))
-        while y != 0 { (x, y) = (y, x % y) }
-        return x
     }
 
     // MARK: Fine tuning and VoiceOver

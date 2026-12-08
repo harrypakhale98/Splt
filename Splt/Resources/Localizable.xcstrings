@@ -615,16 +615,6 @@
     "%@ stopped it repeating" : {
 
     },
-    "%@ to %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ to %2$@"
-          }
-        }
-      }
-    },
     "%@ undid %@ paying %@ %@" : {
       "localizations" : {
         "en" : {
@@ -2902,9 +2892,6 @@
     "Other Ways to Send" : {
 
     },
-    "Over %@" : {
-
-    },
     "Owes you" : {
 
     },
@@ -4308,9 +4295,6 @@
     "Unblock" : {
 
     },
-    "Under %@" : {
-
-    },
     "Undo" : {
 
     },
@@ -4444,9 +4428,6 @@
 
     },
     "Wise" : {
-
-    },
-    "With %@" : {
 
     },
     "With friends" : {

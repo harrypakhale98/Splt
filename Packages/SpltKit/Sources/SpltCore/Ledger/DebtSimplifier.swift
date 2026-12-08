@@ -28,23 +28,6 @@ public enum DebtSimplifier {
         return debts(from: settle(units), currencyCode: currencyCode)
     }
 
-    /// Settles each currency on its own, as returned by `Ledger.netBalances`.
-    public static func simplify(_ balancesByCurrency: [String: [PersonID: Money]]) throws -> [Debt] {
-        try balancesByCurrency.keys.sorted().flatMap { try simplify(balancesByCurrency[$0] ?? [:]) }
-    }
-
-    /// The plain greedy answer, without the exact search. Mostly useful for comparison.
-    public static func greedy(_ balances: [PersonID: Money]) throws -> [Debt] {
-        guard let currencyCode = balances.values.first?.currencyCode else { return [] }
-        for amount in balances.values {
-            guard amount.currencyCode == currencyCode else {
-                throw DebtSimplifierError.mixedCurrencies(currencyCode, amount.currencyCode)
-            }
-            guard amount.minorUnits != .min else { throw DebtSimplifierError.amountOutOfRange }
-        }
-        return debts(from: GreedySettlement.transfers(for: balances.mapValues(\.minorUnits)), currencyCode: currencyCode)
-    }
-
     /// Settles balances that are already known to add up to zero.
     static func settle(_ balances: [PersonID: Int64]) -> [DebtFlow] {
         let greedy = GreedySettlement.transfers(for: balances)

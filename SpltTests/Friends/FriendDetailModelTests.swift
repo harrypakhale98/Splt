@@ -111,18 +111,6 @@ struct FriendDetailModelTests {
         #expect(model.didLoad)
     }
 
-    @Test func listsSharedGroupsButNotHiddenDirectOnes() throws {
-        let fixture = try Fixture()
-        let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
-        _ = model.expenseGroup()
-        let archived = SplitGroup(name: "Old", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id], isArchived: true)
-        try fixture.services.groups.create(archived)
-        let other = SplitGroup(name: "Without Sam", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.priya.id])
-        try fixture.services.groups.create(other)
-        model.refresh()
-        #expect(model.sharedGroups.map(\.name) == ["Flat"])
-    }
-
     @Test func worksOutWhatYouLentOrOweOnAnExpense() throws {
         let fixture = try Fixture()
         let dinner = try fixture.addExpense("Dinner", cents: 3000)

@@ -186,41 +186,6 @@ struct LedgerTests {
         #expect(ledger.balances(with: a)[b] == [eur(-300), usd(500)])
     }
 
-    @Test func convertsNetBalancesIntoOneCurrencyAndStillSumsToZero() throws {
-        let ledger = Ledger(expenses: [
-            expense(1001, paidBy: a, among: [a, b, c], code: "USD"),
-            expense(2003, paidBy: b, among: [a, b, c], code: "EUR"),
-            expense(7001, paidBy: c, among: [a, b], code: "JPY")
-        ])
-        let rates = ExchangeRates(
-            baseCurrency: "EUR",
-            rates: ["USD": Decimal(string: "1.0873")!, "JPY": Decimal(string: "161.27")!]
-        )
-        let converted = try ledger.netBalances(in: "EUR", rates: rates)
-        #expect(converted.values.allSatisfy { $0.currencyCode == "EUR" })
-        #expect(converted.values.reduce(0) { $0 + $1.minorUnits } == 0)
-        #expect(Set(converted.keys) == [a, b, c])
-    }
-
-    @Test func conversionNeedsRates() {
-        let ledger = Ledger(expenses: [expense(1000, paidBy: a, among: [a, b], code: "USD")])
-        let rates = ExchangeRates(baseCurrency: "EUR", rates: [:])
-        #expect(throws: ExchangeRatesError.missingRate(from: "USD", to: "EUR")) {
-            try ledger.netBalances(in: "EUR", rates: rates)
-        }
-    }
-
-    @Test func convertsBalancesWithMe() throws {
-        let ledger = Ledger(expenses: [
-            expense(1000, paidBy: a, among: [a, b], code: "USD"),
-            expense(600, paidBy: b, among: [a, b], code: "EUR")
-        ])
-        let rates = ExchangeRates(baseCurrency: "EUR", rates: ["USD": 2])
-        let converted = try ledger.balances(with: a, in: "EUR", rates: rates)
-        // b owes 5.00 USD (2.50 EUR) and is owed 3.00 EUR, so a owes b 0.50 EUR
-        #expect(converted[b] == eur(-50))
-    }
-
     @Test func orderOfEntriesDoesNotMatter() {
         let entries = [
             expense(1001, paidBy: a, among: [a, b, c]),

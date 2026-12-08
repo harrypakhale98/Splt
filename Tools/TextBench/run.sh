@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the text bench from the app's own quick add, search and category sources and runs it on this Mac.
-# Usage: Tools/TextBench/run.sh qa qam search cat catm fresh freshm [-v]
+# Usage: Tools/TextBench/run.sh qa qam search searchm cat catm fresh freshm [-v]
 set -e
 cd "$(dirname "$0")/../.."
 out="${TMPDIR:-/tmp}/splt-text-bench"

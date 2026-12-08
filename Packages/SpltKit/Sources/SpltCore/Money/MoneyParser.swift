@@ -232,10 +232,3 @@ public enum MoneyParser {
         return groups.flatMap { $0 }
     }
 }
-
-extension Money {
-    /// Reads a typed amount; see `MoneyParser`.
-    public init(parsing text: String, currencyCode: String, locale: Locale = .current) throws {
-        self = try MoneyParser.parse(text, currencyCode: currencyCode, locale: locale)
-    }
-}

@@ -135,33 +135,4 @@ struct LedgerHardCaseTests {
             }
         }
     }
-
-    @Test func convertedBalancesStillAddUpAndStayWithinOneUnit() throws {
-        var generator = SeededGenerator(seed: 77)
-        let rates = ExchangeRates(
-            baseCurrency: "EUR",
-            rates: ["USD": Decimal(string: "1.0873")!, "JPY": Decimal(string: "162.37")!, "KWD": Decimal(string: "0.33413")!]
-        )
-        for target in ["USD", "JPY", "KWD", "EUR"] {
-            for _ in 0..<200 {
-                var amounts: [PersonID: [Money]] = [:]
-                let people = (1...Int.random(in: 2...9, using: &generator)).map { person($0) }
-                for code in codes {
-                    var left: Int64 = 0
-                    for someone in people.dropLast() {
-                        let value = Int64.random(in: -5_000_000...5_000_000, using: &generator)
-                        amounts[someone, default: []].append(Money(minorUnits: value, currencyCode: code))
-                        left -= value
-                    }
-                    amounts[people.last!, default: []].append(Money(minorUnits: left, currencyCode: code))
-                }
-                let converted = try rates.convert(amounts, to: target)
-                #expect(converted.values.reduce(0) { $0 + $1.minorUnits } == 0)
-                for (someone, money) in converted {
-                    let single = try (amounts[someone] ?? []).map { try rates.convert($0, to: target).minorUnits }.reduce(0, +)
-                    #expect(abs(money.minorUnits - single) <= Int64(codes.count) + 1)
-                }
-            }
-        }
-    }
 }

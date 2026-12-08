@@ -157,7 +157,7 @@ final class RatesService: Sendable {
         return String(format: "%04ld-%02ld-%02ld", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
-    private static func covers(_ pinned: PinnedRate, _ first: String, _ second: String) -> Bool {
+    static func covers(_ pinned: PinnedRate, _ first: String, _ second: String) -> Bool {
         let a = first.uppercased()
         let b = second.uppercased()
         return (pinned.from == a && pinned.to == b) || (pinned.from == b && pinned.to == a)

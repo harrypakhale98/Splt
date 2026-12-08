@@ -41,19 +41,4 @@ struct MoneyArithmeticTests {
             try Money.sum([usd(1), eur(1)], currencyCode: "USD")
         }
     }
-
-    @Test func percentageRoundsHalfAwayFromZero() throws {
-        #expect(try usd(10_000).percentage(basisPoints: 1_800) == usd(1_800))
-        #expect(try usd(1_001).percentage(basisPoints: 1_800) == usd(180))
-        #expect(try usd(1_003).percentage(basisPoints: 5_000) == usd(502))
-        #expect(try usd(-1_003).percentage(basisPoints: 5_000) == usd(-502))
-        #expect(try usd(1_000).percentage(basisPoints: 0) == usd(0))
-        #expect(try usd(1_000).percentage(basisPoints: 12_500) == usd(1_250))
-    }
-
-    @Test func percentageDoesNotOverflowOnLargeInput() throws {
-        let big = usd(Int64.max / 2)
-        #expect(try big.percentage(basisPoints: 10_000) == big)
-        #expect(throws: MoneyError.overflow) { try usd(Int64.max).percentage(basisPoints: 20_000) }
-    }
 }

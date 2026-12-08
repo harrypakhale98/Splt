@@ -66,7 +66,6 @@ struct ActivityModelTests {
         leftGroups.insert(fixture.group.id)
         model.refresh()
         #expect(model.groupFilter == nil)
-        #expect(!model.isFiltering)
         #expect(!model.visibleEntries.isEmpty)
     }
 
@@ -74,10 +73,10 @@ struct ActivityModelTests {
         let (_, model, _) = try scene()
         model.typeFilter = .payments
         model.groupFilter = GroupID()
-        #expect(model.isFiltering)
         #expect(model.sections.isEmpty)
         model.clearFilters()
-        #expect(!model.isFiltering)
+        #expect(model.typeFilter == .all)
+        #expect(model.groupFilter == nil)
         #expect(model.visibleEntries.count == model.entries.count)
     }
 
@@ -119,17 +118,6 @@ struct ActivityModelTests {
         #expect(sections[1].entries.contains { $0.event.kind == .expenseAdded })
     }
 
-    @Test func namesWhoDidIt() throws {
-        let (fixture, model, _) = try scene()
-        let entry = try #require(model.visibleEntries.first)
-        let actor = try #require(model.actor(for: entry))
-        #expect(actor.id == fixture.me.id)
-        let anonymous = ActivityEntry(event: .groupArchived)
-        #expect(model.actor(for: anonymous) == nil)
-        let stranger = ActivityEntry(actorID: PersonID(), event: .groupArchived)
-        #expect(model.actor(for: stranger)?.name == "Someone")
-    }
-
     @Test func everyFilterHasAShortTitle() {
         for filter in ActivityTypeFilter.allCases {
             #expect(!filter.shortTitle.isEmpty)
@@ -160,7 +148,6 @@ struct ActivityModelTests {
         #expect(!model.visibleEntries.isEmpty)
         model.typeFilter = .comments
         #expect(model.visibleEntries.isEmpty)
-        #expect(model.isFiltering)
         model.clearFilters()
         model.groupFilter = GroupID()
         #expect(model.visibleEntries.isEmpty)

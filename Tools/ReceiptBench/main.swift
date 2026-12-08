@@ -9,9 +9,8 @@ import SpltCore
 // the same Vision engine as the phone. See Tools/ReceiptBench/README.md.
 
 let usage = """
-    receipt-bench score <folder> [--before] [--show]
+    receipt-bench score <folder> [--show]
         Scans every receipt in the folder that has an answer file and scores the result.
-        --before  reads the photos the way the app did before 2026-12-04 (shrunk to 2,000 pixels)
         --show    prints what was read for each receipt
     receipt-bench read <image>...
         Prints what the scanner reads, to help write an answer file.
@@ -87,32 +86,9 @@ func samples(in folder: URL) throws -> [Sample] {
 // MARK: - Reading
 
 /// The page as the app hands it to the scanner.
-func image(at url: URL, before: Bool) throws -> CGImage {
-    let data = try Data(contentsOf: url)
-    guard before else {
-        guard let image = upright(data, maximumPixels: 4_000) else { fatalError("Unreadable image \(url.lastPathComponent)") }
-        return image
-    }
-    // the old path: a 2,000 pixel JPEG at 0.8, as kept with the expense, then read
-    guard let small = upright(data, maximumPixels: 2_000) else { fatalError("Unreadable image \(url.lastPathComponent)") }
-    let output = NSMutableData()
-    let destination = CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil)!
-    CGImageDestinationAddImage(destination, small, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
-    CGImageDestinationFinalize(destination)
-    let source = CGImageSourceCreateWithData(output, nil)!
-    return CGImageSourceCreateImageAtIndex(source, 0, nil)!
-}
-
-/// The photo upright and no larger than the limit, as the app prepares it. Kept here rather than
-/// shared, so the bench also builds against older versions of the scanner.
-func upright(_ data: Data, maximumPixels: Int) -> CGImage? {
-    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-    let options: [CFString: Any] = [
-        kCGImageSourceCreateThumbnailFromImageAlways: true,
-        kCGImageSourceCreateThumbnailWithTransform: true,
-        kCGImageSourceThumbnailMaxPixelSize: maximumPixels
-    ]
-    return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+func image(at url: URL) throws -> CGImage {
+    guard let image = ReceiptImage.readable(try Data(contentsOf: url)) else { fatalError("Unreadable image \(url.lastPathComponent)") }
+    return image
 }
 
 func scan(_ pages: [CGImage], currency: String, locale: String?) async -> ParsedReceipt {
@@ -461,10 +437,10 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 switch arguments.first {
 case "score" where arguments.count >= 2:
     let folder = URL(filePath: arguments[1])
-    let before = arguments.contains("--before"), show = arguments.contains("--show")
+    let show = arguments.contains("--show")
     var scores: [Score] = []
     for sample in try samples(in: folder) {
-        let pages = try sample.pages.map { try image(at: $0, before: before) }
+        let pages = try sample.pages.map { try image(at: $0) }
         let receipt = await scan(pages, currency: sample.answer.currency.uppercased(), locale: sample.answer.locale)
         let result = score(sample, receipt)
         scores.append(result)
@@ -476,13 +452,13 @@ case "score" where arguments.count >= 2:
     report(scores)
 case "read" where arguments.count >= 2:
     for path in arguments.dropFirst() {
-        let page = try image(at: URL(filePath: path), before: false)
+        let page = try image(at: URL(filePath: path))
         print(path)
         print(describe(await scan([page], currency: "USD", locale: nil)))
     }
 case "lines" where arguments.count >= 2:
     // the raw lines Vision returns, top of the page first, with where each sits
-    let page = try image(at: URL(filePath: arguments[1]), before: false)
+    let page = try image(at: URL(filePath: arguments[1]))
     let lines = try await VisionTextRecognizer().recognizeLines(in: page)
     for line in lines.sorted(by: { $0.midY > $1.midY }) {
         let box = line.boundingBox

@@ -54,54 +54,6 @@ public struct ExchangeRates: Hashable, Sendable, Codable {
         return Money(minorUnits: value, currencyCode: target)
     }
 
-    /// Converts and adds up several amounts per key without losing or gaining a unit overall.
-    ///
-    /// Each key's amounts are converted exactly and summed, then the whole set is rounded
-    /// with the largest-remainder method so the converted values add up to the rounded
-    /// total of the exact values. Balances that sum to zero in each source currency still
-    /// sum to zero in the target currency.
-    public func convert<Key: Hashable & Comparable>(
-        _ amounts: [Key: [Money]],
-        to currencyCode: String
-    ) throws -> [Key: Money] {
-        let target = currencyCode.uppercased()
-        let keys = amounts.keys.sorted()
-        var exact: [Decimal] = []
-        for key in keys {
-            var sum = Decimal.zero
-            for money in amounts[key] ?? [] {
-                sum += try exactMinorUnits(of: money, in: target)
-            }
-            exact.append(sum)
-        }
-
-        let floors = exact.map(\.flooredToWhole)
-        let fractions = zip(exact, floors).map { $0 - $1 }
-        let totalExact = exact.reduce(Decimal.zero, +)
-        let floorTotal = floors.reduce(Decimal.zero, +)
-        guard let leftover = (totalExact.roundedHalfAwayFromZero - floorTotal).exactInt64 else {
-            throw ExchangeRatesError.overflow
-        }
-
-        let order = keys.indices.sorted { lhs, rhs in
-            fractions[lhs] != fractions[rhs] ? fractions[lhs] > fractions[rhs] : lhs < rhs
-        }
-        var values: [Int64] = []
-        for floor in floors {
-            guard let value = floor.exactInt64 else { throw ExchangeRatesError.overflow }
-            values.append(value)
-        }
-        for index in order.prefix(Int(leftover)) {
-            values[index] += 1
-        }
-
-        var result: [Key: Money] = [:]
-        for (index, key) in keys.enumerated() {
-            result[key] = Money(minorUnits: values[index], currencyCode: target)
-        }
-        return result
-    }
-
     private func quote(for code: String) -> Decimal? {
         code == baseCurrency ? 1 : rates[code]
     }

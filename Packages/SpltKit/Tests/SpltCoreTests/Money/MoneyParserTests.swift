@@ -224,9 +224,4 @@ struct MoneyParserTests {
         #expect(throws: MoneyParseError.self) { try parse("12,34,56") }
         #expect(throws: MoneyParseError.self) { try parse("1.234.56", "EUR", germany) }
     }
-
-    @Test func moneyInitialiserParses() throws {
-        let money = try Money(parsing: "1,234.50", currencyCode: "usd", locale: us)
-        #expect(money == Money(minorUnits: 123_450, currencyCode: "USD"))
-    }
 }
