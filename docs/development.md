@@ -45,7 +45,7 @@ Prefer `swift test` in SpltKit when a change only touches SpltCore. Builds witho
 | `SpltWidgets/`, `SpltShare/` | Widgets and controls, and the share extension |
 | `Packages/SpltKit/` | `SpltCore`: pure money, split and balance logic with no dependencies |
 | `SpltTests/`, `SpltUITests/` | Unit tests and UI tests |
-| `Config/` | Info.plist, `CloudKitSchema.ckdb` |
+| `Config/` | Info.plist files, entitlements, `CloudKitSchema.ckdb` |
 | `website/` | splt-app.com (Jekyll on GitHub Pages), including the balance link page in `website/b/` |
 | `Tools/ReceiptBench/`, `Tools/CaptureBench/`, `Tools/TextBench/` | Measure the accuracy of receipt scanning, payment capture, and quick add, search and categories on the Mac (see each README) |
 

@@ -16,7 +16,7 @@ Tools/TextBench/run.sh qa qam search searchm cat catm
 
 Add `-v` to print every note that is not fully right.
 
-`run.sh note "<text>" [locale] [-m]` reads one note instead of scoring, and prints the normalized text and the draft. The locale is `en_US` unless you name one, and `-m` uses the on-device model along with the rules.
+`run.sh note "<text>" [locale] [-m]` reads one note instead of scoring, and prints the normalized text and the draft. The locale is `en_US` unless you name one. `-m` uses the on-device model along with the rules, and goes after the locale.
 
 Each note is filled in the way the form fills it, then each field is scored:
 
