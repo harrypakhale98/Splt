@@ -66,7 +66,7 @@ Most tests run sync against stand-ins for CloudKit, and the simulator has no iCl
 
 ### On a Mac, with one account
 
-`SpltTests/Sync/LiveCloudKitTests.swift` runs the real engine against the real container in the Development environment. It needs an Apple silicon Mac that is signed in to iCloud and your team selected for signing, and it deletes what it makes.
+`SpltTests/Sync/LiveCloudKitTests.swift` runs the real engine against the real container in the Development environment. It needs an Apple silicon Mac that is signed in to iCloud and your team selected for signing, and it deletes the groups it makes.
 
 ```sh
 TEST_RUNNER_SPLT_LIVE_ICLOUD=1 xcodebuild test -project Splt.xcodeproj -scheme Splt \
@@ -75,6 +75,8 @@ TEST_RUNNER_SPLT_LIVE_ICLOUD=1 xcodebuild test -project Splt.xcodeproj -scheme S
 ```
 
 It first checks that the app, as this build and this Mac really are, picks iCloud and comes up to date. Then it uploads a group with every kind of record, downloads it into a second store and compares the two, sends edits, settles a conflict each way, deletes an expense, shares the group for invited people and then by link, opens that link as its owner, and deletes the group. A second case drops a store's saved engine state and checks that it catches up from nothing, keeps its other group in step, and does not send back a group that was deleted meanwhile. Each change is checked on the server and on a store that starts from nothing. It is not looked for on the store next to the one that made it, because CloudKit does not report a zone as changed to the device that changed it, and here both stores are one device.
+
+It writes only into groups it made, so the account can have other groups in the Development environment. `SpltTests/Sync/OwnZones.swift` keeps each engine to those groups: it still fetches the others, but they are dropped before they reach a store, and nothing is queued for them. So the run does not check that the groups already there can be read. The test's profile also stays apart from the account's own person, so a Development build on another of your devices does not take "Me" as your name from a test group. `LiveTestIsolationTests` checks both against the fakes.
 
 ### On two iPhones, with two accounts
 

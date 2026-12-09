@@ -14,6 +14,9 @@ import Testing
 /// To CloudKit both stores are the same device, and it does not tell a device about a zone that
 /// device changed itself. So a change is never looked for on the store next to the one that made
 /// it: it is checked on the server, and on a store that starts from nothing and downloads it all.
+///
+/// The account may hold groups made before the run. Each engine is kept to the groups its test made
+/// (`OwnZonesBackend`), and no store's profile becomes the account's own person.
 /// What two real devices add, and sharing between two accounts, is the checklist in docs/sync.md.
 @Suite("Live iCloud", .serialized, .enabled(if: ProcessInfo.processInfo.environment["SPLT_LIVE_ICLOUD"] != nil))
 @MainActor
@@ -22,15 +25,16 @@ struct LiveCloudKitTests {
     @MainActor
     private final class Device {
         let local: SyncDevice
+        let backend: OwnZonesBackend
         let engine: CloudKitSyncEngine
 
         var services: DataServices { local.services }
 
-        init(local: SyncDevice, container: String) {
+        init(local: SyncDevice, container: String, groups: [GroupID]) {
             self.local = local
+            backend = OwnZonesBackend(LiveCloudKitBackend(containerIdentifier: container), groups: groups)
             engine = CloudKitSyncEngine(
-                backend: LiveCloudKitBackend(containerIdentifier: container), services: local.services,
-                store: local.store, reconcileDelay: .milliseconds(50)
+                backend: backend, services: local.services, store: local.store, reconcileDelay: .milliseconds(50)
             )
         }
 
@@ -70,7 +74,11 @@ struct LiveCloudKitTests {
         let store = InMemorySyncStateStore()
         let engine = AutomaticSyncEngine(
             environment: { environment }, probe: CloudKitAccountProbe(), stateStore: store,
-            makeCloudKitEngine: { CloudKitSyncEngine(containerIdentifier: $0, services: services, store: store) }
+            makeCloudKitEngine: {
+                // it made no groups, so it is told about none
+                let backend = OwnZonesBackend(LiveCloudKitBackend(containerIdentifier: $0), groups: [])
+                return CloudKitSyncEngine(backend: backend, services: services, store: store)
+            }
         )
         await engine.start()
         #expect(engine.choice == .cloudKit(containerIdentifier: container), "chose \(String(describing: engine.choice))")
@@ -85,9 +93,10 @@ struct LiveCloudKitTests {
         let populated = try PopulatedDevice(start: base)
         try populated.addEverythingElse()
         try populated.addExpense("Dinner")
-        let a = Device(local: populated.device, container: container)
-        let b = try freshDevice(start: base + 600, container: container)
+        try populated.device.ensureTestProfile()
         let group = populated.group.id
+        let a = Device(local: populated.device, container: container, groups: [group])
+        let b = try freshDevice(start: base + 600, container: container, groups: [group])
         let zone = CKRecordZone.ID(zoneName: group.description, ownerName: CKCurrentUserDefaultName)
         let database = CKContainer(identifier: container).privateCloudDatabase
         var devices = [a, b]
@@ -143,7 +152,7 @@ struct LiveCloudKitTests {
             let doomed = try #require(try b.services.expenses.expenses(in: group).first { $0.id != expense.id })
             try b.services.expenses.delete(id: doomed.id)
             try await b.push()
-            let c = try freshDevice(start: base + 1200, container: container)
+            let c = try freshDevice(start: base + 1200, container: container, groups: [group])
             devices.append(c)
             await c.engine.start()
             try await expectSame(group, on: c, as: b)
@@ -176,7 +185,7 @@ struct LiveCloudKitTests {
             try b.services.groups.delete(id: group)
             try await b.push()
             await #expect(throws: CKError.self) { _ = try await database.recordZone(for: zone) }
-            let d = try freshDevice(start: base + 1800, container: container)
+            let d = try freshDevice(start: base + 1800, container: container, groups: [group])
             devices.append(d)
             await d.engine.start()
             try? await d.engine.fetchChanges()
@@ -200,9 +209,11 @@ struct LiveCloudKitTests {
         try populated.addExpense("Dinner")
         let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [populated.me.id])
         try populated.device.services.groups.create(trip)
-        let a = Device(local: populated.device, container: container)
-        let b = try freshDevice(start: base + 600, container: container)
+        try populated.device.ensureTestProfile()
         let flat = populated.group.id
+        let groups = [flat, trip.id]
+        let a = Device(local: populated.device, container: container, groups: groups)
+        let b = try freshDevice(start: base + 600, container: container, groups: groups)
         let flatZone = CKRecordZone.ID(zoneName: flat.description, ownerName: CKCurrentUserDefaultName)
         let tripZone = CKRecordZone.ID(zoneName: trip.id.description, ownerName: CKCurrentUserDefaultName)
         let database = CKContainer(identifier: container).privateCloudDatabase
@@ -227,7 +238,7 @@ struct LiveCloudKitTests {
             // A's engine loses its saved state and a new one starts from nothing on the same store
             await a.engine.stop()
             for scope in DatabaseScope.allCases { a.local.store.saveEngineState(nil, scope: scope) }
-            let again = Device(local: a.local, container: container)
+            let again = Device(local: a.local, container: container, groups: groups)
             devices.append(again)
             await again.engine.start()
             #expect(await again.receives {
@@ -257,10 +268,10 @@ struct LiveCloudKitTests {
         await cleanUp(flatZone, container: container, devices: [])
     }
 
-    private func freshDevice(start: TimeInterval, container: String) throws -> Device {
+    private func freshDevice(start: TimeInterval, container: String, groups: [GroupID]) throws -> Device {
         let local = try SyncDevice(start: start)
-        try local.services.people.ensureMe(name: "Me")
-        return Device(local: local, container: container)
+        try local.ensureTestProfile()
+        return Device(local: local, container: container, groups: groups)
     }
 
     /// Waits for the group to arrive on `device`, then compares everything in it with `other`.
@@ -291,6 +302,7 @@ struct LiveCloudKitTests {
     private func cleanUp(_ zone: CKRecordZone.ID, container: String, devices: [Device]) async {
         for device in devices {
             await device.engine.stop()
+            #expect(device.backend.blocked.isEmpty, "tried to write into zones this test did not make")
         }
         _ = try? await CKContainer(identifier: container).privateCloudDatabase.deleteRecordZone(withID: zone)
     }
