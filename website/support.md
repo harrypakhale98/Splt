@@ -6,7 +6,7 @@ permalink: /support
 ---
 # Support
 
-The fastest way to get help is to [open a GitHub issue](https://github.com/harrypakhale98/Splt/issues/new/choose). Say what you did, what you expected and what happened. Leave out names and amounts you would rather keep private. The version number is in Account, under About.
+To get help, email [support@splt-app.com](mailto:support@splt-app.com) or [open a GitHub issue](https://github.com/harrypakhale98/Splt/issues/new/choose). Issues are public. Say what you did, what you expected and what happened. Leave out names and amounts you would rather keep private. The version number is in Account, under About.
 
 To report a security problem, please do not use an issue. Follow [SECURITY.md](https://github.com/harrypakhale98/Splt/blob/main/SECURITY.md) instead.
 

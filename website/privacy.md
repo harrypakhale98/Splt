@@ -106,4 +106,4 @@ If this ever changes, the change will be on this page with a new date, and in th
 
 ## Contact
 
-Open an issue at [github.com/harrypakhale98/Splt/issues](https://github.com/harrypakhale98/Splt/issues). For a private matter, see [SECURITY.md](https://github.com/harrypakhale98/Splt/blob/main/SECURITY.md).
+Email [support@splt-app.com](mailto:support@splt-app.com) or open an issue at [github.com/harrypakhale98/Splt/issues](https://github.com/harrypakhale98/Splt/issues). Issues are public, so use email for a private matter. To report a security problem, see [SECURITY.md](https://github.com/harrypakhale98/Splt/blob/main/SECURITY.md).
