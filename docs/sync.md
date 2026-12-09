@@ -24,6 +24,8 @@ CloudKit creates record types on the fly in the Development environment, but Tes
 
 When a release adds a field to `RecordSchema.swift`, add it to `Config/CloudKitSchema.ckdb` too (a test fails until you do), then import and deploy again before the release ships. Deploying only adds, so it is safe to repeat.
 
+Phones that update need nothing from you. An app only keeps the fields it knows, so the first launch of a version that knows more reads every group once more (see How it works). It notices from `RecordSchema` itself, so there is no version number to raise.
+
 No indexes are needed: the app never queries, it only reads zone changes.
 
 ## How it works
@@ -32,6 +34,7 @@ No indexes are needed: the app never queries, it only reads zone changes.
 - People are copied into every group zone that mentions them, so each group is self contained. Email addresses and phone numbers from Contacts stay on the device and are not in the copy.
 - Local edits mark records dirty in the data store. The sync layer turns those into uploads and clears the flag when the server accepts them, so a failed upload is never forgotten.
 - When a record changes on two devices at once, the data layer's merge policy keeps one whole version: the later edit wins, a delete beats an older edit, and an undo beats the delete. Changes are not merged field by field, so the other edit to that record is lost. Expenses and payments are soft deleted so history stays.
+- The sync engines hand a record over once, and a version of the app drops what it does not know. So after an update that adds a field or a record type, the app reads every group's records again, before it queues anything to send. It tries again until all of them have been read. Without this, the next edit on that phone would clear the new field for everyone.
 - Your identity is derived from your iCloud account, so all your devices are the same person in every group.
 - Silent pushes from CloudKit wake the app to fetch changes. With notifications turned on in Settings, a change from a friend that arrives in the background becomes a local notification such as "Sam added Dinner in Lisbon". No server is involved.
 
@@ -87,6 +90,7 @@ What one Mac cannot show is a change arriving from another device, and sharing b
 
 ## Known limits
 
+- A record edited on a phone before it has read its groups again, for example offline right after updating, can still clear a field that phone never saw.
 - Sharing and push only work on real devices signed in to iCloud. The simulator cannot be used to test them.
 - Everyone needs an Apple ID and iCloud turned on. People without it can still be placeholders.
 - Claiming a placeholder is refused while the placeholder and the real person both paid, or both have a share, in one expense, or one paid the other, because their amounts would need merging by hand. Deleted expenses do not count. A record like that which arrives after the claim is left as it is, and its expense or payment says so.

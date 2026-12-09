@@ -125,6 +125,20 @@ extension SyncStoreAdapter {
         return report
     }
 
+    /// Applies records read again after an update. One older than the version here is left alone: the
+    /// engine may have brought a newer one while the zone was being read.
+    func applyReread(_ records: [CKRecord]) throws -> ApplyReport {
+        let current = try records.filter { record in
+            guard let type = SyncRecordType(rawValue: record.recordType),
+                  let modifiedAt = record[RecordSchema.modifiedAtKey] as? Date,
+                  let local = try type.modelType.find(recordName: record.recordID.recordName, in: tracker.context) else {
+                return true
+            }
+            return !local.modifiedAt.isLaterEdit(than: modifiedAt)
+        }
+        return try applyFetched(modifications: current, deletions: [])
+    }
+
     /// True when a local version waiting to be sent names the same photo as the server copy, the server
     /// copy has no photo for it and the file is here. A photo from before 1.1 is queued this way.
     private func hasPhotoTheServerLacks(_ payload: SyncPayload, _ record: CKRecord) throws -> Bool {

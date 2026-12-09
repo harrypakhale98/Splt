@@ -230,12 +230,37 @@ final class SyncCoordinator {
 
     func fetchedRecords(modifications: [CKRecord], deletions: [(id: CKRecord.ID, recordType: String)]) throws {
         let report = try adapter.applyFetched(modifications: modifications, deletions: deletions)
+        try take(report)
+        onRemoteChanges?(report)
+    }
+
+    private func take(_ report: ApplyReport) throws {
         for id in report.requeue {
             queues[id.zoneID.scope]?.queue(saves: [id])
         }
         foldItemClaims(inZones: report.touchedZones)
         try afterRemoteChanges(report)
-        onRemoteChanges?(report)
+    }
+
+    // MARK: After an update
+
+    /// The groups to read once more because this version reads fields or record types that the version
+    /// which stored them may not have. Nil when there is nothing to catch up on.
+    func zonesToReread() -> [CKRecordZone.ID]? {
+        let metadata = adapter.metadata
+        guard metadata.readSchema != RecordSchema.signature else { return nil }
+        let leaving = metadata.pendingLeaves ?? []
+        return metadata.zones.keys.filter { !leaving.contains($0) }.sorted().map(metadata.zoneID(forZoneName:))
+    }
+
+    /// Records read again. They are old news, so no notification is posted.
+    func reread(_ records: [CKRecord]) throws {
+        try take(try adapter.applyReread(records))
+    }
+
+    /// Every record on this device has now been read the way this version reads them.
+    func noteSchemaRead() {
+        adapter.updateMetadata { $0.readSchema = RecordSchema.signature }
     }
 
     /// Picks that arrived are folded into the expenses this person added. The edit is sent with

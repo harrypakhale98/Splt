@@ -35,6 +35,7 @@ final class CloudKitSyncEngine: SyncEngine {
     /// The last thing the network monitor said, kept while sync is not running and handed to the status once it is.
     @ObservationIgnored private var isOnline = true
     @ObservationIgnored private var isStarted = false
+    @ObservationIgnored private var isRereading = false
     /// Called when changes arrive for a group someone else shared and this person is a member of it.
     @ObservationIgnored var onMembership: (@MainActor (GroupID) -> Void)?
 
@@ -98,6 +99,8 @@ final class CloudKitSyncEngine: SyncEngine {
         coordinator.attach(sharedSyncer, for: .sharedDatabase)
         let hadState = privateSyncer.hasSavedState
         if hadState { hasFetchedOnce = true }
+        // with no saved state everything is about to be fetched, and read by this version
+        if !syncers.contains(where: \.hasSavedState) { coordinator.noteSchemaRead() }
         for syncer in syncers {
             syncer.start(makeEngine: backend.engineFactory(for: syncer.scope))
         }
@@ -126,6 +129,9 @@ final class CloudKitSyncEngine: SyncEngine {
     }
 
     private func firstSync(alreadySynced: Bool) async {
+        // before anything waiting is queued: an upload from a record that has not been read again would
+        // clear the fields this version has yet to see
+        await rereadAfterUpdate()
         if alreadySynced { markReadyAndReconcile() }
         do {
             try await fetchChanges()
@@ -133,6 +139,30 @@ final class CloudKitSyncEngine: SyncEngine {
             // the retry scheduler picks this up; local changes stay queued on disk
         }
         markReadyAndReconcile()
+    }
+
+    /// An app only keeps the fields it knows, and the engines never hand a record over a second time.
+    /// So after an update that knows more, every group is read once more. Until that has gone through
+    /// for all of them, it is tried again.
+    private func rereadAfterUpdate() async {
+        guard !isRereading, let zones = coordinator.zonesToReread() else { return }
+        isRereading = true
+        defer { isRereading = false }
+        let user = coordinator.userRecordName
+        var complete = true
+        for zone in zones {
+            do {
+                try await backend.records(in: zone) { records in
+                    // sync was stopped or the account changed while this page was on its way
+                    guard isStarted, coordinator.userRecordName == user else { throw CancellationError() }
+                    try coordinator.reread(records)
+                }
+            } catch {
+                // a group that is gone has nothing left to read, and the engine will say that it is gone
+                if SyncFailure(error) != .zoneMissing { complete = false }
+            }
+        }
+        if complete, isStarted, coordinator.userRecordName == user { coordinator.noteSchemaRead() }
     }
 
     private func fetchSucceeded(scope: DatabaseScope) {
@@ -167,7 +197,10 @@ final class CloudKitSyncEngine: SyncEngine {
             // A fetch that failed offline keeps showing until one goes through, and the next attempt could
             // be minutes away. Back online, one is made now.
             if cameBack {
-                Task { [weak self] in try? await self?.fetchChanges() }
+                Task { [weak self] in
+                    await self?.rereadAfterUpdate()
+                    try? await self?.fetchChanges()
+                }
             }
         }
     }
@@ -192,6 +225,7 @@ final class CloudKitSyncEngine: SyncEngine {
             await start()
             return
         }
+        await rereadAfterUpdate()
         try? coordinator.reconcile()
         try? await sendChanges()
         try? await fetchChanges()

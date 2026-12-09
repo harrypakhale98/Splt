@@ -120,6 +120,17 @@ final class FakeCloudKitBackend: CloudKitBackend {
         try userResult.get()
     }
 
+    /// What the server holds in each zone, for reading one again.
+    var zoneRecords: [CKRecordZone.ID: [CKRecord]] = [:]
+    var zoneReadError: (any Error)?
+    private(set) var zoneReads: [CKRecordZone.ID] = []
+
+    func records(in zone: CKRecordZone.ID, receive: @MainActor ([CKRecord]) throws -> Void) async throws {
+        zoneReads.append(zone)
+        if let zoneReadError { throw zoneReadError }
+        try receive(zoneRecords[zone] ?? [])
+    }
+
     func engineFactory(for scope: DatabaseScope) -> DatabaseSyncer.EngineFactory {
         madeEngines.append(scope)
         let handle = scope == .privateDatabase ? privateHandle : sharedHandle

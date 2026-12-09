@@ -18,6 +18,17 @@ enum RecordSchema {
     static let schemaVersionKey = "schemaVersion"
     static let currentVersion: Int64 = 1
 
+    /// What this version reads from records. It changes when a record type, field or photo is added,
+    /// which tells a device that records it already has may hold more than it read from them.
+    static var signature: String {
+        SyncRecordType.allCases.map { type in
+            let names = Array(fields(for: type).keys) + attachments(for: type).map(\.assetKey)
+            return type.rawValue + ":" + names.sorted().joined(separator: ",")
+        }
+        .sorted()
+        .joined(separator: ";")
+    }
+
     static func fields(for type: SyncRecordType) -> [String: FieldKind] {
         switch type {
         case .person:

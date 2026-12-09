@@ -103,6 +103,14 @@ struct LiveCloudKitTests {
             await b.engine.start()
             try await expectSame(group, on: b, as: a)
 
+            // reading a zone again, as the app does after an update, hands over every record in it
+            var reread: Set<String> = []
+            try await LiveCloudKitBackend(containerIdentifier: container).records(in: zone) {
+                reread.formUnion($0.map(\.recordID.recordName))
+            }
+            let held = try a.local.tracker.records(inZone: zone.zoneName).map(\.recordName)
+            #expect(!held.isEmpty && Set(held).isSubset(of: reread))
+
             // an edit on B reaches the server
             var expense = try #require(try b.services.expenses.expenses(in: group).first)
             expense.title = "Edited on B"

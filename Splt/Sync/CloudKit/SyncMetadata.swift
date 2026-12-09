@@ -49,6 +49,9 @@ struct SyncMetadata: Codable, Equatable, Sendable {
     /// The photo the server holds in each asset field, per group zone and then per slot
     /// (`AttachmentSync.slot`), so an unchanged photo is not uploaded again. Optional for the same reason.
     var attachmentsOnServer: [String: [String: String]]?
+    /// `RecordSchema.signature` of the version that last had every record read its way. Nil or different
+    /// means the groups have to be read once more. Optional for the same reason.
+    var readSchema: String?
 
     func isDetached(zoneName: String) -> Bool {
         detachedZones?.contains(zoneName) == true
