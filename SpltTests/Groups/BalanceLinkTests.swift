@@ -268,8 +268,12 @@ struct BalanceLinkTests {
     @Test func marksWhoUsesSplt() throws {
         var leoOnSplt = leo
         leoOnSplt.claimedByCloudUserID = "_cloudUserLeo"
+        // Priya and Sam were added by name and don't have the app
+        var priyaByName = priya, samByName = sam
+        priyaByName.kind = .placeholder
+        samByName.kind = .placeholder
         let built = BalanceSnapshot(
-            group: group, me: maya.id, people: [maya.id: maya, leo.id: leoOnSplt, priya.id: priya, sam.id: sam],
+            group: group, me: maya.id, people: [maya.id: maya, leo.id: leoOnSplt, priya.id: priyaByName, sam.id: samByName],
             expenses: expenses, balances: nil, includesExpenses: true, now: utcDate(2026, 11, 13),
             replyToken: BalanceReplyFormatTests.token
         )
@@ -281,6 +285,14 @@ struct BalanceLinkTests {
             includesExpenses: false, now: utcDate(2026, 11, 13)
         )
         #expect(quiet.members.allSatisfy { !$0.usesSplt })
+        // a friend added from their invite who hasn't joined this group with iCloud can't see it in the app,
+        // so the page lets them pick
+        let friend = BalanceSnapshot(
+            group: group, me: maya.id, people: [maya.id: maya, leo.id: leo, priya.id: priyaByName, sam.id: samByName],
+            expenses: expenses, balances: nil, includesExpenses: true, now: utcDate(2026, 11, 13),
+            replyToken: BalanceReplyFormatTests.token
+        )
+        #expect(friend.members.map(\.usesSplt) == [true, false, false, false])
     }
 
     @Test func receiptsGoWithTheirExpenses() throws {

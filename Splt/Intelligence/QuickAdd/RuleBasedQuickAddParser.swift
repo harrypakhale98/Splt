@@ -555,16 +555,19 @@ private struct Pass {
     /// "Dec 3" written on Dec 1 means a year ago, never a day still to come.
     mutating func takeDate(now: Date, calendar: Calendar) -> Date? {
         let today = calendar.startOfDay(for: now)
+        // Month names are Gregorian months, so read them in that calendar whatever the phone uses.
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
         var found: Date?
         for match in datePhrases().reversed() {
             if found == nil,
                let monthName = (match.group(named: "m1", in: text) ?? match.group(named: "m2", in: text))?.lowercased(),
                let day = (match.group(named: "day", in: text) ?? match.group(named: "first", in: text)).flatMap({ Int($0) }),
                let month = Self.monthNumber(monthName) {
-                var components = DateComponents(year: calendar.component(.year, from: today), month: month, day: day)
-                if let date = calendar.date(from: components), date > today { components.year? -= 1 }
+                var components = DateComponents(year: gregorian.component(.year, from: today), month: month, day: day)
+                if let date = gregorian.date(from: components), date > today { components.year? -= 1 }
                 // a day the month does not have, such as Feb 30, is no date
-                if let date = calendar.date(from: components), calendar.component(.day, from: date) == day { found = date }
+                if let date = gregorian.date(from: components), gregorian.component(.day, from: date) == day { found = date }
             }
             blank(match.range)
         }

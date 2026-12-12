@@ -9,7 +9,7 @@ enum PaymentNotifier {
     nonisolated static let categoryPrefix = "splt.payment"
     nonisolated static let paymentKey = "paymentID"
     nonisolated static let groupKey = "groupID"
-    static let digestID = "splt.payments.digest"
+    static let digestID = PendingPayment.digestNotificationID
     static let wrapUpPrefix = "splt.trip.wrapup."
     /// Long enough that the nudge doesn't arrive at the till.
     static let pause: TimeInterval = 90 * 60
@@ -25,13 +25,31 @@ enum PaymentNotifier {
     static func identifier(for id: UUID) -> String { PendingPayment.notificationID(for: id) }
 
     private static var center: UNUserNotificationCenter { .current() }
+    /// When a nudge was set to fire, so rewriting it later keeps its time.
+    static let fireKey = "fireAt"
 
-    private static var isOn: Bool {
-        UserDefaults.standard.bool(forKey: Preferences.Key.notificationsEnabled)
+    private static func isOn(_ store: UserDefaults) -> Bool {
+        store.bool(forKey: Preferences.Key.notificationsEnabled)
     }
 
-    static func nudge(_ row: InboxReview.Row, delay: TimeInterval) async {
-        guard isOn else { return }
+    static func nudge(
+        _ row: InboxReview.Row, delay: TimeInterval, services: DataServices, store: UserDefaults = .standard,
+        center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
+    ) async {
+        guard isOn(store) else { return }
+        let made = await content(for: row, services: services, store: store, center: center)
+        let wait = max(delay, 1)
+        made.userInfo[fireKey] = Date.now.addingTimeInterval(wait).timeIntervalSince1970
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)
+        try? await center.add(UNNotificationRequest(identifier: identifier(for: row.payment.id), content: made, trigger: trigger))
+    }
+
+    /// What a nudge says and which buttons it has. With the Face ID lock on it names no merchant, amount or
+    /// group, and has no button that splits without opening the app.
+    static func content(
+        for row: InboxReview.Row, services: DataServices, store: UserDefaults = .standard,
+        center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
+    ) async -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.sound = .default
         content.threadIdentifier = categoryPrefix
@@ -39,24 +57,59 @@ enum PaymentNotifier {
             paymentKey: row.payment.id.uuidString,
             SystemReminderCenter.linkKey: DeepLink.payment(row.payment.id).url.absoluteString
         ]
-        if NotificationPrivacy.isHidingDetails() {
+        if NotificationPrivacy.isHidingDetails(store: store) {
             content.title = "Splt"
             content.body = String(localized: "A payment is waiting in To Split.")
-            content.categoryIdentifier = await category(for: nil)
+            content.categoryIdentifier = await category(for: nil, services: services, center: center)
         } else {
             let amount = MoneyFormatting.magnitudeString(row.payment.amount)
             content.title = row.payment.merchant
             if let group = row.target {
-                content.body = String(localized: "Split \(amount) with \(SettleLeg.displayName(of: group))?")
+                content.body = String(localized: "Split \(amount) with \(SplitTargetName.of(group, services: services))?")
                 info[groupKey] = group.id.rawValue.uuidString
             } else {
                 content.body = String(localized: "Split \(amount)?")
             }
-            content.categoryIdentifier = await category(for: row.target)
+            content.categoryIdentifier = await category(for: row.target, services: services, center: center)
         }
         content.userInfo = info
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(delay, 1), repeats: false)
-        try? await center.add(UNNotificationRequest(identifier: identifier(for: row.payment.id), content: content, trigger: trigger))
+        return content
+    }
+
+    /// Writes the nudges still waiting again, so a Face ID lock turned on after one was scheduled hides it too.
+    /// A nudge keeps its time. One whose payment is no longer waiting is dropped.
+    static func rewritePendingNudges(
+        review: InboxReview, services: DataServices, store: UserDefaults = .standard,
+        center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
+    ) async {
+        if NotificationPrivacy.isHidingDetails(store: store) {
+            // ones already on screen can't be rewritten, so they go; the payments stay in To Split
+            let shown = await center.deliveredNotificationIdentifiers().filter { isNudge($0) || $0 == digestID }
+            if !shown.isEmpty { center.removeDeliveredNotifications(withIdentifiers: shown) }
+        }
+        for request in await center.pendingNotificationRequests() {
+            guard isNudge(request.identifier),
+                  let trigger = request.trigger as? UNTimeIntervalNotificationTrigger else { continue }
+            guard let id = (request.content.userInfo[paymentKey] as? String).flatMap(UUID.init(uuidString:)),
+                  let row = review.row(for: id) else {
+                center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
+                continue
+            }
+            let fire = (request.content.userInfo[fireKey] as? TimeInterval).map(Date.init(timeIntervalSince1970:))
+                ?? trigger.nextTriggerDate() ?? .now
+            // one firing now is left alone, since adding it again would show it twice
+            guard fire.timeIntervalSinceNow > 1 else { continue }
+            let made = await content(for: row, services: services, store: store, center: center)
+            made.userInfo[fireKey] = fire.timeIntervalSince1970
+            let next = UNTimeIntervalNotificationTrigger(timeInterval: max(fire.timeIntervalSinceNow, 1), repeats: false)
+            // the same identifier replaces the pending one
+            try? await center.add(UNNotificationRequest(identifier: request.identifier, content: made, trigger: next))
+        }
+    }
+
+    /// A payment's own nudge, not the evening summary or a trip wrap-up.
+    private static func isNudge(_ identifier: String) -> Bool {
+        identifier.hasPrefix("\(categoryPrefix).") && identifier != digestID && !identifier.hasPrefix(wrapUpPrefix)
     }
 
     static func cancel(_ id: UUID) {
@@ -69,7 +122,7 @@ enum PaymentNotifier {
     static func refreshDigest(_ review: InboxReview, calendar: Calendar = .current) async {
         center.removePendingNotificationRequests(withIdentifiers: [digestID])
         let today = review.toSplit.filter { calendar.isDate($0.payment.date, inSameDayAs: review.now) }
-        guard isOn, !today.isEmpty,
+        guard isOn(.standard), !today.isEmpty,
               let fire = calendar.date(bySettingHour: digestHour, minute: 0, second: 0, of: review.now),
               fire > review.now else { return }
         let content = UNMutableNotificationContent()
@@ -91,7 +144,7 @@ enum PaymentNotifier {
 
     /// On the evening a trip ends, one reminder to split what was paid on it.
     static func scheduleWrapUp(_ review: InboxReview, calendar: Calendar = .current) async {
-        guard isOn, let trip = review.activeTrip, review.rows.contains(where: \.isInActiveTrip),
+        guard isOn(.standard), let trip = review.activeTrip, review.rows.contains(where: \.isInActiveTrip),
               let end = trip.tripEnd,
               let fire = calendar.date(bySettingHour: wrapUpHour, minute: 0, second: 0, of: TripDay.startOfDay(end, calendar: calendar)),
               fire > review.now else { return }
@@ -123,7 +176,9 @@ enum PaymentNotifier {
 
     /// The buttons that fit: "Split with <group>" only when there is a group to split into. They say and look
     /// like the To Split list's swipe actions and the widget: "Split with <group>" with two people, "Mine" with one.
-    private static func category(for group: SplitGroup?) async -> String {
+    private static func category(
+        for group: SplitGroup?, services: DataServices, center: any PaymentNotificationCenter
+    ) async -> String {
         let choose = UNNotificationAction(identifier: Action.choose, title: String(localized: "Choose…"), options: [.foreground])
         let notShared = UNNotificationAction(
             identifier: Action.notShared, title: String(localized: "Mine"), options: [],
@@ -135,7 +190,7 @@ enum PaymentNotifier {
             identifier = "\(categoryPrefix).\(group.id.rawValue.uuidString)"
             let split = UNNotificationAction(
                 identifier: Action.split,
-                title: String(localized: "Split with \(SettleLeg.displayName(of: group))"),
+                title: String(localized: "Split with \(SplitTargetName.of(group, services: services))"),
                 options: [.authenticationRequired],
                 icon: UNNotificationActionIcon(systemImageName: "person.2")
             )
@@ -154,25 +209,76 @@ enum PaymentNotifier {
 /// What a payment notification's buttons do.
 @MainActor
 enum PaymentNotificationActions {
-    /// Does what the button asked. Returns a link when the app should show something instead.
-    static func handle(action: String, paymentID: String?, groupID: String?, inbox: PaymentInbox = .shared) -> URL? {
+    /// Does what the button asked. `link` is set when the app should show something instead, and `changed`
+    /// is true when an expense was saved, so it can be sent to iCloud before the app is suspended.
+    static func handle(
+        action: String, paymentID: String?, groupID: String?, inbox: PaymentInbox = .shared, store: UserDefaults = .standard
+    ) -> (link: URL?, changed: Bool) {
         inbox.reload()
         let quiet = action == PaymentNotifier.Action.split || action == PaymentNotifier.Action.notShared
         guard let id = paymentID.flatMap(UUID.init(uuidString:)), let payment = inbox.payment(id: id),
-              payment.status == .pending else { return quiet ? nil : DeepLink.activity.url }
+              payment.status == .pending else { return (quiet ? nil : DeepLink.activity.url, false) }
         let link = DeepLink.payment(id).url
         switch action {
         case PaymentNotifier.Action.notShared:
             inbox.dismiss(id)
-            return nil
+            return (nil, false)
         case PaymentNotifier.Action.split:
+            // a nudge written before the Face ID lock was on still has this button. The lock blocks splitting
+            // from it, so the payment waits in To Split and shows the next time Splt opens.
+            guard !NotificationPrivacy.isHidingDetails(store: store) else { return (link, false) }
             guard let services = inbox.services ?? IntentServices.shared.live(),
                   let groupID = groupID.flatMap(UUID.init(uuidString:)),
                   let group = try? services.groups.group(id: GroupID(rawValue: groupID)),
-                  (try? inbox.split(payment, into: group, services: services)) != nil else { return link }
-            return nil
+                  (try? inbox.split(payment, into: group, services: services)) != nil else { return (link, false) }
+            return (nil, true)
         default:
-            return link
+            return (link, false)
         }
+    }
+}
+
+/// The parts of the notification center the payment nudges use, so tests can stand in for it.
+@MainActor
+protocol PaymentNotificationCenter {
+    func add(_ request: UNNotificationRequest) async throws
+    func pendingNotificationRequests() async -> [UNNotificationRequest]
+    func removePendingNotificationRequests(withIdentifiers identifiers: [String])
+    func deliveredNotificationIdentifiers() async -> [String]
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String])
+    func notificationCategories() async -> Set<UNNotificationCategory>
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
+}
+
+@MainActor
+struct SystemPaymentNotificationCenter: PaymentNotificationCenter {
+    private var center: UNUserNotificationCenter { .current() }
+
+    func add(_ request: UNNotificationRequest) async throws {
+        try await center.add(request)
+    }
+
+    func pendingNotificationRequests() async -> [UNNotificationRequest] {
+        await center.pendingNotificationRequests()
+    }
+
+    func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+    }
+
+    func deliveredNotificationIdentifiers() async -> [String] {
+        await center.deliveredNotifications().map(\.request.identifier)
+    }
+
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
+        center.removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
+
+    func notificationCategories() async -> Set<UNNotificationCategory> {
+        await center.notificationCategories()
+    }
+
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
+        center.setNotificationCategories(categories)
     }
 }

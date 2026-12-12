@@ -57,9 +57,16 @@ struct NotSharedIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        guard let id = UUID(uuidString: paymentID), Self.markMine(id, in: .shared, now: Date()) else { return .result() }
+        let now = Date()
+        guard let id = UUID(uuidString: paymentID), Self.markMine(id, in: .shared, now: now) else { return .result() }
         let nudge = [PendingPayment.notificationID(for: id)]
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: nudge)
+        // the evening summary names today's payments. With nothing else from today waiting it has nothing left
+        // to say, so it goes. Otherwise it stays as a reminder, and the app writes a fresh one when it comes forward.
+        let waiting = Self.othersWaitToday(
+            pending: PaymentInboxFile.shared.read().pending, snapshot: ToSplitSnapshot.load(from: PaymentInboxFile.sharedDefaults), now: now
+        )
+        let summary = waiting ? [] : [PendingPayment.digestNotificationID]
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: nudge + summary)
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: nudge)
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
@@ -67,6 +74,13 @@ struct NotSharedIntent: AppIntent {
 }
 
 extension NotSharedIntent {
+    /// Whether To Split still shows a payment from today, so the evening summary still has something to say.
+    static func othersWaitToday(
+        pending: [PendingPayment], snapshot: ToSplitSnapshot, now: Date, calendar: Calendar = .current
+    ) -> Bool {
+        snapshot.toSplit(in: pending, at: now).contains { calendar.isDate($0.date, inSameDayAs: now) }
+    }
+
     /// Marks the payment as yours alone, as the list's Mine swipe does, and learns from it. False when it
     /// was already split or kept, say from the app a moment before, so nothing else needs doing.
     @discardableResult
@@ -82,4 +96,6 @@ extension NotSharedIntent {
 extension PendingPayment {
     /// The nudge about one payment, so whoever resolves it can take the nudge back.
     static func notificationID(for id: UUID) -> String { "splt.payment.\(id.uuidString)" }
+    /// The nine o'clock summary of what came in today. The widget's Mine takes it back, as it may name the payment.
+    static let digestNotificationID = "splt.payments.digest"
 }

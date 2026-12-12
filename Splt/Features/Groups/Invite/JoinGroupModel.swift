@@ -30,8 +30,15 @@ final class JoinGroupModel {
         self.merger = merger ?? LivePlaceholderMerger(services: services)
         self.profile = profile
         let group = try? services.groups.group(id: claim.group)
-        groupName = group?.name ?? ""
         let members = (try? services.people.people(ids: group?.memberIDs ?? [])) ?? []
+        if let group, group.kind == .friend {
+            // a direct group is named after the friend joining it, so it is called after who added them
+            let me = try? services.people.me()?.id
+            let inviter = members.first { !$0.isPlaceholder && $0.id != me }
+            groupName = inviter?.name ?? group.name
+        } else {
+            groupName = group?.name ?? ""
+        }
         let waiting = members.filter(\.isPlaceholder)
         invited = claim.person.flatMap { person in waiting.first { $0.id == person } }
         others = waiting.filter { $0.id != invited?.id }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

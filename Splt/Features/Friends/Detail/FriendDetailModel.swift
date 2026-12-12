@@ -97,7 +97,9 @@ final class FriendDetailModel {
         guard let me else { return [] }
         let pair: Set<PersonID> = [me.id, friendID]
         var found: [Payment] = []
-        for group in groups where pair.isSubset(of: group.memberIDs) {
+        // every group, not only ones you are both still in: someone who left keeps their payments,
+        // and the balance on this screen still counts that group
+        for group in groups {
             found += try services.payments.payments(in: group.id, includeDeleted: true)
                 .filter { Set([$0.payer, $0.receiver]) == pair }
         }
@@ -134,12 +136,11 @@ final class FriendDetailModel {
         return net
     }
 
-    /// Who paid for an expense, in words: one name, or the first two.
-    /// Who paid, for after "Paid by": you first and in lowercase, then up to one other person.
+    /// Who paid, for after "Paid by": you first and in lowercase, then everyone else who paid.
     func payerText(for expense: Expense) -> String {
         let payers = expense.payers.keys.sorted { ($0 == me?.id ? 0 : 1, $0) < ($1 == me?.id ? 0 : 1, $1) }
         let names = payers.map { $0 == me?.id ? String(localized: "you") : name(of: $0) }
-        return ListFormatter.localizedString(byJoining: Array(names.prefix(2)))
+        return ListFormatter.localizedString(byJoining: names)
     }
 
     func name(of id: PersonID) -> String {

@@ -142,7 +142,8 @@ extension ExpenseFormModel {
         var filled: [String] = []
         if let amount = draft.amount {
             currencyCode = amount.currencyCode
-            amountText = AmountInput.text(for: amount, locale: locale)
+            // a new amount is a purchase again, even on a form that started as a refund
+            setAmount(amount)
             filled.append(String(localized: "amount"))
         } else if let hint = draft.currencyHint {
             currencyCode = hint
@@ -154,13 +155,15 @@ extension ExpenseFormModel {
         if let hint = draft.category {
             // read from the whole note, which says more than the title alone, so the title is not read again
             let found = ExpenseCategory(hint)
-            category = found
-            autoCategory = found
-            categoryPickedByHand = false
             suggestedCategory = found
             categoryTitle = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
             categoryTask?.cancel()
-            filled.append(String(localized: "category"))
+            // a category the person chose stays, and the found one is only offered
+            if mayAutoSetCategory {
+                category = found
+                autoCategory = found
+                filled.append(String(localized: "category"))
+            }
         }
 
         // who is in, who paid and how it splits stay as the person set them; a fill only sets what the form chose
@@ -485,7 +488,7 @@ extension ExpenseFormModel {
         split.method = .itemized
         selectedItemID = split.items.first?.id
         let computed = split.itemizedTotal(currencyCode: parsed.currencyCode, locale: locale)
-        if let amount = parsed.total ?? computed { amountText = AmountInput.text(for: amount, locale: locale) }
+        if let amount = parsed.total ?? computed { setAmount(amount) }
         var notice = parsed.isConsistent
             ? String(localized: "Scanned \(charged.count) items. Tap people under each item to assign it.")
             : String(localized: "Scanned \(charged.count) items. The numbers do not fully add up, so check them against the receipt.")

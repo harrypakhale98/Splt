@@ -189,6 +189,24 @@ struct RecordMappingTests {
         #expect(try RecurringExpense(RecurringExpenseRecord(template)) == template)
     }
 
+    @Test func aTemplateCategoryFromANewerVersionSurvivesAnEdit() throws {
+        let template = RecurringExpense(
+            groupID: group, title: "Nanny", total: usdAmount(40_000), category: .home, payers: [a: usdAmount(40_000)],
+            split: .equal(participants: [a, b]), rule: RecurrenceRule(frequency: .monthly, startDate: when)
+        )
+        let record = RecurringExpenseRecord(template)
+        record.categoryRaw = "childcare"
+        var read = try RecurringExpense(record)
+        #expect(read.category == .other)
+        read.isActive.toggle()
+        record.update(from: read)
+        #expect(record.isActive == read.isActive)
+        #expect(record.categoryRaw == "childcare")
+        read.category = .groceries
+        record.update(from: read)
+        #expect(record.categoryRaw == ExpenseCategory.groceries.rawValue)
+    }
+
     @Test func templateMakesAnExpenseForAnOccurrence() {
         let rule = RecurrenceRule(frequency: .monthly, startDate: when)
         let template = RecurringExpense(

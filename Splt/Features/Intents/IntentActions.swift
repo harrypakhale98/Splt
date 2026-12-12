@@ -21,10 +21,13 @@ struct IntentActions {
     let services: DataServices
     var now: @Sendable () -> Date = { Date() }
     var leftGroups = LeftGroupsStore()
+    /// Where the group you used last in the app is remembered.
+    var defaults: UserDefaults = .standard
 
     // MARK: Add expense
 
-    /// Records an expense you paid and split equally with everyone in the group, or with one friend.
+    /// Records an expense you paid, split the group's usual way, as To Split and the form do. With one
+    /// friend it goes in your direct group with them. With neither, it goes in the group you used last.
     @discardableResult
     func addExpense(title: String, amount: Double, group: UUID?, friend: UUID?) throws -> AddedExpense {
         let me = try services.people.me() ?? services.people.ensureMe(name: String(localized: "You"))
@@ -33,21 +36,25 @@ struct IntentActions {
             throw Failure.badAmount
         }
         let cleaned = title.tidied
-        let members = Set(target.memberIDs).union([me.id])
+        var members = target.memberIDs
+        if !members.contains(me.id) { members.append(me.id) }
         let expense = Expense(
             groupID: target.id,
             title: cleaned.isEmpty ? String(localized: "Expense") : cleaned,
             total: total,
             date: now(),
             paidBy: me.id,
-            split: .equal(participants: members)
+            split: PaymentSplitter.definition(for: target, members: members)
         )
         do {
             try services.expenses.add(expense)
         } catch {
             throw Failure.saveFailed
         }
-        return AddedExpense(title: expense.title, amount: total, groupName: SettleLeg.displayName(of: target))
+        // an expense with a friend is said to be with them, not in "Direct expenses"
+        return AddedExpense(
+            title: expense.title, amount: total, groupName: SplitTargetName.of(target, services: services)
+        )
     }
 
     private func targetGroup(group: UUID?, friend: UUID?) throws -> SplitGroup {
@@ -62,9 +69,11 @@ struct IntentActions {
             guard let found = try services.groups.group(id: groupID) else { throw Failure.noGroup }
             return found
         }
-        let groups = try services.groups.groups(includeArchived: false).filter { $0.kind != .friend && !leftGroups.contains($0.id) }
-        guard let first = groups.first else { throw Failure.noGroup }
-        return first
+        let groups = try services.groups.groups(includeArchived: false)
+        let lastUsed = defaults.string(forKey: ExpenseFormModel.lastGroupKey) ?? ""
+        guard let id = AddExpenseLauncher.startingGroup(among: groups, lastUsed: lastUsed, left: leftGroups),
+              let found = groups.first(where: { $0.id == id }) else { throw Failure.noGroup }
+        return found
     }
 
     // MARK: Balance

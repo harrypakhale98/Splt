@@ -60,11 +60,16 @@ struct PaidBySection: View {
                             AvatarView(person: line.person, members: model.memberIDs, size: 28)
                             Text(line.name)
                             Spacer(minLength: 8)
-                            MoneyLabel(money: line.amount).font(Typeface.figure)
+                            // a refund's payers keep their minus sign, like the share rows
+                            SignedAmount(money: line.amount)
+                                .font(Typeface.figure)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .layoutPriority(1)
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(
-                            String(localized: "\(line.name) paid \(MoneyFormatting.magnitudeString(line.amount, locale: locale))")
+                            String(localized: "\(line.name) paid \(SignedAmount.spoken(line.amount, locale: locale))")
                         )
                     }
                 }

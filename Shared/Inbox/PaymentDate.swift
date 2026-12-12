@@ -42,7 +42,8 @@ enum PaymentDateReader {
         guard let (day, end) = day(in: lower, now: now, calendar: calendar, monthFirst: monthFirst) else { return nil }
         let rest = String(lower[end...])
         let time = time(in: rest)
-        var parts = calendar.dateComponents([.year, .month, .day], from: day)
+        let gregorian = gregorian(like: calendar)
+        var parts = gregorian.dateComponents([.year, .month, .day], from: day)
         if let time {
             parts.hour = time.hour
             parts.minute = time.minute
@@ -50,7 +51,7 @@ enum PaymentDateReader {
             if calendar.isDate(day, inSameDayAs: now) { return nil }
             parts.hour = 12
         }
-        guard let date = calendar.date(from: parts), date <= now.addingTimeInterval(120),
+        guard let date = gregorian.date(from: parts), date <= now.addingTimeInterval(120),
               now.timeIntervalSince(date) <= oldest else { return nil }
         return PaymentDate(date: min(date, now), hasTime: time != nil)
     }
@@ -123,12 +124,14 @@ enum PaymentDateReader {
     /// A real day on the calendar. A day without a year is the latest one not in the future.
     private static func makeDay(year: String?, month: Int, day: Int, now: Date, calendar: Calendar) -> Date? {
         guard (1...12).contains(month), (1...31).contains(day) else { return nil }
-        let thisYear = calendar.component(.year, from: now)
+        // The numbers in the text are Gregorian, whatever calendar this iPhone uses
+        let gregorian = gregorian(like: calendar)
+        let thisYear = gregorian.component(.year, from: now)
         var fullYear = year.flatMap { Int($0) }.map { $0 < 100 ? 2000 + $0 : $0 } ?? thisYear
         func make(_ year: Int) -> Date? {
-            let date = calendar.date(from: DateComponents(year: year, month: month, day: day))
+            let date = gregorian.date(from: DateComponents(year: year, month: month, day: day))
             // 31/02 rolls over to March: not a real day
-            guard let date, calendar.component(.day, from: date) == day else { return nil }
+            guard let date, gregorian.component(.day, from: date) == day else { return nil }
             return date
         }
         guard var date = make(fullYear) else { return nil }
@@ -138,6 +141,13 @@ enum PaymentDateReader {
             date = lastYear
         }
         return date
+    }
+
+    /// The Gregorian calendar in the given calendar's time zone, for the numbers a text writes.
+    private static func gregorian(like calendar: Calendar) -> Calendar {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian
     }
 
     // MARK: Time

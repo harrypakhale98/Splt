@@ -125,6 +125,33 @@ struct RecurringExpenseRepositoryTests {
         #expect(try fixture.services.recurring.templates(in: fixture.group.id).first?.title == "Rent and bills")
     }
 
+    @Test func pausingKeepsACategoryFromANewerVersion() throws {
+        let fixture = try Fixture()
+        let value = template(fixture)
+        try fixture.services.recurring.add(value)
+        let context = fixture.services.environment.context
+        let record = try #require(try RecurringExpenseRecord.find(recordName: value.id.uuidString, in: context))
+        record.categoryRaw = "future-category"
+        var read = try #require(try fixture.services.recurring.templates(in: fixture.group.id).first)
+        #expect(read.category == .other)
+        read.isActive = false
+        try fixture.services.recurring.update(read)
+        #expect(!record.isActive)
+        #expect(record.categoryRaw == "future-category")
+    }
+
+    @Test func anOccurrenceKeepsATemplateCategoryFromANewerVersion() throws {
+        let fixture = try Fixture()
+        let value = template(fixture)
+        try fixture.services.recurring.add(value)
+        let context = fixture.services.environment.context
+        let record = try #require(try RecurringExpenseRecord.find(recordName: value.id.uuidString, in: context))
+        record.categoryRaw = "future-category"
+        let made = try #require(try fixture.services.recurring.createDueExpenses(through: fixture.clock.start).first)
+        let stored = try #require(try ExpenseRecord.find(recordName: made.id.description, in: context))
+        #expect(stored.categoryRaw == "future-category")
+    }
+
     @Test func aTemplateThatCannotMakeAValidExpenseDoesNotStopTheOthers() throws {
         let fixture = try Fixture()
         var bad = template(fixture)

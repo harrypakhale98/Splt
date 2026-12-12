@@ -284,6 +284,67 @@ struct PaymentSplitterTests {
         #expect(SplitTargetPicker.activeTrip(among: [trip], on: range.upperBound, calendar: calendar) == nil)
     }
 
+    /// An inbox in its own file with two payments waiting from a trip, and the wrap-up offered for them.
+    private func tripToWrapUp() throws -> (services: DataServices, inbox: PaymentInbox, wrapUp: InboxReview.WrapUp) {
+        let services = try DataServices.inMemory()
+        let me = try services.people.ensureMe(name: "Me")
+        let leo = Person(name: "Leo")
+        try services.people.add(leo)
+        let trip = SplitGroup(name: "Lisbon", currencyCode: "EUR", kind: .trip, memberIDs: [me.id, leo.id])
+        try services.groups.create(trip)
+        let file = PaymentInboxFile(url: FileManager.default.temporaryDirectory.appending(path: "PaymentInbox-\(UUID().uuidString).json"))
+        let now = Date()
+        let taxi = try #require(file.update {
+            $0.capture(merchant: "Taxi", amount: Money(minorUnits: 2_400, currencyCode: "EUR"), date: now, source: .wallet, now: now).payment
+        })
+        let dinner = try #require(file.update {
+            $0.capture(
+                merchant: "Time Out Market", amount: Money(minorUnits: 8_600, currencyCode: "EUR"),
+                date: now.addingTimeInterval(3_600), source: .wallet, now: now
+            ).payment
+        })
+        let inbox = PaymentInbox(file: file)
+        inbox.runsEffects = false
+        let wrapUp = InboxReview.WrapUp(trip: trip, payments: [taxi, dinner], offeredUntil: now.addingTimeInterval(14 * 86_400))
+        return (services, inbox, wrapUp)
+    }
+
+    @Test func aPaymentIsNeverSplitTwice() throws {
+        let (services, inbox, wrapUp) = try tripToWrapUp()
+        let taxi = wrapUp.payments[0]
+        #expect(try inbox.split(taxi, into: wrapUp.trip, services: services) != nil)
+        // the wrap-up still holds the payment as it was when the sheet opened
+        #expect(try inbox.split(taxi, into: wrapUp.trip, services: services) == nil)
+        #expect(try services.expenses.expenses(in: wrapUp.trip.id, includeDeleted: false).count == 1)
+    }
+
+    @Test func tryingAWrapUpAgainAddsEachPaymentOnce() throws {
+        let (services, inbox, wrapUp) = try tripToWrapUp()
+        let controller = InboxController(services: services, inbox: inbox)
+        let kept = Set(wrapUp.payments.map(\.id))
+        // the first try split the taxi before it stopped
+        try inbox.split(wrapUp.payments[0], into: wrapUp.trip, services: services)
+
+        #expect(controller.wrapUp(wrapUp, keeping: kept))
+        let expenses = try services.expenses.expenses(in: wrapUp.trip.id, includeDeleted: false)
+        #expect(expenses.map(\.title).sorted() == ["Taxi", "Time Out Market"])
+        #expect(wrapUp.payments.allSatisfy { inbox.payment(id: $0.id)?.status == .split })
+        #expect(controller.errorMessage == nil)
+    }
+
+    @Test func aPaymentKeptAsMineIsLeftOutOfTheWrapUp() throws {
+        let (services, inbox, wrapUp) = try tripToWrapUp()
+        let controller = InboxController(services: services, inbox: inbox)
+        let dinner = wrapUp.payments[1]
+        // marked Mine from its notification while the wrap-up was open
+        inbox.dismiss(dinner.id)
+
+        #expect(controller.wrapUp(wrapUp, keeping: Set(wrapUp.payments.map(\.id))))
+        let expenses = try services.expenses.expenses(in: wrapUp.trip.id, includeDeleted: false)
+        #expect(expenses.map(\.title) == ["Taxi"])
+        #expect(inbox.payment(id: dinner.id)?.status == .dismissed)
+    }
+
     @Test func paymentLinkRoundTrips() {
         let id = UUID()
         #expect(DeepLink(url: DeepLink.payment(id).url) == .payment(id))

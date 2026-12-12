@@ -87,13 +87,10 @@ struct SplitTargetPicker {
         fallback = AddExpenseLauncher.startingGroup(
             among: groups, lastUsed: defaults.string(forKey: ExpenseFormModel.lastGroupKey) ?? "", left: left
         )
-        var recent: [(group: GroupID, date: Date)] = []
-        for group in groups {
-            for expense in (try? services.expenses.expenses(in: group.id)) ?? [] where expense.date >= earliest {
-                recent.append((group.id, expense.date))
-            }
-        }
-        self.recent = recent
+        // only the window is read, so a long history costs nothing here
+        let window = earliest..<Date.distantFuture
+        let expenses = (try? services.expenses.expenses(in: Set(groups.map(\.id)), dated: window)) ?? []
+        recent = expenses.compactMap { expense in expense.groupID.map { (group: $0, date: expense.date) } }
     }
 
     func target(for payment: PendingPayment, memory: MerchantMemory?) -> SplitGroup? {

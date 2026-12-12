@@ -18,9 +18,21 @@ final class SwiftDataActivityRepository: ActivityRepository {
                 : #Predicate { $0.groupID == gid && $0.deletedAt == nil },
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
         )
-        descriptor.fetchLimit = limit
         let me = try env.currentUser()?.personID
-        return try env.context.fetch(descriptor).compactMap(ActivityEntry.init).filter { $0.isShown(to: me) }
+        // rows hidden from you, like a reminder sent to someone else, don't count toward the limit,
+        // so a short page always means there are no older events
+        var shown: [ActivityEntry] = []
+        var offset = 0
+        while shown.count < limit {
+            let batch = max(limit - shown.count, 50)
+            descriptor.fetchOffset = offset
+            descriptor.fetchLimit = batch
+            let page = try env.context.fetch(descriptor)
+            shown += page.compactMap(ActivityEntry.init).filter { $0.isShown(to: me) }
+            guard page.count == batch else { break }
+            offset += page.count
+        }
+        return Array(shown.prefix(limit))
     }
 
     /// Only rows the feed can show count, so a kind from a newer version, which this one can't read,

@@ -1,6 +1,11 @@
 import SwiftUI
 import UIKit
 
+extension Ink {
+    /// Behind a photo shown whole: the receipt and cover viewers. Black, as the Photos app shows a picture.
+    static let photoBackdrop = Color.black
+}
+
 extension View {
     /// Puts a screen on paper, including lists and forms that draw their own background.
     func paperBackground() -> some View {

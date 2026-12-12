@@ -351,6 +351,9 @@ extension BackupDocument {
     }
 
     private static func check(_ record: BackupRecord, type: SyncRecordType) throws {
+        if let deleted = record.deletedAt, !isValid(deleted) {
+            throw BackupError.invalid("date out of range in \(type) \(record.id)")
+        }
         for value in record.fields.values {
             switch value {
             case .string(let text) where text.utf8.count > maximumTextBytes:
@@ -359,11 +362,22 @@ extension BackupDocument {
                 throw BackupError.invalid("field too large in \(type) \(record.id)")
             case .double(let number) where !number.isFinite:
                 throw BackupError.invalid("not a number in \(type) \(record.id)")
+            case .date(let date) where !isValid(date):
+                throw BackupError.invalid("date out of range in \(type) \(record.id)")
             default:
                 continue
             }
         }
         let payload = SyncPayload(recordType: type, recordName: record.id.uuidString, modifiedAt: .distantPast, fields: record.syncFields)
         guard payload.amountsAreEnterable else { throw BackupError.invalid("amount too large in \(type) \(record.id)") }
+    }
+
+    /// Whether a record can hold this date. A date that is not a number is not valid.
+    /// It compares the seconds, since comparing a NaN date says it is in range on some versions of iOS.
+    private static func isValid(_ date: Date) -> Bool {
+        let seconds = date.timeIntervalSinceReferenceDate
+        return seconds.isFinite
+            && seconds >= Date.distantPast.timeIntervalSinceReferenceDate
+            && seconds <= Date.distantFuture.timeIntervalSinceReferenceDate
     }
 }

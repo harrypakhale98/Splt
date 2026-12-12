@@ -51,8 +51,10 @@ struct CommentsSection: View {
     }
 
     private func send() {
-        Motion.perform { model.addComment(draft) }
-        draft = ""
+        var added = false
+        Motion.perform { added = model.addComment(draft) }
+        // keep the text when saving fails, so it can be sent again
+        if added { draft = "" }
     }
 }
 
@@ -66,6 +68,7 @@ private struct CommentRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 AvatarView(name: model.people[comment.authorID]?.name ?? "?", id: comment.authorID, members: model.memberIDs, size: 28)
+                    .accessibilityHidden(true)
                 Text(model.name(for: comment.authorID)).font(.subheadline)
                 Spacer(minLength: 8)
                 Text(comment.createdAt, format: .relative(presentation: .named))

@@ -127,6 +127,33 @@ struct CloudIdentityTests {
         #expect(result == .blocked(records: 1))
         #expect(try populated.device.services.people.me()?.id == populated.me.id)
     }
+
+    @Test func adoptingMovesYourItemPicksToTheNewIdentity() throws {
+        let populated = try PopulatedDevice()
+        let services = populated.device.services
+        let pizza = UUID()
+        let split = ItemizedSplit(items: [
+            SplitItem(id: pizza, name: "Pizza", amount: usdAmount(2000), assignees: [populated.me.id, populated.sam.id])
+        ])
+        let expense = Expense(
+            groupID: populated.group.id, title: "Night out", total: usdAmount(2000), date: populated.device.clock.start,
+            paidBy: populated.sam.id, split: .itemized(split)
+        )
+        // added by Sam, so the picks are only stored here and never folded into the split
+        try SwiftDataExpenseRepository(services.environment).insertBatch([expense], createdBy: populated.sam.id)
+        try services.environment.save()
+        try services.claims.setMyPicks([pizza], on: expense.id)
+        let old = ItemClaimRecord.claimID(expenseID: expense.id.rawValue, personID: populated.me.id.rawValue)
+
+        try IdentityAdopter(tracker: populated.device.tracker).adopt(userRecordName: "_alice")
+
+        let new = CloudIdentity.personID(forUserRecordName: "_alice")
+        let claims = try services.claims.claims(on: expense.id)
+        #expect(claims.map(\.personID) == [new])
+        #expect(claims.first?.itemIDs == [pizza])
+        // it was never uploaded, so it is simply gone
+        #expect(try ItemClaimRecord.find(recordName: old.uuidString, in: populated.device.tracker.context) == nil)
+    }
 }
 
 @MainActor
@@ -213,6 +240,67 @@ struct PlaceholderClaimTests {
                 .claim(placeholder: setup.hana.id, by: setup.casey.id)
         }
         #expect(try services.people.person(id: setup.hana.id) != nil)
+    }
+
+    // MARK: Item picks
+
+    /// An itemized expense that Sam added, with every item shared by you and Hana. Sam's device folds
+    /// the picks, so here they are only stored.
+    private func addItemized(_ setup: Setup, items: [UUID]) throws -> Expense {
+        let populated = setup.populated
+        let services = populated.device.services
+        let people: Set<PersonID> = [populated.me.id, setup.hana.id]
+        let split = ItemizedSplit(items: items.map { SplitItem(id: $0, name: "Item", amount: usdAmount(1000), assignees: people) })
+        let expense = Expense(
+            groupID: populated.group.id, title: "Night out", total: usdAmount(Int64(items.count) * 1000),
+            date: populated.device.clock.start, paidBy: populated.me.id, split: .itemized(split)
+        )
+        try SwiftDataExpenseRepository(services.environment).insertBatch([expense], createdBy: populated.sam.id)
+        try services.environment.save()
+        return expense
+    }
+
+    @Test func claimingAPlaceholderMovesTheirItemPicksToTheRealPerson() throws {
+        let setup = try setup()
+        let device = setup.populated.device
+        let services = device.services
+        defer { ClaimedPlaceholders().forget(setup.hana.id.rawValue) }
+        try services.groups.addMember(setup.casey.id, to: setup.populated.group.id)
+        let pizza = UUID(), beer = UUID()
+        let expense = try addItemized(setup, items: [pizza, beer])
+        try services.claims.setPicks([pizza], on: expense.id, for: setup.hana.id)
+        try FakeCloud().upload(from: device)
+        let old = ItemClaimRecord.claimID(expenseID: expense.id.rawValue, personID: setup.hana.id.rawValue)
+
+        try PlaceholderClaimer(tracker: device.tracker).claim(placeholder: setup.hana.id, by: setup.casey.id)
+
+        let claims = try services.claims.claims(on: expense.id)
+        #expect(claims.map(\.personID) == [setup.casey.id])
+        #expect(claims.first?.itemIDs == [pizza])
+        #expect(claims.allSatisfy { $0.hasItsOwnID })
+        let previous = try #require(try ItemClaimRecord.find(recordName: old.uuidString, in: device.tracker.context))
+        #expect(previous.deletedAt != nil)
+        #expect(previous.pendingOperation == .delete)
+        let moved = try #require(claims.first)
+        let pending = try device.tracker.pendingChanges()
+        #expect(pending.contains { $0.recordName == moved.id.uuidString && $0.operation == .save })
+    }
+
+    @Test func claimingAPlaceholderKeepsThePicksTheRealPersonAlreadyHad() throws {
+        let setup = try setup()
+        let services = setup.populated.device.services
+        defer { ClaimedPlaceholders().forget(setup.hana.id.rawValue) }
+        try services.groups.addMember(setup.casey.id, to: setup.populated.group.id)
+        let pizza = UUID(), beer = UUID()
+        let expense = try addItemized(setup, items: [pizza, beer])
+        try services.claims.setPicks([pizza], on: expense.id, for: setup.hana.id)
+        try services.claims.setPicks([beer], on: expense.id, for: setup.casey.id)
+
+        try PlaceholderClaimer(tracker: setup.populated.device.tracker).claim(placeholder: setup.hana.id, by: setup.casey.id)
+
+        let claims = try services.claims.claims(on: expense.id)
+        #expect(claims.map(\.personID) == [setup.casey.id])
+        #expect(claims.first?.itemIDs == [pizza, beer])
     }
 
     // MARK: Records that arrive after the claim

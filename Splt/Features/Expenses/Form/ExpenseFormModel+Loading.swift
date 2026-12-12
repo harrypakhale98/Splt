@@ -47,6 +47,14 @@ extension ExpenseFormModel {
         loadFailed = true
     }
 
+    /// The group's name for the form's subtitle. A friend's direct group is named after the friend as
+    /// whoever made it typed it, so it shows the other member's current name instead.
+    var groupDisplayName: String {
+        guard let group else { return "" }
+        guard group.kind == .friend else { return group.name }
+        return members.first { group.memberIDs.contains($0.id) && $0.id != me?.id }?.name ?? group.name
+    }
+
     func configure(group: SplitGroup, extra: [PersonID]) throws {
         self.group = group
         let ids = group.memberIDs + extra.filter { !group.memberIDs.contains($0) }.sorted()
@@ -76,7 +84,7 @@ extension ExpenseFormModel {
     }
 
     /// Shows a stored total. A negative one makes the form a refund, and the text keeps its size.
-    private func setAmount(_ total: Money) {
+    func setAmount(_ total: Money) {
         isRefund = total.isNegative
         let size = total.isNegative ? 0 &- total.minorUnits : total.minorUnits
         amountText = AmountInput.text(for: Money(minorUnits: size, currencyCode: total.currencyCode), locale: locale)
@@ -143,6 +151,8 @@ extension ExpenseFormModel {
         applyDefaultSplit(of: next)
         // the form chose these, not the person, so a description may still fill them
         autoPeople = PeopleChoice(self)
+        // a match found in the old group does not apply here, so the warning clears until the next check
+        possibleDuplicates = []
     }
 
     /// The currency a new expense in `group` starts in: the one the last expense added there used,

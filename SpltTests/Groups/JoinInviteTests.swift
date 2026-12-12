@@ -156,6 +156,20 @@ struct JoinInviteTests {
         #expect(empty.isEmpty)
     }
 
+    @Test func joiningAFriendsDirectGroupIsCalledAfterWhoAddedYou() throws {
+        let fixture = try Fixture()
+        // on the joining phone: the friend who added you, and you as they typed your name
+        let hardik = Person(name: "Hardik")
+        let sam = Person(name: "Sam Lee", kind: .placeholder)
+        try fixture.services.people.add(hardik)
+        try fixture.services.people.add(sam)
+        let direct = SplitGroup(name: "Sam Lee", currencyCode: "USD", kind: .friend, memberIDs: [hardik.id, sam.id])
+        try fixture.services.groups.create(direct)
+        let model = JoinGroupModel(claim: JoinClaim(group: direct.id, person: sam.id), services: fixture.services)
+        #expect(model.groupName == "Hardik")
+        #expect(model.invited == sam)
+    }
+
     @Test func describesTheBalanceInOneLine() {
         let hana = PersonID(), maya = PersonID(), jonas = PersonID()
         let names = [maya: "Maya", jonas: "Jonas"]
@@ -293,6 +307,17 @@ struct JoinInviteTests {
         }
         let invite = try #require(JoinInvite(url: links.send))
         #expect(invite.personID == nil)
+    }
+
+    @Test func aFriendsDirectInviteDoesNotNameTheGroupAfterThem() throws {
+        let fixture = try Fixture()
+        let sam = Person(name: "Sam Lee", kind: .placeholder)
+        try fixture.services.people.add(sam)
+        let direct = try DirectGroupResolver.group(with: sam.id, services: fixture.services)
+        let model = InvitePersonModel(groupID: direct, invitee: .person(sam), services: fixture.services)
+        #expect(model.groupName == "Me")
+        #expect(!model.message.contains("to Sam"))
+        #expect(model.message == "Hi Sam, I've added you on Splt. Join to see what you owe and add expenses too.")
     }
 
     @Test func withoutICloudThereIsNothingToSend() async throws {

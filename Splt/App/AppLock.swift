@@ -18,15 +18,17 @@ final class AppLock {
 
     @ObservationIgnored private let authenticator: any OwnerAuthenticating
     @ObservationIgnored private let store: UserDefaults
-    @ObservationIgnored private let now: () -> Date
-    @ObservationIgnored private var leftAt: Date?
+    /// Time away is measured on a clock that keeps counting while the phone sleeps and that changing
+    /// the date in Settings can't move, so setting the clock back can't skip the lock.
+    @ObservationIgnored private let now: () -> ContinuousClock.Instant
+    @ObservationIgnored private var leftAt: ContinuousClock.Instant?
     /// Set when the app opens or comes back locked, until the Face ID prompt has been shown for it.
     @ObservationIgnored private var promptPending: Bool
 
     init(
         authenticator: any OwnerAuthenticating = BiometricAuth(),
         store: UserDefaults = .standard,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
         self.authenticator = authenticator
         self.store = store
@@ -80,7 +82,7 @@ final class AppLock {
         // the passcode may have been removed while the app was away
         releaseIfUnopenable()
         guard let leftAt else { return false }
-        if isEnabled, !isLocked, now().timeIntervalSince(leftAt) >= Self.gracePeriod { isLocked = true }
+        if isEnabled, !isLocked, leftAt.duration(to: now()) >= .seconds(Self.gracePeriod) { isLocked = true }
         if isLocked { promptPending = true }
         return true
     }

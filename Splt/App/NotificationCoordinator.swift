@@ -55,24 +55,30 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         let tap = Tap(response)
         let done = UncheckedCompletion(completionHandler)
         Task { @MainActor in
-            self.respond(to: tap)
+            let changed = self.respond(to: tap)
+            // a button can save an expense with the app in the background, where no screen starts sync,
+            // so it is sent before iOS suspends the app again
+            if changed { await IntentServices.shared.sendChanges() }
             done.call()
         }
     }
 
-    private func respond(to tap: Tap) {
+    /// Does what the notification asked. True when it saved a change to the store.
+    private func respond(to tap: Tap) -> Bool {
         if let payment = tap.payment {
             // a payment's buttons can finish without opening the app
-            if let url = PaymentNotificationActions.handle(
+            let outcome = PaymentNotificationActions.handle(
                 action: tap.action, paymentID: payment.paymentID, groupID: payment.groupID
-            ) {
+            )
+            if let url = outcome.link {
                 handle(url)
             }
-            return
+            return outcome.changed
         }
         if let url = tap.destination {
             handle(url)
         }
+        return false
     }
 
     private func handle(_ url: URL) {

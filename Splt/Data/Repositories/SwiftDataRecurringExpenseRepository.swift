@@ -94,6 +94,10 @@ final class SwiftDataRecurringExpenseRepository: RecurringExpenseRepository {
                         // This can run before the first fetch, so another device may have made this occurrence
                         // and since edited or deleted it. Dated by its occurrence, this copy loses to any such change.
                         try env.expenseRecord(expense.id)?.modifiedAt = occurrence
+                        // a category from a newer version reads as other here, so the copy keeps the template's
+                        if template.category == .other, ExpenseCategory(rawValue: record.categoryRaw) == nil {
+                            try env.expenseRecord(expense.id)?.categoryRaw = record.categoryRaw
+                        }
                         made.append(expense)
                     }
                 }

@@ -159,6 +159,20 @@ struct GroupCSVImporterTests {
         #expect(result.warnings.count == 1)
     }
 
+    @Test func manyLargePayersInOneRowAreAWarningNotACrash() throws {
+        // Each cell is at the largest amount, and together the payers add up to more than Int64 holds.
+        let half = 9_224
+        let names = (1...(half * 2)).map { "P\($0)" }
+        let header = (["Date", "Description", "Category", "Cost", "Currency"] + names).joined(separator: ",")
+        let cells = Array(repeating: "10000000000000", count: half) + Array(repeating: "-10000000000000", count: half)
+        let row = (["2025-03-14", "Huge", "General", "1.00", "USD"] + cells).joined(separator: ",")
+        let result = try GroupCSVImporter.parse([header, row].joined(separator: "\n"), groupID: group, timeZone: utc)
+        #expect(result.expenses.isEmpty)
+        #expect(result.payments.isEmpty)
+        #expect(result.warnings.map(\.line) == [2])
+        #expect(result.warnings.first?.message == "The amounts cannot be matched to payers and shares.")
+    }
+
     @Test func twoMembersWithTheSameNameStayTwoPeople() throws {
         let text = """
             Date,Description,Category,Cost,Currency,Sam,Sam,Priya

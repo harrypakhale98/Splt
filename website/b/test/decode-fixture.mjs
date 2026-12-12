@@ -188,6 +188,38 @@ await check("reads one invite for the whole group chat", async () => {
   }
 });
 
+await check("opens names and titles the app clipped, however many emoji they hold", async () => {
+  // the app keeps 40 characters of a name and 60 of a title, and one family emoji is 11 UTF-16 units
+  const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}";
+  const name = family.repeat(39) + "…";
+  const title = family.repeat(59) + "…";
+  const snapshot = await page$.decodeFragment(pack({
+    ...valid, n: title, m: [[name, 0, 0], ["B", 1, 0]],
+    e: [[title, "2026-11-01", 0, 1000, [[0, 1000]], [[0, 500], [1, 500]]]],
+    i: [[0, [[title, 1000, [0, 1]]]]]
+  }));
+  assert.equal(snapshot.members[0].name, name);
+  assert.equal(snapshot.expenses[0].title, title);
+  assert.equal(snapshot.expenses[0].items[0].name, title);
+  assert.equal(snapshot.name, title);
+  // a reply carries the same names back
+  const reply = { v: 1, r: "Qm9vdHN0cmFwUmVwbHlDb2Rl", g: title, a: 1, t: 1794336000, u: [[0, name], [1, "B"]], c: ["EUR", 2], m: 500, k: "e", n: title, d: "2026-11-01", p: 0, w: [0, 1] };
+  const back = page$.validateReply(reply);
+  assert.equal(back.names.get(0), name);
+  assert.equal(back.title, title);
+  // a family with skin tones is one character and 19 UTF-16 units, and the app keeps 40 of them
+  const toned = "\u{1F468}\u{1F3FB}\u200D\u{1F469}\u{1F3FB}\u200D\u{1F467}\u{1F3FB}\u200D\u{1F466}\u{1F3FB}";
+  const tonedName = toned.repeat(40);
+  const tonedSnapshot = await page$.decodeFragment(pack({ ...valid, m: [[tonedName, 0, 0], ["B", 1, 0]] }));
+  assert.equal(tonedSnapshot.members[0].name, tonedName);
+  // a Hindi title the app kept at 60 characters opens even where the browser splits each joined letter
+  const joined = "\u0915\u094D\u0937".repeat(60);
+  const hindi = await page$.decodeFragment(pack({ ...valid, n: joined }));
+  assert.equal(hindi.name, joined);
+  // far more characters than the app keeps is a broken link
+  assert.equal(await problem(pack({ ...valid, m: [["x".repeat(81), 0, 0]] })), "broken");
+});
+
 await check("initials match the app", () => {
   assert.equal(page$.initial("Hana Sato"), "HS");
   assert.equal(page$.initial("Priya"), "P");
@@ -260,11 +292,106 @@ await check("reads amounts the way people type them", () => {
       assert.equal(page$.parseAmount(typed, digits), minor, `de-DE ${typed}`);
     }
     assert.equal(page$.parseAmount("10,005", 2), null, "de-DE 10,005");
+    // what the page fills in and suggests reads back the same, also in a three-decimal currency
+    assert.equal(page$.plainAmount(8400, 3), "8,400");
+    assert.equal(page$.parseAmount(page$.plainAmount(8400, 3), 3), 8400);
+    assert.equal(page$.parseAmount(page$.plainAmount(2450, 3), 3), 2450);
   } finally {
     page$.setLocale("en-GB");
   }
   assert.equal(page$.plainAmount(8420, 2), "84.20");
   assert.equal(page$.plainAmount(1200, 0), "1200");
+  // Spain and Italy group with a dot, though they print 1234 with no mark
+  for (const locale of ["es-ES", "it-IT"]) {
+    page$.setLocale(locale);
+    try {
+      for (const [typed, digits, minor] of [["1.500", 2, 150000], ["1.234", 2, 123400], ["24,50", 2, 2450]]) {
+        assert.equal(page$.parseAmount(typed, digits), minor, `${locale} ${typed}`);
+      }
+    } finally {
+      page$.setLocale("en-GB");
+    }
+  }
+});
+
+await check("reads amounts typed in Arabic-Indic and Persian digits", () => {
+  assert.equal(page$.parseAmount("\u0661\u0662\u066B\u0665\u0660", 2), 1250);
+  assert.equal(page$.parseAmount("\u06F2\u06F5", 2), 2500);
+  assert.equal(page$.parseAmount("\u200F\u0662\u0665\u200F", 2), 2500);
+  // Gujarati, Tamil, Telugu and Myanmar digits, and digits from two scripts at once
+  assert.equal(page$.parseAmount("\u0AE8\u0AEB", 2), 2500);
+  assert.equal(page$.parseAmount("\u0BE8\u0BEB", 2), 2500);
+  assert.equal(page$.parseAmount("\u0C68\u0C6B", 2), 2500);
+  assert.equal(page$.parseAmount("\u1042\u1045", 2), 2500);
+  assert.equal(page$.parseAmount("12\u0AEB", 2), 12500);
+  // an Arabic decimal mark is the decimal point, also before three digits
+  page$.setLocale("ar-KW");
+  try {
+    assert.equal(page$.parseAmount("\u0661\u066B\u0662\u0663\u0664", 3), 1234);
+    assert.equal(page$.parseAmount("\u0661\u066C\u0662\u0663\u0664\u066B\u0665", 3), 1234500);
+  } finally {
+    page$.setLocale("en-GB");
+  }
+});
+
+await check("says you owe for your side of an expense", () => {
+  assert.ok(page.includes("\"you owe\", \"owe\")"), "an expense you owe on says you owe");
+  assert.ok(!page.includes("borrowed"), "the page says borrowed");
+});
+
+await check("an amount the page writes reads back the same in every locale", () => {
+  try {
+    // ar-KW has an Arabic decimal mark, so the page writes a point there, which reads the same
+    for (const locale of ["en-GB", "de-DE", "nl-NL", "pt-BR", "fr-FR", "de-CH", "es-ES", "it-IT", "ar-KW"]) {
+      page$.setLocale(locale);
+      for (const digits of [0, 2, 3]) {
+        for (const minor of [1, 99, 2450, 8400, 123456]) {
+          const written = page$.plainAmount(minor, digits);
+          assert.equal(page$.parseAmount(written, digits), minor, `${locale} ${digits} digits "${written}"`);
+        }
+      }
+    }
+  } finally {
+    page$.setLocale("en-GB");
+  }
+});
+
+// Maya shared it and Leo is in. Zoë left and Leo still owes her. Sam left, and Maya still owes him.
+const departed = {
+  ...replyable,
+  m: [["Maya", 0, 0], ["Leo", 5, 0], ["Zoë", 2, 0, 1], ["Sam", 3, 0, 1]],
+  x: [[1, 0, 8420, 0], [1, 2, 5000, 0], [0, 3, 700, 0]]
+};
+
+await check("someone who left can send a payment but not an expense", async () => {
+  const snapshot = await page$.decodeFragment(pack(departed));
+  assert.equal(page$.canAddExpense(snapshot, 1), true);
+  assert.equal(page$.canAddExpense(snapshot, 2), false);
+  assert.equal(page$.canAddExpense(snapshot, 0), false, "the person who shared it");
+  const closed = await page$.decodeFragment(pack({ ...departed, r: undefined }));
+  assert.equal(page$.canAddExpense(closed, 1), false, "a link that takes no replies");
+});
+
+await check("a payment can go to someone who left only while you owe each other", async () => {
+  const snapshot = await page$.decodeFragment(pack(departed));
+  assert.deepEqual(Array.from(page$.paymentTargets(snapshot, 1), (entry) => entry.index), [0, 2]);
+  // Zoë can pay those still in the group, and Maya can pay Sam back but not Zoë
+  assert.deepEqual(Array.from(page$.paymentTargets(snapshot, 2), (entry) => entry.index), [0, 1]);
+  assert.deepEqual(Array.from(page$.paymentTargets(snapshot, 0), (entry) => entry.index), [1, 3]);
+});
+
+await check("a refund reads as paid back, never as a negative amount", async () => {
+  const refund = { ...replyable, e: [["Returned tickets", "2026-11-01", 0, -2000, [[0, -2000]], [[0, -1000], [1, -1000]]]] };
+  const snapshot = await page$.decodeFragment(pack(refund));
+  const expense = snapshot.expenses[0];
+  const everyone = page$.paidLabel(snapshot, expense, -1, false);
+  assert.equal(everyone.label, "Maya paid back");
+  assert.equal(everyone.amount, "€20.00");
+  assert.equal(page$.paidLabel(snapshot, expense, 1, true).label, "Maya paid €20.00 back");
+  assert.equal(page$.paidLabel(snapshot, expense, 0, true).label, "You paid €20.00 back");
+  const paid = { ...expense, total: 2000, payers: [{ person: 0, amount: 2000 }] };
+  assert.equal(page$.paidLabel(snapshot, paid, -1, false).label, "Maya paid");
+  assert.equal(page$.paidLabel(snapshot, { ...paid, payers: [] }, 1, true).label, "€20.00");
 });
 
 await check("an expense goes out and comes back the same", async () => {

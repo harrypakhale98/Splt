@@ -139,6 +139,7 @@ struct ReplyReviewSheet: View {
                 ForEach(shares) { line in
                     HStack {
                         AvatarView(person: line.person, members: group.memberIDs, size: 28)
+                            .accessibilityHidden(true)
                         Text(line.person.name)
                         Spacer(minLength: 8)
                         MoneyLabel(money: line.amount).font(Typeface.figure)

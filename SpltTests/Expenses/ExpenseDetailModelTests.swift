@@ -73,9 +73,9 @@ struct ExpenseDetailModelTests {
         let expense = try fixture.addExpense()
         let model = ExpenseDetailModel(expenseID: expense.id, services: fixture.services, locale: us)
 
-        model.addComment("   ")
+        #expect(!model.addComment("   "))
         #expect(model.comments.isEmpty)
-        model.addComment("  Great dinner  ")
+        #expect(model.addComment("  Great dinner  "))
         let comment = try #require(model.comments.first)
         #expect(comment.text == "Great dinner")
         #expect(comment.authorID == fixture.me.id)
@@ -87,6 +87,24 @@ struct ExpenseDetailModelTests {
 
         model.deleteComment(model.comments[0])
         #expect(model.comments.isEmpty)
+    }
+
+    @Test func aRefundsPayersKeepTheirMinusSign() throws {
+        let fixture = try Fixture()
+        let refund = Expense(
+            groupID: fixture.group.id, title: "Return", total: usd(-6000), date: fixture.clock.start,
+            payers: [fixture.me.id: usd(-4000), fixture.sam.id: usd(-2000)],
+            split: .equal(participants: fixture.everyone)
+        )
+        try fixture.services.expenses.add(refund)
+        let model = ExpenseDetailModel(expenseID: refund.id, services: fixture.services, locale: us)
+
+        #expect(model.payerLines.count == 2)
+        #expect(model.payerLines.allSatisfy { $0.amount.isNegative })
+        let sam = try #require(model.payerLines.first { $0.name == "Sam" })
+        #expect(sam.amount == usd(-2000))
+        #expect(SignedAmount.text(sam.amount, locale: us) == "\u{2212}$20.00")
+        #expect(SignedAmount.spoken(sam.amount, locale: us) == "minus $20.00")
     }
 
     @Test func historyAndNamesComeFromTheEdits() throws {

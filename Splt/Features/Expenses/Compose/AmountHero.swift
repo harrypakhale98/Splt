@@ -24,7 +24,8 @@ struct AmountHero: View {
                             .foregroundStyle(shown.isEmpty ? Ink.secondary : Ink.text)
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)
-                            .contentTransition(.numericText())
+                            // rolls by size, so typing more on a refund rolls up as it does for a purchase
+                            .contentTransition(.numericText(value: Double(abs(model.total?.minorUnits ?? 0))))
                             .motion(Motion.quick, value: model.amountText)
                             .letterpress()
                         if keypadOpen {
@@ -101,9 +102,10 @@ struct AmountHero: View {
     }
 
     /// The amount as money, which VoiceOver reads as dollars and cents, or what is typed so far.
+    /// A refund says "minus", as the figure shows its sign.
     private var spokenAmount: String {
         if model.amountText.isEmpty { return String(localized: "Empty") }
-        return model.total.map { MoneyFormatting.magnitudeString($0, locale: locale) } ?? shown
+        return model.total.map { SignedAmount.spoken($0, locale: locale) } ?? shown
     }
 
     /// Currency symbols already looked up, by locale and currency, so a keypress never builds a formatter.

@@ -27,9 +27,20 @@ extension ChangeTracker {
     }
 
     /// Prepares a zone to be uploaded from scratch, for when the server lost it but the device still has the data.
+    /// Deleted expenses and payments go up too, since they are history. Other tombstones stay local.
     func markAllForUpload(zone: String) throws {
-        for record in try records(inZone: zone) where record.deletedAt == nil {
+        let all = try records(inZone: zone)
+        // A group deleted here keeps its pending delete, so the zone is removed, not made again.
+        if all.contains(where: { $0 is GroupRecord && $0.deletedAt != nil }) { return }
+        for record in all {
+            // Nothing keeps a change tag from the zone that was lost.
             record.systemFields = nil
+            guard record.deletedAt == nil || !type(of: record).purgesConfirmedTombstones else {
+                // A delete of a record the new zone never had is pointless.
+                record.isDirty = false
+                record.pendingOperation = nil
+                continue
+            }
             record.isDirty = true
             record.pendingOperation = .save
         }

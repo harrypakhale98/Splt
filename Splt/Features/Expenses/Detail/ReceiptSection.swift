@@ -95,7 +95,7 @@ struct FullScreenReceiptView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black)
+            .background(Ink.photoBackdrop)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", role: .close) { dismiss() }

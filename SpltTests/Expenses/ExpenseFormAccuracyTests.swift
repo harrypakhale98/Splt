@@ -165,6 +165,38 @@ struct ExpenseFormAccuracyTests {
         #expect(model.total == usd(-2000))
     }
 
+    @Test func aDescribedAmountMakesARefundAPurchase() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense(prefill: ExpenseDraft(title: "Return", total: usd(-2000)))
+        var draft = QuickAddDraft()
+        draft.title = "Dinner"
+        draft.amount = usd(6000)
+        model.apply(quickAdd: draft)
+        #expect(!model.isRefund)
+        #expect(model.total == usd(6000))
+
+        model.undoFill()
+        #expect(model.isRefund)
+        #expect(model.total == usd(-2000))
+    }
+
+    @Test func aScannedReceiptMakesARefundAPurchase() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense(prefill: ExpenseDraft(title: "Return", total: usd(-2000)))
+        var parsed = ParsedReceipt(currencyCode: "USD")
+        parsed.items = [
+            ReceiptLineItem(name: "Pasta", quantity: 1, unitPrice: nil, total: usd(1800)),
+            ReceiptLineItem(name: "Wine", quantity: 1, unitPrice: nil, total: usd(900))
+        ]
+        parsed.total = usd(2700)
+        model.apply(receipt: parsed)
+        #expect(!model.isRefund)
+        #expect(model.total == usd(2700))
+
+        for item in model.split.items { model.assignEveryone(to: item.id) }
+        #expect(model.issue == nil)
+    }
+
     @Test func turningARefundIntoAPurchaseIsAnEdit() throws {
         let harness = try ExpenseFormHarness()
         let model = harness.newExpense(prefill: ExpenseDraft(title: "Return", total: usd(-2000)))
@@ -181,6 +213,16 @@ struct ExpenseFormAccuracyTests {
         #expect(model.splitRemaining == usd(0))
         #expect(model.issue == nil)
         #expect(owed(model, harness) == [-3000, -2000, -1000])
+    }
+
+    @Test func aRefundSplitByAmountsSaves() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense(prefill: ExpenseDraft(title: "Return", total: usd(-6000)))
+        model.split.method = .exact
+        model.split.exact = [harness.me: "30", harness.sam: "20", harness.priya: "10"]
+        let saved = try model.save()
+        #expect(saved.total == usd(-6000))
+        #expect(saved.split == .exact(amounts: [harness.me: usd(-3000), harness.sam: usd(-2000), harness.priya: usd(-1000)]))
     }
 
     @Test func aRefundSplitsBetweenPayersTypedWithoutAMinus() throws {
@@ -241,6 +283,24 @@ struct ExpenseFormAccuracyTests {
         model.isScanning = true
         #expect(!model.canSave)
         #expect(throws: (any Error).self) { try model.save() }
+    }
+
+    @Test func aDuplicateInTheOldGroupIsNotShownAfterSwitchingGroup() throws {
+        let harness = try ExpenseFormHarness()
+        try harness.fixture.addExpense("Dinner", cents: 6000)
+        let other = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [harness.me, harness.sam, harness.priya])
+        try harness.fixture.services.groups.create(other)
+        let model = harness.filledDinner()
+        model.refreshDuplicates()
+        #expect(model.possibleDuplicates.count == 1)
+
+        let key = model.refreshKey
+        model.switchGroup(to: other.id)
+        #expect(model.currencyCode == "USD")
+        #expect(model.refreshKey != key)
+        #expect(model.possibleDuplicates.isEmpty)
+        model.refreshDuplicates()
+        #expect(model.possibleDuplicates.isEmpty)
     }
 
     @Test func aDuplicateWhosePayerLeftAsksWhoPaid() throws {

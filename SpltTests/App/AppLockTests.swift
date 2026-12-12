@@ -58,25 +58,47 @@ struct UIAppLockTests {
     }
 
     @Test func itIsCoveredWhenNotInFrontButOnlyLockedAfterAWhile() async {
-        var clock = Date(timeIntervalSince1970: 1_000)
+        var clock = ContinuousClock.now
         let lock = AppLock(authenticator: FakeAuthenticator(), store: makeStore(enabled: true), now: { clock })
         await lock.unlock()
 
         #expect(lock.isCovering(phase: .inactive))
 
         lock.didLeave()
-        clock.addTimeInterval(AppLock.gracePeriod - 1)
+        clock = clock.advanced(by: .seconds(AppLock.gracePeriod - 1))
         #expect(lock.didReturn())
         #expect(!lock.isLocked)
 
         lock.didLeave()
-        clock.addTimeInterval(AppLock.gracePeriod)
+        clock = clock.advanced(by: .seconds(AppLock.gracePeriod))
         #expect(lock.didReturn())
         #expect(lock.isLocked)
     }
 
+    @Test func itLocksAfterBeingAwayLongerThanTheGracePeriod() async {
+        var clock = ContinuousClock.now
+        let lock = AppLock(authenticator: FakeAuthenticator(), store: makeStore(enabled: true), now: { clock })
+        await lock.unlock()
+
+        lock.didLeave()
+        clock = clock.advanced(by: .seconds(31))
+        lock.didReturn()
+        #expect(lock.isLocked)
+    }
+
+    @Test func aShortTripAwayStaysUnlocked() async {
+        var clock = ContinuousClock.now
+        let lock = AppLock(authenticator: FakeAuthenticator(), store: makeStore(enabled: true), now: { clock })
+        await lock.unlock()
+
+        lock.didLeave()
+        clock = clock.advanced(by: .seconds(10))
+        lock.didReturn()
+        #expect(!lock.isLocked)
+    }
+
     @Test func theFaceIDPromptComesOncePerOpeningOrReturn() async {
-        var clock = Date(timeIntervalSince1970: 1_000)
+        var clock = ContinuousClock.now
         let authenticator = FakeAuthenticator()
         authenticator.succeeds = false
         let lock = AppLock(authenticator: authenticator, store: makeStore(enabled: true), now: { clock })
@@ -87,7 +109,7 @@ struct UIAppLockTests {
         #expect(!lock.takePendingPrompt())
 
         lock.didLeave()
-        clock.addTimeInterval(1)
+        clock = clock.advanced(by: .seconds(1))
         lock.didReturn()
         #expect(lock.isLocked)
         #expect(lock.takePendingPrompt())
@@ -100,19 +122,19 @@ struct UIAppLockTests {
     }
 
     @Test func pausingWithoutLeavingNeverLocks() async {
-        var clock = Date(timeIntervalSince1970: 1_000)
+        var clock = ContinuousClock.now
         let lock = AppLock(authenticator: FakeAuthenticator(), store: makeStore(enabled: true), now: { clock })
         await lock.unlock()
-        clock.addTimeInterval(3_600)
+        clock = clock.advanced(by: .seconds(3_600))
         #expect(!lock.didReturn())
         #expect(!lock.isLocked)
     }
 
     @Test func aLockThatIsOffNeverLocksOnReturn() {
-        var clock = Date(timeIntervalSince1970: 1_000)
+        var clock = ContinuousClock.now
         let lock = AppLock(authenticator: FakeAuthenticator(), store: makeStore(enabled: false), now: { clock })
         lock.didLeave()
-        clock.addTimeInterval(3_600)
+        clock = clock.advanced(by: .seconds(3_600))
         lock.didReturn()
         #expect(!lock.isLocked)
     }

@@ -432,6 +432,55 @@ struct BackupRestoreTests {
         #expect(files(in: target.photos.store(.covers)).isEmpty)
     }
 
+    @Test func datesOutOfRangeAreRefusedBeforeTheRestore() throws {
+        let source = try source()
+        let original = try backup(of: source.device)
+        let (target, _) = try emptyDevice()
+        let before = try snapshot(target)
+
+        // a recurring occurrence works its id out from the date, so a date like this used to crash
+        var crafted: [BackupDocument] = []
+        for seconds: Double in [1e300, -1e300, .infinity, .nan] {
+            var document = original
+            document.groups[0].expenses[0].fields["recurringExpenseID"] = .string(UUID().uuidString)
+            document.groups[0].expenses[0].fields["date"] = .date(Date(timeIntervalSince1970: seconds))
+            crafted.append(document)
+        }
+        var deleted = original
+        deleted.groups[0].expenses[0].deletedAt = Date(timeIntervalSince1970: .nan)
+        crafted.append(deleted)
+
+        // the file says {"date":1e+300} or {"date":"nan"}, which a hand-made file can hold
+        let text = try crafted.map { String(decoding: try $0.encoded(), as: UTF8.self) }
+        #expect(text[0].contains(#"{"date":1e+300}"#))
+        #expect(text[3].contains(#"{"date":"nan"}"#))
+
+        for document in crafted {
+            let decoded = #expect(throws: BackupError.self) { try BackupDocument.decode(try document.encoded()) }
+            guard case .invalid(_)? = decoded else {
+                Issue.record("Expected an invalid backup, got \(String(describing: decoded))")
+                continue
+            }
+            let restored = #expect(throws: BackupError.self) { try restorer(target).restore(document) }
+            guard case .invalid(_)? = restored else {
+                Issue.record("Expected an invalid backup, got \(String(describing: restored))")
+                continue
+            }
+        }
+        #expect(try snapshot(target) == before)
+    }
+
+    @Test func occurrenceIDForADateOutOfRangeDoesNotCrash() throws {
+        let template = try #require(UUID(uuidString: "6F1A2B3C-0000-4000-8000-000000000001"))
+        for seconds: Double in [1e300, .infinity, -.infinity, .nan] {
+            let date = Date(timeIntervalSince1970: seconds)
+            #expect(OccurrenceID.expenseID(template: template, occurrence: date) == OccurrenceID.expenseID(template: template, occurrence: date))
+        }
+        // a real date keeps the id it always had, so every device still agrees
+        let date = Date(timeIntervalSince1970: 1_794_312_000)
+        #expect(OccurrenceID.expenseID(template: template, occurrence: date).rawValue.uuidString == "D1B8FE56-FB99-50D2-8C88-AF7343223B32")
+    }
+
     @Test func fileNamesInTheFileAreNeverUsedAsPaths() throws {
         let source = try source()
         var document = try backup(of: source.device)

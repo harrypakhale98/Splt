@@ -10,7 +10,8 @@ import SpltCore
 /// balance. Rows it cannot rebuild are skipped and reported as warnings.
 enum GroupCSVImporter {
     private static let fixedColumns = ["date", "description", "category", "cost", "currency"]
-    /// More than any real expense, and small enough that sums of a file cannot overflow.
+    /// More than any real expense. It bounds single cells only: a row can have any number of
+    /// columns, so sums over a row's cells are done in Int128.
     private static let largestAmount: Int64 = 1_000_000_000_000_000
 
     static func parse(
@@ -188,7 +189,10 @@ enum GroupCSVImporter {
     private static func keepingNets(signed: [PersonID: Int64], total: Int64) -> Rebuilt? {
         var paid = signed.filter { $0.value > 0 }
         var shares = signed.filter { $0.value < 0 }.mapValues { -$0 }
-        let rest = total - paid.values.reduce(0, +)
+        let paidSum = paid.values.reduce(Int128(0)) { $0 + Int128($1) }
+        // the people who paid can never have paid more than the cost
+        guard paidSum <= Int128(total) else { return nil }
+        let rest = total - Int64(paidSum)
         guard rest >= 0, let payer = paid.max(by: { ($0.value, $1.key) < ($1.value, $0.key) })?.key else { return nil }
         if rest > 0 {
             paid[payer, default: 0] += rest

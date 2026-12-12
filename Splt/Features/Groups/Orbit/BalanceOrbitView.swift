@@ -186,7 +186,8 @@ struct BalanceOrbitView: View {
                     .font(layout.labelStyle == .name ? .caption.weight(.medium) : .caption2)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    .foregroundStyle(emphasis == .dimmed ? Ink.tertiary : Ink.secondary)
+                    // names stay readable when dimmed; the node's opacity shows the dimming
+                    .foregroundStyle(Ink.secondary)
                     .frame(maxWidth: layout.labelMaxWidth(index))
                     .position(layout.labelPosition(index))
             }
@@ -292,7 +293,10 @@ struct OrbitCenterView: View {
             switch center.kind {
             case .settled:
                 Group {
-                    if center.subjectIsMe || center.subject.isEmpty {
+                    if center.subjectIsMe {
+                        // the centre is you; others in the group may still owe each other
+                        Text("You're settled up")
+                    } else if center.subject.isEmpty {
                         Text("All settled up")
                     } else {
                         Text("\(center.subject) is settled up")

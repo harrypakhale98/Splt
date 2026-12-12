@@ -130,6 +130,34 @@ struct ExpenseFormSmartEntryTests {
         #expect(model.offeredCategory == nil)
     }
 
+    @Test func aDescriptionOnlyOffersACategoryPickedByHand() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.pickCategory(.gifts)
+        var draft = QuickAddDraft()
+        draft.title = "Taxi"
+        draft.amount = usd(3000)
+        draft.category = .transport
+        model.apply(quickAdd: draft)
+        #expect(model.category == .gifts)
+        #expect(model.categoryPickedByHand)
+        #expect(model.offeredCategory == .transport)
+    }
+
+    @Test func aDescriptionSetsACategoryNobodyPicked() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        var draft = QuickAddDraft()
+        draft.title = "Taxi"
+        draft.amount = usd(3000)
+        draft.category = .transport
+        model.apply(quickAdd: draft)
+        #expect(model.category == .transport)
+        #expect(model.autoCategory == .transport)
+        #expect(!model.categoryPickedByHand)
+        #expect(model.offeredCategory == nil)
+    }
+
     @Test func aPrefilledTitleGetsACategoryWithoutCountingAsAnEdit() async throws {
         let harness = try ExpenseFormHarness()
         let model = harness.newExpense(prefill: ExpenseDraft(title: "Starbucks", total: usd(640)))

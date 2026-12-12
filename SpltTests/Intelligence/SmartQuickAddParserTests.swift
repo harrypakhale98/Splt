@@ -228,4 +228,20 @@ struct SmartQuickAddParserTests {
         let draft = await parser(StubReader(reading: reading)).parse("tickets 12.50 each with Sam and Priya", context: context)
         #expect(draft.amount?.minorUnits == 3750)
     }
+
+    @Test func aModelCannotChangeTheTotalADebtSplitWasWorkedOutFrom() async {
+        var reading = QuickAddReading()
+        reading.amount = "15"
+        let draft = await parser(StubReader(reading: reading)).parse("I owe Sam 15 for dinner 60", context: context)
+        #expect(draft.amount == Money(minorUnits: 6000, currencyCode: "USD"))
+        #expect(draft.splitHint == .exactAmounts([
+            QuickAddShare(name: "Sam Carter", amount: Money(minorUnits: 4500, currencyCode: "USD"))
+        ]))
+
+        // with no exact split read, the model's written amount is still taken
+        reading.amount = "25"
+        let plain = await parser(StubReader(reading: reading)).parse("lunch 25 and dinner 40", context: context)
+        #expect(plain.amount == Money(minorUnits: 2500, currencyCode: "USD"))
+        #expect(plain.source == .model)
+    }
 }

@@ -11,7 +11,7 @@ extension ExpenseFormModel {
         guard let group, let total, issue == nil,
               case .payers(let payers) = payer.payers(total: total, locale: locale),
               case .definition(let definition) = split.definition(
-                participants: participants, currencyCode: currencyCode, locale: locale
+                participants: participants, currencyCode: currencyCode, locale: locale, refund: total.isNegative
               ) else { return nil }
         return Expense(
             id: original?.id ?? ExpenseID(),

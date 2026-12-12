@@ -206,4 +206,18 @@ struct QuickAddParserTests {
         #expect(parse("tickets 25 with Sam and Priya").amount?.minorUnits == 2500)
         #expect(parse("we each paid 20 for lunch with Sam").amount?.minorUnits == 2000)
     }
+
+    @Test func aMonthNameIsAGregorianMonthWhateverCalendarThePhoneUses() throws {
+        let zone = try #require(TimeZone(identifier: "Asia/Tehran"))
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = zone
+        let now = try #require(gregorian.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 12)))
+        let december3 = try #require(gregorian.date(from: DateComponents(year: 2026, month: 12, day: 3)))
+        for identifier in [Calendar.Identifier.persian, .hebrew, .islamicUmmAlQura] {
+            var calendar = Calendar(identifier: identifier)
+            calendar.timeZone = zone
+            let local = QuickAddContext(candidateNames: [], year: 2026, now: now, calendar: calendar)
+            #expect(parser.parseNow("dinner 60 on Dec 3", context: local).date == december3, "\(identifier)")
+        }
+    }
 }

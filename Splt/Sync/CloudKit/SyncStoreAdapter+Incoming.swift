@@ -171,8 +171,10 @@ extension SyncStoreAdapter {
         return local.zoneName == payload.zoneName
     }
 
-    /// A claim says which items a person had, and anyone in the group can write one. It only counts
-    /// for the person who wrote it: the iCloud user that person is, or this person's own devices.
+    /// A claim says which items a person had, and anyone in the group can write one. For someone on
+    /// iCloud it only counts when they wrote it: the iCloud user that person is, or this person's own
+    /// devices. For a friend without the app, any member can save the picks they made on a balance link,
+    /// just as any member can already change that friend's share. Nobody else writes claims for you.
     /// It must also have the one id a person's claim on that expense has, so nobody holds two.
     private func isWrittenByItsClaimant(_ payload: SyncPayload, _ record: CKRecord) throws -> Bool {
         guard payload.recordType == .itemClaim else { return true }
@@ -182,8 +184,12 @@ extension SyncStoreAdapter {
         }
         guard !isFromMe(record), let author = lastModifier(record) else { return true }
         if CloudIdentity.personID(forUserRecordName: author).rawValue == person { return true }
+        guard let local = try PersonRecord.find(recordName: person.uuidString, in: tracker.context) else { return false }
         // someone who joined in place of a person added by name keeps that person's id
-        return try PersonRecord.find(recordName: person.uuidString, in: tracker.context)?.claimedByCloudUserID == author
+        if local.claimedByCloudUserID == author { return true }
+        // a friend without the app picks from a balance link, and a member saves the picks for them.
+        // Anyone else is on Splt, even before their own iCloud record arrives here, and picks as themselves.
+        return local.kind == .placeholder && local.claimedByCloudUserID == nil && local.deletedAt == nil
     }
 
     /// Anyone in a group can rewrite a person in it, which is how a name added by hand gets fixed. Which

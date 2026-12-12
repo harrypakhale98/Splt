@@ -102,9 +102,12 @@ final class PaymentInbox {
         afterChange(resolved: id)
     }
 
-    /// Adds a payment to a group with its usual split, paid by you.
+    /// Adds a payment to a group with its usual split, paid by you. Nil when the payment is no longer
+    /// waiting, because it was split or kept already here, from its notification or from the widget.
     @discardableResult
-    func split(_ payment: PendingPayment, into group: SplitGroup, services: DataServices) throws -> Expense {
+    func split(_ payment: PendingPayment, into group: SplitGroup, services: DataServices) throws -> Expense? {
+        reload()
+        guard state.payment(id: payment.id)?.status == .pending else { return nil }
         let expense = try PaymentSplitter(services: services)
             .split(payment, into: group, category: state.memory(for: payment)?.category)
         markSplit(payment.id, expense: expense)
@@ -167,6 +170,13 @@ final class PaymentInbox {
         }
     }
 
+    /// Writes the nudges still waiting again, after the Face ID lock was turned on or off.
+    func rewritePendingNudges() {
+        guard runsEffects, let services = services ?? IntentServices.shared.live() else { return }
+        let review = InboxReview(state: state, services: services, now: now())
+        Task { await PaymentNotifier.rewritePendingNudges(review: review, services: services) }
+    }
+
     private func afterChange(new: PendingPayment? = nil, resolved: UUID? = nil) {
         guard runsEffects else { return }
         if let resolved { PaymentNotifier.cancel(resolved) }
@@ -180,11 +190,11 @@ final class PaymentInbox {
             return
         }
         let review = InboxReview(state: state, services: services, now: now())
-        ToSplitSnapshot(review, hidesDetails: hidesDetails).save(to: defaults)
+        ToSplitSnapshot(review, services: services, hidesDetails: hidesDetails).save(to: defaults)
         WidgetCenter.shared.reloadTimelines(ofKind: SpltWidgetKind.inbox)
         Task {
             if let new, let row = review.row(for: new.id), row.priority == .high {
-                await PaymentNotifier.nudge(row, delay: row.isInActiveTrip ? 5 : PaymentNotifier.pause)
+                await PaymentNotifier.nudge(row, delay: row.isInActiveTrip ? 5 : PaymentNotifier.pause, services: services)
             }
             await PaymentNotifier.refreshDigest(review)
             await PaymentNotifier.scheduleWrapUp(review)
@@ -210,6 +220,8 @@ private struct PaymentInboxRefresh: ViewModifier {
             // the widgets hide what was bought while the Face ID lock is on
             .onChange(of: lockEnabled) {
                 PaymentInbox.shared.refresh()
+                // and a nudge scheduled before the lock was on hides what was bought too
+                PaymentInbox.shared.rewritePendingNudges()
                 BalanceWidgetPublisher.refresh()
             }
     }
@@ -218,7 +230,7 @@ private struct PaymentInboxRefresh: ViewModifier {
 extension ToSplitSnapshot {
     /// What the widgets need from a review: which payments to ask about and which trips to wrap up.
     @MainActor
-    init(_ review: InboxReview, hidesDetails: Bool) {
+    init(_ review: InboxReview, services: DataServices, hidesDetails: Bool) {
         self.init(
             reviewed: Set(review.rows.map(\.id)),
             counted: Set(review.toSplit.map(\.id)),
@@ -227,7 +239,7 @@ extension ToSplitSnapshot {
             },
             // named as the list's caption names it
             targets: Dictionary(
-                review.toSplit.compactMap { row in row.target.map { (row.id, SettleLeg.displayName(of: $0)) } },
+                review.toSplit.compactMap { row in row.target.map { (row.id, SplitTargetName.of($0, services: services)) } },
                 uniquingKeysWith: { first, _ in first }
             ),
             hidesDetails: hidesDetails

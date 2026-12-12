@@ -103,7 +103,7 @@ private struct ActivityContent: View {
                 .tint(Ink.owe)
         case .restore:
             Button("Restore Payment", systemImage: "arrow.uturn.forward") { Motion.perform { model.perform(.restore, on: entry) } }
-                .tint(Ink.owed)
+                .tint(Ink.text)
         case nil:
             EmptyView()
         }
@@ -150,7 +150,8 @@ private struct ActivityContent: View {
     /// it sits on the paper, and "See spending" opens the whole picture.
     private var spendingHeader: some View {
         Section {
-            VStack(alignment: .leading, spacing: 6) {
+            // no gap, and a smaller bottom inset, so the 44pt link keeps the header's old height
+            VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Your share in \(Date().formatted(.dateTime.month(.wide).locale(locale)))")
                         .font(.subheadline)
@@ -177,7 +178,7 @@ private struct ActivityContent: View {
                             .accessibilityHidden(true)
                     }
                     .font(.subheadline)
-                    .frame(minHeight: 32)
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -186,7 +187,7 @@ private struct ActivityContent: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 2, leading: 20, bottom: 8, trailing: 20))
+            .listRowInsets(EdgeInsets(top: 2, leading: 20, bottom: 2, trailing: 20))
         }
     }
 
@@ -236,6 +237,11 @@ private struct ActivityContent: View {
                     : "line.3.horizontal.decrease.circle"
             )
         }
+        // the filled icon is the only sign of a filter, so VoiceOver hears the group by name
+        .accessibilityValue(
+            model.groupFilter.flatMap { id in model.filterGroups.first { $0.id == id }?.name }
+                ?? String(localized: "All Groups")
+        )
     }
 
     @ToolbarContentBuilder

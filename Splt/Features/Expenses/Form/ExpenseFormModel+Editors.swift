@@ -30,6 +30,6 @@ extension ExpenseFormModel {
 extension ExpenseFormModel {
     /// Changes whenever something the duplicate check depends on changes.
     var refreshKey: String {
-        "\(amountText)|\(currencyCode)|\(title)|\(date.timeIntervalSince1970)"
+        "\(group?.id.rawValue.uuidString ?? "")|\(amountText)|\(currencyCode)|\(title)|\(date.timeIntervalSince1970)"
     }
 }

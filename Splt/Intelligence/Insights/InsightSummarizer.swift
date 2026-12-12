@@ -239,7 +239,7 @@ struct InsightSummarizer {
     private static func spread(_ first: String, _ second: String, kind: InsightInput.Kind) -> String {
         switch kind {
         case .trip: String(localized: "Spending on this trip is spread across \(first) and \(second).")
-        case .household: String(localized: "Spending on your shared spending is spread across \(first) and \(second).")
+        case .household: String(localized: "Your shared spending is spread across \(first) and \(second).")
         case .other: String(localized: "Spending on this group is spread across \(first) and \(second).")
         }
     }

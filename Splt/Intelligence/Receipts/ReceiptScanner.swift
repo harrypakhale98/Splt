@@ -218,13 +218,7 @@ enum ReceiptImage {
 
     /// The photo upright, no larger than `maximumPixels` on its longest side. Nil when it cannot be decoded.
     static func readable(_ data: Data, maximumPixels: Int = readingPixels) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maximumPixels
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        UprightImage.make(data, maximumPixels: maximumPixels)
     }
 
     /// A receipt that fills this much of the photo or more is read as it is, like a document camera page.

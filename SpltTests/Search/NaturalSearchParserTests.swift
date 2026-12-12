@@ -202,6 +202,40 @@ struct NaturalSearchParserTests {
         #expect(over.period == day(2025, 1, 1)..<day(2026, 1, 1))
         #expect(parser().parse("hotel march 2024 under 300").period == day(2024, 3, 1)..<day(2024, 4, 1))
     }
+
+    /// The phone's calendar, in the same time zone as the Gregorian one the dates are checked with.
+    private func phoneCalendar(_ identifier: Calendar.Identifier) -> Calendar {
+        var phone = Calendar(identifier: identifier)
+        phone.timeZone = calendar.timeZone
+        return phone
+    }
+
+    @Test func typedYearsAreGregorianOnABuddhistCalendar() {
+        let parser = NaturalSearchParser(
+            people: [me, sam, maya], now: day(2026, 12, 11), calendar: phoneCalendar(.buddhist),
+            locale: Locale(identifier: "en_US")
+        )
+        #expect(parser.parse("dinner in 2025").period == day(2025, 1, 1)..<day(2026, 1, 1))
+        #expect(parser.parse("dinner 2025").period == day(2025, 1, 1)..<day(2026, 1, 1))
+        #expect(parser.parse("hotel march 2024").period == day(2024, 3, 1)..<day(2024, 4, 1))
+    }
+
+    @Test func typedMonthsAreGregorianOnAPersianCalendar() {
+        let parser = NaturalSearchParser(
+            people: [me, sam, maya], now: day(2026, 12, 11), calendar: phoneCalendar(.persian),
+            locale: Locale(identifier: "en_US")
+        )
+        #expect(parser.parse("coffee in March").period == day(2026, 3, 1)..<day(2026, 4, 1))
+        #expect(parser.parse("coffee in 2025").period == day(2025, 1, 1)..<day(2026, 1, 1))
+    }
+
+    @Test func theModelsMonthIsGregorianOnAPersianCalendar() {
+        let validator = SearchIntentValidator(people: [me, sam, maya], now: day(2026, 12, 11), calendar: phoneCalendar(.persian))
+        let march = validator.filter(from: SearchIntentReading(month: 3), query: "coffee in March")
+        #expect(march.period == day(2026, 3, 1)..<day(2026, 4, 1))
+        let year = validator.filter(from: SearchIntentReading(year: 2025), query: "coffee in 2025")
+        #expect(year.period == day(2025, 1, 1)..<day(2026, 1, 1))
+    }
 }
 
 @Suite("Search filter")

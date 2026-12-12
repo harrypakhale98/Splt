@@ -20,7 +20,14 @@ struct GroupBalancesSection: View {
     @State private var chosenCurrency: String?
 
     /// The ring's text cannot grow, so VoiceOver and the largest text sizes start with the list, as the Split Bar does.
-    private var mode: Mode { chosenMode ?? (voiceOverOn || typeSize.isAccessibilitySize ? .list : .orbit) }
+    /// A group too big for the ring starts with the list too. The mode button still shows the ring.
+    private var mode: Mode {
+        chosenMode ?? (
+            voiceOverOn || typeSize.isAccessibilitySize
+                || model.orbitBoard(currency: currency).nodes.count > OrbitLayout.maxRingCount
+                ? .list : .orbit
+        )
+    }
 
     private var simplifyToggle: some View {
         Toggle("Simplify Debts", isOn: Binding(

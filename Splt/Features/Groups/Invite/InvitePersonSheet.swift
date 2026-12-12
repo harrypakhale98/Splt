@@ -130,6 +130,7 @@ struct InvitePersonSheet: View {
                 ForEach(model.waiting) { person in
                     HStack(spacing: 12) {
                         AvatarView(person: person, size: 28)
+                            .accessibilityHidden(true)
                         Text(person.name)
                     }
                     .accessibilityElement(children: .combine)
@@ -143,7 +144,7 @@ struct InvitePersonSheet: View {
     }
 
     private var subject: String {
-        String(localized: "Join \(model.groupName) on Splt")
+        model.isDirectGroup ? String(localized: "Join me on Splt") : String(localized: "Join \(model.groupName) on Splt")
     }
 
     private func footer(direct: InvitePersonModel.Recipient?) -> String {

@@ -57,7 +57,10 @@ extension RecurringExpenseRecord {
         title = template.title
         totalMinorUnits = template.total.minorUnits
         currencyCode = template.total.currencyCode
-        categoryRaw = template.category.rawValue
+        // a category from a newer version reads as other here, so other keeps what is stored
+        if template.category != .other || ExpenseCategory(rawValue: categoryRaw) != nil {
+            categoryRaw = template.category.rawValue
+        }
         payersData = RecordCoding.encode(template.payers)
         splitData = RecordCoding.encode(template.split)
         note = template.note

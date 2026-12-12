@@ -54,7 +54,7 @@ struct NumberPad: View {
                     Text(title ?? "")
                 }
             }
-            .font(.system(rowHeight >= tallKeyHeight ? .largeTitle : .title, design: .serif))
+            .font(rowHeight >= tallKeyHeight ? Typeface.display : Typeface.title)
             .frame(maxWidth: .infinity, minHeight: rowHeight)
             .contentShape(.rect)
         }

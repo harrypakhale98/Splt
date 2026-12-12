@@ -38,7 +38,8 @@ private struct FriendDetailContent: View {
     @State private var showsMerge = false
     /// The group an invite made for this person is being sent for.
     @State private var inviteGroup: SplitGroup?
-    @State private var showsBlockConfirmation = false
+    /// The person the block dialog asks about, while it shows.
+    @State private var blockTarget: Person?
     @State private var newName = ""
     private let visibility = FriendVisibilityStore()
 
@@ -102,15 +103,7 @@ private struct FriendDetailContent: View {
             Button("Save") { model.rename(to: newName) }
             Button("Cancel", role: .cancel) {}
         }
-        .confirmationDialog(
-            "Block \(firstName)?",
-            isPresented: $showsBlockConfirmation, titleVisibility: .visible
-        ) {
-            Button("Block", role: .destructive) { setVisibility(.blocked) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("They stay out of your friends, search and reminders on this device.")
-        }
+        .blockConfirmation(for: $blockTarget) { _ in setVisibility(.blocked) }
         .alert("Couldn't Finish", isPresented: errorBinding) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -230,7 +223,7 @@ private struct FriendDetailContent: View {
                 ToolbarItem(placement: .secondaryAction) {
                     Menu("Invite \(firstName)", systemImage: "person.badge.plus") {
                         ForEach(groups) { group in
-                            Button(group.name) { inviteGroup = group }
+                            Button(SettleLeg.displayName(of: group)) { inviteGroup = group }
                         }
                     }
                 }
@@ -243,7 +236,7 @@ private struct FriendDetailContent: View {
             Button("Hide", systemImage: "eye.slash") { setVisibility(.hidden) }
         }
         ToolbarItem(placement: .secondaryAction) {
-            Button("Block\u{2026}", systemImage: "nosign", role: .destructive) { showsBlockConfirmation = true }
+            Button("Block\u{2026}", systemImage: "nosign", role: .destructive) { blockTarget = friend }
         }
     }
 
@@ -302,9 +295,16 @@ private struct PaymentRow: View {
                 Text(text)
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
-                Button("OK") { model.dismissConflictNote(for: payment.id) }
-                    .font(.subheadline.weight(.semibold))
-                    .buttonStyle(.borderless)
+                // the label fills a 44 point target, so a tap finds the button and not just its word
+                Button {
+                    model.dismissConflictNote(for: payment.id)
+                } label: {
+                    Text("OK")
+                        .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(.borderless)
             }
         }
         .swipeActions {

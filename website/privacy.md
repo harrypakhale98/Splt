@@ -51,7 +51,7 @@ An email address or phone number that you pick from Contacts stays on your devic
 
 ## Exchange rates
 
-When an expense is in another currency than its group, Splt can look up a rate from Frankfurter (api.frankfurter.dev), a free service that publishes European Central Bank reference rates. The request holds a currency code and sometimes a date. It holds no account, no identifier and nothing about your groups. Like any web request, it shows your IP address to that service. Rates are cached on the device. If you pin a rate for a group, Splt uses it and does not ask.
+Splt looks up exchange rates from Frankfurter (api.frankfurter.dev), a free service that publishes European Central Bank reference rates. So rates are ready when an expense is in another currency, it fetches the latest rates for your groups' currencies about twice a day while you use it, and a past day's rates when you date an expense in the past. Spending also fetches the rates on the days you shared costs in other currencies, so it can show them in your currency. The request holds a currency code and sometimes a date. It holds no account, no identifier and nothing about your groups. Like any web request, it shows your IP address to that service. Rates are cached on the device. A rate you pin for a group is used for that pair instead of the looked-up one.
 
 ## Features that use the device
 

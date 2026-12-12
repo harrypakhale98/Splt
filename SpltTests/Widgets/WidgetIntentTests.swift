@@ -50,10 +50,29 @@ struct WidgetIntentTests {
         #expect(file.read().memory(for: caught.payment)?.dismissCount == 1)
     }
 
+    @Test func theEveningSummaryStaysWhileSomethingFromTodayWaits() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let today = payment(daysAgo: 0)
+        let yesterday = payment(daysAgo: 1)
+        let both = ToSplitSnapshot(reviewed: [today.id, yesterday.id], counted: [today.id, yesterday.id])
+        #expect(NotSharedIntent.othersWaitToday(pending: [today, yesterday], snapshot: both, now: now, calendar: calendar))
+        // only yesterday's is left, so the summary of today has nothing to say
+        #expect(!NotSharedIntent.othersWaitToday(pending: [yesterday], snapshot: both, now: now, calendar: calendar))
+        #expect(!NotSharedIntent.othersWaitToday(pending: [], snapshot: ToSplitSnapshot(), now: now, calendar: calendar))
+    }
+
     @Test func mineOnAPaymentThatIsGoneDoesNothing() {
         let file = PaymentInboxFile(url: FileManager.default.temporaryDirectory.appending(path: "Mine-\(UUID().uuidString).json"))
         defer { try? FileManager.default.removeItem(at: file.url) }
         #expect(!NotSharedIntent.markMine(UUID(), in: file, now: now))
+    }
+
+    @MainActor
+    @Test func mineAndTheAppShareTheEveningSummarysID() {
+        // the widget's Mine takes the summary back by this id, so it must be the one the app schedules
+        #expect(PaymentNotifier.digestID == PendingPayment.digestNotificationID)
+        #expect(PaymentNotifier.scheduledByThis(among: [PendingPayment.digestNotificationID]) == [PendingPayment.digestNotificationID])
     }
 
     @Test func toSplitKeepsEachPaymentsGroupAndReadsOlderSaves() throws {

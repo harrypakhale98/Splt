@@ -97,7 +97,8 @@ struct GroupHeroSection: View {
     @ViewBuilder
     private var balance: some View {
         if totals.isSettled {
-            Text("All settled up")
+            // the hero is your balance; others in the group may still owe each other
+            Text(canSettle ? "You're settled up" : "All settled up")
                 .font(Typeface.heading)
         } else {
             let lines = balanceLines

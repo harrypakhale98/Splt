@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fOKmnkQK2skUEMYJ+BXNyb5+XiyVZQO4+jZdP4AfJy4='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5pdbxfiDYi7y9MKC2eW+/oug6T62WVNasFyj9joX8jA='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -40,6 +40,14 @@ const MAX_FRAGMENT = 12000;
 const MAX_JSON_BYTES = 262144;
 const HUES = 12;
 const STORE_PREFIX = "splt-balance-";
+// The app clips member names to 40 characters and titles to 60, and it counts what people see as one
+// character, so this page counts the same way. It allows twice that, because older browsers split some
+// characters the app counts as one, such as the joined letters of Hindi or Bengali. One character can
+// be many UTF-16 units, so the plain length only guards against abuse.
+const NAME_CHARS = 40;
+const TITLE_CHARS = 60;
+const MAX_UNITS = 4096;
+const graphemes = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
 
 class LinkProblem extends Error {
   constructor(kind) { super(kind); this.kind = kind; }
@@ -102,7 +110,11 @@ function isList(value, max) { return Array.isArray(value) && value.length <= max
 function text(value, max) {
   if (typeof value !== "string") fail();
   const clean = value.replace(/[\u0000-\u001F\u007F\u2028\u2029]/g, " ").trim();
-  if (clean.length === 0 || clean.length > max) fail();
+  if (clean.length === 0 || clean.length > MAX_UNITS) fail();
+  if (graphemes) {
+    let count = 0;
+    for (const _ of graphemes.segment(clean)) if (++count > max * 2) fail();
+  }
   return clean;
 }
 function whole(value, min, max) {
@@ -124,7 +136,7 @@ function validate(raw) {
     fail();
   }
   const big = Number.MAX_SAFE_INTEGER;
-  const name = text(raw.n, 200);
+  const name = text(raw.n, TITLE_CHARS);
 
   let trip = null;
   if (raw.d !== undefined) {
@@ -144,7 +156,7 @@ function validate(raw) {
   const members = raw.m.map((item) => {
     if (!isList(item, 4) || item.length < 3) fail();
     const left = item.length === 4 ? whole(item[3], 0, 1) === 1 : false;
-    return { name: text(item[0], 100), hue: whole(item[1], 0, HUES - 1), paid: whole(item[2], 0, big), left };
+    return { name: text(item[0], NAME_CHARS), hue: whole(item[1], 0, HUES - 1), paid: whole(item[2], 0, big), left };
   });
   const person = (value) => whole(value, 0, members.length - 1);
   const currency = (value) => whole(value, 0, currencies.length - 1);
@@ -170,7 +182,7 @@ function validate(raw) {
     expenses = raw.e.map((item) => {
       if (!isList(item, 6) || item.length !== 6) fail();
       return {
-        title: text(item[0], 200), day: day(item[1]), currency: currency(item[2]),
+        title: text(item[0], TITLE_CHARS), day: day(item[1]), currency: currency(item[2]),
         total: whole(item[3], -big, big), payers: parts(item[4]), shares: parts(item[5])
       };
     });
@@ -187,7 +199,7 @@ function validate(raw) {
       seen.add(place);
       expenses[place].items = entry[1].map((item) => {
         if (!isList(item, 3) || item.length !== 3 || !isList(item[2], 1000)) fail();
-        return { name: text(item[0], 200), amount: whole(item[1], -big, big), people: item[2].map(person) };
+        return { name: text(item[0], TITLE_CHARS), amount: whole(item[1], -big, big), people: item[2].map(person) };
       });
     }
   }
@@ -286,11 +298,31 @@ async function deflateRaw(value) {
 function separators() {
   const marks = { decimal: ".", group: "," };
   try {
-    for (const part of new Intl.NumberFormat(locale).formatToParts(1234.5)) {
+    // a large number, so locales that group only from five digits, like Spanish, still show their mark
+    for (const part of new Intl.NumberFormat(locale).formatToParts(1234567.5)) {
       if (part.type === "decimal" || part.type === "group") marks[part.type] = part.value;
     }
   } catch { /* an unknown locale keeps the defaults */ }
   return marks;
+}
+
+// Text with digits from other scripts, like Arabic-Indic and Persian, as ASCII digits, as the app
+// reads them. Arabic decimal marks become a point and Arabic grouping marks a comma. Direction marks go.
+function normalizeAmount(text) {
+  return Array.from(text.replace(/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")).map((ch) => {
+    if (ch === "\u066B") return ".";
+    if (ch === "\u066C" || ch === "\u060C") return ",";
+    if (ch > "\u007f" && /\p{Nd}/u.test(ch)) {
+      const value = Number.parseInt(ch.normalize("NFKD"), 10);
+      if (Number.isInteger(value)) return String(value);
+      // every script's digits run 0 to 9 in order, so a digit's value is how far it is from its run's start
+      const code = ch.codePointAt(0);
+      let back = 0;
+      while (back < 64 && /\p{Nd}/u.test(String.fromCodePoint(code - back - 1))) back++;
+      return String(back % 10);
+    }
+    return ch;
+  }).join("");
 }
 
 // An amount as typed, in minor units, or null, read the way the app reads it. "24.50", "24,50",
@@ -299,6 +331,9 @@ function separators() {
 // point, and more decimals than the currency has are refused unless they are zeros.
 function parseAmount(value, digits) {
   if (typeof value !== "string" || /[-\u2212]/.test(value)) return null;
+  // an Arabic decimal mark is always the decimal point, so it never groups thousands
+  const arabicDecimal = value.includes("\u066B");
+  value = normalizeAmount(value);
   const clean = value.replace(/[\s\u00A0\u202F'\u2019]/g, "").replace(/^[^\d.,]+|[^\d.,]+$/g, "");
   if (!/^[\d.,]+$/.test(clean)) return null;
   const dots = clean.split(".").length - 1;
@@ -318,8 +353,10 @@ function parseAmount(value, digits) {
     const at = dots > 0 ? clean.indexOf(".") : clean.indexOf(",");
     const mark = clean[at];
     const marks = separators();
-    const grouping = at >= 1 && at <= 3 && clean[0] !== "0" && clean.length - at - 1 === 3 &&
-      (digits === 0 || (marks.decimal !== mark && marks.group === mark));
+    const decimalMark = normalizeAmount(marks.decimal);
+    const groupMark = normalizeAmount(marks.group);
+    const grouping = !arabicDecimal && at >= 1 && at <= 3 && clean[0] !== "0" && clean.length - at - 1 === 3 &&
+      (digits === 0 || (decimalMark !== mark && groupMark === mark));
     if (grouping) group = mark; else decimalAt = at;
   }
   const integer = decimalAt >= 0 ? clean.slice(0, decimalAt) : clean;
@@ -346,9 +383,13 @@ function parseAmount(value, digits) {
   return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
 }
 
-// An amount in minor units as a plain number to type over: 8420 with 2 digits is "84.20".
+// An amount in minor units as a plain number to type over: 8420 with 2 digits is "84.20", or "84,20"
+// where the browser writes a decimal comma, so parseAmount never reads it as thousands. Any other
+// decimal mark, like Arabic's, keeps the point, which parseAmount reads as a decimal there.
 function plainAmount(minor, digits) {
-  return digits === 0 ? String(minor) : (minor / Math.pow(10, digits)).toFixed(digits);
+  if (digits === 0) return String(minor);
+  const mark = separators().decimal === "," ? "," : ".";
+  return (minor / Math.pow(10, digits)).toFixed(digits).replace(".", mark);
 }
 
 // The reply as JSON, from what the form holds. `input` is
@@ -404,13 +445,13 @@ function validateReply(raw) {
   }
   if (!isReplyToken(raw.r)) fail();
   const person = (value) => whole(value, 0, 999);
-  const group = text(raw.g, 200);
+  const group = text(raw.g, TITLE_CHARS);
   const author = person(raw.a);
   const createdAt = new Date(whole(raw.t, 0, 32503680000) * 1000);
   if (!isList(raw.u, 1000)) fail();
   const names = new Map(raw.u.map((pair) => {
     if (!isList(pair, 2) || pair.length !== 2) fail();
-    return [person(pair[0]), text(pair[1], 100)];
+    return [person(pair[0]), text(pair[1], NAME_CHARS)];
   }));
   if (!isList(raw.c, 2) || raw.c.length !== 2 || typeof raw.c[0] !== "string" || !/^[A-Z]{3}$/.test(raw.c[0])) fail();
   const currency = { code: raw.c[0], digits: whole(raw.c[1], 0, 4) };
@@ -421,7 +462,7 @@ function validateReply(raw) {
     if (!isList(raw.w, 1000) || raw.w.length === 0) fail();
     const participants = raw.w.map(person);
     if (new Set(participants).size !== participants.length) fail();
-    item = { kind: "e", title: text(raw.n, 200), day: day(raw.d), payer: person(raw.p), participants };
+    item = { kind: "e", title: text(raw.n, TITLE_CHARS), day: day(raw.d), payer: person(raw.p), participants };
   } else if (raw.k === "p") {
     item = { kind: "p", from: person(raw.f), to: person(raw.o) };
     if (item.from === item.to) fail();
@@ -429,8 +470,8 @@ function validateReply(raw) {
     if (!isList(raw.i, 100) || raw.i.length === 0) fail();
     const items = raw.i.map((place) => whole(place, 0, 99));
     if (new Set(items).size !== items.length) fail();
-    const labels = raw.l === undefined ? [] : (isList(raw.l, 100) ? raw.l.map((name) => text(name, 200)) : fail());
-    item = { kind: "i", expense: whole(raw.x, 0, 49), items, title: raw.n === undefined ? "" : text(raw.n, 200), labels };
+    const labels = raw.l === undefined ? [] : (isList(raw.l, 100) ? raw.l.map((name) => text(name, TITLE_CHARS)) : fail());
+    item = { kind: "i", expense: whole(raw.x, 0, 49), items, title: raw.n === undefined ? "" : text(raw.n, TITLE_CHARS), labels };
   } else {
     fail();
   }
@@ -551,6 +592,22 @@ function expenseFor(expense, index) {
   const share = expense.shares.filter((part) => part.person === index).reduce((sum, part) => sum + part.amount, 0);
   const involved = paid !== 0 || share !== 0 || expense.shares.some((part) => part.person === index);
   return { paid, share, net: paid - share, involved };
+}
+
+// Who paid an expense, as its row says it, and its size. `me` is whose view it is, or -1 for the
+// whole group. With `withAmount` the size goes in the label: "Maya paid €20.00". A refund has a
+// negative total, so it reads "Maya paid €20.00 back", and the size is never negative.
+function paidLabel(snapshot, expense, me, withAmount) {
+  const amount = money(snapshot, Math.abs(expense.total), expense.currency);
+  const payers = expense.payers;
+  const tail = withAmount ? " " + amount : "";
+  let label;
+  if (payers.length === 1 && payers[0].person === me) label = "You paid" + tail;
+  else if (payers.length === 1) label = snapshot.members[payers[0].person].name + " paid" + tail;
+  else if (payers.length > 1 || !withAmount) label = payers.length + " people paid" + tail;
+  else label = amount;
+  if (expense.total < 0) label += " back";
+  return { label, amount };
 }
 
 // MARK: Drawing
@@ -729,8 +786,12 @@ function drawPerson(root, snapshot, index, state) {
     const sharer = sharerName(snapshot);
     root.appendChild(el("h2", "sh", sharer ? "Send " + sharer + " something to add" : "Send something to add"));
     const actions = el("div", "card");
-    const expense = rowButton(() => state.compose("e"), false);
-    add(expense, add(el("span", "grow", "Add an expense"), el("span", "foot", "Something paid for the group")), icon("chevron", 14));
+    // someone who left can still pay a debt back, but the app refuses their new expenses
+    let expense = null;
+    if (canAddExpense(snapshot, index)) {
+      expense = rowButton(() => state.compose("e"), false);
+      add(expense, add(el("span", "grow", "Add an expense"), el("span", "foot", "Something paid for the group")), icon("chevron", 14));
+    }
     const payment = rowButton(() => state.compose("p"), false);
     add(payment, add(el("span", "grow", "Record a payment"), el("span", "foot", "Money you paid someone back")), icon("chevron", 14));
     root.appendChild(add(actions, expense, payment));
@@ -751,18 +812,12 @@ function drawPerson(root, snapshot, index, state) {
     for (const [place, expense] of shownExpenses(snapshot, state)) {
       const mine = expenseFor(expense, index);
       const payer = snapshot.members[(expense.payers[0] || { person: index }).person];
-      const total = money(snapshot, Math.abs(expense.total), expense.currency);
-      let who;
-      if (expense.payers.length > 1) who = expense.payers.length + " people paid " + total;
-      else if (expense.payers.length === 1 && expense.payers[0].person === index) who = "You paid " + total;
-      else if (expense.payers.length === 1) who = payer.name + " paid " + total;
-      else who = total;
-      if (expense.total < 0) who += " back";
+      const who = paidLabel(snapshot, expense, index, true).label;
       const label = add(el("div", "grow", expense.title), el("div", "foot", who + " · " + shortDay(expense.day)));
       let cell;
       if (!mine.involved) cell = amountCell(null, "not involved", null);
       else if (mine.net > 0) cell = amountCell(money(snapshot, mine.net, expense.currency), "you lent", "owed");
-      else if (mine.net < 0) cell = amountCell(money(snapshot, -mine.net, expense.currency), "you borrowed", "owe");
+      else if (mine.net < 0) cell = amountCell(money(snapshot, -mine.net, expense.currency), "you owe", "owe");
       else cell = amountCell(null, "even", null);
       const avatar = disc(payer, true);
       avatar.classList.add("r");
@@ -770,10 +825,13 @@ function drawPerson(root, snapshot, index, state) {
         // as in the app, someone in a bill split by item can pick the items they had
         label.appendChild(el("div", "foot", "Pick Your Items"));
         const row = rowButton(() => state.pick(place), true);
+        row.dataset.place = String(place);
         card.appendChild(add(row, avatar, label, cell, icon("chevron", 14)));
       } else {
         if (picksInApp(snapshot, expense, index)) label.appendChild(el("div", "foot", "Pick Your Items in Splt"));
-        card.appendChild(add(el("div", "row inset"), avatar, label, cell));
+        const row = add(el("div", "row inset"), avatar, label, cell);
+        row.dataset.place = String(place);
+        card.appendChild(row);
       }
     }
     showAll(card, snapshot, state);
@@ -998,6 +1056,21 @@ function canPick(snapshot, expense, me) {
     && !snapshot.members[me].splt && expense.shares.some((part) => part.person === me));
 }
 
+// An expense can go back from anyone but the person who shared the link. The app refuses one from
+// someone who left, so they only get Record a payment.
+function canAddExpense(snapshot, me) {
+  return Boolean(snapshot.reply && me !== snapshot.sharedBy && !snapshot.members[me].left);
+}
+
+// Who a payment can go to: everyone still in the group, and anyone who left while a debt between you
+// is still open, so you can pay them back. The app accepts a payment to someone who left.
+function paymentTargets(snapshot, me) {
+  const { pays, gets } = describePerson(snapshot, me);
+  const open = new Set([...pays.map((transfer) => transfer.to), ...gets.map((transfer) => transfer.from)]);
+  return snapshot.members.map((member, index) => ({ member, index }))
+    .filter((entry) => entry.index !== me && (!entry.member.left || open.has(entry.index)));
+}
+
 function picksInApp(snapshot, expense, me) {
   return Boolean(snapshot.reply && expense.items && snapshot.members[me].splt && !snapshot.members[me].left
     && expense.shares.some((part) => part.person === me));
@@ -1069,7 +1142,6 @@ function drawCompose(root, snapshot, me, kind, state) {
 
   const form = el("form", "compose");
   form.noValidate = true;
-  const others = activeMembers(snapshot).filter((entry) => entry.index !== me);
   const error = el("p", "foot error");
   error.setAttribute("role", "alert");
   let read;
@@ -1081,7 +1153,6 @@ function drawCompose(root, snapshot, me, kind, state) {
     const date = textInput("date", { "aria-label": "Date" });
     date.value = todayString(Date.now());
     const everyone = activeMembers(snapshot);
-    if (!everyone.some((entry) => entry.index === me)) everyone.unshift({ member: snapshot.members[me], index: me });
     const label = (entry) => (entry.index === me ? entry.member.name + " (you)" : entry.member.name);
     const payer = picker(everyone.map((entry) => ({ value: entry.index, label: label(entry) })), me);
     payer.setAttribute("aria-label", "Paid by");
@@ -1115,9 +1186,10 @@ function drawCompose(root, snapshot, me, kind, state) {
   } else {
     // start from what you owe, so paying it back is one tap
     const { pays } = describePerson(snapshot, me);
+    const others = paymentTargets(snapshot, me);
     const first = pays.length ? pays[0].to : (snapshot.sharedBy >= 0 && snapshot.sharedBy !== me ? snapshot.sharedBy : (others[0] || { index: -1 }).index);
     const card = el("div", "card");
-    const to = picker(others.map((entry) => ({ value: entry.index, label: entry.member.name })), first);
+    const to = picker(others.map((entry) => ({ value: entry.index, label: entry.member.left ? entry.member.name + " (left)" : entry.member.name })), first);
     to.setAttribute("aria-label", "Who you paid");
     const amount = amountField(snapshot, 0);
     let typed = false;
@@ -1289,15 +1361,16 @@ function drawEveryone(root, snapshot, state) {
   if (snapshot.expenses && snapshot.expenses.length) {
     root.appendChild(el("h2", "sh", "Recent expenses"));
     const list = el("div", "card");
-    for (const [, expense] of shownExpenses(snapshot, state)) {
+    for (const [place, expense] of shownExpenses(snapshot, state)) {
       const payer = expense.payers.length === 1 ? snapshot.members[expense.payers[0].person] : null;
-      const who = payer ? payer.name + " paid" : expense.payers.length + " people paid";
-      const label = add(el("div", "grow", expense.title), el("div", "foot", who + " · " + shortDay(expense.day)));
+      const paid = paidLabel(snapshot, expense, -1, false);
+      const label = add(el("div", "grow", expense.title), el("div", "foot", paid.label + " · " + shortDay(expense.day)));
       const avatar = payer ? disc(payer, true) : el("span", "av s");
       avatar.classList.add("r");
       avatar.setAttribute("aria-hidden", "true");
-      list.appendChild(add(el("div", "row inset"), avatar, label,
-        amountCell(money(snapshot, expense.total, expense.currency), null, null)));
+      const row = add(el("div", "row inset"), avatar, label, amountCell(paid.amount, null, null));
+      row.dataset.place = String(place);
+      list.appendChild(row);
     }
     showAll(list, snapshot, state);
     root.appendChild(list);
@@ -1396,7 +1469,8 @@ async function start() {
     view: snapshot.join ? "join" : snapshot.groupJoin ? "joinPicker" : null
   };
   let firstDraw = true;
-  const draw = () => {
+  // keepFocus leaves focus to the caller, for a redraw of the same view
+  const draw = (keepFocus) => {
     root.replaceChildren();
     if (state.view === "join") drawJoin(root, snapshot, state);
     else if (state.view === "joinPicker") drawJoinPicker(root, snapshot, state);
@@ -1408,7 +1482,7 @@ async function start() {
     else drawPerson(root, snapshot, state.chosen, state);
     window.scrollTo(0, 0);
     // after a tap, keyboard and screen reader focus moves to the new view's heading instead of falling to the page
-    if (!firstDraw) {
+    if (!firstDraw && !keepFocus) {
       const heading = root.querySelector("h1, h2");
       if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
     }
@@ -1422,7 +1496,19 @@ async function start() {
   };
   state.compose = (kind) => { state.kind = kind; state.view = "compose"; draw(); };
   state.pick = (place) => { state.place = place; state.view = "picks"; draw(); };
-  state.redraw = () => { const y = window.scrollY; draw(); window.scrollTo(0, y); };
+  state.redraw = () => {
+    const y = window.scrollY;
+    draw(true);
+    window.scrollTo(0, y);
+    // Show all keeps your place: focus goes to the first expense it added, or else to the list
+    const first = root.querySelector('[data-place="' + FIRST_EXPENSES + '"]');
+    const any = root.querySelector("[data-place]");
+    const target = first || (any && any.parentElement);
+    if (target) {
+      if (target.tagName !== "BUTTON") target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    }
+  };
   state.sent = (sending) => { state.sending = sending; state.view = "sent"; draw(); };
   state.look = () => { state.chosen = snapshot.join.person; state.view = null; draw(); };
   // picking yourself from a group invite gives the same view an invite made for you does
@@ -1438,7 +1524,7 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
   globalThis.SpltBalanceLink = {
     decodeFragment, validate, money, describePerson, expenseFor, stripSlices, subtitle, initial, joinLink, LinkProblem,
     parseAmount, plainAmount, buildReply, encodeReply, decodeReply, validateReply, replyLink, appReplyLink, replyMoney,
-    canPick, picksInApp, shortDay,
+    canPick, picksInApp, shortDay, canAddExpense, paymentTargets, paidLabel,
     setLocale: (value) => { locale = value; formatters.clear(); }
   };
 }

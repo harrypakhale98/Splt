@@ -56,8 +56,11 @@ private struct ReceiptAttachmentRow: View {
             )
             Text("Receipt attached")
             Spacer()
-            Button("Remove", role: .destructive, action: model.clearReceipt)
-                .buttonStyle(.borderless)
+            Button(role: .destructive, action: model.clearReceipt) {
+                // the label fills a 44 point tall target, so a tap finds the button and not just its word
+                Text("Remove").frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
         }
     }
 }

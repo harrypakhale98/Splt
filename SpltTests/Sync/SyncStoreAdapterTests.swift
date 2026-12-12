@@ -529,6 +529,61 @@ struct SyncStoreAdapterTests {
         #expect(try names(plan.saves, populated.device, of: .person).count == 3)
     }
 
+    @Test func aLostZoneUploadsDeletedExpensesAndPaymentsAgain() throws {
+        let populated = try PopulatedDevice()
+        let device = populated.device
+        let kept = try populated.addExpense()
+        let deleted = try populated.addExpense("Lunch", cents: 800)
+        let payment = Payment(
+            groupID: populated.group.id, payer: populated.sam.id, receiver: populated.me.id,
+            amount: usdAmount(500), date: device.clock.start
+        )
+        try device.services.payments.record(payment)
+        let cloud = FakeCloud()
+        try cloud.upload(from: device)
+        try device.services.expenses.delete(id: deleted.id)
+        try device.services.payments.undo(id: payment.id)
+        try cloud.upload(from: device)
+
+        let zone = CKRecordZone.ID(zoneName: populated.zone, ownerName: CKCurrentUserDefaultName)
+        #expect(try device.adapter.zoneDeleted(zone, reason: .lost))
+        #expect(try device.tracker.records(inZone: populated.zone).allSatisfy { $0.systemFields == nil })
+        let plan = try device.adapter.collectOutgoing()
+        #expect(plan.deletes.isEmpty)
+        let expenses = Set(try names(plan.saves, device, of: .expense))
+        #expect(expenses == Set([kept.id, deleted.id].map(\.rawValue.uuidString)))
+        #expect(try names(plan.saves, device, of: .payment) == [payment.id.rawValue.uuidString])
+
+        // a phone that fetches the new zone from scratch still sees the deleted ones as history
+        let rebuilt = FakeCloud()
+        try rebuilt.upload(from: device)
+        let other = try SyncDevice()
+        try rebuilt.download(to: other)
+        let fetched = try other.services.expenses.expenses(in: populated.group.id, includeDeleted: true)
+        #expect(fetched.count == 2)
+        #expect(fetched.first { $0.id == deleted.id }?.deletedAt != nil)
+        #expect(fetched.first { $0.id == kept.id }?.deletedAt == nil)
+        let payments = try other.services.payments.payments(in: populated.group.id, includeDeleted: true)
+        #expect(payments.map(\.id) == [payment.id])
+        #expect(payments.first?.deletedAt != nil)
+    }
+
+    @Test func aLostZoneOfADeletedGroupStaysDeleted() throws {
+        let populated = try PopulatedDevice()
+        let device = populated.device
+        try populated.addExpense()
+        try FakeCloud().upload(from: device)
+        try device.services.groups.delete(id: populated.group.id)
+
+        let zone = CKRecordZone.ID(zoneName: populated.zone, ownerName: CKCurrentUserDefaultName)
+        _ = try device.adapter.zoneDeleted(zone, reason: .lost)
+        let group = try #require(try device.tracker.records(inZone: populated.zone).compactMap { $0 as? GroupRecord }.first)
+        #expect(group.pendingOperation == .delete)
+        let plan = try device.adapter.collectOutgoing()
+        #expect(try names(plan.saves, device, of: .expense).isEmpty)
+        #expect(try names(plan.saves, device, of: .group).isEmpty)
+    }
+
     @Test func switchingAccountsKeepsTheDataButStopsUploadingIt() throws {
         let populated = try PopulatedDevice()
         try populated.addExpense()

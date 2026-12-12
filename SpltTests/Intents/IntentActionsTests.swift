@@ -11,7 +11,7 @@ struct IntentActionsTests {
     private let english = Locale(identifier: "en_US")
 
     private func actions(_ fixture: Fixture) -> IntentActions {
-        IntentActions(services: fixture.services, now: { fixture.clock.start })
+        IntentActions(services: fixture.services, now: { fixture.clock.start }, defaults: isolatedDefaults())
     }
 
     @Test func anUnlockedDeviceIsNeededToReadOrChangeMoney() {
@@ -41,10 +41,36 @@ struct IntentActionsTests {
         #expect(try fixture.services.expenses.expenses(in: fixture.group.id).isEmpty)
     }
 
+    @Test func splitsTheGroupsUsualWay() throws {
+        let fixture = try Fixture()
+        let home = SplitGroup(name: "Home", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(home)
+        try fixture.services.groups.setDefaultSplit(
+            DefaultSplit(method: .percentages, weights: [fixture.me.id: 6000, fixture.sam.id: 4000]), for: home.id
+        )
+        try actions(fixture).addExpense(title: "Rent", amount: 2000, group: home.id.rawValue, friend: nil)
+        let stored = try #require(try fixture.services.expenses.expenses(in: home.id).first)
+        #expect(stored.split == .percentages(basisPoints: [fixture.me.id: 6000, fixture.sam.id: 4000]))
+        #expect(try stored.shares().shares == [fixture.me.id: usdAmount(120_000), fixture.sam.id: usdAmount(80_000)])
+    }
+
+    @Test func addsToTheGroupYouUsedLast() throws {
+        let fixture = try Fixture()
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        let defaults = isolatedDefaults()
+        defaults.set(fixture.group.id.description, forKey: ExpenseFormModel.lastGroupKey)
+        var actions = actions(fixture)
+        actions.defaults = defaults
+        let added = try actions.addExpense(title: "Pizza", amount: 30, group: nil, friend: nil)
+        #expect(added.groupName == "Flat")
+        #expect(try fixture.services.expenses.expenses(in: trip.id).isEmpty)
+    }
+
     @Test func addsToTheDirectGroupWithAFriend() throws {
         let fixture = try Fixture()
         let added = try actions(fixture).addExpense(title: "Coffee", amount: 8, group: nil, friend: fixture.sam.id.rawValue)
-        #expect(added.groupName == "Direct expenses")
+        #expect(added.groupName == "Sam")
         let balance = try fixture.services.people.friendBalance(with: fixture.sam.id)
         #expect(balance.total == [usdAmount(400)])
     }

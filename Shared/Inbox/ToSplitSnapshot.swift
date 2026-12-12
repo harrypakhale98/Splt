@@ -83,6 +83,16 @@ struct ToSplitSnapshot: Codable, Hashable, Sendable {
         return Set(drops + endings).filter { $0 > now }.sorted()
     }
 
+    /// The moments a widget timeline shows, earliest first: `now`, every hour for `hours`, and each change
+    /// before the last hour. It stops at the last hour, so the widget asks again then and its captions keep moving.
+    /// Later changes come in the next timeline.
+    func timelineMoments(in pending: [PendingPayment], from now: Date, hours: Int = 24) -> [Date] {
+        let hourly = (1...max(hours, 1)).map { now.addingTimeInterval(Double($0) * 3_600) }
+        let end = hourly[hourly.count - 1]
+        let soon = changes(in: pending, after: now).filter { $0 < end }
+        return Set([now] + soon + hourly).sorted()
+    }
+
     static func load(from defaults: UserDefaults) -> ToSplitSnapshot {
         guard let data = defaults.data(forKey: key),
               let snapshot = try? JSONDecoder().decode(ToSplitSnapshot.self, from: data) else { return ToSplitSnapshot() }

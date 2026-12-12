@@ -64,7 +64,9 @@ final class ShareModel {
         let providers = (context?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
         if let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }),
            let data = await Self.data(from: provider, type: .image),
-           let image = UIImage(data: data)?.cgImage {
+           // A camera photo keeps its turn in its metadata, so it is turned upright before reading.
+           // A full-size photo is also too large for an extension's memory, so it is read smaller.
+           let image = UprightImage.make(data, maximumPixels: 4_000) {
             fill(await ScreenshotPaymentReader.read(image))
         } else if let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) }),
                   let data = await Self.data(from: provider, type: .plainText),

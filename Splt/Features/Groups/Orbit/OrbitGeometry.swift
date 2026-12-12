@@ -23,6 +23,10 @@ struct OrbitLayout: Equatable {
     let startAngle: Double
     let positions: [CGPoint]
 
+    /// The most people the ring holds. Above it, neighbors can touch on small screens, so the
+    /// Balances section starts with the list instead.
+    static let maxRingCount = 40
+
     init(size: CGSize, count: Int) {
         self.size = size
         self.count = max(count, 0)

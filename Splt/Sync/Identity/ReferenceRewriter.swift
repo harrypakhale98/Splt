@@ -39,9 +39,15 @@ struct ReferenceRewriter {
         let oldText = old.uuidString
         let newText = new.uuidString
         var changes: [(record: any SyncTracked, fields: SyncFields)] = []
+        var claimMoves: [ItemClaimRecord] = []
         var blocked = 0
 
         for record in try records ?? tracker.allNonPersonRecords() {
+            // a claim's id comes from its person, so it moves to a new record instead of being edited
+            if let claim = record as? ItemClaimRecord {
+                if claim.personID == old { claimMoves.append(claim) }
+                continue
+            }
             let fields = record.syncFields
             guard fields.referencedUUIDs.contains(oldText) else { continue }
             let bothPresent = fields.referencedUUIDs.contains(newText)
@@ -66,8 +72,39 @@ struct ReferenceRewriter {
             if try isInDeletedGroup(change.record) { continue }
             tracker.recordEdit(change.record)
         }
+        var moved = 0
+        for claim in claimMoves {
+            // a deleted claim stays as it is, and so does one in a group that is history here
+            guard claim.deletedAt == nil, try !isInDeletedGroup(claim) else { continue }
+            try move(claim, to: new)
+            moved += 2
+        }
         try tracker.save()
-        return .rewritten(changes.count)
+        return .rewritten(changes.count + moved)
+    }
+
+    /// Gives a claim's items to the person it now belongs to, under the id their own claim on that
+    /// expense has, and deletes the old one. When they already had a claim there, it keeps the items of both.
+    private func move(_ claim: ItemClaimRecord, to person: UUID) throws {
+        let id = ItemClaimRecord.claimID(expenseID: claim.expenseID, personID: person)
+        if let existing = try ItemClaimRecord.find(recordName: id.uuidString, in: tracker.context) {
+            if existing.deletedAt != nil {
+                // what a deleted claim held is no longer picked
+                existing.itemIDs = claim.itemIDs
+                tracker.restore(existing)
+            } else {
+                existing.itemIDs = Array(Set(existing.itemIDs).union(claim.itemIDs))
+                tracker.recordEdit(existing)
+            }
+        } else {
+            let replacement = ItemClaimRecord(
+                groupID: claim.groupID, expenseID: claim.expenseID, personID: person,
+                itemIDs: claim.itemIDs, createdAt: claim.createdAt
+            )
+            tracker.context.insert(replacement)
+            tracker.recordEdit(replacement)
+        }
+        tracker.tombstone(claim)
     }
 
     private func isInDeletedGroup(_ record: any SyncTracked) throws -> Bool {

@@ -82,6 +82,7 @@ struct JoinGroupSheet: View {
         } label: {
             HStack(spacing: 12) {
                 AvatarView(person: person, size: 28)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading) {
                     Text(person.name).foregroundStyle(Ink.text)
                     if let detail {

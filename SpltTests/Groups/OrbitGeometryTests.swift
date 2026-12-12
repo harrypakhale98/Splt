@@ -49,6 +49,17 @@ struct OrbitGeometryTests {
         }
     }
 
+    @Test func neighborsNeverTouchUpToTheLargestRing() {
+        for side in [CGFloat(260), 340, 420] {
+            let size = CGSize(width: side, height: side)
+            for count in 3...OrbitLayout.maxRingCount {
+                let layout = OrbitLayout(size: size, count: count)
+                let gap = distance(layout.positions[0], layout.positions[1])
+                #expect(gap > layout.nodeRadius * 2, "avatars touch at \(count) on \(side) points")
+            }
+        }
+    }
+
     @Test func labelsCollapseAsTheRingFills() {
         #expect(OrbitLayout(size: square, count: 2).labelStyle == .name)
         #expect(OrbitLayout(size: square, count: 6).labelStyle == .name)

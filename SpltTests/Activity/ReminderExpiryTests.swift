@@ -35,6 +35,28 @@ struct ReminderExpiryTests {
         #expect(try fixture.services.activity.unreadCount() == before)
     }
 
+    @Test func remindersBetweenOthersDontUseUpAPage() throws {
+        let fixture = try Fixture()
+        let context = fixture.services.environment.context
+        let later = Date.now.addingTimeInterval(24 * 60 * 60)
+        context.insert(ActivityRecord(ActivityEntry(
+            groupID: fixture.group.id, actorID: fixture.sam.id, event: .groupArchived, createdAt: later
+        )))
+        // newer than everything else, and hidden from you
+        for minute in 1...10 {
+            context.insert(ActivityRecord(ActivityEntry(
+                groupID: fixture.group.id, actorID: fixture.priya.id,
+                event: .reminderSent(to: fixture.sam.id, amounts: [usdAmount(100)]),
+                createdAt: later.addingTimeInterval(Double(minute) * 60)
+            )))
+        }
+        try fixture.services.environment.save()
+        let shown = try fixture.services.activity.entries(in: nil, limit: 10_000)
+        let page = try fixture.services.activity.entries(in: nil, limit: shown.count)
+        #expect(page.map(\.id) == shown.map(\.id))
+        #expect(try fixture.services.activity.entries(in: nil, limit: 1).first?.event == .groupArchived)
+    }
+
     @Test func onlyTheSenderRemovesWeekOldReminders() throws {
         let fixture = try Fixture()
         let context = fixture.services.environment.context

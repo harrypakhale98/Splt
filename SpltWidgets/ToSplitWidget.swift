@@ -54,8 +54,7 @@ struct ToSplitProvider: TimelineProvider {
         let pending = PaymentInboxFile.shared.read().pending
         let snapshot = ToSplitSnapshot.load(from: PaymentInboxFile.sharedDefaults)
         // every hour for a day as well, so "2 hours ago" and "yesterday" stay true while the app is closed
-        let hourly = (1...24).map { now.addingTimeInterval(Double($0) * 3_600) }
-        let moments = Set([now] + snapshot.changes(in: pending, after: now) + hourly).sorted()
+        let moments = snapshot.timelineMoments(in: pending, from: now)
         return moments.map { moment in
             let toSplit = snapshot.toSplit(in: pending, at: moment)
             return ToSplitEntry(

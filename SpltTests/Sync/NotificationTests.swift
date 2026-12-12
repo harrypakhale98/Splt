@@ -137,12 +137,12 @@ struct ChangeMessagesTests {
 @MainActor
 @Suite("Remote change notifier")
 struct RemoteChangeNotifierTests {
-    private func report(for populated: PopulatedDevice, actor: Person) throws -> ApplyReport {
+    private func report(for populated: PopulatedDevice, actor: Person, in group: GroupID? = nil) throws -> ApplyReport {
         let event = ActivityEvent.expenseAdded(ExpenseReference(
             id: ExpenseID(), title: "Dinner", amount: Money(minorUnits: 4200, currencyCode: "USD")
         ))
         var fields = SyncFields()
-        fields.set("groupID", populated.group.id.rawValue)
+        fields.set("groupID", (group ?? populated.group.id).rawValue)
         fields.set("actorID", actor.id.rawValue)
         fields.set("kind", event.kind.rawValue)
         fields.set("event", RecordCoding.encode(event))
@@ -169,6 +169,18 @@ struct RemoteChangeNotifierTests {
         notifier(poster).notify(for: try report(for: populated, actor: populated.sam), services: populated.device.services)
         #expect(await eventually { poster.posted.count == 1 })
         #expect(poster.posted[0].body == "Sam added Dinner in Flat")
+    }
+
+    @Test func aFriendsDirectGroupIsNotNamed() async throws {
+        let populated = try PopulatedDevice()
+        let services = populated.device.services
+        // the direct group is named after Sam, so "in Sam" would be wrong on Sam's own phone
+        let direct = try DirectGroupResolver.group(with: populated.sam.id, services: services)
+        let poster = FakePoster()
+        notifier(poster).notify(for: try report(for: populated, actor: populated.sam, in: direct), services: services)
+        #expect(await eventually { poster.posted.count == 1 })
+        #expect(poster.posted[0].body == "Sam added Dinner")
+        #expect(!poster.posted[0].body.contains(" in "))
     }
 
     @Test func putsTheUnreadCountOnTheIconInTheBackground() async throws {

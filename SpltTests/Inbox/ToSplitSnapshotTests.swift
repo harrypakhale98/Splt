@@ -59,6 +59,30 @@ struct ToSplitSnapshotTests {
         #expect(snapshot.changes(in: [left], after: now) == [until])
     }
 
+    @Test func theTimelineStopsAfterADaySoCaptionsKeepMoving() {
+        let caught = payment(daysAgo: 0)
+        let wrapUp = ToSplitSnapshot.WrapUp(
+            groupID: UUID(), tripName: "Lisbon", paymentIDs: [caught.id], offeredUntil: now.addingTimeInterval(10 * day)
+        )
+        let snapshot = ToSplitSnapshot(wrapUps: [wrapUp])
+        let end = now.addingTimeInterval(day)
+        let moments = snapshot.timelineMoments(in: [caught], from: now)
+        #expect(moments.first == now)
+        #expect(moments.last == end)
+        #expect(moments.allSatisfy { $0 <= end })
+        #expect(moments.count == 25)
+    }
+
+    @Test func theTimelineKeepsADropWithinTheDay() {
+        let older = payment(daysAgo: 6.5)
+        let snapshot = ToSplitSnapshot(reviewed: [older.id], counted: [older.id])
+        let drop = older.date.addingTimeInterval(ToSplitSnapshot.staleAfter + 1)
+        let moments = snapshot.timelineMoments(in: [older], from: now)
+        #expect(moments.contains(drop))
+        #expect(moments.last == now.addingTimeInterval(day))
+        #expect(snapshot.count(in: [older], at: drop) == 0)
+    }
+
     @Test func toSplitIsNewestFirst() {
         let older = payment(daysAgo: 3)
         let newer = payment(daysAgo: 1)

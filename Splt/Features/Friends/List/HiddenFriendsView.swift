@@ -4,6 +4,9 @@ import SwiftUI
 struct HiddenFriendsView: View {
     let model: FriendsViewModel
 
+    /// The person the block dialog asks about, while it shows.
+    @State private var blockTarget: Person?
+
     var body: some View {
         List {
             Section {
@@ -25,7 +28,7 @@ struct HiddenFriendsView: View {
                                 if model.state(of: summary.id) == .blocked {
                                     Button("Unblock", systemImage: "hand.raised.slash") { model.setState(.hidden, for: summary.id) }
                                 } else {
-                                    Button("Block", systemImage: "nosign", role: .destructive) { model.setState(.blocked, for: summary.id) }
+                                    Button("Block\u{2026}", systemImage: "nosign", role: .destructive) { blockTarget = summary.person }
                                 }
                             } label: {
                                 Label("Options", systemImage: "ellipsis.circle")
@@ -53,6 +56,9 @@ struct HiddenFriendsView: View {
                     description: "People you hide or block show up here."
                 )
             }
+        }
+        .blockConfirmation(for: $blockTarget) { person in
+            model.setState(.blocked, for: person.id)
         }
         .navigationTitle("Hidden and Blocked")
         .navigationBarTitleDisplayMode(.inline)

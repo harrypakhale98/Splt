@@ -114,7 +114,8 @@ struct RemindSheet: View {
     private func loadInApp() async {
         guard let services else { return }
         var synced = await sharing.groupsSharedWithMe()
-        let groups = (try? services.groups.groups(includeArchived: false)) ?? []
+        // archived groups too, as the reminder state and the balance count them
+        let groups = (try? services.groups.groups(includeArchived: true)) ?? []
         for group in groups where group.memberIDs.contains(friend.id) && !synced.contains(group.id) {
             if await sharing.isSharedByMe(groupID: group.id) { synced.insert(group.id) }
         }

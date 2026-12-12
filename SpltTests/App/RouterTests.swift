@@ -53,6 +53,90 @@ struct UIRouterTests {
         #expect(router.sheetAfterTour == nil)
     }
 
+    @Test func aLinkOpenedWhileTheTourIsClosingWaitsForItToClose() {
+        let router = Router(showsOnboarding: true)
+        let invite = FriendInvite(name: "Maya Chen", personID: id)
+        // the cover has started to close, but is still on screen
+        router.showsOnboarding = false
+        router.open(.invite(invite))
+        #expect(router.sheet == nil)
+        #expect(router.pendingInvite == nil)
+        #expect(router.openedLinks == 0)
+        router.onboardingDidDismiss()
+        #expect(router.sheet == .newFriend)
+        #expect(router.pendingInvite == invite)
+    }
+
+    @Test func anInviteOpenedDuringTheTourOpensOnceTheTourCloses() {
+        let router = Router(showsOnboarding: true)
+        let invite = FriendInvite(name: "Maya Chen", personID: id)
+        router.open(.invite(invite))
+        #expect(router.sheet == nil)
+        #expect(router.pendingInvite == nil)
+        #expect(router.openedLinks == 0)
+        router.showsOnboarding = false
+        router.onboardingDidDismiss()
+        #expect(router.sheet == .newFriend)
+        #expect(router.pendingInvite == invite)
+        #expect(router.openedLinks == 1)
+    }
+
+    @Test func aReplyOpenedDuringTheTourOpensOnceTheTourCloses() {
+        let router = Router(showsOnboarding: true)
+        router.open(.reply("abc"))
+        #expect(router.sheet == nil)
+        #expect(router.pendingReply == nil)
+        router.showsOnboarding = false
+        router.onboardingDidDismiss()
+        #expect(router.sheet == .reviewReply)
+        #expect(router.pendingReply == "abc")
+    }
+
+    @Test func aGroupLinkOpenedDuringTheTourShowsTheGroupOnceTheTourCloses() {
+        let router = Router(selectedTab: .activity, showsOnboarding: true)
+        router.open(.group(id))
+        #expect(router.selectedTab == .activity)
+        #expect(router.groupsPath.isEmpty)
+        router.showsOnboarding = false
+        router.onboardingDidDismiss()
+        #expect(router.selectedTab == .groups)
+        #expect(router.groupsPath == [.group(id)])
+    }
+
+    @Test func aLinkOpenedDuringTheTourWinsOverASheetTheTourAskedFor() {
+        let router = Router(showsOnboarding: true)
+        router.open(.addExpense)
+        router.presentAfterTour(.importGroup)
+        router.showsOnboarding = false
+        router.onboardingDidDismiss()
+        #expect(router.sheet == .addExpense)
+        #expect(router.sheetAfterTour == nil)
+    }
+
+    @Test func aLinkWaitsForATourAskedForFromAnOpenSheet() {
+        let router = Router()
+        router.openAccount()
+        router.showWelcomeTour()
+        router.open(.group(id))
+        #expect(router.groupsPath.isEmpty)
+        router.sheetDidDismiss()
+        #expect(router.groupsPath.isEmpty)
+        router.showsOnboarding = false
+        router.onboardingDidDismiss()
+        #expect(router.groupsPath == [.group(id)])
+    }
+
+    @Test func aFormClosingDuringTheTourLeavesTheLinkForTheTour() {
+        let router = Router(showsOnboarding: true)
+        router.hasUnsavedForm = true
+        router.open(.friend(id))
+        router.hasUnsavedForm = false
+        #expect(router.friendsPath.isEmpty)
+        router.showsOnboarding = false
+        router.onboardingDidDismiss()
+        #expect(router.friendsPath == [.friend(id)])
+    }
+
     @Test func spotlightResultsOpenTheirGroupOrFriend() {
         func activity(_ identifier: String) -> NSUserActivity {
             let activity = NSUserActivity(activityType: CSSearchableItemActionType)
@@ -89,6 +173,39 @@ struct UIRouterTests {
         let router = Router()
         router.showWelcomeTour()
         #expect(router.showsOnboarding)
+    }
+
+    @Test func theTourStaysUpUntilItsCoverHasClosed() {
+        #expect(!Router().isTourUp)
+        let router = Router(showsOnboarding: true)
+        #expect(router.isTourUp)
+        // the cover starts to close here, and sync alerts still can't show over it
+        router.showsOnboarding = false
+        #expect(router.isTourUp)
+        router.onboardingDidDismiss()
+        #expect(!router.isTourUp)
+    }
+
+    @Test func showingTheTourAgainHoldsSyncAlertsUntilItCloses() {
+        let router = Router()
+        router.showWelcomeTour()
+        #expect(router.isTourUp)
+        router.showsOnboarding = false
+        #expect(router.isTourUp)
+        router.onboardingDidDismiss()
+        #expect(!router.isTourUp)
+    }
+
+    @Test func theTourAskedForFromAnOpenSheetIsUpFromTheStart() {
+        let router = Router()
+        router.openAccount()
+        router.showWelcomeTour()
+        #expect(router.isTourUp)
+        router.sheetDidDismiss()
+        #expect(router.isTourUp)
+        router.showsOnboarding = false
+        router.onboardingDidDismiss()
+        #expect(!router.isTourUp)
     }
 
     @Test func activityLinkSelectsTheActivityTab() {

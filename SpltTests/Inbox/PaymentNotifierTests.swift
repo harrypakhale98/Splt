@@ -1,0 +1,203 @@
+import Foundation
+import SpltCore
+import Testing
+import UserNotifications
+@testable import Splt
+
+/// Holds what would be waiting to fire and the buttons set, as the system would.
+@MainActor
+private final class FakePaymentCenter: PaymentNotificationCenter {
+    var pending: [String: UNNotificationRequest] = [:]
+    var delivered: [String] = []
+    var categories: Set<UNNotificationCategory> = []
+
+    func add(_ request: UNNotificationRequest) async throws {
+        pending[request.identifier] = request
+    }
+
+    func pendingNotificationRequests() async -> [UNNotificationRequest] {
+        Array(pending.values)
+    }
+
+    func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
+        for id in identifiers { pending[id] = nil }
+    }
+
+    func deliveredNotificationIdentifiers() async -> [String] {
+        delivered
+    }
+
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
+        delivered.removeAll { identifiers.contains($0) }
+    }
+
+    func notificationCategories() async -> Set<UNNotificationCategory> {
+        categories
+    }
+
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
+        self.categories = categories
+    }
+}
+
+@MainActor
+@Suite("Payment notifications")
+struct PaymentNotifierTests {
+    private struct Fixture {
+        let services: DataServices
+        let me: Person
+        let sam: Person
+        let flat: SplitGroup
+    }
+
+    private func fixture() throws -> Fixture {
+        let services = try DataServices.inMemory()
+        let me = try services.people.ensureMe(name: "Me")
+        let sam = Person(name: "Sam")
+        try services.people.add(sam)
+        let flat = SplitGroup(name: "Lisbon Trip", currencyCode: "USD", memberIDs: [me.id, sam.id])
+        try services.groups.create(flat)
+        return Fixture(services: services, me: me, sam: sam, flat: flat)
+    }
+
+    private func row(_ payment: PendingPayment, target: SplitGroup?) -> InboxReview.Row {
+        InboxReview.Row(payment: payment, priority: .high, target: target, category: nil, isStale: false, isInActiveTrip: false)
+    }
+
+    private func payment(_ merchant: String = "Blue Bottle", cents: Int64 = 1_240) -> PendingPayment {
+        PendingPayment(id: UUID(), merchant: merchant, amount: Money(minorUnits: cents, currencyCode: "USD"), date: Date(), source: .wallet)
+    }
+
+    /// An inbox in its own file, with one payment waiting.
+    private func waitingInbox(with services: DataServices) throws -> (inbox: PaymentInbox, payment: PendingPayment) {
+        let file = PaymentInboxFile(url: FileManager.default.temporaryDirectory.appending(path: "PaymentInbox-\(UUID().uuidString).json"))
+        let now = Date()
+        let payment = try #require(file.update {
+            $0.capture(merchant: "Nobu", amount: Money(minorUnits: 9_000, currencyCode: "USD"), date: now, source: .wallet, now: now).payment
+        })
+        let inbox = PaymentInbox(file: file)
+        inbox.runsEffects = false
+        inbox.services = services
+        return (inbox, payment)
+    }
+
+    @Test func aFriendsDirectGroupIsNamedAfterTheFriend() async throws {
+        let fixture = try fixture()
+        // made under the friend's old name, which the current one replaces
+        let direct = SplitGroup(name: "Samuel", currencyCode: "USD", kind: .friend, memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(direct)
+        #expect(SplitTargetName.of(direct, services: fixture.services) == "Sam")
+        #expect(SplitTargetName.of(fixture.flat, services: fixture.services) == "Lisbon Trip")
+
+        let center = FakePaymentCenter()
+        let content = await PaymentNotifier.content(
+            for: row(payment(), target: direct), services: fixture.services, store: isolatedDefaults(), center: center
+        )
+        #expect(content.body.contains("Sam"))
+        #expect(!content.body.contains("Direct expenses"))
+        let category = try #require(center.categories.first { $0.identifier == content.categoryIdentifier })
+        let split = try #require(category.actions.first { $0.identifier == PaymentNotifier.Action.split })
+        #expect(split.title.contains("Sam"))
+        #expect(!split.title.contains("Direct expenses"))
+    }
+
+    @Test func turningTheLockOnHidesANudgeAlreadyWaiting() async throws {
+        let fixture = try fixture()
+        let store = isolatedDefaults()
+        store.set(true, forKey: Preferences.Key.notificationsEnabled)
+        var state = PaymentInboxState()
+        let now = Date()
+        let waiting = state.capture(
+            merchant: "Blue Bottle", amount: Money(minorUnits: 1_240, currencyCode: "USD"), date: now, source: .wallet, now: now
+        ).payment
+        let center = FakePaymentCenter()
+        await PaymentNotifier.nudge(
+            row(waiting, target: fixture.flat), delay: PaymentNotifier.pause, services: fixture.services, store: store, center: center
+        )
+        let id = PaymentNotifier.identifier(for: waiting.id)
+        let before = try #require(center.pending[id])
+        #expect(before.content.title == "Blue Bottle")
+        #expect(before.content.userInfo[PaymentNotifier.groupKey] != nil)
+        let firstTrigger = try #require(before.trigger as? UNTimeIntervalNotificationTrigger)
+        // a nudge for a payment that was split meanwhile
+        let gone = payment()
+        await PaymentNotifier.nudge(row(gone, target: fixture.flat), delay: 60, services: fixture.services, store: store, center: center)
+        let goneID = PaymentNotifier.identifier(for: gone.id)
+        #expect(center.pending[goneID] != nil)
+
+        store.set(true, forKey: Preferences.Key.biometricLockEnabled)
+        let review = InboxReview(state: state, services: fixture.services, now: now, defaults: store)
+        await PaymentNotifier.rewritePendingNudges(review: review, services: fixture.services, store: store, center: center)
+
+        let after = try #require(center.pending[id])
+        #expect(after.content.title == "Splt")
+        #expect(after.content.body == String(localized: "A payment is waiting in To Split."))
+        #expect(after.content.categoryIdentifier == PaymentNotifier.categoryPrefix)
+        #expect(after.content.userInfo[PaymentNotifier.groupKey] == nil)
+        #expect(after.content.userInfo[PaymentNotifier.paymentKey] as? String == waiting.id.uuidString)
+        let trigger = try #require(after.trigger as? UNTimeIntervalNotificationTrigger)
+        #expect(trigger.timeInterval <= firstTrigger.timeInterval)
+        #expect(center.pending[goneID] == nil)
+    }
+
+    @Test func turningTheLockOnClearsPaymentNotificationsAlreadyShown() async throws {
+        let fixture = try fixture()
+        let store = isolatedDefaults()
+        let center = FakePaymentCenter()
+        let nudge = PaymentNotifier.identifier(for: UUID())
+        let wrapUp = PaymentNotifier.wrapUpPrefix + UUID().uuidString
+        center.delivered = [nudge, PaymentNotifier.digestID, wrapUp, "splt.reminder.other"]
+        let review = InboxReview(state: PaymentInboxState(), services: fixture.services, now: Date(), defaults: store)
+
+        // with the lock off, nothing on screen changes
+        await PaymentNotifier.rewritePendingNudges(review: review, services: fixture.services, store: store, center: center)
+        #expect(center.delivered.count == 4)
+
+        store.set(true, forKey: Preferences.Key.biometricLockEnabled)
+        await PaymentNotifier.rewritePendingNudges(review: review, services: fixture.services, store: store, center: center)
+        #expect(center.delivered == [wrapUp, "splt.reminder.other"])
+    }
+
+    @Test func splitFromANotificationWaitsWhileTheLockIsOn() throws {
+        let fixture = try fixture()
+        let (inbox, payment) = try waitingInbox(with: fixture.services)
+        let store = isolatedDefaults()
+        store.set(true, forKey: Preferences.Key.biometricLockEnabled)
+
+        let outcome = PaymentNotificationActions.handle(
+            action: PaymentNotifier.Action.split, paymentID: payment.id.uuidString,
+            groupID: fixture.flat.id.rawValue.uuidString, inbox: inbox, store: store
+        )
+        #expect(outcome.link == DeepLink.payment(payment.id).url)
+        #expect(!outcome.changed)
+        #expect(inbox.payment(id: payment.id)?.status == .pending)
+        #expect(try fixture.services.expenses.expenses(in: fixture.flat.id, includeDeleted: false).isEmpty)
+    }
+
+    @Test func splitFromANotificationReportsTheSavedExpense() throws {
+        let fixture = try fixture()
+        let (inbox, payment) = try waitingInbox(with: fixture.services)
+
+        let outcome = PaymentNotificationActions.handle(
+            action: PaymentNotifier.Action.split, paymentID: payment.id.uuidString,
+            groupID: fixture.flat.id.rawValue.uuidString, inbox: inbox, store: isolatedDefaults()
+        )
+        #expect(outcome.link == nil)
+        #expect(outcome.changed)
+        #expect(inbox.payment(id: payment.id)?.status == .split)
+        #expect(try fixture.services.expenses.expenses(in: fixture.flat.id, includeDeleted: false).count == 1)
+    }
+
+    @Test func keepingAPaymentFromANotificationSavesNoExpense() throws {
+        let fixture = try fixture()
+        let (inbox, payment) = try waitingInbox(with: fixture.services)
+
+        let outcome = PaymentNotificationActions.handle(
+            action: PaymentNotifier.Action.notShared, paymentID: payment.id.uuidString, groupID: nil,
+            inbox: inbox, store: isolatedDefaults()
+        )
+        #expect(outcome.link == nil)
+        #expect(!outcome.changed)
+        #expect(inbox.payment(id: payment.id)?.status == .dismissed)
+    }
+}

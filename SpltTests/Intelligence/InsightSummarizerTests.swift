@@ -49,6 +49,24 @@ struct InsightSummarizerTests {
         #expect(InsightSummarizer.template(for: spread) == "Rent was the biggest part of your shared spending. Everyone has paid a similar amount.")
     }
 
+    @Test func householdSpreadSentenceReadsPlainly() {
+        let household = InsightInput(
+            groupName: "Flat",
+            kind: .household,
+            expenseCount: 8,
+            categories: [
+                .init(name: "Groceries", minorUnits: 28),
+                .init(name: "Bills", minorUnits: 26),
+                .init(name: "Home", minorUnits: 24),
+                .init(name: "Fun", minorUnits: 22)
+            ]
+        )
+        let text = InsightSummarizer.template(for: household)
+        #expect(text == "Your shared spending is spread across groceries and bills.")
+        #expect(text.hasPrefix("Your shared spending is spread across"))
+        #expect(!text.contains("Spending on your shared spending"))
+    }
+
     @Test func templateFallsBackToACount() {
         #expect(InsightSummarizer.template(for: InsightInput(groupName: "G", expenseCount: 1, categories: [])) == "One expense so far.")
         #expect(InsightSummarizer.template(for: InsightInput(groupName: "G", expenseCount: 3, categories: [])) == "3 expenses so far.")

@@ -101,8 +101,13 @@ struct PaymentCaptureSetupView: View {
                                 Text(key.capitalized)
                                     .foregroundStyle(Ink.text)
                                 Spacer()
-                                Button("Unmute") { inbox.setMuted(false, merchantKey: key) }
-                                    .buttonStyle(.borderless)
+                                Button {
+                                    inbox.setMuted(false, merchantKey: key)
+                                } label: {
+                                    // the label fills a 44 point tall target, so a tap finds the button and not just its word
+                                    Text("Unmute").frame(minHeight: 44).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
                             }
                             .frame(minHeight: 44)
                         }

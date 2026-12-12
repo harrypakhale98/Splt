@@ -31,7 +31,8 @@ struct FriendTimelineRow: View {
             }
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
     }
 
     private var details: some View {
@@ -39,29 +40,46 @@ struct FriendTimelineRow: View {
             Text(expense.title)
                 .font(.body)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-            Group {
-                if showsDate {
-                    Text("Paid by \(payerName) \u{00B7} \(ListDates.day(expense.date, locale: locale))")
-                } else {
-                    Text("Paid by \(payerName)")
-                }
-            }
-            .font(.footnote)
-            .foregroundStyle(Ink.secondary)
+            Text(payerLine)
+                .font(.footnote)
+                .foregroundStyle(Ink.secondary)
         }
     }
 
     private func amounts(alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 2) {
-            Text(MoneyFormatting.magnitudeString(expense.total, locale: locale))
+            // a refund keeps its minus sign, as in the group's list
+            Text(MoneyFormatting.string(expense.total, locale: locale, showsSign: expense.isRefund))
                 .font(Typeface.figure)
-            if let withFriend, !withFriend.isZero {
-                Text(withFriend.isPositive ? "you lent \(magnitude(withFriend))" : "you owe \(magnitude(withFriend))")
+            if let withFriend = withFriendText {
+                Text(withFriend)
                     .font(.footnote)
                     .foregroundStyle(Ink.secondary)
                     .monospacedDigit()
             }
         }
+    }
+
+    /// "Paid by you and Sam", with the day when the row says it.
+    private var payerLine: String {
+        guard showsDate else { return String(localized: "Paid by \(payerName)") }
+        return String(localized: "Paid by \(payerName) \u{00B7} \(ListDates.day(expense.date, locale: locale))")
+    }
+
+    /// "you lent $10.00" or "you owe $3.00". Nil when the two of you are even on it.
+    private var withFriendText: String? {
+        guard let withFriend, !withFriend.isZero else { return nil }
+        let amount = magnitude(withFriend)
+        return withFriend.isPositive ? String(localized: "you lent \(amount)") : String(localized: "you owe \(amount)")
+    }
+
+    /// The row in one sentence for VoiceOver, which says "refund" rather than a minus sign.
+    private var accessibilityText: String {
+        let amount = magnitude(expense.total)
+        let total = expense.isRefund ? String(localized: "refund \(amount)") : amount
+        var parts = [expense.title, payerLine, total]
+        if let withFriendText { parts.append(withFriendText) }
+        return parts.joined(separator: ". ")
     }
 
     private func magnitude(_ money: Money) -> String {

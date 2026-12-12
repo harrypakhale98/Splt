@@ -380,8 +380,16 @@ struct ReplyReviewModelTests {
         return expense
     }
 
+    /// Sam as a friend without the app, who picks on a balance link. Anyone on Splt picks in the app.
+    private func makeSamAPlaceholder(_ fixture: Fixture) throws {
+        var sam = fixture.sam
+        sam.kind = .placeholder
+        try fixture.services.people.update(sam)
+    }
+
     private func pickSetUp() throws -> (Fixture, BalanceReplyStore, String, Expense) {
         let fixture = try Fixture()
+        try makeSamAPlaceholder(fixture)
         let expense = try receipt(fixture)
         let defaults = UserDefaults(suiteName: "splt.tests.picks.\(UUID().uuidString)")!
         let store = BalanceReplyStore(defaults: defaults, now: { fixture.clock.start })
@@ -434,6 +442,7 @@ struct ReplyReviewModelTests {
 
     @Test func refusesPicksFromSomeoneNotInTheExpense() throws {
         let fixture = try Fixture()
+        try makeSamAPlaceholder(fixture)
         let expense = Expense(
             groupID: fixture.group.id, title: "Dinner", total: usdAmount(1000), date: fixture.clock.start,
             paidBy: fixture.me.id,
@@ -455,6 +464,22 @@ struct ReplyReviewModelTests {
         let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
         #expect(model.state == .problem(.picksInApp(name: fixture.me.name, isYou: true)))
         #expect(model.add() == nil)
+    }
+
+    @Test func takesPicksFromAFriendWhoHasntJoinedWithICloud() throws {
+        let (fixture, store, token, expense) = try pickSetUp()
+        // Sam added you from an invite but hasn't joined this group, so can't pick in the app
+        var sam = try #require(try fixture.services.people.person(id: fixture.sam.id))
+        sam.kind = .friend
+        try fixture.services.people.update(sam)
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store, now: fixture.clock.start)
+        guard case .ready = model.state else {
+            Issue.record("Expected picks to review, got \(model.state)")
+            return
+        }
+        #expect(model.add() == fixture.group.id)
+        #expect(try fixture.services.claims.claims(on: expense.id).count == 1)
     }
 
     @Test func refusesPicksSentAsSomeoneOnSplt() throws {

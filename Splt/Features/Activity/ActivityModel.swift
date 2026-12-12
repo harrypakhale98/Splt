@@ -18,8 +18,8 @@ final class ActivityModel {
         case restore
     }
 
-    var typeFilter: ActivityTypeFilter = .all { didSet { rebuildVisible() } }
-    var groupFilter: GroupID? { didSet { rebuildVisible() } }
+    var typeFilter: ActivityTypeFilter = .all { didSet { filtersChanged() } }
+    var groupFilter: GroupID? { didSet { filtersChanged() } }
     var errorMessage: String?
 
     private(set) var entries: [ActivityEntry] = []
@@ -32,7 +32,8 @@ final class ActivityModel {
     // Worked out when the entries or the filters change, not on every redraw.
     private(set) var visibleEntries: [ActivityEntry] = []
     private(set) var sections: [DaySection] = []
-    /// Groups that have events, for the group filter. Hidden two person groups and groups you left are left out.
+    /// Every group, for the group filter, even one whose events are older than the loaded page.
+    /// Hidden two person groups and groups you left are left out.
     private(set) var filterGroups: [SplitGroup] = []
     private(set) var unreadCount = 0
 
@@ -52,10 +53,13 @@ final class ActivityModel {
     @ObservationIgnored private var sentences: [UUID: String] = [:]
     @ObservationIgnored private var sentenceLocale: Locale?
     @ObservationIgnored private let pageSize: Int
-    /// How many entries are asked for. It grows by a page each time the list is scrolled to its end.
+    /// How many entries are asked for. It grows by a page each time the list is scrolled to its end,
+    /// or when a filter needs older rows.
     @ObservationIgnored private var limit: Int
 
     static let pageSize = 300
+    /// How many more pages one change may load to find rows a filter matches, so a huge store can't spin.
+    private static let fillPages = 20
 
     init(
         services: DataServices, calendar: Calendar = .current, leftGroups: LeftGroupsStore = LeftGroupsStore(),
@@ -72,6 +76,24 @@ final class ActivityModel {
     }
 
     func refresh() {
+        // keeps what is shown. Only a new filter, or scrolling to the end, reaches for older pages.
+        reload(showingAtLeast: didLoad ? visibleEntries.count : pageSize)
+    }
+
+    /// A new filter starts again from the first page, so rows an earlier filter loaded don't stay in memory.
+    private func filtersChanged() {
+        limit = pageSize
+        // a group's events come from the store for that group alone, so a quiet group fills in one read
+        do {
+            entries = try services.activity.entries(in: groupFilter, limit: limit)
+            paymentActions = try loadPaymentActions()
+        } catch {
+            errorMessage = String(localized: "Something went wrong. Please try again.")
+        }
+        showMatches(atLeast: pageSize)
+    }
+
+    private func reload(showingAtLeast wanted: Int) {
         do {
             me = try services.people.me()
             names = Dictionary(
@@ -80,22 +102,22 @@ final class ActivityModel {
             groups = Dictionary(
                 try services.groups.groups(includeArchived: true).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }
             )
-            entries = try services.activity.entries(in: nil, limit: limit)
+            entries = try services.activity.entries(in: groupFilter, limit: limit)
             paymentActions = try loadPaymentActions()
         } catch {
             errorMessage = String(localized: "Something went wrong. Please try again.")
         }
         sentences = [:]
-        filterGroups = Set(entries.compactMap(\.groupID))
-            .compactMap { groups[$0] }
+        filterGroups = groups.values
             .filter { $0.kind != .friend && !leftGroups.contains($0.id) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        unreadCount = entries.filter { !$0.isRead }.count
+        // the whole store, as the tab badge counts it, not just the loaded page
+        unreadCount = (try? services.activity.unreadCount()) ?? 0
         if let groupFilter, !filterGroups.contains(where: { $0.id == groupFilter }) {
             // the menu no longer lists this group, so the filter could not be taken off there
             self.groupFilter = nil
         } else {
-            rebuildVisible()
+            showMatches(atLeast: wanted)
         }
         didLoad = true
     }
@@ -105,10 +127,39 @@ final class ActivityModel {
     func loadMore(after entry: ActivityEntry) {
         guard entry.id == visibleEntries.last?.id, entries.count >= limit else { return }
         limit += pageSize
-        refresh()
+        // with a filter on, keep going until a new row shows, so the new last row can ask for more
+        reload(showingAtLeast: visibleEntries.count + 1)
     }
 
     // MARK: Showing
+
+    private var isFiltering: Bool {
+        typeFilter != .all || groupFilter != nil
+    }
+
+    /// Shows what the filters match. Rows that never show can't ask for the next page, so with a
+    /// filter on, older pages are loaded here until enough rows match or there are no older events.
+    private func showMatches(atLeast wanted: Int) {
+        rebuildVisible()
+        var extraPages = 0
+        while isFiltering, visibleEntries.count < wanted, entries.count >= limit, extraPages < Self.fillPages {
+            limit += pageSize
+            extraPages += 1
+            do {
+                entries = try services.activity.entries(in: groupFilter, limit: limit)
+            } catch {
+                errorMessage = String(localized: "Something went wrong. Please try again.")
+                break
+            }
+            rebuildVisible()
+        }
+        guard extraPages > 0 else { return }
+        do {
+            paymentActions = try loadPaymentActions()
+        } catch {
+            errorMessage = String(localized: "Something went wrong. Please try again.")
+        }
+    }
 
     private func rebuildVisible() {
         visibleEntries = entries.filter { entry in

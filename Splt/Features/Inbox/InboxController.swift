@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SpltCore
+import SwiftUI
 
 /// What the To Split list on the Activity tab shows and does. Owned by the Activity screen, so the
 /// list's rows and the sheets they open share one source.
@@ -57,7 +58,11 @@ final class InboxController {
 
     func dismiss(_ row: InboxReview.Row) {
         if mutedNotice?.id != row.payment.id { mutedNotice = nil }
-        if inbox.dismiss(row.payment.id) { mutedNotice = row.payment }
+        if inbox.dismiss(row.payment.id) {
+            mutedNotice = row.payment
+            // the notice and its Undo sit at the end of the list, away from VoiceOver's focus
+            AccessibilityNotification.Announcement(String(localized: "Splt won't ask about \(row.payment.merchant) again.")).post()
+        }
         update()
     }
 
@@ -72,11 +77,16 @@ final class InboxController {
     }
 
     /// Splits the kept payments into the trip and marks the rest as yours alone, without muting their merchants.
-    /// Stops at the first one that can't be saved and returns false.
+    /// Stops at the first one that can't be saved and returns false. A payment already split or kept, by an
+    /// earlier try or from its notification or the widget, is left as it is, so trying again adds nothing twice.
     func wrapUp(_ wrapUp: InboxReview.WrapUp, keeping kept: Set<UUID>) -> Bool {
+        inbox.reload()
         for payment in wrapUp.payments {
+            guard inbox.payment(id: payment.id)?.status == .pending else { continue }
             if kept.contains(payment.id) {
-                guard (try? inbox.split(payment, into: wrapUp.trip, services: services)) != nil else {
+                do {
+                    try inbox.split(payment, into: wrapUp.trip, services: services)
+                } catch {
                     errorMessage = String(localized: "Splt couldn't add \(payment.merchant). Please try again.")
                     return false
                 }

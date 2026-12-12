@@ -132,8 +132,11 @@ struct NaturalSearchParser {
 
     private func readMonthAndYear(_ tokens: inout [Token], into filter: inout SearchFilter) {
         let all = words(tokens)
-        let currentYear = calendar.component(.year, from: now)
-        let currentMonth = calendar.component(.month, from: now)
+        // typed years and month names are Gregorian, whatever calendar the phone uses
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let currentYear = gregorian.component(.year, from: now)
+        let currentMonth = gregorian.component(.month, from: now)
 
         for (index, word) in all.enumerated() {
             guard let month = SearchVocabulary.months[word] else { continue }
@@ -148,19 +151,18 @@ struct NaturalSearchParser {
             var year = nextYear
             if nextYear != nil { range = range.lowerBound..<range.upperBound + 1 }
             if year == nil { year = month <= currentMonth ? currentYear : currentYear - 1 }
-            guard let start = calendar.date(from: DateComponents(year: year, month: month, day: 1)),
-                  let end = calendar.date(byAdding: .month, value: 1, to: start) else { continue }
+            guard let start = gregorian.date(from: DateComponents(year: year, month: month, day: 1)),
+                  let end = gregorian.date(byAdding: .month, value: 1, to: start) else { continue }
             use(&tokens, range)
             filter.period = start..<end
             return
         }
         for (index, word) in all.enumerated() {
             guard let year = Self.year(word),
-                  let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
-                  let end = calendar.date(byAdding: .year, value: 1, to: start) else { continue }
+                  let start = gregorian.date(from: DateComponents(year: year, month: 1, day: 1)),
+                  let end = gregorian.date(byAdding: .year, value: 1, to: start) else { continue }
             let hasIn = index > 0 && ["in", "during", "of", "since"].contains(all[index - 1])
             // a bare number far from now is a price or a code: "rent 2000"
-            let currentYear = calendar.component(.year, from: now)
             guard hasIn || (currentYear - 15...currentYear + 1).contains(year) else { continue }
             use(&tokens, hasIn ? index - 1..<index + 1 : index..<index + 1)
             filter.period = start..<end

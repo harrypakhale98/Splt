@@ -58,14 +58,14 @@ private struct SyncLifecycle: ViewModifier {
             } message: { _ in
                 Text("Only join groups from people you know. They'll see your iCloud name, and the group's expenses will appear in Splt.")
             }
-            .sheet(item: $router.joinClaim, onDismiss: {
+            .sheet(item: joinClaimBinding, onDismiss: {
                 if NotificationAsk.shouldAsk() { asksForNotifications = true }
             }) { claim in
                 if let services {
                     JoinGroupSheet(claim: claim, services: services)
                 }
             }
-            .notificationAsk(isPresented: $asksForNotifications)
+            .notificationAsk(isPresented: notificationAskBinding)
             .alert("Couldn't Join Group", isPresented: failureBinding) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -74,7 +74,7 @@ private struct SyncLifecycle: ViewModifier {
     }
 
     private var confirmingJoinBinding: Binding<Bool> {
-        Binding(get: { confirmingJoin != nil }, set: { if !$0 { confirmingJoin = nil } })
+        Binding(get: { confirmingJoin != nil && !router.isTourUp }, set: { if !$0 { confirmingJoin = nil } })
     }
 
     private func join(_ invite: JoinInvite) {
@@ -101,7 +101,17 @@ private struct SyncLifecycle: ViewModifier {
     }
     #endif
 
+    // Nothing can show over the welcome tour's cover, so these wait until it has closed.
+
+    private var joinClaimBinding: Binding<JoinClaim?> {
+        Binding(get: { router.isTourUp ? nil : router.joinClaim }, set: { router.joinClaim = $0 })
+    }
+
+    private var notificationAskBinding: Binding<Bool> {
+        Binding(get: { asksForNotifications && !router.isTourUp }, set: { asksForNotifications = $0 })
+    }
+
     private var failureBinding: Binding<Bool> {
-        Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
+        Binding(get: { failure != nil && !router.isTourUp }, set: { if !$0 { failure = nil } })
     }
 }

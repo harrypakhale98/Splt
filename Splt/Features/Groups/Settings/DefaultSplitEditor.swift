@@ -84,6 +84,7 @@ struct DefaultSplitEditor: View {
             } label: {
                 HStack(spacing: 12) {
                     AvatarView(person: person, members: memberIDs, size: 28)
+                        .accessibilityHidden(true)
                     Text(name(person))
                         .foregroundStyle(Ink.text)
                     Spacer()

@@ -104,6 +104,78 @@ struct ActivityModelTests {
         #expect(model.entries.count == total)
     }
 
+    @Test func aFilterLoadsOlderPagesUntilSomethingMatches() throws {
+        let fixture = try Fixture()
+        let payment = Payment(groupID: fixture.group.id, payer: fixture.sam.id, receiver: fixture.me.id, amount: usdAmount(1000), date: fixture.clock.start)
+        try fixture.services.payments.record(payment)
+        for title in ["Dinner", "Taxi", "Snacks"] {
+            fixture.clock.advance(by: 60)
+            try fixture.addExpense(title, cents: 900)
+        }
+        let model = ActivityModel(services: fixture.services, calendar: calendar, pageSize: 2)
+        #expect(!model.entries.contains { $0.event.kind == .paymentRecorded })
+
+        // the payment is older than the first page, and no row would show to ask for the next one
+        model.typeFilter = .payments
+        #expect(!model.sections.isEmpty)
+        #expect(model.sections.flatMap(\.entries).contains { $0.event.kind == .paymentRecorded })
+    }
+
+    @Test func refreshingWithAFilterOnDoesntKeepLoadingOlderPages() throws {
+        let fixture = try Fixture()
+        let payment = Payment(groupID: fixture.group.id, payer: fixture.sam.id, receiver: fixture.me.id, amount: usdAmount(1000), date: fixture.clock.start)
+        try fixture.services.payments.record(payment)
+        for index in 0..<12 {
+            fixture.clock.advance(by: 60)
+            try fixture.addExpense("Lunch \(index)", cents: 900)
+        }
+        let model = ActivityModel(services: fixture.services, calendar: calendar, pageSize: 2)
+        model.typeFilter = .payments
+        let loaded = model.entries.count
+        for _ in 0..<3 { model.refresh() }
+        #expect(model.entries.count == loaded)
+        // clearing the filter goes back to one page
+        model.typeFilter = .all
+        #expect(model.entries.count == 2)
+    }
+
+    @Test func aGroupWithOnlyOlderEventsIsStillOfferedAsAFilter() throws {
+        let fixture = try Fixture()
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        _ = try fixture.add("Hotel", cents: 12_000, on: fixture.clock.start, in: trip)
+        for title in ["Dinner", "Taxi", "Snacks"] {
+            fixture.clock.advance(by: 60)
+            try fixture.addExpense(title, cents: 900)
+        }
+        let model = ActivityModel(services: fixture.services, calendar: calendar, leftGroups: isolatedLeftGroups(), pageSize: 2)
+        #expect(!model.entries.contains { $0.groupID == trip.id })
+        #expect(model.filterGroups.contains { $0.id == trip.id })
+
+        model.groupFilter = trip.id
+        #expect(!model.visibleEntries.isEmpty)
+        #expect(model.visibleEntries.allSatisfy { $0.groupID == trip.id })
+    }
+
+    @Test func unreadCountIncludesEventsPastTheLoadedPage() throws {
+        let fixture = try Fixture()
+        // these two came from Sam's device, so they start out unread
+        for name in ["Home", "Flat"] {
+            let record = ActivityRecord(ActivityEntry(
+                groupID: fixture.group.id, actorID: fixture.sam.id, event: .groupRenamed(from: "Old", to: name),
+                createdAt: fixture.clock.now()
+            ))
+            try fixture.services.makeChangeTracker().applyRemote(record.syncPayload)
+        }
+        let model = ActivityModel(services: fixture.services, calendar: calendar, pageSize: 1)
+        let newest = try #require(model.entries.first)
+        model.markRead(newest)
+        model.refresh()
+        #expect(model.entries.allSatisfy { $0.isRead })
+        // the older event is still unread, as the tab badge says, so Mark All Read stays on
+        #expect(model.unreadCount == 1)
+    }
+
     @Test func groupsEntriesByDay() throws {
         let fixture = try Fixture()
         try fixture.addExpense("Dinner", cents: 3000)

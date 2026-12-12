@@ -42,8 +42,8 @@ final class SpendingModel {
     @ObservationIgnored private var names: [PersonID: String] = [:]
     @ObservationIgnored private var expenses: [Expense] = []
     /// Rate tables against `currencyCode`, by day as `yyyy-MM-dd`. Today's and later use `latestKey`.
+    /// A key with no table is asked for again on the next refresh. RatesService spaces out retries after a failure.
     @ObservationIgnored private var tables: [String: RateTable] = [:]
-    @ObservationIgnored private var tried: Set<String> = []
     @ObservationIgnored private var ratesTask: Task<Void, Never>?
     @ObservationIgnored private var observer: ContainerChangeObserver?
     /// "This month" moves at midnight on the first.
@@ -93,7 +93,6 @@ final class SpendingModel {
         if code != currencyCode {
             currencyCode = code
             tables = [:]
-            tried = []
         }
         me = try? services.people.me()?.id
         names = Dictionary(
@@ -204,7 +203,7 @@ final class SpendingModel {
                RatesService.covers(pinned, expense.total.currencyCode, target) { continue }
             let day = RatesService.dayString(expense.date, timeZone: .current)
             let key = day >= today ? Self.latestKey : day
-            if tables[key] == nil, !tried.contains(key) { wanted[key] = expense.date }
+            if tables[key] == nil { wanted[key] = expense.date }
         }
         ratesTask?.cancel()
         guard !wanted.isEmpty else {
@@ -219,8 +218,8 @@ final class SpendingModel {
                 let table = key == Self.latestKey
                     ? await rates.latestTable(base: target)
                     : await rates.historicalTable(base: target, on: date)
-                guard let self, self.currencyCode == target else { return }
-                self.tried.insert(key)
+                // a cancelled lookup is left to the refresh that cancelled it
+                guard let self, self.currencyCode == target, !Task.isCancelled else { return }
                 if let table { self.tables[key] = table }
             }
             guard let self else { return }

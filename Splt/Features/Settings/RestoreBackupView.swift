@@ -165,7 +165,7 @@ private struct RestoreBackupContent: View {
                         Text("^[\(plan.groupsToRestore) group](inflect: true) will be added as your own, in your iCloud. People in them who aren't you are added as new people, and can be claimed when they join.")
                     }
                     if !plan.groupsAlreadyHere.isEmpty {
-                        Text("^[\(plan.groupsAlreadyHere.count) group was](inflect: true) already here and will be skipped: \(plan.groupsAlreadyHere.formatted(.list(type: .and)))")
+                        Text("Already here and will be skipped: \(plan.groupsAlreadyHere.formatted(.list(type: .and)))")
                     }
                     Text("Nothing already on this iPhone is changed or removed.")
                 }
@@ -216,7 +216,7 @@ private struct RestoreBackupContent: View {
                 SectionHeader("Restored")
             } footer: {
                 if summary.groupsAlreadyHere > 0 {
-                    Text("^[\(summary.groupsAlreadyHere) group was](inflect: true) already here.")
+                    Text("\(summary.groupsAlreadyHere) groups were already here.")
                         .font(.footnote)
                         .foregroundStyle(Ink.secondary)
                 }

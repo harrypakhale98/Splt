@@ -10,6 +10,7 @@ xcrun swiftc -swift-version 6 -O -parse-as-library -module-name SpltCore -emit-m
   $(find Packages/SpltKit/Sources/SpltCore -name '*.swift')
 xcrun swiftc -swift-version 6 -O -module-name ReceiptBench -I "$out" -L "$out" -lSpltCore -o "$out/receipt-bench" \
   Splt/Intelligence/Receipts/ReceiptScanner.swift \
+  Shared/Inbox/UprightImage.swift \
   Splt/Intelligence/Receipts/ParsedReceipt.swift \
   Splt/Intelligence/Receipts/ReceiptRows.swift \
   Splt/Intelligence/Receipts/ReceiptRowParser.swift \

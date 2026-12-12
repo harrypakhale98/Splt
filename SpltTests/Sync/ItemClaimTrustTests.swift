@@ -4,8 +4,9 @@ import SpltCore
 import Testing
 @testable import Splt
 
-/// Anyone in a shared group can write a claim record for anyone. A claim only counts for the
-/// person who wrote it, so nobody can pick items, or take them away, for somebody else.
+/// Anyone in a shared group can write a claim record for anyone. A claim for someone on iCloud only
+/// counts when they wrote it, so nobody can pick items, or take them away, for somebody else. A
+/// friend without the app picks on a balance link, and any member can save those picks.
 @MainActor
 @Suite("Item picks from other people")
 struct ItemClaimTrustTests {
@@ -59,6 +60,34 @@ struct ItemClaimTrustTests {
     @Test func aClaimForSomeoneElseIsRefused() throws {
         let device = try Device()
         let (name, report) = try device.receive(claimBy: device.populated.sam.id.rawValue, from: "_mallory")
+        #expect(report.refused.count == 1)
+        #expect(try device.stored(name) == nil)
+    }
+
+    @Test func aClaimForSomeoneWithoutTheAppCountsFromAnyMember() throws {
+        let device = try Device()
+        let services = device.populated.device.services
+        let ana = Person(name: "Ana", kind: .placeholder)
+        try services.people.add(ana)
+        try services.groups.addMember(ana.id, to: device.populated.group.id)
+        let (name, report) = try device.receive(claimBy: ana.id.rawValue, from: "_alex")
+        #expect(report.refused.isEmpty)
+        #expect(try device.stored(name)?.personID == ana.id.rawValue)
+    }
+
+    @Test func aFriendOnSplitPicksForThemselvesEvenBeforeTheirRecordArrives() throws {
+        // a friend added from their invite is on iCloud, though this device hasn't linked them yet
+        let device = try Device()
+        let sam = device.populated.sam
+        #expect(sam.kind == .friend)
+        let (name, report) = try device.receive(claimBy: sam.id.rawValue, from: "_alex")
+        #expect(report.refused.count == 1)
+        #expect(try device.stored(name) == nil)
+    }
+
+    @Test func nobodyElseCanClaimItemsForYou() throws {
+        let device = try Device()
+        let (name, report) = try device.receive(claimBy: device.populated.me.id.rawValue, from: "_mallory")
         #expect(report.refused.count == 1)
         #expect(try device.stored(name) == nil)
     }

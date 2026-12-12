@@ -72,6 +72,41 @@ struct SpendingModelTests {
         #expect(!model.isLoadingRates)
     }
 
+    @Test func asksAgainForARateThatFailedOnceTheWaitIsOver() async throws {
+        let provider = StubRatesProvider()
+        let clock = TestClock(start: now)
+        let rates = RatesService(provider: provider, cache: RatesCache(directory: nil), now: clock.reading)
+        let services = try DataServices.inMemory(rates: rates, now: { [now] in now })
+        let me = try services.people.ensureMe(name: "Me")
+        let leo = Person(name: "Leo")
+        try services.people.add(leo)
+        let trip = SplitGroup(name: "Lisbon", currencyCode: "EUR", memberIDs: [me.id, leo.id])
+        try services.groups.create(trip)
+        let threeDaysAgo = now.addingTimeInterval(-3 * 24 * 60 * 60)
+        try services.expenses.add(Expense(
+            groupID: trip.id, title: "Dinner", total: Money(minorUnits: 2_000, currencyCode: "EUR"), date: threeDaysAgo,
+            paidBy: leo.id, split: .equal(participants: [me.id, leo.id])
+        ))
+
+        // the first lookup finds nothing, as when offline
+        let model = SpendingModel(services: services, defaults: makeStore(), leftGroups: LeftGroupsStore(defaults: makeStore()), now: { [now] in now })
+        await model.ratesLoaded()
+        #expect(model.notConvertedAmounts == [Money(minorUnits: 1_000, currencyCode: "EUR")])
+        #expect(model.share == usdAmount(0))
+
+        let day = RatesService.dayString(threeDaysAgo, timeZone: .current)
+        provider.setHistorical(table("USD", day: day, fetchedAt: now, rates: ["EUR": Decimal(string: "0.8")!]), base: "USD", day: day)
+        clock.advance(by: RatesService.retryDelay + 1)
+        model.refresh()
+        await model.ratesLoaded()
+
+        // €10 at 0.8 is $12.50
+        #expect(model.notConvertedAmounts.isEmpty)
+        #expect(model.convertedAmounts == [Money(minorUnits: 1_000, currencyCode: "EUR")])
+        #expect(model.share == usdAmount(1_250))
+        #expect(provider.historicalCalls == 2)
+    }
+
     @Test func aPinnedRateWinsForItsGroup() async throws {
         let services = try DataServices.inMemory(now: { [now] in now })
         let me = try services.people.ensureMe(name: "Me")

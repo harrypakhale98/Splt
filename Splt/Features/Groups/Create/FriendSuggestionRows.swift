@@ -33,6 +33,7 @@ struct FriendSuggestionRows: View {
             } label: {
                 HStack(spacing: 12) {
                     AvatarView(person: friend, size: 28)
+                        .accessibilityHidden(true)
                     Text(friend.name)
                         .foregroundStyle(Ink.text)
                     Spacer()

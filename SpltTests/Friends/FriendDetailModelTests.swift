@@ -52,6 +52,18 @@ struct FriendDetailModelTests {
         #expect(model.balance == [usdAmount(600)])
     }
 
+    @Test func keepsPaymentsInAGroupTheFriendLeft() throws {
+        let fixture = try Fixture()
+        try fixture.addExpense("Dinner", cents: 3000)
+        let payment = Payment(groupID: fixture.group.id, payer: fixture.sam.id, receiver: fixture.me.id, amount: usdAmount(1000), date: fixture.clock.start)
+        try fixture.services.payments.record(payment)
+        // Sam is square, so Sam can leave the group
+        try fixture.services.groups.removeMember(fixture.sam.id, from: fixture.group.id)
+        let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
+        model.refresh()
+        #expect(model.payments.map(\.id) == [payment.id])
+    }
+
     @Test func undoAndRestoreChangeTheBalance() throws {
         let fixture = try Fixture()
         try fixture.addExpense("Dinner", cents: 3000)
@@ -125,6 +137,35 @@ struct FriendDetailModelTests {
         #expect(model.netWithFriend(in: cab) == usdAmount(0))
         #expect(model.payerText(for: dinner) == "you")
         #expect(model.payerText(for: taxi) == "Priya")
+    }
+
+    @Test func namesEveryPayerOfAnExpense() throws {
+        let fixture = try Fixture()
+        let dinner = Expense(
+            groupID: fixture.group.id, title: "Dinner", total: usdAmount(9000), date: fixture.clock.start,
+            payers: [fixture.me.id: usdAmount(3000), fixture.sam.id: usdAmount(3000), fixture.priya.id: usdAmount(3000)],
+            split: .equal(participants: fixture.everyone)
+        )
+        try fixture.services.expenses.add(dinner)
+        let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
+        let text = model.payerText(for: dinner)
+        #expect(text.hasPrefix("you"))
+        #expect(text.contains("Sam"))
+        #expect(text.contains("Priya"))
+    }
+
+    @Test func aRefundOnTheTimelineKeepsItsMinusSign() throws {
+        let fixture = try Fixture()
+        let refund = Expense(
+            groupID: fixture.group.id, title: "Return", total: usdAmount(-2000), date: fixture.clock.start,
+            paidBy: fixture.me.id, split: .equal(participants: [fixture.me.id, fixture.sam.id])
+        )
+        try fixture.services.expenses.add(refund)
+        let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
+        let shown = try #require(model.expenses.first)
+        #expect(shown.isRefund)
+        let text = MoneyFormatting.string(shown.total, locale: Locale(identifier: "en_US"), showsSign: shown.isRefund)
+        #expect(text.hasPrefix("-"))
     }
 
     @Test func groupsTheTimelineByMonthNewestFirst() throws {

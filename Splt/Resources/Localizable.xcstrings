@@ -782,6 +782,29 @@
     "%lld expenses so far." : {
 
     },
+    "%lld groups were already here." : {
+      "comment" : "Restore screen: groups in the backup that were already on this iPhone and were skipped.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld group was already here."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld groups were already here."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld new updates in your groups." : {
 
     },
@@ -1053,7 +1076,7 @@
         }
       }
     },
-    "Adds an expense you paid and splits it equally." : {
+    "Adds an expense you paid and splits it the group's usual way." : {
 
     },
     "Adds this friend" : {
@@ -1114,6 +1137,9 @@
 
     },
     "Already Added" : {
+
+    },
+    "Already here and will be skipped: %@" : {
 
     },
     "Also %@" : {
@@ -2129,6 +2155,9 @@
     "Heart" : {
 
     },
+    "Hi %@, I've added you on Splt. Join to see what you owe and add expenses too." : {
+
+    },
     "Hi %@, I've added you to %@ on Splt. Join to see what you owe and add expenses too." : {
 
     },
@@ -2316,6 +2345,9 @@
     },
     "Join as %@?" : {
 
+    },
+    "Join me on Splt" : {
+      "comment" : "Subject of an invite to a friend for your one-to-one expenses with them."
     },
     "Keep Editing" : {
 
@@ -3671,9 +3703,6 @@
     "Spending on this trip is spread across %@ and %@." : {
 
     },
-    "Spending on your shared spending is spread across %@ and %@." : {
-
-    },
     "Spent" : {
 
     },
@@ -4628,6 +4657,9 @@
     "You're owed %@. Settle up before leaving." : {
 
     },
+    "You're settled up" : {
+
+    },
     "You've added %lld expenses by hand. Splt can catch Apple Pay payments as you pay, so they're waiting here." : {
 
     },
@@ -4696,6 +4728,9 @@
     "Your share · group total %@ · ^[%lld expense](inflect: true) in %@" : {
 
     },
+    "Your shared spending is spread across %@ and %@." : {
+
+    },
     "Zelle" : {
 
     },
@@ -4715,12 +4750,6 @@
 
     },
     "^[%lld expense](inflect: true) with ^[%lld friend](inflect: true)" : {
-
-    },
-    "^[%lld group was](inflect: true) already here and will be skipped: %@" : {
-
-    },
-    "^[%lld group was](inflect: true) already here." : {
 
     },
     "^[%lld group](inflect: true) will be added as your own, in your iCloud. People in them who aren't you are added as new people, and can be claimed when they join." : {

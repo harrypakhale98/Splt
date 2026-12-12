@@ -32,6 +32,8 @@ private struct FriendsContent: View {
     @State private var settleRequest: SettleRequest?
     @State private var remindTarget: RemindTarget?
     @State private var expenseTarget: ExpenseTarget?
+    /// The friend the block dialog asks about, while it shows.
+    @State private var blockTarget: Person?
     @AppStorage("friends.showsSettled") private var showsSettled = false
 
     init(services: DataServices) {
@@ -103,6 +105,9 @@ private struct FriendsContent: View {
         .closingSheetsOnLink {
             remindTarget = nil
             expenseTarget = nil
+        }
+        .blockConfirmation(for: $blockTarget) { person in
+            Motion.perform { model.setState(.blocked, for: person.id) }
         }
         .alert("Couldn't Finish", isPresented: errorBinding) {
             Button("OK", role: .cancel) {}
@@ -214,8 +219,8 @@ private struct FriendsContent: View {
         Button("Hide", systemImage: "eye.slash") {
             Motion.perform { model.setState(.hidden, for: summary.id) }
         }
-        Button("Block", systemImage: "nosign", role: .destructive) {
-            Motion.perform { model.setState(.blocked, for: summary.id) }
+        Button("Block\u{2026}", systemImage: "nosign", role: .destructive) {
+            blockTarget = summary.person
         }
     }
 

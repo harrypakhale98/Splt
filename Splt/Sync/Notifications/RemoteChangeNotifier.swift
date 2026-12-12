@@ -47,7 +47,11 @@ final class RemoteChangeNotifier {
         let names = ChangeMessages.Names(
             me: try? services.people.me()?.id,
             person: { (try? services.people.person(id: $0))?.name },
-            group: { (try? services.groups.group(id: $0))?.name }
+            // a friend's direct group is named after them, so it is left out, as Activity does
+            group: { id in
+                guard let group = try? services.groups.group(id: id), group.kind != .friend else { return nil }
+                return group.name
+            }
         )
         let contents = ChangeMessages.contents(for: activities, names: names, now: now())
         guard !contents.isEmpty else { return }

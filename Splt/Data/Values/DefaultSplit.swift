@@ -48,11 +48,14 @@ struct DefaultSplit: Codable, Hashable, Sendable {
         for member in members where kept[member] == nil {
             let weight = weights[member] ?? method.newcomerWeight
             guard weight > 0 else { continue }
+            // No editor can make more than 100%, so a bigger one came from a bad record.
+            if method == .percentages, weight > 10_000 { return nil }
             kept[member] = weight
             participants.append(member)
         }
         guard !participants.isEmpty else { return nil }
-        if method == .percentages, kept.values.reduce(0, +) != 10_000 { return nil }
+        // Summed in Int128 so weights from a synced record can never overflow.
+        if method == .percentages, kept.values.reduce(Int128(0), { $0 + Int128($1) }) != 10_000 { return nil }
         return Resolved(method: method, participants: participants, weights: kept)
     }
 

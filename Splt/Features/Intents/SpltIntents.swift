@@ -3,7 +3,7 @@ import Foundation
 
 struct AddExpenseIntent: AppIntent {
     static let title: LocalizedStringResource = "Add Expense"
-    static let description = IntentDescription("Adds an expense you paid and splits it equally.")
+    static let description = IntentDescription("Adds an expense you paid and splits it the group's usual way.")
     static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
 
     @Parameter(title: "What For", requestValueDialog: "What was it for?")

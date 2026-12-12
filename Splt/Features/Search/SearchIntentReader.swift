@@ -148,16 +148,19 @@ struct SearchIntentValidator {
 
     private func period(month: Int, year: Int) -> Range<Date>? {
         guard (1...12).contains(month) || (1990...2100).contains(year) else { return nil }
-        let currentYear = calendar.component(.year, from: now)
-        let currentMonth = calendar.component(.month, from: now)
+        // the model's month and year are Gregorian, whatever calendar the phone uses
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let currentYear = gregorian.component(.year, from: now)
+        let currentMonth = gregorian.component(.month, from: now)
         let chosenYear = (1990...2100).contains(year) ? year : (month <= currentMonth ? currentYear : currentYear - 1)
         guard (1...12).contains(month) else {
-            guard let start = calendar.date(from: DateComponents(year: chosenYear, month: 1, day: 1)),
-                  let end = calendar.date(byAdding: .year, value: 1, to: start) else { return nil }
+            guard let start = gregorian.date(from: DateComponents(year: chosenYear, month: 1, day: 1)),
+                  let end = gregorian.date(byAdding: .year, value: 1, to: start) else { return nil }
             return start..<end
         }
-        guard let start = calendar.date(from: DateComponents(year: chosenYear, month: month, day: 1)),
-              let end = calendar.date(byAdding: .month, value: 1, to: start) else { return nil }
+        guard let start = gregorian.date(from: DateComponents(year: chosenYear, month: month, day: 1)),
+              let end = gregorian.date(byAdding: .month, value: 1, to: start) else { return nil }
         return start..<end
     }
 }

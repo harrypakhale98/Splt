@@ -75,15 +75,16 @@ struct InboxSection: View {
     }
 
     private func paymentRow(_ row: InboxReview.Row) -> some View {
-        Button {
+        let targetName = row.target.map { SplitTargetName.of($0, services: controller.services) }
+        return Button {
             if !controller.open(row) { router.present(.newGroup) }
         } label: {
-            InboxRowView(row: row)
+            InboxRowView(row: row, targetName: targetName)
         }
         .buttonStyle(.plain)
         .swipeActions(edge: .leading) {
-            if let target = row.target {
-                Button("Split with \(SettleLeg.displayName(of: target))", systemImage: "person.2") {
+            if let targetName {
+                Button("Split with \(targetName)", systemImage: "person.2") {
                     Motion.perform(Motion.smooth) { controller.quickSplit(row) }
                 }
                 .tint(Ink.owed)
@@ -175,9 +176,12 @@ struct InboxSection: View {
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
             Spacer(minLength: 8)
-            Button("Undo") { Motion.perform(Motion.smooth) { controller.undoMute() } }
-                .font(.footnote.weight(.semibold))
-                .buttonStyle(.borderless)
+            // the label fills a 44 point tall target, so a tap finds the button and not just its word
+            Button { Motion.perform(Motion.smooth) { controller.undoMute() } } label: {
+                Text("Undo").frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .font(.footnote.weight(.semibold))
+            .buttonStyle(.borderless)
         }
         .frame(minHeight: 44)
     }
@@ -186,6 +190,8 @@ struct InboxSection: View {
 /// One payment: where, when and where it would go on the left, the amount on the right.
 struct InboxRowView: View {
     let row: InboxReview.Row
+    /// The group the payment would go to, named as To Split names it: a friend's own name for their direct group.
+    let targetName: String?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -218,8 +224,8 @@ struct InboxRowView: View {
 
     private var caption: String {
         let when = row.payment.date.formatted(.relative(presentation: .named))
-        guard let target = row.target else { return when }
-        return String(localized: "\(when) · \(SettleLeg.displayName(of: target))")
+        guard let targetName else { return when }
+        return String(localized: "\(when) · \(targetName)")
     }
 
     private var symbol: String {

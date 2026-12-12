@@ -39,6 +39,31 @@ struct DefaultSplitTests {
         #expect(split.resolved(for: [ana, cy]) == nil)
     }
 
+    @Test func percentagesThatOverflowFallBackToEqual() {
+        let split = DefaultSplit(method: .percentages, weights: [ana: .max, ben: 1])
+        #expect(split.resolved(for: [ana, ben]) == nil)
+        #expect(!split.isPlainEqual(for: [ana, ben]))
+    }
+
+    @Test func twoHugePercentagesFallBackToEqual() {
+        let huge: Int64 = 9_000_000_000_000_000_000
+        let split = DefaultSplit(method: .percentages, weights: [ana: huge, ben: huge])
+        #expect(split.resolved(for: [ana, ben]) == nil)
+    }
+
+    @Test func aPercentageAboveEverythingFallsBackToEqual() {
+        let split = DefaultSplit(method: .percentages, weights: [ana: 10_001, ben: 4000])
+        #expect(split.resolved(for: [ana, ben]) == nil)
+    }
+
+    @Test func percentagesThatAddUpStillResolve() throws {
+        let split = DefaultSplit(method: .percentages, weights: [ana: 6000, ben: 4000])
+        let resolved = try #require(split.resolved(for: [ana, ben]))
+        #expect(resolved.method == .percentages)
+        #expect(resolved.participants == [ana, ben])
+        #expect(resolved.weights == [ana: 6000, ben: 4000])
+    }
+
     @Test func nobodyLeftFallsBackToEqual() {
         #expect(DefaultSplit(method: .equal, weights: [ana: 1]).resolved(for: []) == nil)
         #expect(DefaultSplit(method: .shares, weights: [ana: 0, ben: 0]).resolved(for: [ana, ben]) == nil)

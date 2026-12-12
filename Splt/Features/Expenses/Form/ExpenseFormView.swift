@@ -65,7 +65,7 @@ private struct ExpenseFormScreen: View {
             .background(Ink.paper.ignoresSafeArea())
             .navigationTitle(navigationTitle)
             // the group line under the amount names it when it can be changed
-            .navigationSubtitle(model.switchableGroups.isEmpty ? (model.group?.name ?? "") : "")
+            .navigationSubtitle(model.switchableGroups.isEmpty ? model.groupDisplayName : "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
         }

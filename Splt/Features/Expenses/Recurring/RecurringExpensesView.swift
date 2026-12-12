@@ -118,7 +118,12 @@ private struct RecurringRow: View {
                 Text(statusText).font(.caption).foregroundStyle(Ink.secondary)
             }
             Spacer(minLength: 8)
-            MoneyLabel(money: template.total).font(Typeface.figure)
+            // a recurring refund keeps its minus sign so it never reads as spending
+            SignedAmount(money: template.total)
+                .font(Typeface.figure)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .layoutPriority(1)
         }
         .opacity(template.isActive ? 1 : 0.6)
         .accessibilityElement(children: .ignore)
@@ -135,7 +140,7 @@ private struct RecurringRow: View {
     }
 
     private var spokenText: String {
-        let amount = MoneyFormatting.magnitudeString(template.total, locale: locale)
+        let amount = SignedAmount.spoken(template.total, locale: locale)
         return "\(template.title). \(template.rule.frequency.title). \(amount). \(model.payerSummary(for: template)). \(statusText)"
     }
 }

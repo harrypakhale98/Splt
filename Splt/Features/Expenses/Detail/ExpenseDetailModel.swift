@@ -204,10 +204,12 @@ final class ExpenseDetailModel {
         perform { try services.claims.setMyPicks(itemIDs, on: expenseID) }
     }
 
-    func addComment(_ text: String) {
+    /// Adds the comment as you. Returns false when there is nothing to add or saving fails.
+    @discardableResult
+    func addComment(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let author = me?.id else { return }
-        perform {
+        guard !trimmed.isEmpty, let author = me?.id else { return false }
+        return perform {
             try services.comments.add(ExpenseComment(
                 groupID: expense?.groupID, expenseID: expenseID, authorID: author, text: trimmed,
                 createdAt: services.environment.now()
@@ -224,12 +226,16 @@ final class ExpenseDetailModel {
         perform { try services.comments.delete(id: comment.id) }
     }
 
-    private func perform(_ work: () throws -> Void) {
+    /// Runs the change and reloads. Returns false, with an error to show, when it fails.
+    @discardableResult
+    private func perform(_ work: () throws -> Void) -> Bool {
         do {
             try work()
             reload()
+            return true
         } catch {
             actionError = String(localized: "That did not work. Try again.")
+            return false
         }
     }
 
@@ -244,8 +250,10 @@ final class ExpenseDetailModel {
         // the text is read by someone else, for whom "You" would mean them
         var shared = names
         if let me, !me.name.isEmpty { shared[me.id] = me.name }
+        // a friend's direct group is named after the friend, so it is left out
+        let groupName = group?.kind == .friend ? nil : group?.name
         return AppStoreLink.signed(
-            ExpenseShareText.make(expense: expense, groupName: group?.name, names: shared, locale: currentLocale)
+            ExpenseShareText.make(expense: expense, groupName: groupName, names: shared, locale: currentLocale)
         )
     }
 

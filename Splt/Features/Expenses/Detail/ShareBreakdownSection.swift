@@ -110,19 +110,19 @@ struct SignedAmount: View {
     }
 
     /// The amount as shown, with a minus sign when it takes money off.
-    static func text(_ money: Money, isDeduction: Bool = false, locale: Locale) -> String {
+    nonisolated static func text(_ money: Money, isDeduction: Bool = false, locale: Locale) -> String {
         let magnitude = MoneyFormatting.magnitudeString(money, locale: locale)
         return isNegative(money, isDeduction: isDeduction) ? "\u{2212}" + magnitude : magnitude
     }
 
     /// The amount as VoiceOver reads it, saying "minus" where the text shows the sign.
-    static func spoken(_ money: Money, isDeduction: Bool = false, locale: Locale) -> String {
+    nonisolated static func spoken(_ money: Money, isDeduction: Bool = false, locale: Locale) -> String {
         let magnitude = MoneyFormatting.magnitudeString(money, locale: locale)
         return isNegative(money, isDeduction: isDeduction) ? String(localized: "minus \(magnitude)") : magnitude
     }
 
     /// A deduction flips the sign: a positive discount takes off, a negative one adds back.
-    static func isNegative(_ money: Money, isDeduction: Bool) -> Bool {
+    nonisolated static func isNegative(_ money: Money, isDeduction: Bool) -> Bool {
         isDeduction ? money.minorUnits > 0 : money.minorUnits < 0
     }
 }

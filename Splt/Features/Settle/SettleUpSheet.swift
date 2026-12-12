@@ -36,6 +36,8 @@ private struct SettleUpContent: View {
     @State private var ceremony = SettleCeremony.idle
     @State private var payWithFailed = false
     @State private var detent = PresentationDetent.large
+    /// Set once the undo banner is up, so closing the sheet can't show it twice.
+    @State private var bannerShown = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -91,6 +93,8 @@ private struct SettleUpContent: View {
                 Text("\(model.method.title) isn't installed or can't be opened here. You can copy the amount to use somewhere else, or record the payment now and pay later.")
             }
         }
+        // A swipe down or the VoiceOver escape gesture closes the sheet without Done.
+        .onDisappear { showBanner() }
         .presentationDetents([.large, receiptDetent], selection: $detent)
     }
 
@@ -177,11 +181,16 @@ private struct SettleUpContent: View {
     }
 
     private func finish() {
-        if let receipt = model.receipt {
-            undoCenter?.show(receipt)
-            ReviewPrompt.shared.settleRecorded()
-        }
+        showBanner()
         dismiss()
+    }
+
+    /// Offers the undo banner for the recorded payment, once, however the sheet closes.
+    private func showBanner() {
+        guard !bannerShown, let receipt = model.receipt else { return }
+        bannerShown = true
+        undoCenter?.show(receipt)
+        ReviewPrompt.shared.settleRecorded()
     }
 }
 

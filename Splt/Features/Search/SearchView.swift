@@ -70,6 +70,7 @@ private struct SearchContent: View {
                         NavigationLink(value: Route.friend(person.id.rawValue)) {
                             HStack(spacing: 12) {
                                 AvatarView(person: person, size: 28)
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(person.name)
                                     if person.isPlaceholder {

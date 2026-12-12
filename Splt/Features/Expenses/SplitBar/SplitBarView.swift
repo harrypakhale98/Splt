@@ -167,14 +167,19 @@ struct SplitBarView: View {
                             .frame(width: 10, height: 10)
                         Text(firstName(of: segment.person))
                             .font(.caption)
+                            .truncationMode(.tail)
+                        // the amounts always show in full, and long names give way to them
                         Text(label.primary)
                             .font(.footnote.weight(.semibold))
                             .monospacedDigit()
+                            .fixedSize()
+                            .layoutPriority(1)
                     }
                 }
             }
             .lineLimit(1)
-            .fixedSize()
+            // the bar's width is offered here, so the callout hugs its content but never grows past the bar
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(Ink.sheet, in: Capsule())

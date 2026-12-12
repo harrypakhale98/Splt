@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreText
 import Foundation
+import ImageIO
 import SpltCore
 import Testing
 @testable import Splt
@@ -67,6 +68,22 @@ private func renderReceipt(_ lines: [String]) -> CGImage {
     return context.makeImage()!
 }
 
+/// A JPEG of the given stored size, with the turn a camera writes in its metadata.
+private func jpeg(width: Int, height: Int, orientation: Int = 1) -> Data {
+    let context = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    )!
+    context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    let data = NSMutableData()
+    let destination = CGImageDestinationCreateWithData(data as CFMutableData, "public.jpeg" as CFString, 1, nil)!
+    let properties = [kCGImagePropertyOrientation: orientation] as CFDictionary
+    CGImageDestinationAddImage(destination, context.makeImage()!, properties)
+    _ = CGImageDestinationFinalize(destination)
+    return data as Data
+}
+
 @Suite("Receipt scanner")
 struct ReceiptScannerTests {
     @Test func scansThroughTheRecognizerAndParser() async {
@@ -85,6 +102,22 @@ struct ReceiptScannerTests {
         #expect(receipt.issues == [.noItems, .missingTotal])
         #expect(await scanner.scan([]).items.isEmpty)
         #expect(ReceiptImage.readable(Data([1, 2, 3])) == nil)
+    }
+
+    @Test func aPortraitPhotoIsTurnedUprightBeforeReading() throws {
+        // stored as 400 by 200 pixels, with the metadata saying to turn it a quarter to the right
+        let image = try #require(ReceiptImage.readable(jpeg(width: 400, height: 200, orientation: 6)))
+        #expect(image.width == 200)
+        #expect(image.height == 400)
+        let shared = try #require(UprightImage.make(jpeg(width: 400, height: 200, orientation: 6), maximumPixels: 4_000))
+        #expect(shared.width == 200)
+        #expect(shared.height == 400)
+    }
+
+    @Test func aLargePhotoIsReadNoLargerThanTheLimit() throws {
+        let image = try #require(UprightImage.make(jpeg(width: 5_000, height: 1_000), maximumPixels: 4_000))
+        #expect(max(image.width, image.height) <= 4_000)
+        #expect(image.width > image.height)
     }
 
     @Test func repairerRunsOnlyWhenThereAreItems() async {

@@ -46,13 +46,7 @@ struct SplitShareList: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
         .accessibilityValue(spoken(segment, percent: percent))
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: onStep(segment.id, true)
-            case .decrement: onStep(segment.id, false)
-            @unknown default: break
-            }
-        }
+        .adjustable(when: data.canDrag) { increase in onStep(segment.id, increase) }
         .contentShape(.rect)
         .contextMenu {
             if let onRemove {

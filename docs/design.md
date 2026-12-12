@@ -37,6 +37,8 @@ Use `Ink`, never raw colors or `systemGroupedBackground`.
 | `Ink.owed` | Money coming to you |
 | `Ink.owe` | Money you owe, and destructive actions |
 
+Full-screen photo viewers, for a receipt or a cover photo, sit on `Ink.photoBackdrop`.
+
 `PersonPalette` holds twelve muted pigments, one per person. Direction is never shown by color alone: always pair it with words or a sign.
 
 ## Type
@@ -80,7 +82,7 @@ Dark mode relies on a lighter sheet and a lit top edge, because shadows barely s
 Use the `Motion` tokens, never SwiftUI's own `.smooth` or `.snappy`, so retuning a token changes every place it's used:
 
 - `quick` for presses, selections and toggles of a single control.
-- `smooth` for layout: applying or clearing a filter, showing or hiding a section. The group screen's Expenses, Balances and Spending switch at once, because the hero only belongs to Expenses and animating it would slide the whole screen.
+- `smooth` for layout: applying or clearing a filter, showing or hiding a section. The group screen's Expenses, Balances and Spending cross-fade with `smooth` under a segment picker that stays put. The hero belongs to Expenses only and sits below the picker.
 - `snappy` for things under your finger: the split bar, the orbit's focus, snapping back after a pinch.
 - `settle` for things arriving, such as a banner or the number pad rising from the bottom.
 - `reveal` for a slow moment worth watching: the recap and the orbit morph.

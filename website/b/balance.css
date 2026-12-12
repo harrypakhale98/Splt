@@ -70,6 +70,8 @@ button.row:active { background: var(--press); }
 .link:not(.quiet), .foot a { display: inline-flex; align-items: center; min-height: 44px; }
 h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+[tabindex="-1"]:focus { outline: none; }
+[tabindex="-1"]:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }
 .chev { flex: none; color: var(--tertiary); }
 .amt { font-family: var(--serif); font-variant-numeric: tabular-nums; font-size: 17px; letter-spacing: 0; text-align: right; white-space: nowrap; }
 .dir { font-size: 13px; letter-spacing: -.08px; text-align: right; color: var(--secondary); white-space: nowrap; }

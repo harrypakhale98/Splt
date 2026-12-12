@@ -48,10 +48,12 @@ extension XCTestCase {
     }
 
     /// A button in a sheet's navigation bar, such as Create. On iPhone Duo the bar hides while the form is scrolled
-    /// down, which happens when a field low in the form takes the keyboard, so this scrolls back to the top first.
+    /// down, which happens when a field low in the form takes the keyboard. The keyboard can hold the form there,
+    /// so this closes it first, then scrolls back to the top.
     @MainActor
     func toolbarButton(_ title: String, in app: XCUIApplication) -> XCUIElement {
         let button = app.buttons[title]
+        if app.keyboards.count > 0 { tapKeyboardDone(in: app) }
         var attempts = 0
         while !button.exists && attempts < 6 {
             scroll(.down, in: app)
@@ -207,6 +209,8 @@ extension XCTestCase {
             memberField.tap()
             memberField.typeText("\(member)\n")
             XCTAssertTrue(app.staticTexts[member].waitForExistence(timeout: 5))
+            // the field keeps the keyboard, which on iPhone Duo can hold the next field and the bar out of reach
+            tapKeyboardDone(in: app)
         }
         toolbarButton("Create", in: app).tap()
         XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 10), "\(name) was not created")

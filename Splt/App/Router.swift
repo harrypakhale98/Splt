@@ -19,7 +19,8 @@ final class Router {
     /// or the screen under it, and opens once the form is gone.
     var hasUnsavedForm = false {
         didSet {
-            guard !hasUnsavedForm, let link = waitingLink else { return }
+            // a link that came in during the welcome tour opens when the tour closes instead
+            guard !hasUnsavedForm, !isTourUp, let link = waitingLink else { return }
             waitingLink = nil
             open(link)
         }
@@ -29,7 +30,12 @@ final class Router {
     /// itself, which the router cannot reach, so a link never opens out of sight under one.
     private(set) var openedLinks = 0
     /// The welcome tour, shown on first launch and from Account.
-    var showsOnboarding = false
+    var showsOnboarding = false {
+        didSet { if showsOnboarding { isTourUp = true } }
+    }
+    /// True from when the tour is asked for until its cover has finished closing. Alerts and sheets
+    /// that sync raises wait for it, since they can't show over the cover.
+    private(set) var isTourUp = false
     private var showsTourAfterSheet = false
     /// A sheet the tour asked for on its way out, opened once the tour has closed, since a sheet
     /// can't open while the full screen cover is still going.
@@ -59,6 +65,7 @@ final class Router {
     init(selectedTab: AppTab = .groups, showsOnboarding: Bool = false) {
         self.selectedTab = selectedTab
         self.showsOnboarding = showsOnboarding
+        isTourUp = showsOnboarding
     }
 
     func push(_ route: Route, in tab: AppTab? = nil) {
@@ -95,6 +102,7 @@ final class Router {
 
     /// Shows the tour, closing any sheet first because a full screen cover can't open over one.
     func showWelcomeTour() {
+        isTourUp = true
         guard sheet != nil else {
             showsOnboarding = true
             return
@@ -109,9 +117,18 @@ final class Router {
         showsOnboarding = true
     }
 
-    /// The tour is done. A backup opened while it showed, such as the file that launched Splt the
-    /// first time, opens now.
+    /// The tour is done. A link or a backup opened while it showed, such as the invite or the file
+    /// that launched Splt the first time, opens now.
     func onboardingDidDismiss() {
+        // the cover is gone, so what sync held back can show now
+        isTourUp = false
+        // the link the person tapped wins over a sheet the tour asked for
+        if let link = waitingLink, !hasUnsavedForm {
+            waitingLink = nil
+            sheetAfterTour = nil
+            open(link)
+            return
+        }
         if let next = sheetAfterTour {
             sheetAfterTour = nil
             if sheet == nil, !hasUnsavedForm {
@@ -134,7 +151,7 @@ final class Router {
             openedBackup = OpenedBackup(url: url)
             // A form with typed work stays open, and Account can't open over the welcome tour. The
             // backup waits for the tour to end, or for the next time Account opens.
-            if !hasUnsavedForm, !showsOnboarding, !showsTourAfterSheet { openAccount() }
+            if !hasUnsavedForm, !isTourUp { openAccount() }
             return true
         }
         guard let link = DeepLink(url: url) else { return false }
@@ -158,8 +175,9 @@ final class Router {
 
     /// Shows what a link points at. The router's own sheet is closed here and the sheets screens
     /// present themselves close through `closingSheetsOnLink`, unless a form holds unsaved work.
+    /// A link also waits for the welcome tour, since a sheet can't open over it.
     func open(_ link: DeepLink) {
-        guard !hasUnsavedForm else {
+        guard !hasUnsavedForm, !isTourUp else {
             waitingLink = link
             return
         }

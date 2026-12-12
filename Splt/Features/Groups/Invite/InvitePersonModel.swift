@@ -70,6 +70,8 @@ final class InvitePersonModel {
 
     @ObservationIgnored private let services: DataServices
     @ObservationIgnored private let now: () -> Date
+    /// A friend's direct group, which is named after the friend, so the invite never says its name.
+    @ObservationIgnored private let isDirect: Bool
 
     init(groupID: GroupID, invitee: Invitee, services: DataServices, now: @escaping () -> Date = Date.init) {
         self.groupID = groupID
@@ -77,8 +79,22 @@ final class InvitePersonModel {
         self.services = services
         self.now = now
         let group = try? services.groups.group(id: groupID)
-        groupName = group?.name ?? ""
+        let isDirect = group?.kind == .friend
+        self.isDirect = isDirect
+        // the friend joins you, not a group named after them
+        groupName = isDirect ? Self.ownName(services: services) : (group?.name ?? "")
         waiting = ((try? services.people.people(ids: group?.memberIDs ?? [])) ?? []).filter(\.isPlaceholder)
+    }
+
+    /// Your one-to-one expenses with a friend, rather than a group.
+    var isDirectGroup: Bool { isDirect }
+
+    /// Your own name for a direct group's invite. Splt until you have picked a name, since "You" would
+    /// read as the friend.
+    private static func ownName(services: DataServices) -> String {
+        guard let name = (try? services.people.me())?.name.trimmingCharacters(in: .whitespacesAndNewlines),
+              !name.isEmpty, name != String(localized: "You") else { return "Splt" }
+        return name
     }
 
     var person: Person? {
@@ -96,6 +112,9 @@ final class InvitePersonModel {
     var message: String {
         if person == nil {
             return String(localized: "Hi everyone, I've added you to \(groupName) on Splt. Open the link, pick your name, and you're in.")
+        }
+        if isDirect {
+            return String(localized: "Hi \(firstName), I've added you on Splt. Join to see what you owe and add expenses too.")
         }
         return String(localized: "Hi \(firstName), I've added you to \(groupName) on Splt. Join to see what you owe and add expenses too.")
     }
@@ -149,7 +168,7 @@ final class InvitePersonModel {
         let expenses = try services.expenses.expenses(in: groupID)
         let balances = try? services.groups.balances(for: groupID)
         func link(withExpenses: Bool) throws -> URL {
-            try BalanceLink.url(for: BalanceSnapshot(
+            var snapshot = BalanceSnapshot(
                 group: group,
                 me: me,
                 people: Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
@@ -159,7 +178,12 @@ final class InvitePersonModel {
                 now: now(),
                 invite: person.map { (shareURL, $0.id) },
                 inviteEveryone: person == nil ? (shareURL, waiting.map(\.id)) : nil
-            ))
+            )
+            // the page names a direct group after you, as the invite does, not after the friend
+            if isDirect {
+                snapshot.groupName = BalanceSnapshot.clipped(groupName, limit: BalanceSnapshot.titleLimit, fallback: "Splt")
+            }
+            return try BalanceLink.url(for: snapshot)
         }
         return .ready(Links(send: try link(withExpenses: true), scan: try link(withExpenses: false)))
     }

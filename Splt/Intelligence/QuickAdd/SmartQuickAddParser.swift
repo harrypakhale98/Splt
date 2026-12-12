@@ -43,12 +43,17 @@ struct SmartQuickAddParser: QuickAddParsing {
     }
 
     /// Takes the amount and title from the checked model reading when it has them, otherwise from the
-    /// rules. People from both are kept. The payer and the split stay as the rules read them.
+    /// rules. People from both are kept. The payer and the split stay as the rules read them, and so does
+    /// the amount when the rules read an exact split.
     static func merge(rules: QuickAddDraft, model: QuickAddDraft) -> QuickAddDraft {
         var merged = rules
         var usedModel = false
 
-        if model.amount != nil {
+        let rulesSplitIsExact: Bool = { if case .exactAmounts = rules.splitHint { return true } else { return false } }()
+        // "I owe Sam 15 for dinner 60": the rules worked out Sam's exact share from their own total,
+        // so a different amount would leave a split that no longer adds up
+        let keepsRulesAmount = rulesSplitIsExact && rules.amount != nil && model.amount != rules.amount
+        if model.amount != nil, !keepsRulesAmount {
             merged.amount = model.amount
             merged.currencyHint = model.currencyHint
             usedModel = true
