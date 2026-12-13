@@ -139,6 +139,16 @@ struct RatesCacheTests {
         #expect(stale?.table.rates["EUR"] == 0.9)
     }
 
+    @Test func aTableFromTheFutureIsNotFresh() async {
+        let (reading, clock) = clock()
+        let cache = RatesCache(directory: nil, now: reading)
+        // fetched while the clock was set a day ahead
+        await cache.storeLatest(table("USD", fetchedAt: clock.start.addingTimeInterval(24 * 3600), rates: ["EUR": 0.9]))
+        let latest = await cache.latest(base: "USD")
+        #expect(latest?.isFresh == false)
+        #expect(latest?.table.rates["EUR"] == 0.9)
+    }
+
     @Test func unknownBasesAreMisses() async {
         let cache = RatesCache(directory: nil)
         #expect(await cache.latest(base: "USD") == nil)

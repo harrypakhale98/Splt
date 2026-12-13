@@ -85,8 +85,13 @@ extension ExpenseRecord {
     }
 
     var history: [ExpenseEditEntry] {
-        get { (try? RecordCoding.decode([ExpenseEditEntry].self, from: editHistoryData)) ?? [] }
+        get { ExpenseEditHistory.entries(in: editHistoryData) }
         set { editHistoryData = RecordCoding.encode(newValue) }
+    }
+
+    /// Adds one edit without rewriting the ones already stored, which may come from a newer version.
+    func appendHistory(_ entry: ExpenseEditEntry) {
+        editHistoryData = ExpenseEditHistory.appending(entry, to: editHistoryData)
     }
 
     var details: ExpenseDetails {

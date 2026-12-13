@@ -135,18 +135,17 @@ final class SwiftDataExpenseRepository: ExpenseRepository {
         // The history inside the expense is what version 1.0 shows. The activity entry carries the
         // full change and shares the entry's id, so the detail screen shows each edit once.
         let editID = editID ?? UUID()
-        var history = record.history
-        history.append(ExpenseEditEntry(
+        let entry = ExpenseEditEntry(
             id: editID,
             date: env.now(),
             editor: me,
             changedFields: changed,
             previousTitle: changed.contains(.title) ? old.title : nil,
             previousTotal: changed.contains(.total) ? old.total : nil
-        ))
+        )
         record.update(from: expense)
         record.apply(newExtras)
-        record.history = history
+        record.appendHistory(entry)
         env.tracker.recordEdit(record)
         var reference = Self.reference(expense)
         reference.changes = ExpenseChanges(changes)

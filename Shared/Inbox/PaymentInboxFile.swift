@@ -25,26 +25,36 @@ struct PaymentInboxFile: Sendable {
         var state = PaymentInboxState()
         var error: NSError?
         NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &error) { url in
-            state = Self.decode(at: url)
+            state = Self.decode(at: url) ?? PaymentInboxState()
         }
         return state
     }
 
     /// Reads, changes and writes the file in one step, so the app and an extension never overwrite each other.
+    /// Returns nil and writes nothing when the file is there but can't be read right now.
     @discardableResult
     func update<Result>(_ change: (inout PaymentInboxState) -> Result) -> Result? {
         var result: Result?
         var error: NSError?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forMerging, error: &error) { url in
-            var state = Self.decode(at: url)
+            guard var state = Self.decode(at: url) else { return }
             result = change(&state)
             Self.write(state, to: url)
         }
         return result
     }
 
-    private static func decode(at url: URL) -> PaymentInboxState {
-        guard let data = try? Data(contentsOf: url) else { return PaymentInboxState() }
+    /// The saved state, an empty one when there is no file yet, or nil when the file is there but can't be
+    /// opened, for example on an I/O error. Writing over it then would lose every payment in it.
+    private static func decode(at url: URL) -> PaymentInboxState? {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return PaymentInboxState()
+        } catch {
+            return FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) ? nil : PaymentInboxState()
+        }
         guard let state = try? JSONDecoder().decode(PaymentInboxState.self, from: data) else {
             // a file this build can't read at all is put aside, never written over, so nothing caught is lost for good
             let aside = url.deletingPathExtension().appendingPathExtension("unreadable.json")

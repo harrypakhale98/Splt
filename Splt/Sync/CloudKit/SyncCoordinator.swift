@@ -168,21 +168,18 @@ final class SyncCoordinator {
 
     // MARK: Fetched
 
-    /// A fetch that began with no saved state, in which the server lists every zone it holds.
-    private struct FetchFromNothing {
-        /// The zones this device already knew were in iCloud when the fetch began. Only these can be
-        /// found missing: one made here afterwards is not listed back to the device that made it.
-        var known: Set<String>
-        var listed: Set<String> = []
+    /// An engine is about to fetch with no saved state, in which the server lists every zone it holds.
+    /// Only the zones this device already knew were in iCloud can be found missing: one made here
+    /// afterwards is not listed back to the device that made it. The list is saved, because the engine
+    /// saves its own state while it fetches: after a relaunch the fetch goes on as an ordinary one.
+    func fetchFromNothingBegan(scope: DatabaseScope) {
+        let known = Set(adapter.metadata.zones.filter { $0.value.scope == scope }.keys)
+        adapter.updateMetadata { $0.unlistedZones = ($0.unlistedZones ?? [:]).merging([scope: known]) { $1 } }
     }
 
-    /// No entry while fetches are ordinary ones, which only list what changed.
-    private var fetchesFromNothing: [DatabaseScope: FetchFromNothing] = [:]
-
-    /// An engine is about to fetch with no saved state.
-    func fetchFromNothingBegan(scope: DatabaseScope) {
-        let known = adapter.metadata.zones.filter { $0.value.scope == scope }.keys
-        fetchesFromNothing[scope] = FetchFromNothing(known: Set(known))
+    /// True while a fetch from nothing in this scope has not finished, including one an earlier run began.
+    func isFetchingFromNothing(scope: DatabaseScope) -> Bool {
+        adapter.metadata.unlistedZones?[scope] != nil
     }
 
     /// That fetch went through. A zone this device knew was in iCloud and that was not listed is gone
@@ -191,8 +188,12 @@ final class SyncCoordinator {
     /// own stays as a local copy, so nothing is lost here. One somebody else shared is theirs to
     /// remove, as when the fetch itself says so.
     func fetchFromNothingFinished(scope: DatabaseScope) throws {
-        guard let fetch = fetchesFromNothing.removeValue(forKey: scope) else { return }
-        for name in fetch.known.subtracting(fetch.listed).sorted() {
+        guard let unlisted = adapter.metadata.unlistedZones?[scope] else { return }
+        adapter.updateMetadata {
+            $0.unlistedZones?[scope] = nil
+            if $0.unlistedZones?.isEmpty == true { $0.unlistedZones = nil }
+        }
+        for name in unlisted.sorted() {
             guard let info = adapter.metadata.zones[name], info.scope == scope else { continue }
             let zone = CKRecordZone.ID(zoneName: name, ownerName: info.ownerName)
             try adapter.zoneDeleted(zone, reason: scope == .privateDatabase ? .purged : .deleted)
@@ -203,8 +204,11 @@ final class SyncCoordinator {
         modified: [CKRecordZone.ID], deleted: [(id: CKRecordZone.ID, reason: ZoneDeletionReason)]
     ) throws {
         modified.forEach(adapter.registerZone)
-        for zone in modified {
-            fetchesFromNothing[zone.scope]?.listed.insert(zone.zoneName)
+        let listed = modified.filter { adapter.metadata.unlistedZones?[$0.scope]?.contains($0.zoneName) == true }
+        if !listed.isEmpty {
+            adapter.updateMetadata {
+                for zone in listed { $0.unlistedZones?[zone.scope]?.remove(zone.zoneName) }
+            }
         }
         var needsSend = false
         for zone in deleted {

@@ -125,6 +125,26 @@ struct PaymentInboxStateTests {
         #expect(String(decoding: aside, as: UTF8.self) == "not json")
         #expect(file.read().payments.count == 1)
     }
+
+    @Test func aFileThatCannotBeOpenedIsLeftAlone() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "inbox-\(UUID().uuidString)")
+        let file = PaymentInboxFile(url: folder.appending(path: "PaymentInbox.json"))
+        // something is there, but it can't be read as a file
+        try FileManager.default.createDirectory(at: file.url, withIntermediateDirectories: true)
+        let result = file.update { $0.capture(merchant: "Cafe", amount: usd(4), date: now, source: .text, now: now) }
+        #expect(result == nil)
+        var isFolder: ObjCBool = false
+        #expect(FileManager.default.fileExists(atPath: file.url.path(percentEncoded: false), isDirectory: &isFolder))
+        #expect(isFolder.boolValue)
+    }
+
+    @Test func noFileYetStartsEmpty() {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "inbox-\(UUID().uuidString)")
+        let file = PaymentInboxFile(url: folder.appending(path: "PaymentInbox.json"))
+        #expect(file.read().payments.isEmpty)
+        file.update { $0.capture(merchant: "Cafe", amount: usd(4), date: now, source: .text, now: now) }
+        #expect(file.read().payments.count == 1)
+    }
 }
 
 @Suite("Payment scoring")

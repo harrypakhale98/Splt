@@ -67,6 +67,42 @@ struct ExpenseEditHistoryTests {
         #expect(try fixture.services.expenses.edits(of: expense.id).map(\.id) == [embedded.id])
     }
 
+    @Test func anEditKeepsAHistoryWrittenByANewerVersion() throws {
+        let fixture = try Fixture()
+        var expense = try fixture.addExpense("Dinner", cents: 3000)
+        let context = fixture.services.environment.context
+        let record = try #require(try ExpenseRecord.find(recordName: expense.id.description, in: context))
+        // a newer version names a field this one doesn't know and adds a key it doesn't know
+        let newer = UUID()
+        let stored = """
+        [{"id": "\(newer.uuidString)", "date": 0, "changedFields": ["title", "tags"], "previousTitle": "Brunch", "mood": "happy"},
+         {"id": "not a uuid", "date": 0}]
+        """
+        record.editHistoryData = Data(stored.utf8)
+        #expect(record.history.map(\.id) == [newer])
+        #expect(record.history.first?.changedFields == [.title])
+
+        expense.title = "Lunch"
+        try fixture.services.expenses.update(expense)
+
+        let history = record.history
+        #expect(history.count == 2)
+        #expect(history.first?.id == newer)
+        #expect(history.last?.previousTitle == "Dinner")
+        let raw = try #require(try JSONSerialization.jsonObject(with: record.editHistoryData) as? [[String: Any]])
+        #expect(raw.count == 3)
+        #expect(raw[0]["mood"] as? String == "happy")
+        #expect(raw[0]["changedFields"] as? [String] == ["title", "tags"])
+    }
+
+    @Test func anEntryWithAnUnknownFieldWritesItBack() throws {
+        let json = #"{"id": "\#(UUID().uuidString)", "date": 0, "changedFields": ["split", "tags"]}"#
+        let entry = try RecordCoding.decode(ExpenseEditEntry.self, from: Data(json.utf8))
+        #expect(entry.changedFields == [.split])
+        let written = try #require(try JSONSerialization.jsonObject(with: RecordCoding.encode(entry)) as? [String: Any])
+        #expect(written["changedFields"] as? [String] == ["split", "tags"])
+    }
+
     @Test func editsOfOtherExpensesAreNotListed() throws {
         let fixture = try Fixture()
         var first = try fixture.addExpense("Dinner")

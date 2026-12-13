@@ -29,13 +29,16 @@ final class SwiftDataItemClaimRepository: ItemClaimRepository {
         self.expenses = expenses
     }
 
+    /// The picks on an expense. Only claims in the expense's own group count: anyone in another group
+    /// could write a claim that names this expense.
     func claims(on expense: ExpenseID) throws -> [ItemClaim] {
         let id = expense.rawValue
+        guard let group = try env.expenseRecord(expense)?.groupID else { return [] }
         let descriptor = FetchDescriptor<ItemClaimRecord>(
             predicate: #Predicate { $0.expenseID == id && $0.deletedAt == nil },
             sortBy: [SortDescriptor(\.createdAt)]
         )
-        return try env.context.fetch(descriptor).map(ItemClaim.init).filter(\.hasItsOwnID)
+        return try env.context.fetch(descriptor).filter { $0.groupID == group }.map(ItemClaim.init).filter(\.hasItsOwnID)
     }
 
     func setMyPicks(_ itemIDs: Set<UUID>, on expenseID: ExpenseID) throws {

@@ -35,7 +35,10 @@ extension GroupRecord {
         name = group.name
         symbol = group.symbol
         currencyCode = group.currencyCode
-        kind = group.kind
+        // a kind from a newer version reads as standard here, so standard keeps what is stored
+        if group.kind != .standard || GroupKind(rawValue: kindRaw) != nil {
+            kind = group.kind
+        }
         memberIDs = group.memberIDs.map(\.rawValue)
         simplifiesDebts = group.simplifiesDebts
         isArchived = group.isArchived

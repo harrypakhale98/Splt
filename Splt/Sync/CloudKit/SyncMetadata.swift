@@ -52,6 +52,10 @@ struct SyncMetadata: Codable, Equatable, Sendable {
     /// `RecordSchema.signature` of the version that last had every record read its way. Nil or different
     /// means the groups have to be read once more. Optional for the same reason.
     var readSchema: String?
+    /// While a fetch that began with no saved state is under way: the zones this device knew were in iCloud
+    /// that the server has not listed yet. Kept here so a fetch cut short by the app closing still decides
+    /// which groups are gone once it finishes. Optional for the same reason.
+    var unlistedZones: [DatabaseScope: Set<String>]?
 
     func isDetached(zoneName: String) -> Bool {
         detachedZones?.contains(zoneName) == true

@@ -22,7 +22,10 @@ extension PersonRecord {
     func update(from person: Person) {
         name = person.name
         contactHint = person.contactHint
-        kind = person.kind
+        // a kind from a newer version reads as friend here, so friend keeps what is stored
+        if person.kind != .friend || PersonKind(rawValue: kindRaw) != nil {
+            kind = person.kind
+        }
         claimedByCloudUserID = person.claimedByCloudUserID
         avatarSeed = person.avatarSeed
     }

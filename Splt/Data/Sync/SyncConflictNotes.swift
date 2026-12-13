@@ -87,7 +87,7 @@ struct SyncConflictNotes {
     /// A change counts when the local copy has an edit in its history the other copy lacks, or
     /// when the local copy was deleted. Bookkeeping that every device works out adds no edit.
     static func note(local: ExpenseRecord, remote: SyncPayload, localWins: Bool, now: Date) -> Note? {
-        let theirs = (try? RecordCoding.decode([ExpenseEditEntry].self, from: remote.fields.data("editHistory") ?? Data("[]".utf8))) ?? []
+        let theirs = ExpenseEditHistory.entries(in: remote.fields.data("editHistory") ?? Data("[]".utf8))
         let theirIDs = Set(theirs.map(\.id))
         let editedHere = local.history.contains { !theirIDs.contains($0.id) }
         let deletedHere = local.deletedAt != nil && remote.deletedAt == nil

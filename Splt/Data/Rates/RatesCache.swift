@@ -46,7 +46,9 @@ actor RatesCache {
     func latest(base: String) -> Latest? {
         loadIfNeeded()
         guard let table = stored.latest[base.uppercased()] else { return nil }
-        return Latest(table: table, isFresh: now().timeIntervalSince(table.fetchedAt) < latestFreshness)
+        // a table stamped in the future came from a clock that was set ahead, so it is not trusted as fresh
+        let age = now().timeIntervalSince(table.fetchedAt)
+        return Latest(table: table, isFresh: age >= 0 && age < latestFreshness)
     }
 
     func historical(base: String, day: String) -> RateTable? {

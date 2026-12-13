@@ -21,7 +21,7 @@ struct CSVTextTests {
     }
 
     @Test func writesAndReadsBackTrickyFields() {
-        let fields = ["plain", "with,comma", "with \"quote\"", "two\nlines", ""]
+        let fields = ["plain", "with,comma", "with \"quote\"", "two\nlines", "windows\r\nlines", "old mac\rline", ""]
         #expect(CSVText.rows(CSVText.line(fields)) == [fields])
     }
 

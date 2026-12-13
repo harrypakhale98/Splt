@@ -130,7 +130,9 @@ extension SyncStoreAdapter {
                     outcome.requeue = try adoptSystemFields(of: server)
                 }
             } else {
-                outcome.requeue = true
+                // Without the server's copy this device still holds the old change tag, so sending again at
+                // once fails the same way. Waiting lets the retry fetch that copy first.
+                outcome.failure = .transient(retryAfter: nil)
             }
         case .itemMissing:
             try forgetSystemFields(of: record.recordID)

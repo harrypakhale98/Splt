@@ -40,6 +40,29 @@ struct RecordMappingTests {
         #expect(record.zoneName == value.id.description)
     }
 
+    @Test func aKindFromANewerVersionSurvivesAnEdit() {
+        let group = GroupRecord(SplitGroup(name: "Club", currencyCode: "usd", memberIDs: [a, b], createdAt: when))
+        group.kindRaw = "club"
+        var edited = SplitGroup(group)
+        #expect(edited.kind == .standard)
+        edited.name = "Book club"
+        group.update(from: edited)
+        #expect(group.kindRaw == "club")
+        #expect(group.name == "Book club")
+        // a kind picked here still applies
+        edited.kind = .trip
+        group.update(from: edited)
+        #expect(group.kind == .trip)
+
+        let person = PersonRecord(Person(name: "Maya", createdAt: when))
+        person.kindRaw = "pet"
+        var renamed = Person(person)
+        renamed.name = "Maya R"
+        person.update(from: renamed)
+        #expect(person.kindRaw == "pet")
+        #expect(person.name == "Maya R")
+    }
+
     @Test(arguments: [
         "equal", "exact", "percentages", "shares", "adjustments", "itemized"
     ])

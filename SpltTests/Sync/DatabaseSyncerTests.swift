@@ -235,6 +235,36 @@ struct DatabaseSyncerTests {
         await syncer.stop()
     }
 
+    /// The engine saves its state while it fetches, so after the app closes mid fetch the next launch
+    /// goes on with an ordinary fetch. Which groups the server never listed must still be decided.
+    @Test func aFetchFromNothingCutShortStillFindsTheGroupsThatAreGone() throws {
+        let populated = try PopulatedDevice()
+        try populated.addExpense()
+        let other = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [populated.me.id])
+        try populated.device.services.groups.create(other)
+        try FakeCloud().upload(from: populated.device)
+        let kept = CKRecordZone.ID(zoneName: populated.zone, ownerName: CKCurrentUserDefaultName)
+        let gone = other.id.description
+
+        let first = SyncCoordinator(services: populated.device.services, adapter: populated.device.adapter)
+        first.fetchFromNothingBegan(scope: .privateDatabase)
+        try first.fetchedZones(modified: [kept], deleted: [])
+        #expect(populated.device.adapter.metadata.unlistedZones?[.privateDatabase] == [gone])
+
+        // the app closes here, and the next launch finishes the fetch
+        let next = SyncCoordinator(services: populated.device.services, adapter: populated.device.adapter)
+        #expect(next.isFetchingFromNothing(scope: .privateDatabase))
+        #expect(!next.isFetchingFromNothing(scope: .sharedDatabase))
+        try next.fetchFromNothingFinished(scope: .privateDatabase)
+
+        let metadata = populated.device.adapter.metadata
+        #expect(metadata.isKnown(zoneName: kept.zoneName))
+        #expect(!metadata.isKnown(zoneName: gone))
+        #expect(metadata.isDetached(zoneName: gone))
+        #expect(metadata.unlistedZones == nil)
+        #expect(!next.isFetchingFromNothing(scope: .privateDatabase))
+    }
+
     /// The first engine's fetch comes back fine although one zone's token had expired, by which time a
     /// new engine is on its way. That return says nothing about what the server lists.
     @Test func aFetchThatLostAZoneDecidesNothingAboutWhichGroupsAreGone() async throws {

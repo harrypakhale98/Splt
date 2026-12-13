@@ -132,6 +132,34 @@ struct UntrustedRecordTests {
         #expect(try victim.device.services.comments.comments(on: victim.expense.id).isEmpty)
     }
 
+    @Test func aClaimOnAnExpenseOfAnotherGroupIsRefused() throws {
+        let victim = try Victim()
+        let mallory = UUID()
+        var fields = SyncFields()
+        fields.set("groupID", victim.shared.id.rawValue)
+        fields.set("expenseID", victim.expense.id.rawValue)
+        fields.set("personID", mallory)
+        fields.set("itemIDs", RecordCoding.encode([UUID()]))
+        fields.set("createdAt", victim.later)
+        let name = ItemClaimRecord.claimID(expenseID: victim.expense.id.rawValue, personID: mallory).uuidString
+        let record = victim.crafted(.itemClaim, name: name, in: victim.sharedZone, fields: fields)
+        try victim.adapter.applyFetched(modifications: [record], deletions: [])
+        #expect(try ItemClaimRecord.find(recordName: name, in: victim.device.tracker.context) == nil)
+    }
+
+    @Test func aClaimFromAnotherGroupNeverCountsOnTheExpense() throws {
+        let victim = try Victim()
+        let tracker = victim.device.tracker
+        // a claim that arrived before the expense it names, so nothing could check it then
+        let planted = ItemClaimRecord(
+            groupID: victim.shared.id.rawValue, expenseID: victim.expense.id.rawValue,
+            personID: UUID(), itemIDs: [UUID()], createdAt: victim.later
+        )
+        tracker.context.insert(planted)
+        try tracker.save()
+        #expect(try victim.device.services.claims.claims(on: victim.expense.id).isEmpty)
+    }
+
     private func sampleFields(type: SyncRecordType, on victim: Victim) throws -> SyncFields? {
         try victim.populated.addEverythingElse()
         let context = victim.device.tracker.context

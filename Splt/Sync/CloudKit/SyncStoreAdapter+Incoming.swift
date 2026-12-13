@@ -164,6 +164,12 @@ extension SyncStoreAdapter {
         guard payload.recordType != .person else { return payload.deletedAt == nil }
         let group = payload.recordType == .group ? payload.recordName : payload.fields.uuid("groupID")?.uuidString
         guard group == payload.zoneName, payload.amountsAreEnterable else { return false }
+        // a claim only picks items on an expense in its own group
+        if payload.recordType == .itemClaim, let expense = payload.fields.uuid("expenseID"),
+           let claimed = try ExpenseRecord.find(recordName: expense.uuidString, in: tracker.context),
+           claimed.zoneName != payload.zoneName {
+            return false
+        }
         guard let local = try payload.recordType.modelType.find(recordName: payload.recordName, in: tracker.context) else {
             return true
         }

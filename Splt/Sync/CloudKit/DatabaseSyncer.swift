@@ -176,6 +176,9 @@ final class DatabaseSyncer: CKSyncEngineDelegate, EngineQueue {
         if saved == nil {
             coordinator.fetchFromNothingBegan(scope: scope)
             startedFromNothing = made
+        } else if coordinator.isFetchingFromNothing(scope: scope) {
+            // an earlier run was cut short during its fetch from nothing, and this engine goes on with it
+            startedFromNothing = made
         }
     }
 

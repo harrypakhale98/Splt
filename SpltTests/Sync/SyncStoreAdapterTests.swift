@@ -248,6 +248,22 @@ struct SyncStoreAdapterTests {
         #expect(try device.tracker.pendingChanges().isEmpty)
     }
 
+    @Test func aConflictWithoutTheServerCopyWaitsForTheRetry() throws {
+        let populated = try PopulatedDevice()
+        let expense = try populated.addExpense()
+        try FakeCloud().upload(from: populated.device)
+        var edited = expense
+        edited.title = "Local edit"
+        try populated.device.services.expenses.update(edited)
+        let sent = try #require(try populated.device.outgoing().records.first { $0.recordType == "Expense" })
+        let outcome = try populated.device.adapter.saveFailed(record: sent, error: CKError(.serverRecordChanged))
+        #expect(!outcome.requeue)
+        #expect(outcome.failure == .transient(retryAfter: nil))
+        #expect(outcome.failure.isRetryable)
+        // the edit is still waiting to go
+        #expect(try populated.device.tracker.pendingChanges().contains { $0.recordName == expense.id.description })
+    }
+
     @Test func aNewerServerVersionWinsTheConflictAndIsNotSentAgain() throws {
         let populated = try PopulatedDevice()
         let expense = try populated.addExpense()

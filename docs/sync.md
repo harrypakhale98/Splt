@@ -52,6 +52,7 @@ No indexes are needed: the app never queries, it only reads zone changes.
 CloudKit gives everyone in a shared zone write access to the whole zone, and any app can write to it, not only Splt. So every record that arrives is treated as untrusted.
 
 - A record only counts inside its own group: its group id must be the zone it came from, and a record cannot take over or delete one from another group.
+- An item claim only counts on an expense in its own group.
 - A zone with the name of a group on this device but another owner is ignored, so edits never go to it.
 - Amounts larger than the app itself allows, and modified dates more than ten years ahead, are refused.
 - Each device makes a recurring expense's occurrences itself, so a template only catches up on the last year, at most 100 expenses each time the app opens.
