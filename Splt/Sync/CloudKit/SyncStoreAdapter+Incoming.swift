@@ -245,7 +245,21 @@ extension SyncStoreAdapter {
         guard id.zoneID.scope == .privateDatabase, metadata.zonesHoldingCopy(of: id.recordName).isEmpty,
               let local = try PersonRecord.find(recordName: id.recordName, in: tracker.context),
               local.kind != .me else { return }
+        // Anyone in a group you share can delete a record in it, and a delete does not say who made it.
+        // This app only deletes a person once no group has them any more, so one still in a group stays,
+        // and their copy is uploaded again with the next send.
+        guard !(try isMemberOfAGroup(local.id)) else {
+            if metadata.isKnown(zoneName: zone), !metadata.isDetached(zoneName: zone) {
+                updateMetadata { $0.personQueue.insert(PersonCopyKey(zoneName: zone, recordName: id.recordName)) }
+            }
+            return
+        }
         try applyServerDeletion(type: .person, recordName: id.recordName)
+    }
+
+    private func isMemberOfAGroup(_ person: UUID) throws -> Bool {
+        let groups = try tracker.context.fetch(FetchDescriptor<GroupRecord>(predicate: #Predicate { $0.deletedAt == nil }))
+        return groups.contains { $0.memberIDs.contains(person) }
     }
 
     /// The server does not say when a record was deleted. A clean local copy simply follows the server,

@@ -449,6 +449,11 @@ struct SyncStoreAdapterTests {
         let last = RecordMapper.recordID(recordName: populated.sam.id.description, zoneID: other.adapter.metadata.zoneID(forZoneName: zones[1]))
         try other.adapter.applyFetched(modifications: [], deletions: [(first, "Person")])
         #expect(try other.services.people.person(id: populated.sam.id) != nil)
+        // the app deletes a person only once no group has them, and those edits arrive with the delete
+        for group in try other.tracker.context.fetch(FetchDescriptor<GroupRecord>()) {
+            group.memberIDs.removeAll { $0 == populated.sam.id.rawValue }
+        }
+        try other.tracker.context.save()
         try other.adapter.applyFetched(modifications: [], deletions: [(last, "Person")])
         #expect(try other.services.people.person(id: populated.sam.id) == nil)
     }

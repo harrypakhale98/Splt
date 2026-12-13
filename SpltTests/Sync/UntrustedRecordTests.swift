@@ -1,6 +1,7 @@
 import CloudKit
 import Foundation
 import SpltCore
+import SwiftData
 import Testing
 @testable import Splt
 
@@ -390,6 +391,42 @@ struct UntrustedRecordTests {
         victim.adapter.updateMetadata { $0.setCopy(nil, zoneName: victim.privateZone, recordName: sam.id.description) }
         try victim.adapter.applyFetched(modifications: [], deletions: [(copy.recordID, "Person")])
         #expect(try victim.device.services.people.person(id: sam.id) != nil)
+    }
+
+    /// A group of your own that you shared lives in your private database, where every member can delete records.
+    @Test func aDeleteInYourOwnGroupKeepsAPersonWhoIsStillAMember() throws {
+        let victim = try Victim()
+        let sam = victim.populated.sam
+        let zone = CKRecordZone.ID(zoneName: victim.privateZone, ownerName: CKCurrentUserDefaultName)
+        victim.adapter.updateMetadata { metadata in
+            for other in metadata.zonesHoldingCopy(of: sam.id.description) where other != victim.privateZone {
+                metadata.setCopy(nil, zoneName: other, recordName: sam.id.description)
+            }
+        }
+        let id = CKRecord.ID(recordName: sam.id.description, zoneID: zone)
+        try victim.adapter.applyFetched(modifications: [], deletions: [(id, "Person")])
+        #expect(try victim.device.services.people.person(id: sam.id) != nil)
+        // the copy the server lost goes back up
+        #expect(try victim.adapter.collectOutgoing().saves.contains(id))
+    }
+
+    @Test func aDeleteStillRemovesSomeoneNoGroupHasAnyMore() throws {
+        let victim = try Victim()
+        let sam = victim.populated.sam
+        let context = victim.device.tracker.context
+        for group in try context.fetch(FetchDescriptor<GroupRecord>()) {
+            group.memberIDs.removeAll { $0 == sam.id.rawValue }
+        }
+        try context.save()
+        victim.adapter.updateMetadata { metadata in
+            for other in metadata.zonesHoldingCopy(of: sam.id.description) where other != victim.privateZone {
+                metadata.setCopy(nil, zoneName: other, recordName: sam.id.description)
+            }
+        }
+        let zone = CKRecordZone.ID(zoneName: victim.privateZone, ownerName: CKCurrentUserDefaultName)
+        let id = CKRecord.ID(recordName: sam.id.description, zoneID: zone)
+        try victim.adapter.applyFetched(modifications: [], deletions: [(id, "Person")])
+        #expect(try victim.device.services.people.person(id: sam.id) == nil)
     }
 
     // MARK: Amounts
