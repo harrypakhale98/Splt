@@ -87,7 +87,8 @@ extension NotSharedIntent {
     static func markMine(_ id: UUID, in file: PaymentInboxFile, now: Date) -> Bool {
         file.update { state -> Bool in
             guard state.payment(id: id)?.status == .pending else { return false }
-            state.resolve(id: id, as: .dismissed, now: now)
+            // the widget can't say the merchant was muted or offer Undo, so only the app mutes
+            state.resolve(id: id, as: .dismissed, canMute: false, now: now)
             return true
         } ?? false
     }

@@ -64,6 +64,9 @@ struct PaymentCaptureAccuracyTests {
         #expect(amount("You paid Mex$250.00 at OXXO") == money(25_000, "MXN"))
         #expect(amount("Paid ¥45.50 at Luckin Coffee", "CNY") == money(4_550, "CNY"))
         #expect(amount("Paid ¥4,500 at Ichiran Shibuya", "USD") == money(4_500, "JPY"))
+        // on a yuan phone a whole ¥ amount may be yen, so it is left out rather than read as yuan
+        #expect(amount("Paid ¥4,500 at Ichiran Shibuya", "CNY") == nil)
+        #expect(amount("Paid ¥4,500.00 at Ichiran Shibuya", "CNY") == money(450_000, "CNY"))
         #expect(amount("Paid ₩15,000 at Olive Young") == money(15_000, "KRW"))
         #expect(amount("Paid 450 kr at ICA Maxi", "SEK") == money(45_000, "SEK"))
         #expect(amount("Paid 450 kr at ICA Maxi", "USD") == nil)

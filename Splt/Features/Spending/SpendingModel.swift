@@ -59,7 +59,7 @@ final class SpendingModel {
         defaults: UserDefaults = .standard,
         leftGroups: LeftGroupsStore = LeftGroupsStore(),
         now: @escaping @Sendable () -> Date = { Date() },
-        calendar: Calendar = .current
+        calendar: Calendar = .autoupdatingCurrent
     ) {
         self.services = services
         self.range = range

@@ -117,10 +117,7 @@ final class FriendDetailModel {
         return SettleRequest(friendName: friend.name, legs: legs)
     }
 
-    var groupNamesOwedToYou: [String] {
-        var seen = Set<String>()
-        return legs.filter { !$0.youOwe }.map(\.groupName).filter { seen.insert($0).inserted }
-    }
+    var groupNamesOwedToYou: [String] { SettleLeg.groupNamesForReminder(legs) }
 
     /// What this friend owes you for one expense (positive), or you owe them (negative), not your net in the
     /// whole expense. Nil when you are not part of it or the balances can't use it.

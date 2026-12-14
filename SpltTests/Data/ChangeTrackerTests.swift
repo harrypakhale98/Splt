@@ -94,11 +94,25 @@ struct ChangeTrackerTests {
     }
 
     @Test func tombstoneOfARecordThatNeverSyncedJustRemovesIt() throws {
-        let record = try makePerson()
+        let record = GroupRecord(SplitGroup(name: "Flat", currencyCode: "USD", memberIDs: []))
+        context.insert(record)
+        tracker.recordEdit(record)
+        try tracker.save()
         tracker.tombstone(record)
         try tracker.save()
-        #expect(try PersonRecord.find(recordName: record.recordName, in: context) == nil)
+        #expect(try GroupRecord.find(recordName: record.recordName, in: context) == nil)
         #expect(try tracker.pendingChanges().isEmpty)
+    }
+
+    /// A person keeps no system fields even once uploaded, since its copies live in each group's zone,
+    /// so its delete is always queued: sync then removes whatever copies iCloud has.
+    @Test func tombstoneOfAPersonAlwaysQueuesTheDelete() throws {
+        let record = try makePerson()
+        try synced(record, systemFields: nil)
+        tracker.tombstone(record)
+        try tracker.save()
+        #expect(record.deletedAt != nil)
+        #expect(try tracker.pendingChanges().contains { $0.recordType == .person && $0.operation == .delete })
     }
 
     @Test func restoreClearsTheTombstoneAndLaterThanIt() throws {

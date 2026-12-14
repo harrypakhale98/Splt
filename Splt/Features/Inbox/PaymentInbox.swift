@@ -80,10 +80,11 @@ final class PaymentInbox {
 
     /// Marks a payment as yours alone. Returns true when its merchant has just been muted.
     /// `learns` is false when a whole trip is wrapped up, where leaving one out says nothing about the merchant.
+    /// `canMute` is false where nothing could say the merchant was muted or offer Undo.
     @discardableResult
-    func dismiss(_ id: UUID, learns: Bool = true) -> Bool {
+    func dismiss(_ id: UUID, learns: Bool = true, canMute: Bool = true) -> Bool {
         let now = now()
-        let muted = file.update { $0.resolve(id: id, as: .dismissed, learns: learns, now: now) } ?? false
+        let muted = file.update { $0.resolve(id: id, as: .dismissed, learns: learns, canMute: canMute, now: now) } ?? false
         reload()
         afterChange(resolved: id)
         return muted

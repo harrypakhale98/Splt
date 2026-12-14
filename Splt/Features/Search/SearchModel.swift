@@ -47,7 +47,7 @@ final class SearchModel {
         leftGroups: LeftGroupsStore = LeftGroupsStore(),
         reader: any SearchIntentReader = FoundationModelsSearchReader(),
         now: @escaping @Sendable () -> Date = { Date() },
-        calendar: Calendar = .current,
+        calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .current
     ) {
         self.services = services

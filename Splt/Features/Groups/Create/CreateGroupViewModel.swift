@@ -32,7 +32,7 @@ final class CreateGroupViewModel {
         services: DataServices,
         defaultCurrencyCode: String,
         today: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar = .autoupdatingCurrent
     ) {
         groups = services.groups
         people = services.people

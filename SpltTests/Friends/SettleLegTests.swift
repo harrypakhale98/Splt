@@ -44,6 +44,24 @@ struct SettleLegTests {
         #expect(legs.map(\.groupName) == ["Group", "Direct expenses"])
     }
 
+    @Test func aReminderNamesTheGroupsOnlyWhenYouOweNothingBack() {
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD")
+        let groups = [flat.id: flat, trip.id: trip]
+        let owedOnly = SettleLeg.make(
+            from: [GroupAmounts(groupID: flat.id, amounts: [usdAmount(5000)])], friend: sam, me: me, groups: groups
+        )
+        #expect(SettleLeg.groupNamesForReminder(owedOnly) == ["Flat"])
+        // they owe 50 in Flat and you owe 20 in Trip: the reminder asks for 30, which Flat alone doesn't explain
+        let mixed = SettleLeg.make(
+            from: [
+                GroupAmounts(groupID: flat.id, amounts: [usdAmount(5000)]),
+                GroupAmounts(groupID: trip.id, amounts: [usdAmount(-2000)])
+            ],
+            friend: sam, me: me, groups: groups
+        )
+        #expect(SettleLeg.groupNamesForReminder(mixed).isEmpty)
+    }
+
     @Test func aLegBuildsASettleRoute() throws {
         let leg = try #require(legs([GroupAmounts(groupID: flat.id, amounts: [usdAmount(500)])]).first)
         #expect(leg.route.groupID == flat.id)

@@ -179,6 +179,28 @@ struct ExpenseFormSavingTests {
         #expect(updated.lastCreatedOccurrence == template.lastCreatedOccurrence)
     }
 
+    @Test func editingATemplateKeepsWhatChangedWhileTheFormWasOpen() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.title = "Gym"
+        model.amountText = "30"
+        model.repeatChoice.frequency = .monthly
+        try model.save()
+        let template = try #require(try harness.fixture.services.recurring.templates(in: harness.fixture.group.id).first)
+        let editor = ExpenseFormModel(mode: .editRecurring(template), services: harness.fixture.services, dependencies: harness.dependencies)
+
+        // another phone pauses it while the form is open
+        var paused = template
+        paused.isActive = false
+        try harness.fixture.services.recurring.update(paused)
+
+        editor.amountText = "35"
+        try editor.save()
+        let updated = try #require(try harness.fixture.services.recurring.templates(in: harness.fixture.group.id).first)
+        #expect(updated.total == usd(3500))
+        #expect(!updated.isActive)
+    }
+
     @Test func aRecurringTemplateOffersNoReceipt() throws {
         let harness = try ExpenseFormHarness()
         let model = harness.newExpense()

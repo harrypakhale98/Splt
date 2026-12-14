@@ -214,6 +214,21 @@ struct PlaceholderClaimTests {
         #expect(pending.contains { $0.recordType == .person && $0.operation == .delete })
     }
 
+    @Test func aPlaceholderClaimedOnAnotherDeviceIsRemovedFromICloudToo() throws {
+        let setup = try setup()
+        try setup.populated.device.services.groups.addMember(setup.casey.id, to: setup.populated.group.id)
+        let cloud = FakeCloud()
+        try cloud.upload(from: setup.populated.device)
+        let other = try SyncDevice()
+        try cloud.download(to: other)
+        try PlaceholderClaimer(tracker: other.tracker).claim(placeholder: setup.hana.id, by: setup.casey.id)
+        let plan = try other.adapter.collectOutgoing()
+        #expect(plan.deletes.contains { $0.recordName == setup.hana.id.description })
+        try cloud.upload(from: other)
+        #expect(!cloud.records.keys.contains { $0.recordName == setup.hana.id.description })
+        #expect(try other.services.people.person(id: setup.hana.id) == nil)
+    }
+
     @Test func onlyPlaceholdersCanBeClaimed() throws {
         let setup = try setup()
         let claimer = PlaceholderClaimer(tracker: setup.populated.device.tracker)

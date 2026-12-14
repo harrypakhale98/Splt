@@ -73,14 +73,19 @@ enum CSVText {
     /// Text that a spreadsheet could read as a formula gets a leading apostrophe, so opening an
     /// export never runs something a friend typed into an expense title.
     static func neutralized(_ text: String) -> String {
-        guard let first = text.unicodeScalars.first, "=+-@\t\r".unicodeScalars.contains(first) else { return text }
-        return "'" + text
+        needsGuard(Substring(text)) ? "'" + text : text
     }
 
-    /// Undoes `neutralized`.
+    /// Undoes `neutralized`, exactly: a title that already began with an apostrophe keeps it.
     static func restored(_ text: String) -> String {
-        guard text.hasPrefix("'"), let second = text.unicodeScalars.dropFirst().first,
-              "=+-@\t\r".unicodeScalars.contains(second) else { return text }
+        guard text.hasPrefix("'"), needsGuard(text.dropFirst()) else { return text }
         return String(text.dropFirst())
+    }
+
+    /// Starts like a formula, or with apostrophes before one, which `restored` would otherwise take as the guard.
+    private static func needsGuard(_ text: Substring) -> Bool {
+        guard let first = text.unicodeScalars.first else { return false }
+        if first == "'" { return needsGuard(text.dropFirst()) }
+        return "=+-@\t\r".unicodeScalars.contains(first)
     }
 }

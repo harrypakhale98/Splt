@@ -160,6 +160,9 @@ extension SyncStoreAdapter {
     private func belongsInItsZone(_ payload: SyncPayload) throws -> Bool {
         // this far out a Double can no longer hold the two millisecond step between edits, so no edit could follow it
         guard payload.modifiedAt < tracker.now().addingTimeInterval(10 * 365 * 86_400) else { return false }
+        // this app stamps a delete with its modified date. One stamped later could never be undone, as an
+        // undo only wins when it is newer than the delete.
+        if let deletedAt = payload.deletedAt, deletedAt > payload.modifiedAt { return false }
         // a person is deleted with a real delete, so a saved tombstone never comes from this app
         guard payload.recordType != .person else { return payload.deletedAt == nil }
         let group = payload.recordType == .group ? payload.recordName : payload.fields.uuid("groupID")?.uuidString

@@ -62,7 +62,7 @@ final class ActivityModel {
     private static let fillPages = 20
 
     init(
-        services: DataServices, calendar: Calendar = .current, leftGroups: LeftGroupsStore = LeftGroupsStore(),
+        services: DataServices, calendar: Calendar = .autoupdatingCurrent, leftGroups: LeftGroupsStore = LeftGroupsStore(),
         pageSize: Int = ActivityModel.pageSize
     ) {
         self.services = services

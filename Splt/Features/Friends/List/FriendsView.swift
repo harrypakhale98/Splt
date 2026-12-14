@@ -258,15 +258,7 @@ private struct RemindTarget: Identifiable {
     init(summary: FriendSummary, model: FriendsViewModel) {
         person = summary.person
         owed = summary.balance.filter(\.isPositive)
-        groupNames = model.settleRequest(for: summary)?.legs
-            .filter { !$0.youOwe }.map(\.groupName).uniqued() ?? []
-    }
-}
-
-private extension Array where Element: Hashable {
-    func uniqued() -> [Element] {
-        var seen = Set<Element>()
-        return filter { seen.insert($0).inserted }
+        groupNames = SettleLeg.groupNamesForReminder(model.settleRequest(for: summary)?.legs ?? [])
     }
 }
 

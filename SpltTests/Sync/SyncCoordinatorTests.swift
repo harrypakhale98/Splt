@@ -334,6 +334,7 @@ struct SyncCoordinatorTests {
         }
         try coordinator.fetchedZones(modified: [sharedZone], deleted: [])
         try coordinator.fetchedRecords(modifications: moved, deletions: [])
+        try coordinator.fetchEnded(scope: .sharedDatabase)
 
         let casey = CloudIdentity.personID(forUserRecordName: "_casey")
         let group = try #require(try joiner.services.groups.group(id: owner.group.id))
@@ -443,13 +444,24 @@ struct SyncCoordinatorTests {
 
         var sharedZone: CKRecordZone.ID { CKRecordZone.ID(zoneName: owner.zone, ownerName: "_owner") }
 
-        func fetch() throws {
+        /// Fetches every record, in one page or one page per kind of record, and ends the fetch.
+        func fetch(pagedByType: Bool = false) throws {
             let records = try cloud.records.values.map { record -> CKRecord in
                 var payload = try RecordMapper.payload(from: record)
                 payload.systemFields = nil
                 return RecordMapper.record(for: payload, in: sharedZone)
             }
-            try coordinator.fetchedRecords(modifications: records, deletions: [])
+            if pagedByType {
+                // the group first, as a page break can put it before the note that says why it changed
+                let pages = Dictionary(grouping: records, by: \.recordType)
+                    .sorted { ($0.key == "Group" ? 0 : 1, $0.key) < ($1.key == "Group" ? 0 : 1, $1.key) }
+                for (_, page) in pages {
+                    try coordinator.fetchedRecords(modifications: page, deletions: [])
+                }
+            } else {
+                try coordinator.fetchedRecords(modifications: records, deletions: [])
+            }
+            try coordinator.fetchEnded(scope: .sharedDatabase)
         }
 
         var isMember: Bool {
@@ -472,6 +484,62 @@ struct SyncCoordinatorTests {
         try joiner.ownerRemovesMe()
         try joiner.fetch()
         #expect(try !joiner.isMember)
+    }
+
+    @Test func aRemovalSplitAcrossPagesStillKeepsThemOut() throws {
+        let joiner = try Joiner()
+        #expect(try joiner.isMember)
+        try joiner.ownerRemovesMe()
+        try joiner.fetch(pagedByType: true)
+        #expect(try !joiner.isMember)
+        #expect(joiner.device.adapter.metadata.membershipAfterFetch == nil)
+    }
+
+    @Test func onlyTheSharedFetchEndingSettlesAJoin() throws {
+        let joiner = try Joiner()
+        // another member's older copy of the group replaced this device's join
+        try joiner.device.tracker.markSynced(
+            recordType: .group, recordName: joiner.owner.zone, sentModifiedAt: .distantFuture, systemFields: nil
+        )
+        let records = try joiner.cloud.records.values.map { record -> CKRecord in
+            var payload = try RecordMapper.payload(from: record)
+            payload.systemFields = nil
+            return RecordMapper.record(for: payload, in: joiner.sharedZone)
+        }
+        try joiner.coordinator.fetchedRecords(modifications: records, deletions: [])
+        // your own database finishing says nothing about the shared one, whose pages may still be coming
+        try joiner.coordinator.fetchEnded(scope: .privateDatabase)
+        #expect(joiner.device.adapter.metadata.membershipAfterFetch == [joiner.owner.zone])
+        try joiner.coordinator.fetchEnded(scope: .sharedDatabase)
+        #expect(try joiner.isMember)
+        #expect(joiner.device.adapter.metadata.membershipAfterFetch == nil)
+    }
+
+    @Test func aFetchThatFellShortLeavesAJoinForTheNextWholeOne() throws {
+        let joiner = try Joiner()
+        let syncer = DatabaseSyncer(scope: .sharedDatabase, coordinator: joiner.coordinator, store: joiner.device.store)
+        let handle = FakeEngineHandle()
+        syncer.start { _, _ in handle }
+        joiner.coordinator.attach(syncer, for: .sharedDatabase)
+        try joiner.device.tracker.markSynced(
+            recordType: .group, recordName: joiner.owner.zone, sentModifiedAt: .distantFuture, systemFields: nil
+        )
+        let records = try joiner.cloud.records.values.map { record -> CKRecord in
+            var payload = try RecordMapper.payload(from: record)
+            payload.systemFields = nil
+            return RecordMapper.record(for: payload, in: joiner.sharedZone)
+        }
+        // the group arrives, then another zone fails: a removal may be in what did not come
+        syncer.handle(.fetchStarted)
+        syncer.handle(.fetchedRecords(modifications: records, deletions: []))
+        syncer.handle(.zoneFetchFailed(CKError(.networkFailure)))
+        syncer.handle(.fetchEnded)
+        #expect(joiner.device.adapter.metadata.membershipAfterFetch == [joiner.owner.zone])
+        #expect(try !joiner.isMember)
+        syncer.handle(.fetchStarted)
+        syncer.handle(.fetchEnded)
+        #expect(try joiner.isMember)
+        #expect(joiner.device.adapter.metadata.membershipAfterFetch == nil)
     }
 
     @Test func aJoinLostToAConflictIsRepaired() throws {
@@ -591,6 +659,7 @@ struct SyncCoordinatorTests {
             return RecordMapper.record(for: payload, in: zone)
         }
         try coordinator.fetchedRecords(modifications: records, deletions: [])
+        try coordinator.fetchEnded(scope: .sharedDatabase)
         let casey = CloudIdentity.personID(forUserRecordName: "_casey")
         #expect(try device.services.groups.group(id: owner.group.id)?.memberIDs.contains(casey) == true)
         #expect(try device.services.people.me()?.id == casey)

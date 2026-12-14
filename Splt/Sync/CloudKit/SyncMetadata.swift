@@ -46,6 +46,10 @@ struct SyncMetadata: Codable, Equatable, Sendable {
     /// Shared groups whose invitation was accepted on this device before the group itself was here, so
     /// joining can finish when it arrives. Optional for the same reason.
     var pendingJoins: Set<String>?
+    /// Shared groups that arrived without this person, with no removal here yet. A fetch comes in pages, and
+    /// the group's change can come a page before the note that the owner removed them, so the join is only
+    /// repaired once the shared database's fetch has ended. Optional for the same reason.
+    var membershipAfterFetch: Set<String>?
     /// The photo the server holds in each asset field, per group zone and then per slot
     /// (`AttachmentSync.slot`), so an unchanged photo is not uploaded again. Optional for the same reason.
     var attachmentsOnServer: [String: [String: String]]?
@@ -132,5 +136,6 @@ struct SyncMetadata: Codable, Equatable, Sendable {
         pendingLeaves?.remove(zoneName)
         ownedShares?.remove(zoneName)
         pendingJoins?.remove(zoneName)
+        membershipAfterFetch?.remove(zoneName)
     }
 }

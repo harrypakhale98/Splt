@@ -100,7 +100,7 @@ final class GroupDetailViewModel {
         groupID: GroupID,
         services: DataServices,
         now: @escaping @Sendable () -> Date = { Date() },
-        calendar: Calendar = .current
+        calendar: Calendar = .autoupdatingCurrent
     ) {
         self.groupID = groupID
         groups = services.groups

@@ -82,6 +82,15 @@ struct ParticipantImporter {
         return true
     }
 
+    /// True when the group is here without this person and nothing here says they were removed, so
+    /// `ensureMembership` would add them back.
+    func wouldRejoin(_ userRecordName: String, inZone zoneName: String) throws -> Bool {
+        guard let groupID = UUID(uuidString: zoneName).map(GroupID.init(rawValue:)),
+              let group = try services.groups.group(id: groupID) else { return false }
+        let me = CloudIdentity.personID(forUserRecordName: userRecordName)
+        return try !group.memberIDs.contains(me) && !wasRemoved(me, from: groupID)
+    }
+
     private func wasRemoved(_ person: PersonID, from group: GroupID) throws -> Bool {
         for entry in try services.activity.entries(in: group, limit: 1_000) {
             switch entry.event {

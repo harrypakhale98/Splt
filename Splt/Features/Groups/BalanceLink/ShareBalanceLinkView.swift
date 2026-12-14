@@ -4,11 +4,13 @@ import SwiftUI
 /// Shares a group's balances as a web link, for a friend without an iPhone. The numbers travel
 /// inside the link, so nothing is uploaded. Opened from the group's share menu.
 struct ShareBalanceLinkView: View {
-    let group: SplitGroup
     let me: PersonID?
-    let people: [PersonID: Person]
-    let expenses: [Expense]
-    let balances: GroupBalances?
+    /// The group as the sheet opened. A sync while it is open must not reorder the people or renumber
+    /// the expenses the reply code remembers, or an item-picks reply would land on the wrong receipt.
+    @State private var group: SplitGroup
+    @State private var people: [PersonID: Person]
+    @State private var expenses: [Expense]
+    @State private var balances: GroupBalances?
 
     @Environment(\.dismiss) private var dismiss
     @State private var includesExpenses = true
@@ -17,6 +19,14 @@ struct ShareBalanceLinkView: View {
     @State private var now = Date()
     /// The code a reply sends back, which this phone remembers. Made when the sheet opens.
     @State private var replyToken: String?
+
+    init(group: SplitGroup, me: PersonID?, people: [PersonID: Person], expenses: [Expense], balances: GroupBalances?) {
+        self.me = me
+        _group = State(initialValue: group)
+        _people = State(initialValue: people)
+        _expenses = State(initialValue: expenses)
+        _balances = State(initialValue: balances)
+    }
 
     /// The link, or nil when the group doesn't fit in one.
     private var link: URL? {

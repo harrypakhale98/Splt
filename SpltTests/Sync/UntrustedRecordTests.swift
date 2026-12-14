@@ -335,6 +335,27 @@ struct UntrustedRecordTests {
 
     /// That far out, the two millisecond step between edits no longer changes the date, so a later rename of you
     /// would look like nothing changed and never upload.
+    @Test func aDeleteStampedAfterItsEditIsRefused() throws {
+        let victim = try Victim()
+        // a delete dated years after its edit would beat every undo on every phone
+        let forged = victim.crafted(
+            .expense, name: victim.expense.id.description, in: CKRecordZone.ID(zoneName: victim.privateZone),
+            deletedAt: victim.later.addingTimeInterval(5 * 365 * 86_400),
+            fields: try victim.expenseFields(title: victim.expense.title, groupID: victim.expense.groupID?.rawValue)
+        )
+        try victim.adapter.applyFetched(modifications: [forged], deletions: [])
+        #expect(try victim.storedExpense().deletedAt == nil)
+
+        // one stamped as this app stamps a delete still deletes
+        let real = victim.crafted(
+            .expense, name: victim.expense.id.description, in: CKRecordZone.ID(zoneName: victim.privateZone),
+            deletedAt: victim.later,
+            fields: try victim.expenseFields(title: victim.expense.title, groupID: victim.expense.groupID?.rawValue)
+        )
+        try victim.adapter.applyFetched(modifications: [real], deletions: [])
+        #expect(try victim.storedExpense().deletedAt != nil)
+    }
+
     @Test func aDateNoClockCouldShowIsRefused() throws {
         let victim = try Victim()
         let me = victim.populated.me

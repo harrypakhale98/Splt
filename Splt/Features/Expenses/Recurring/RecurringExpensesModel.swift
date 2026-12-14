@@ -48,9 +48,13 @@ final class RecurringExpensesModel {
     }
 
     func setActive(_ active: Bool, for template: RecurringExpense) {
-        var updated = template
-        updated.isActive = active
-        perform { try services.recurring.update(updated) }
+        perform {
+            // the template as it is now, not as the list last read it, so only the switch changes
+            let current = try template.groupID.flatMap { try services.recurring.templates(in: $0).first { $0.id == template.id } }
+            var updated = current ?? template
+            updated.isActive = active
+            try services.recurring.update(updated)
+        }
     }
 
     func delete(_ template: RecurringExpense) {

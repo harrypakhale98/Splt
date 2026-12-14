@@ -104,7 +104,11 @@ extension ExpenseFormModel {
     }
 
     private func saveTemplate(_ expense: Expense) throws {
-        guard var updated = template else { throw SaveFailure.notReady }
+        guard let opened = template else { throw SaveFailure.notReady }
+        // Start from the template as it is now, not as the form opened: the schedule may have added an
+        // occurrence since, or another phone paused it. Only what the form edits is changed.
+        let current = try opened.groupID.flatMap { try services.recurring.templates(in: $0).first { $0.id == opened.id } }
+        var updated = current ?? opened
         updated.title = expense.title
         updated.total = expense.total
         updated.category = expense.category

@@ -71,9 +71,26 @@ final class SyncCoordinator {
         try settleMembership(of: user, inZone: zoneName)
     }
 
-    private func settleMembership(of user: String, inZone zone: String) throws {
+    /// Every page of a fetch in `scope` has been applied, so a removal that was on its way has arrived.
+    /// Shared groups waiting on it are settled now; each one leaves the list once it is.
+    func fetchEnded(scope: DatabaseScope) throws {
+        guard scope == .sharedDatabase, let user = userRecordName,
+              let zones = adapter.metadata.membershipAfterFetch, !zones.isEmpty else { return }
+        for zone in zones.sorted() {
+            if adapter.metadata.isKnown(zoneName: zone) { try settleMembership(of: user, inZone: zone) }
+            adapter.updateMetadata { $0.membershipAfterFetch?.remove(zone) }
+        }
+        adapter.updateMetadata { if $0.membershipAfterFetch?.isEmpty == true { $0.membershipAfterFetch = nil } }
+        try reconcile()
+    }
+
+    private func settleMembership(of user: String, inZone zone: String, waitsForFetch: Bool = false) throws {
         let invited = adapter.metadata.pendingJoins?.contains(zone) == true
         let importer = ParticipantImporter(services: services)
+        if waitsForFetch, !invited, try importer.wouldRejoin(user, inZone: zone) {
+            adapter.updateMetadata { $0.membershipAfterFetch = ($0.membershipAfterFetch ?? []).union([zone]) }
+            return
+        }
         guard try importer.ensureMembership(ofMe: user, inZone: zone, afterInvitation: invited) else { return }
         adapter.updateMetadata { $0.pendingJoins?.remove(zone) }
         // a group that is being left stays hidden while its last changes go out
@@ -285,7 +302,7 @@ final class SyncCoordinator {
             try importer.importPeople(from: ParticipantMapper.snapshots(from: share), myUserRecordName: user)
         }
         for zone in report.touchedZones where adapter.metadata.scope(forZoneName: zone) == .sharedDatabase {
-            try settleMembership(of: user, inZone: zone)
+            try settleMembership(of: user, inZone: zone, waitsForFetch: true)
         }
         if !report.shares.isEmpty || !report.touchedZones.isEmpty { try reconcile() }
     }

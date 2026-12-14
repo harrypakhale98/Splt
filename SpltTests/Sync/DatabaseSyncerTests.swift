@@ -194,6 +194,40 @@ struct DatabaseSyncerTests {
         await syncer.stop()
     }
 
+    @Test func aFetchedBatchThatCouldNotBeAppliedIsFetchedAgainThisRun() async throws {
+        let populated = try PopulatedDevice()
+        let coordinator = SyncCoordinator(services: populated.device.services, adapter: populated.device.adapter)
+        let syncer = DatabaseSyncer(scope: .privateDatabase, coordinator: coordinator, store: populated.device.store)
+        let first = FakeEngineHandle(), second = FakeEngineHandle()
+        var made = 0
+        syncer.start { _, _ in
+            made += 1
+            return made == 1 ? first : second
+        }
+        coordinator.attach(syncer, for: .privateDatabase)
+        coordinator.markReady()
+        syncer.applyFault = { input in
+            if case .fetchedRecords = input { throw CKError(.internalError) }
+        }
+        syncer.handle(.fetchedRecords(modifications: [], deletions: []))
+        syncer.applyFault = nil
+        // a new engine fetches everything again, and its state is kept once it is in place
+        #expect(await eventually { second.fetchCount == 1 })
+        #expect(made == 2)
+        syncer.handle(.stateUpdate(Data([2])))
+        #expect(populated.device.store.loadEngineState(.privateDatabase) == Data([2]))
+
+        // a second failure in the same run waits for the next launch, so a full disk can't go round in circles
+        syncer.applyFault = { input in
+            if case .fetchedRecords = input { throw CKError(.internalError) }
+        }
+        syncer.handle(.fetchedRecords(modifications: [], deletions: []))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(made == 2)
+        #expect(populated.device.store.loadEngineState(.privateDatabase) == nil)
+        await syncer.stop()
+    }
+
     /// After its saved state is lost, an engine starts from nothing and the server lists every zone.
     @Test func aGroupTheServerNoLongerListsStaysAsALocalCopyAndIsNotSentBack() async throws {
         let populated = try PopulatedDevice()
@@ -483,6 +517,20 @@ struct DatabaseSyncerTests {
         #expect(rig.coordinator.status == .idle)
         rig.syncer.handle(.sentRecords(saved: [], failedSaves: [], deleted: [], failedDeletes: [id: CKError(.networkFailure)]))
         #expect(rig.coordinator.status == .offline)
+    }
+
+    @Test func signingBackInFetchesEverythingAgainAndLooksForGroupsThatWent() throws {
+        let rig = try Rig()
+        // the first fetch has listed every group
+        let zone = CKRecordZone.ID(zoneName: rig.populated.zone, ownerName: CKCurrentUserDefaultName)
+        rig.syncer.handle(.fetchedZones(modified: [zone], deleted: []))
+        rig.device.adapter.updateMetadata { $0.unlistedZones = nil }
+        #expect(!rig.coordinator.isFetchingFromNothing(scope: .privateDatabase))
+
+        // the engine starts again from nothing after a sign in, so a group missing from it is gone
+        rig.syncer.handle(.account(.signedIn(user: "_me")))
+        #expect(rig.coordinator.isFetchingFromNothing(scope: .privateDatabase))
+        #expect(rig.device.adapter.metadata.unlistedZones?[.privateDatabase]?.contains(rig.populated.zone) == true)
     }
 
     @Test func aFetchedBatchThatCouldNotBeAppliedIsFetchedAgainNextLaunch() throws {

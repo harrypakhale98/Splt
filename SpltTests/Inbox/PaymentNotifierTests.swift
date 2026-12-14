@@ -188,6 +188,59 @@ struct PaymentNotifierTests {
         #expect(try fixture.services.expenses.expenses(in: fixture.flat.id, includeDeleted: false).count == 1)
     }
 
+    @Test func aNudgeThatWouldLandAtNightWaitsForTheMorning() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour, minute: minute))!
+        }
+        let pause = PaymentNotifier.pause
+        // paid at 11:30 pm: the nudge would be at 1 am, so it comes at 8
+        #expect(PaymentNotifier.fireDate(after: at(1, 23, 30), delay: pause, calendar: calendar) == at(2, 8))
+        // paid at 9 pm: 10:30 pm is late too
+        #expect(PaymentNotifier.fireDate(after: at(1, 21), delay: pause, calendar: calendar) == at(2, 8))
+        // paid at 3 am: still that morning
+        #expect(PaymentNotifier.fireDate(after: at(2, 3), delay: pause, calendar: calendar) == at(2, 8))
+        // the afternoon is left alone, and so is a nudge at the till on a trip
+        #expect(PaymentNotifier.fireDate(after: at(1, 14), delay: pause, calendar: calendar) == at(1, 15, 30))
+        #expect(PaymentNotifier.fireDate(after: at(1, 23, 30), delay: 5, calendar: calendar) == at(1, 23, 30).addingTimeInterval(5))
+    }
+
+    @Test func aWrapUpReminderWithNoTripLeftToWrapUpIsTakenBack() async throws {
+        let fixture = try fixture()
+        let center = FakePaymentCenter()
+        let stale = PaymentNotifier.wrapUpPrefix + UUID().uuidString
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 3_600, repeats: false)
+        try await center.add(UNNotificationRequest(identifier: stale, content: UNMutableNotificationContent(), trigger: trigger))
+        // every payment from the trip was split or kept, so nothing is waiting
+        let review = InboxReview(state: PaymentInboxState(), services: fixture.services, now: Date())
+        await PaymentNotifier.scheduleWrapUp(review, center: center)
+        #expect(center.pending[stale] == nil)
+    }
+
+    @Test func theWrapUpIsOfferedWhenItsReminderFires() throws {
+        let fixture = try fixture()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ day: Int, _ hour: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour))!
+        }
+        var trip = SplitGroup(name: "Porto", currencyCode: "USD", kind: .trip, memberIDs: [fixture.me.id, fixture.sam.id])
+        trip.tripStart = at(1, 12)
+        trip.tripEnd = at(3, 12)
+        try fixture.services.groups.create(trip)
+        let range = try #require(SplitTargetPicker.tripRange(of: trip, calendar: calendar))
+        #expect(InboxReview.wrapUpOpens(range, calendar: calendar) == at(3, InboxReview.wrapUpHour))
+
+        var state = PaymentInboxState()
+        _ = state.capture(merchant: "Taxi", amount: Money(minorUnits: 2_000, currencyCode: "USD"), date: at(2, 10), source: .wallet, now: at(2, 10))
+        let before = InboxReview(state: state, services: fixture.services, now: at(3, 19), calendar: calendar)
+        #expect(before.wrapUps.isEmpty)
+        // the reminder fires at eight on the last evening, and tapping it finds the wrap-up waiting
+        let after = InboxReview(state: state, services: fixture.services, now: at(3, 20), calendar: calendar)
+        #expect(after.wrapUps.map(\.trip.id) == [trip.id])
+    }
+
     @Test func keepingAPaymentFromANotificationSavesNoExpense() throws {
         let fixture = try fixture()
         let (inbox, payment) = try waitingInbox(with: fixture.services)

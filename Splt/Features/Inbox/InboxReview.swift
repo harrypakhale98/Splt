@@ -155,6 +155,8 @@ struct InboxReview {
 
     static let staleAfter = ToSplitSnapshot.staleAfter
     static let wrapUpWindow: TimeInterval = 14 * 86_400
+    /// The hour on a trip's last day when its wrap-up is offered, and its reminder fires.
+    static let wrapUpHour = 20
 
     let now: Date
     let rows: [Row]
@@ -189,13 +191,21 @@ struct InboxReview {
             )
         }
         wrapUps = trips.compactMap { trip in
-            guard let range = SplitTargetPicker.tripRange(of: trip, calendar: calendar), now >= range.upperBound,
+            guard let range = SplitTargetPicker.tripRange(of: trip, calendar: calendar),
+                  now >= Self.wrapUpOpens(range, calendar: calendar),
                   now.timeIntervalSince(range.upperBound) < Self.wrapUpWindow else { return nil }
             let fromTrip = pending.filter { range.contains($0.date) }
             return fromTrip.isEmpty
                 ? nil
                 : WrapUp(trip: trip, payments: fromTrip, offeredUntil: range.upperBound.addingTimeInterval(Self.wrapUpWindow))
         }
+    }
+
+    /// The evening of a trip's last day, when the wrap-up reminder says it is ready.
+    static func wrapUpOpens(_ range: Range<Date>, calendar: Calendar) -> Date {
+        let lastDay = calendar.date(byAdding: .day, value: -1, to: range.upperBound) ?? range.lowerBound
+        let evening = calendar.date(bySettingHour: wrapUpHour, minute: 0, second: 0, of: max(lastDay, range.lowerBound))
+        return min(evening ?? range.upperBound, range.upperBound)
     }
 
     func row(for id: UUID) -> Row? {

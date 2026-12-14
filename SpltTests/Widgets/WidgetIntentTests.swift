@@ -50,6 +50,22 @@ struct WidgetIntentTests {
         #expect(file.read().memory(for: caught.payment)?.dismissCount == 1)
     }
 
+    @Test func mineOnTheWidgetNeverMutesAMerchant() throws {
+        let file = PaymentInboxFile(url: FileManager.default.temporaryDirectory.appending(path: "Mine-\(UUID().uuidString).json"))
+        defer { try? FileManager.default.removeItem(at: file.url) }
+        for day in 0..<2 {
+            let date = now.addingTimeInterval(Double(day) * 86_400)
+            let caught = try #require(file.update {
+                $0.capture(merchant: "Blue Bottle", amount: Money(minorUnits: 640, currencyCode: "USD"), date: date, source: .wallet, now: date)
+            })
+            #expect(NotSharedIntent.markMine(caught.payment.id, in: file, now: date))
+        }
+        // the widget can't say so or offer Undo, so the merchant is still asked about
+        let memory = try #require(file.read().merchants.values.first)
+        #expect(memory.dismissCount == 2)
+        #expect(!memory.isMuted)
+    }
+
     @Test func theEveningSummaryStaysWhileSomethingFromTodayWaits() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

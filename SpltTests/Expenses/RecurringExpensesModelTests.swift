@@ -54,6 +54,25 @@ struct RecurringExpensesModelTests {
         #expect(try fixture.services.expenses.expenses(in: fixture.group.id).count == 1)
     }
 
+    @Test func pausingKeepsAnEditMadeSinceTheListWasRead() throws {
+        let fixture = try Fixture()
+        let rent = template(fixture)
+        try fixture.services.recurring.add(rent)
+        let model = RecurringExpensesModel(groupID: fixture.group.id, services: fixture.services)
+        let shown = try #require(model.templates.first)
+
+        // another phone raises the rent while the list is open
+        var raised = rent
+        raised.total = usdAmount(95_000)
+        raised.payers = [fixture.me.id: usdAmount(95_000)]
+        try fixture.services.recurring.update(raised)
+
+        model.setActive(false, for: shown)
+        let stored = try #require(try fixture.services.recurring.templates(in: fixture.group.id).first)
+        #expect(!stored.isActive)
+        #expect(stored.total == usdAmount(95_000))
+    }
+
     @Test func deletingLeavesPastExpenses() throws {
         let fixture = try Fixture()
         let rent = template(fixture)

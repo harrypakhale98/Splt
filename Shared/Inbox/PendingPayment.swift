@@ -159,10 +159,12 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
     }
 
     /// Marks a payment split or yours alone and learns from it. Returns true when this merchant has just been muted.
+    /// `canMute` is false where nothing could say so or offer Undo, as on the widget or a notification: the
+    /// dismissal still counts, and the merchant is muted the next time it is dismissed in the app.
     @discardableResult
     mutating func resolve(
         id: UUID, as status: PendingPayment.Status, expenseID: UUID? = nil, groupID: UUID? = nil,
-        category: ExpenseCategory? = nil, learns: Bool = true, now: Date
+        category: ExpenseCategory? = nil, learns: Bool = true, canMute: Bool = true, now: Date
     ) -> Bool {
         guard status != .pending, let index = payments.firstIndex(where: { $0.id == id }),
               payments[index].status == .pending else { return false }
@@ -185,7 +187,7 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
             if let category { memory.category = category }
         case .dismissed:
             memory.dismissCount += 1
-            if memory.dismissCount >= 2, memory.splitCount == 0, !memory.isMuted {
+            if canMute, memory.dismissCount >= 2, memory.splitCount == 0, !memory.isMuted {
                 memory.isMuted = true
                 justMuted = true
             }

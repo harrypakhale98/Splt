@@ -34,4 +34,15 @@ struct CSVTextTests {
         #expect(CSVText.neutralized("Dinner") == "Dinner")
         #expect(CSVText.restored("'quoted") == "'quoted")
     }
+
+    @Test(arguments: ["'-5 tip", "''=x", "'", "''", "'a", "plain", "-1", "", "''+'"])
+    func everyTitleComesBackAsItWasWritten(text: String) {
+        #expect(CSVText.restored(CSVText.neutralized(text)) == text)
+    }
+
+    @Test func aMemberNameIsNoLongerThanAnyNameCanBe() {
+        let huge = String(repeating: "a", count: RecordLimits.name * 4)
+        let columns = GroupCSVImporter.memberColumns(in: ["Date", huge], from: 1)
+        #expect(columns.first?.name.count ?? 0 <= RecordLimits.name)
+    }
 }

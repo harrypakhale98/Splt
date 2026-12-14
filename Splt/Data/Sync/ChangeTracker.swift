@@ -64,7 +64,9 @@ struct ChangeTracker {
     /// confirms the delete, unless it never reached the server, in which case it is dropped.
     func tombstone(_ record: some SyncTracked) {
         noteBalanceChange(record)
-        guard record.systemFields != nil else {
+        // A person has copies in each group's zone and keeps no system fields of its own, even once uploaded,
+        // so it always goes through the delete: the copies it has in iCloud are found and removed then.
+        guard record.systemFields != nil || record is PersonRecord else {
             context.delete(record)
             return
         }

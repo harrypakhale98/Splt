@@ -218,7 +218,9 @@ enum GroupCSVImporter {
         var taken: Set<String> = []
         var result: [(name: String, column: Int)] = []
         for column in first..<max(header.count, first) {
+            // as long as any name can be, so the person can still be sent to iCloud
             let name = CSVText.restored(header[column].trimmingCharacters(in: .whitespacesAndNewlines))
+                .limited(to: RecordLimits.name)
             guard !name.isEmpty else { continue }
             var unique = name
             var count = 1

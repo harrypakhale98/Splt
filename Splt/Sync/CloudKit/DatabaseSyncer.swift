@@ -65,6 +65,10 @@ enum SyncEngineInput {
     )
     case operationStarted
     case operationEnded
+    /// A fetch has begun.
+    case fetchStarted
+    /// A fetch has ended. Every page of it was handed over, though a zone or a batch may have failed.
+    case fetchEnded
     /// One zone could not be fetched, although the fetch as a whole went on.
     case zoneFetchFailed(CKError)
 
@@ -99,9 +103,13 @@ enum SyncEngineInput {
                 saved: sent.savedRecords, failedSaves: sent.failedRecordSaves.map { ($0.record, $0.error) },
                 deleted: sent.deletedRecordIDs, failedDeletes: sent.failedRecordDeletes
             )
-        case .willFetchChanges, .willSendChanges:
+        case .willFetchChanges:
+            self = .fetchStarted
+        case .willSendChanges:
             self = .operationStarted
-        case .didFetchChanges, .didSendChanges:
+        case .didFetchChanges:
+            self = .fetchEnded
+        case .didSendChanges:
             self = .operationEnded
         case .didFetchRecordZoneChanges(let fetched):
             guard let error = fetched.error else { return nil }
@@ -135,8 +143,8 @@ final class DatabaseSyncer: CKSyncEngineDelegate, EngineQueue {
     private(set) var engine: (any SyncEngineHandle)?
     /// Lets tests make applying an event fail, which needs a failing disk otherwise.
     var applyFault: ((SyncEngineInput) throws -> Void)?
-    /// A fetched batch could not be stored. The engine has moved past it, so no state is kept from here on
-    /// and the next launch fetches everything again.
+    /// A fetched batch could not be stored. The engine has moved past it, so no state is kept from here on.
+    /// A new engine fetches everything again, once per run, and otherwise the next launch does.
     private var lostFetchedChanges = false
     /// Kept so that a new engine can be made when the saved state turns out to be too old to use.
     private var makeEngine: EngineFactory?
@@ -149,6 +157,8 @@ final class DatabaseSyncer: CKSyncEngineDelegate, EngineQueue {
     private var startedFromNothing: (any SyncEngineHandle)?
     /// A zone could not be fetched since the fetch now running began.
     private var zoneFailedInThisFetch = false
+    /// A zone or a batch of the engine's current fetch failed, so what it brought is not the whole picture.
+    private var fetchFellShort = false
 
     init(scope: DatabaseScope, coordinator: SyncCoordinator, store: any SyncStateStore) {
         self.scope = scope
@@ -204,6 +214,8 @@ final class DatabaseSyncer: CKSyncEngineDelegate, EngineQueue {
         let made = makeEngine(nil, self)
         engine = made
         isReplacingEngine = false
+        // what the old engine moved past is fetched again by this one, so its state can be kept
+        lostFetchedChanges = false
         coordinator.fetchFromNothingBegan(scope: scope)
         startedFromNothing = made
         // what was waiting to be sent went with the old engine, so it is queued again
@@ -320,7 +332,9 @@ final class DatabaseSyncer: CKSyncEngineDelegate, EngineQueue {
             switch input {
             case .fetchedRecords, .fetchedZones:
                 lostFetchedChanges = true
+                fetchFellShort = true
                 store.saveEngineState(nil, scope: scope)
+                startOver()
             default:
                 break
             }
@@ -336,6 +350,16 @@ final class DatabaseSyncer: CKSyncEngineDelegate, EngineQueue {
             store.saveEngineState(data, scope: scope)
         case .account(let change):
             try coordinator.accountChanged(change)
+            switch change {
+            case .signedIn, .switched:
+                // the engine drops its state when the account changes, so it fetches everything again, and
+                // a group deleted elsewhere while this phone was signed out is only seen by its absence.
+                // A fetch from nothing already under way, as on first launch, has listed some zones already.
+                if !coordinator.isFetchingFromNothing(scope: scope) { coordinator.fetchFromNothingBegan(scope: scope) }
+                startedFromNothing = engine
+            case .signedOut:
+                break
+            }
         case .fetchedZones(let modified, let deleted):
             try coordinator.fetchedZones(modified: modified, deleted: deleted)
         case .fetchedRecords(let modifications, let deletions):
@@ -350,11 +374,21 @@ final class DatabaseSyncer: CKSyncEngineDelegate, EngineQueue {
             )
         case .operationStarted:
             coordinator.updateStatus { $0.began() }
+        case .fetchStarted:
+            fetchFellShort = false
+            coordinator.updateStatus { $0.began() }
         case .operationEnded:
             coordinator.updateStatus { $0.ended() }
+        case .fetchEnded:
+            coordinator.updateStatus { $0.ended() }
+            // a join waiting on this fetch is only settled from a whole one: with a zone or a page missing,
+            // a removal may not have arrived yet. It stays saved for the next fetch that does get everything.
+            guard !fetchFellShort else { return }
+            try coordinator.fetchEnded(scope: scope)
         case .zoneFetchFailed(let error):
             // a group that did not arrive must not read as up to date
             zoneFailedInThisFetch = true
+            fetchFellShort = true
             coordinator.fetchFailed(error, scope: scope)
             if Self.isExpiredToken(error) { startOver() }
         }

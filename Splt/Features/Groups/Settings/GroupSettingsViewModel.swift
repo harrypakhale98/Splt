@@ -66,7 +66,7 @@ final class GroupSettingsViewModel {
         services: DataServices,
         leftGroups: LeftGroupsStore = LeftGroupsStore(),
         now: @escaping @Sendable () -> Date = { Date() },
-        calendar: Calendar = .current
+        calendar: Calendar = .autoupdatingCurrent
     ) {
         self.groupID = groupID
         self.leftGroups = leftGroups

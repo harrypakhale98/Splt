@@ -68,13 +68,18 @@ enum PaymentDateReader {
     // MARK: Day
 
     private static let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-    private static let month = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?"
+    /// A month's name or its short form, in English and the other languages whose names share its first
+    /// three letters. Only whole words, so "12 Market St" is not 12 March.
+    private static let month = "(jan(?:uary|uar|uari|vier|eiro)?|feb(?:ruary|ruar|ruari|rero|braio)?"
+        + "|mar(?:ch|s|zo|ts)?|apr(?:il|ile|ilie)?|may(?:o)?|jun(?:e|i|io|ho)?|jul(?:y|i|io|ho)?"
+        + "|aug(?:ust|ustus|usti)?|sep(?:t|tember|tembre|tiembre)?|oct(?:ober|obre|ubre|ombrie)?"
+        + "|nov(?:ember|embre|iembre|embro)?|dec(?:ember)?)(?![a-z])\\.?"
     private static let iso = try? NSRegularExpression(pattern: "\\b(20[0-9]{2})-([0-9]{1,2})-([0-9]{1,2})(?![0-9])")
     private static let numeric = try? NSRegularExpression(
-        pattern: "(?<![0-9/.,-])([0-9]{1,2})([/-])([0-9]{1,2})(?:\\2([0-9]{4}|[0-9]{2}))?(?![0-9/]|[.,][0-9])|(?<![0-9.,])([0-9]{1,2})\\.([0-9]{1,2})\\.([0-9]{4})(?![0-9])"
+        pattern: "(?<![0-9/.,#-])([0-9]{1,2})([/-])([0-9]{1,2})(?:\\2([0-9]{4}|[0-9]{2}))?(?![0-9/]|[.,][0-9])|(?<![0-9.,])([0-9]{1,2})\\.([0-9]{1,2})\\.([0-9]{4})(?![0-9])"
     )
     private static let dayMonth = try? NSRegularExpression(
-        pattern: "\\b([0-9]{1,2})(?:st|nd|rd|th)?[ -]?\(month)(?:[ ,-]+'?([0-9]{4}|[0-9]{2})(?![0-9:]))?"
+        pattern: "\\b([0-9]{1,2})(?:st|nd|rd|th)?[ -]?\(month)(?:[ ,-]+'?([0-9]{4}|[0-9]{2})(?![0-9:]|[.,][0-9]|\\s?[ap]\\.?m\\b))?"
     )
     private static let monthDay = try? NSRegularExpression(
         pattern: "\\b\(month) ([0-9]{1,2})(?:st|nd|rd|th)?\\b(?:, ?([0-9]{4})(?![0-9]))?"
@@ -108,10 +113,10 @@ enum PaymentDateReader {
             add(match, year: group(match, 4), month: month, day: String(day))
         }
         for match in dayMonth?.matches(in: lower, range: range) ?? [] {
-            add(match, year: group(match, 3), month: group(match, 2).flatMap { months.firstIndex(of: $0) }.map { $0 + 1 }, day: group(match, 1))
+            add(match, year: group(match, 3), month: group(match, 2).flatMap { months.firstIndex(of: String($0.prefix(3))) }.map { $0 + 1 }, day: group(match, 1))
         }
         for match in monthDay?.matches(in: lower, range: range) ?? [] {
-            add(match, year: group(match, 3), month: group(match, 1).flatMap { months.firstIndex(of: $0) }.map { $0 + 1 }, day: group(match, 2))
+            add(match, year: group(match, 3), month: group(match, 1).flatMap { months.firstIndex(of: String($0.prefix(3))) }.map { $0 + 1 }, day: group(match, 2))
         }
         for match in relative?.matches(in: lower, range: range) ?? [] {
             let today = calendar.startOfDay(for: now)

@@ -30,6 +30,14 @@ struct SettleLeg: Identifiable, Hashable, Sendable {
         }
     }
 
+    /// The groups a reminder can name: those where the friend owes you. None when you owe them in any
+    /// group, because the reminder asks for the net across every group, which no one group explains.
+    static func groupNamesForReminder(_ legs: [SettleLeg]) -> [String] {
+        guard !legs.contains(where: \.youOwe) else { return [] }
+        var seen = Set<String>()
+        return legs.map(\.groupName).filter { seen.insert($0).inserted }
+    }
+
     /// The hidden two person group behind a friend is shown as direct expenses.
     static func displayName(of group: SplitGroup) -> String {
         group.kind == .friend ? String(localized: "Direct expenses") : group.name

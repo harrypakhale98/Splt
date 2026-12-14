@@ -14,7 +14,6 @@ enum PaymentNotifier {
     /// Long enough that the nudge doesn't arrive at the till.
     static let pause: TimeInterval = 90 * 60
     static let digestHour = 21
-    static let wrapUpHour = 20
 
     enum Action {
         nonisolated static let split = "splt.payment.split"
@@ -38,10 +37,24 @@ enum PaymentNotifier {
     ) async {
         guard isOn(store) else { return }
         let made = await content(for: row, services: services, store: store, center: center)
-        let wait = max(delay, 1)
-        made.userInfo[fireKey] = Date.now.addingTimeInterval(wait).timeIntervalSince1970
+        let now = Date.now
+        let wait = max(fireDate(after: now, delay: delay).timeIntervalSince(now), 1)
+        made.userInfo[fireKey] = now.addingTimeInterval(wait).timeIntervalSince1970
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: identifier(for: row.payment.id), content: made, trigger: trigger))
+    }
+
+    /// The hours a later nudge waits through, so it never wakes anyone. One sent at once, on a trip, is at the till.
+    static let quietHours = (start: 22, end: 8)
+
+    /// When a nudge `delay` from `now` fires: at the end of the night when it would land in it.
+    static func fireDate(after now: Date, delay: TimeInterval, calendar: Calendar = .current) -> Date {
+        let fire = now.addingTimeInterval(delay)
+        guard delay > 60 else { return fire }
+        let hour = calendar.component(.hour, from: fire)
+        guard hour >= quietHours.start || hour < quietHours.end else { return fire }
+        let day = hour < quietHours.end ? fire : calendar.date(byAdding: .day, value: 1, to: fire) ?? fire
+        return calendar.date(bySettingHour: quietHours.end, minute: 0, second: 0, of: day) ?? fire
     }
 
     /// What a nudge says and which buttons it has. With the Face ID lock on it names no merchant, amount or
@@ -142,12 +155,18 @@ enum PaymentNotifier {
         try? await center.add(UNNotificationRequest(identifier: digestID, content: content, trigger: trigger))
     }
 
-    /// On the evening a trip ends, one reminder to split what was paid on it.
-    static func scheduleWrapUp(_ review: InboxReview, calendar: Calendar = .current) async {
+    /// On the evening a trip ends, one reminder to split what was paid on it. Any other wrap-up reminder goes:
+    /// its trip has ended, moved or been archived, or its payments were all split or dismissed.
+    static func scheduleWrapUp(
+        _ review: InboxReview, calendar: Calendar = .current,
+        center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
+    ) async {
+        let waiting = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(wrapUpPrefix) }
+        if !waiting.isEmpty { center.removePendingNotificationRequests(withIdentifiers: waiting) }
         guard isOn(.standard), let trip = review.activeTrip, review.rows.contains(where: \.isInActiveTrip),
-              let end = trip.tripEnd,
-              let fire = calendar.date(bySettingHour: wrapUpHour, minute: 0, second: 0, of: TripDay.startOfDay(end, calendar: calendar)),
-              fire > review.now else { return }
+              let range = SplitTargetPicker.tripRange(of: trip, calendar: calendar) else { return }
+        let fire = InboxReview.wrapUpOpens(range, calendar: calendar)
+        guard fire > review.now else { return }
         let content = UNMutableNotificationContent()
         if NotificationPrivacy.isHidingDetails() {
             content.title = "Splt"
@@ -221,7 +240,8 @@ enum PaymentNotificationActions {
         let link = DeepLink.payment(id).url
         switch action {
         case PaymentNotifier.Action.notShared:
-            inbox.dismiss(id)
+            // a notification can't say the merchant was muted or offer Undo, so only the app mutes
+            inbox.dismiss(id, canMute: false)
             return (nil, false)
         case PaymentNotifier.Action.split:
             // a nudge written before the Face ID lock was on still has this button. The lock blocks splitting

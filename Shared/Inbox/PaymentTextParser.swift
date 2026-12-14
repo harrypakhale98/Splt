@@ -156,6 +156,11 @@ enum PaymentTextParser {
                 guard let first = Range(match.range(at: 1), in: text), let second = Range(match.range(at: 2), in: text),
                       let whole = Range(match.range, in: text) else { continue }
                 let symbol = String(text[symbolFirst ? first : second]).lowercased()
+                let number = String(text[symbolFirst ? second : first])
+                // Yuan are written with their cents, as banks and Wallet write them, and yen never have any.
+                // On a yuan phone a whole ¥ amount could be either, so it is left out rather than guessed.
+                if symbol == "¥", localCurrency == "CNY",
+                   number.range(of: "[.,][0-9]{2}$", options: .regularExpression) == nil { continue }
                 guard let code = currency(for: symbol, localCurrency: localCurrency),
                       let value = decimal(String(text[symbolFirst ? second : first]), fractionDigits: Currency.minorUnitExponent(for: code)),
                       let money = PaymentAmount.money(value, currencyCode: code) else { continue }
