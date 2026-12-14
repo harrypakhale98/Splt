@@ -47,7 +47,8 @@ final class ShareModel {
            parsed.isPositive {
             return parsed
         }
-        return PaymentTextParser.decimal(text).flatMap { PaymentAmount.money($0, currencyCode: currencyCode) }
+        return PaymentTextParser.decimal(text, fractionDigits: Currency.minorUnitExponent(for: currencyCode))
+            .flatMap { PaymentAmount.money($0, currencyCode: currencyCode) }
     }
 
     /// The currency menu: what was found and this iPhone's currency first, then every other in code order.
@@ -70,7 +71,9 @@ final class ShareModel {
             fill(await ScreenshotPaymentReader.read(image))
         } else if let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) }),
                   let data = await Self.data(from: provider, type: .plainText),
-                  let text = String(data: data, encoding: .utf8) {
+                  let fullText = String(data: data, encoding: .utf8) {
+            // as the Shortcuts action does: a payment is near the top, and a long statement would take seconds
+            let text = String(fullText.prefix(2_000))
             if let parsed = PaymentTextParser.parse(text) {
                 fill(ScreenshotPaymentReader.Reading(merchant: parsed.merchant, amount: parsed.amount, date: parsed.date))
             } else {

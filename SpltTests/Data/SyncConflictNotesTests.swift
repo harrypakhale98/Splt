@@ -31,7 +31,7 @@ struct SyncConflictNotesTests {
         let fixture = try Fixture()
         let (record, server) = try editedHere(fixture)
         let id = ExpenseID(rawValue: record.id)
-        let notes = SyncConflictNotes()
+        let notes = fixture.services.conflictNotes
         defer { notes.dismiss(id) }
 
         let theirs = theirEdit(server, by: fixture.sam.id, title: "Supper", at: record.modifiedAt.addingTimeInterval(60))
@@ -51,7 +51,7 @@ struct SyncConflictNotesTests {
         let fixture = try Fixture()
         let (record, server) = try editedHere(fixture)
         let id = ExpenseID(rawValue: record.id)
-        let notes = SyncConflictNotes()
+        let notes = fixture.services.conflictNotes
         defer { notes.dismiss(id) }
 
         var deleted = server
@@ -73,7 +73,7 @@ struct SyncConflictNotesTests {
         var withHistory = theirs
         withHistory.fields.set("editHistory", RecordCoding.encode(record.history + [ExpenseEditEntry(date: theirs.modifiedAt, editor: fixture.sam.id, changedFields: [.title])]))
         #expect(try tracker.applyRemote(withHistory) == .replacedLocalChanges)
-        #expect(SyncConflictNotes().note(for: expense.id) == nil)
+        #expect(fixture.services.conflictNotes.note(for: expense.id) == nil)
     }
 
     // MARK: Payments
@@ -95,7 +95,7 @@ struct SyncConflictNotesTests {
         let fixture = try Fixture()
         let (record, server) = try syncedPayment(fixture)
         let id = PaymentID(rawValue: record.id)
-        let notes = SyncConflictNotes()
+        let notes = fixture.services.conflictNotes
         defer { notes.dismiss(id) }
         try fixture.services.payments.undo(id: id)
 
@@ -116,7 +116,7 @@ struct SyncConflictNotesTests {
         let fixture = try Fixture()
         let (record, _) = try syncedPayment(fixture)
         let id = PaymentID(rawValue: record.id)
-        let notes = SyncConflictNotes()
+        let notes = fixture.services.conflictNotes
         defer { notes.dismiss(id) }
         let tracker = fixture.services.environment.tracker
         try fixture.services.payments.undo(id: id)
@@ -134,7 +134,7 @@ struct SyncConflictNotesTests {
         let fixture = try Fixture()
         let (record, server) = try syncedPayment(fixture)
         let id = PaymentID(rawValue: record.id)
-        let notes = SyncConflictNotes()
+        let notes = fixture.services.conflictNotes
         defer { notes.dismiss(id) }
         let tracker = fixture.services.environment.tracker
         // undone and restored here, so a change waits to be sent

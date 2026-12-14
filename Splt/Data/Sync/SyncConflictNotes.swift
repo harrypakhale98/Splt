@@ -26,19 +26,35 @@ struct SyncConflictNotes {
     }
 
     private static let key = "sync.conflictNotes"
-    private let defaults: UserDefaults
+    private let read: () -> Data?
+    private let write: (Data?) -> Void
 
     init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+        read = { defaults.data(forKey: Self.key) }
+        write = { defaults.set($0, forKey: Self.key) }
+    }
+
+    /// Notes kept only while the store lives, for in-memory services, so tests never share them.
+    static func inMemory() -> SyncConflictNotes {
+        SyncConflictNotes(store: MemoryStore())
+    }
+
+    private init(store: MemoryStore) {
+        read = { store.data }
+        write = { store.data = $0 }
+    }
+
+    private final class MemoryStore {
+        var data: Data?
     }
 
     private var all: [String: Note] {
-        guard let data = defaults.data(forKey: Self.key) else { return [:] }
+        guard let data = read() else { return [:] }
         return (try? JSONDecoder().decode([String: Note].self, from: data)) ?? [:]
     }
 
     private func save(_ notes: [String: Note]) {
-        defaults.set(try? JSONEncoder().encode(notes), forKey: Self.key)
+        write(try? JSONEncoder().encode(notes))
     }
 
     func note(for expense: ExpenseID) -> Note? {

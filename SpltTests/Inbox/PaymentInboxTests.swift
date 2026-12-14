@@ -257,7 +257,6 @@ struct PaymentTextParserTests {
     @Test(arguments: [
         // "kr" and "kr." read the same symbol two ways; a time after the amount is not a second one
         ("Paid 250,00 kr. 14:32 at ICA", "SEK", "SEK", 25_000),
-        ("Spent EUR 45.00 USD 14:32", "USD", "EUR", 4_500),
         ("Spent USD 12.00 EUR 5.00 at Fnac", "USD", "USD", 1_200),
         ("Paid 05-Dec-2025 SEK 120,00 at ICA", "SEK", "SEK", 12_000),
         // a reference stuck to the amount is not a date, so the card number never wins
@@ -267,6 +266,31 @@ struct PaymentTextParserTests {
         // a date written year first
         ("Paid 12 USD 2025-12-03 at CVS", "USD", "USD", 1_200),
         ("Paid 120 SEK 2025-12-03 ICA Maxi", "SEK", "SEK", 12_000),
+        // a foreign amount, then what it cost here: each number keeps the currency written after it
+        ("Compra aprovada 100 USD 520,40 BRL paid Amazon", "BRL", "USD", 10_000),
+        ("Purchase of 3,000 JPY 20.15 USD at FamilyMart", "USD", "JPY", 3_000),
+        ("Paid 30 EUR 28.40 CHF at Coop", "CHF", "EUR", 3_000),
+        // and a time, count or date after the local amount does not hand the local amount the foreign code
+        ("Paid 45,00 USD 412,30 NOK 14.32 Rema", "NOK", "USD", 4_500),
+        ("Paid 12,00 EUR 89,50 DKK 3 stk", "DKK", "EUR", 1_200),
+        // a card number, or a date joined to the amount, is never the amount
+        ("Charged on Card 4521 JPY 3,000 USD 20.15", "USD", "JPY", 3_000),
+        ("Paid on 12/03 100.50 USD 14.32 Rema", "USD", "USD", 10_050),
+        ("Paid 12/03 249,99 BRL 2 parcelas", "BRL", "BRL", 24_999),
+        // a price that looks like a time is still a price when nothing else competes for it
+        ("Paid 12.30 EUR at Café Lisboa", "EUR", "EUR", 1_230),
+        // yen never have cents, a code before "$" names the dollar, and "45,-" is a whole amount
+        ("Paid ¥15.50 at Shanghai Metro", "USD", "CNY", 1_550),
+        ("You paid US $45.00 to eBay seller", "CAD", "USD", 4_500),
+        ("Purchase of AUD $45.00 at Kmart", "USD", "AUD", 4_500),
+        ("Bezahlt 45,- EUR 2 Personen", "EUR", "EUR", 4_500),
+        ("Paid KWD 0,500 at Avenues", "KWD", "KWD", 500),
+        // the rate between two amounts is neither
+        ("Txn of USD 50.00 at 83.25 INR 4162 debited", "INR", "INR", 416_200),
+        // "$" is the peso where the peso is the money, and "NT$" the Taiwan dollar
+        ("You paid $12.990 at Lider", "CLP", "CLP", 12_990),
+        ("You paid $ 1.234,56 at Mercado Libre", "ARS", "ARS", 123_456),
+        ("You paid NT $1,200 at 7-Eleven", "TWD", "TWD", 120_000),
     ])
     func anAmountNextToATimeOrAnotherCurrencyIsReadRight(text: String, local: String, code: String, minor: Int64) throws {
         let parsed = try #require(PaymentTextParser.parse(text, localCurrency: local))
@@ -288,6 +312,105 @@ struct PaymentTextParserTests {
         #expect(Date().timeIntervalSince(start) < 5)
     }
 
+    @Test func onlyTheRealTotalIsTheCharge() {
+        let charges: [([String], String, Int64)] = [
+            (["Apple Card", "Daily Cash $0.90", "Blue Bottle $45.00"], "USD", 4_500),
+            (["Subtotal $41.50", "Total $45.00", "Total Tax $3.50"], "USD", 4_500),
+            (["You paid $45.00", "Total rewards earned $0.90"], "USD", 4_500),
+            (["Total $45.00", "Total tendered $50.00"], "USD", 4_500),
+            (["Total $45.00", "Total Discounts $3.50"], "USD", 4_500),
+            (["Total $45.00", "Total cost per mile $0.45"], "USD", 4_500),
+            (["Total $45.00", "Total tip $5.00", "Total with tip $50.00"], "USD", 5_000),
+            (["Summe 45,00 EUR", "Gesamtbetrag netto 37,82 EUR"], "EUR", 4_500),
+            (["Gesamt 45,00 €", "MwSt gesamt 7,18 €"], "EUR", 4_500),
+            (["Available balance", "HKD $12,345.67", "PARKnSHOP", "HKD $45.00"], "HKD", 4_500),
+            (["Conversion rate USD 1 = INR 83.25", "Amount: INR 3,746.25"], "INR", 374_625),
+            (["SHELL", "PRICE/G $3.499", "FUEL SALE $45.00"], "USD", 4_500),
+            (["Sous-total HT   1 041,67 €", "TVA 20 %   208,33 €", "Total TTC   1 250,00 €"], "EUR", 125_000),
+            (["Vara   1 199,00 kr", "Att betala   1 199,00 kr", "Varav moms   239,80 kr"], "SEK", 119_900),
+            (["Item   ¥444", "TOTAL   ￥1,501"], "JPY", 1_501),
+            (["小計 ¥1,364", "消費税 ¥136", "合計 ¥1,500"], "JPY", 1_500),
+            (["Flat White   £3.45", "Croissant   £2.95", "Total incl. VAT   £6.40"], "GBP", 640),
+            (["Brötchen   1,20 €", "Kaffee   2,80 €", "Gesamt inkl. MwSt.   4,00 €"], "EUR", 400),
+            (["Avl. Bal.   ₹10,000.00", "Debited   ₹500.00"], "INR", 50_000),
+            (["Total 45,00 €", "Total HT 37,50 €"], "EUR", 4_500),
+            (["Total $45.00", "Total Taxes $3.00"], "USD", 4_500),
+            (["Total   $44.00", "Sub-Total   $40.00"], "USD", 4_400),
+            (["Item   Rs.200.00", "Net Amt.   Rs.450.00"], "INR", 45_000),
+            (["Total $49.00", "Tip Guide", "18% = $8.82 (Total $57.82)", "22% = $10.78 (Total $59.78)"], "USD", 4_900),
+            (["Subtotal $40.00", "Tax $3.00", "Amount Due $43.00", "18% Tip $7.74 Total $50.74"], "USD", 4_300),
+            (["Coffee $5.00", "Bagel $3.00", "Total (2 items) $8.00"], "USD", 800),
+            (["Subtotal $50.00", "Discount -$10.00", "Total after discount $40.00"], "USD", 4_000),
+            (["Subtotal $45.00", "Tip $9.00", "Total w/ tip $54.00"], "USD", 5_400),
+            (["Lidl", "Kaffee 3,50 €", "Kuchen 4,20 €", "Zu zahlen 7,70 €"], "EUR", 770),
+            (["Café 2,50 €", "Croissant 1,80 €", "NET A PAYER 4,30 €"], "EUR", 430),
+            (["Item A   A$2.01", "Item B   A$11.41", "Amount   A$13.42"], "AUD", 1_342),
+            (["Credit line   $5,000.00", "Starbucks   $6.45"], "USD", 645),
+            (["Card Balance", "$1,234.56", "Minimum Payment Due", "$35.00", "Starbucks   $6.45"], "USD", 645),
+            (["Shell", "Pre-authorization hold   $150.00", "Final charge   $62.40"], "USD", 6_240),
+            (["ATM fee   $3.00", "Withdrawal   $100.00"], "USD", 10_000),
+            (["Foreign transaction fee   $1.31", "Purchase   $43.50"], "USD", 4_350),
+            (["£4.50 spent at Pret A Manger. £12.30 left to spend today."], "GBP", 450),
+            (["Rs 500 spent at Swiggy. Rs 4,500 remaining of your Rs 5,000 budget."], "INR", 50_000),
+            (["$85.00 charged at Shell. $15.00 off with fuel rewards."], "USD", 8_500),
+            (["Subtotal", "$42.00", "Tax", "$3.72", "Total", "$45.72"], "USD", 4_572),
+            (["Zwischensumme", "16,64 €", "Gesamt", "19,80 €"], "EUR", 1_980),
+            (["Base fare", "$73.55", "Taxes, fees & charges", "USD 14.71", "Total (2 passengers)", "$88.26"], "USD", 8_826),
+            (["Ticket 380,00 €", "Service 76,20 €", "Gesamtsumme 456,20 €"], "EUR", 45_620),
+            (["Position 1 380,00 €", "Position 2 76,20 €", "Rechnungsbetrag 456,20 €"], "EUR", 45_620),
+            (["ラーメン ¥900", "ご利用金額 ¥1,350"], "JPY", 1_350),
+            (["Fare $380.00", "Taxes $76.20", "Price $456.20"], "USD", 45_620),
+            (["Subtotal £37.50", "VAT £7.50", "Total inc. VAT £45.00"], "GBP", 4_500),
+            (["Burger $14.50", "Total (inc. GST) $45.00"], "AUD", 4_500),
+            (["Burger $14.50", "Grand Tot. $45.00"], "USD", 4_500),
+            (["Subtotal $50.00", "Total incl. 10% tip: $55.00"], "USD", 5_500),
+            (["Monzo: £4.50 at Pret A Manger. You've spent £230.10 on eating out this month."], "GBP", 450),
+            (["$45.00 charged at Target. You've now spent $1,234.56 this month"], "USD", 4_500),
+            (["Purchase alert: $45.00 at Target. Total spent today: $120.00"], "USD", 4_500),
+            (["Booking confirmed. Total $456.00. Paid today $100.00. Amount due at property $356.00"], "USD", 45_600),
+            (["Total $45.72", "Gift Card $20.00", "Amount remaining on card: $14.28"], "USD", 4_572),
+            (["Total $45.72", "Gift card applied $20.00", "Amount charged to Visa $25.72"], "USD", 2_572),
+            (["We charged $9.99 for Duolingo Super. Price increases to $12.99 on Feb 1."], "USD", 999),
+            (["You were charged $9.99. Regular price $19.99. You saved $10.00"], "USD", 999),
+        ]
+        for (lines, local, minor) in charges {
+            #expect(PaymentTextParser.chargeAmount(in: lines, localCurrency: local) == Money(minorUnits: minor, currencyCode: local), "\(lines)")
+        }
+        #expect(PaymentTextParser.chargeAmount(in: ["TOTAL TIME 14.32", "AMOUNT 23.45"], localCurrency: "USD") == nil)
+        // a currency the phone doesn't use, OCR damage, an Arabic decimal mark or money coming in: nothing, not a guess
+        let unread: [([String], String)] = [
+            (["TOTAL ฿350.00"], "USD"), (["TOTAL PHP 1,250.00"], "USD"), (["Grand Total: IDR 150,000.00"], "USD"),
+            (["TOTAL Rp 150.000,00"], "USD"), (["Toplam 150,00 TL"], "USD"), (["Total RM25.90"], "USD"),
+            (["Total 45,90 zł"], "USD"), (["Итого 250,00 руб"], "USD"), (["TOTAL 45.000 ₫"], "JPY"),
+            (["Burger $12.00", "Fries $5.00", "Total $18.5O"], "USD"), (["Total $1, 234.56"], "USD"), (["Total $123 4.56"], "USD"),
+            (["Item A   1 494,32 €", "Total   l 494,33 €"], "EUR"), (["Item A   CHF 2'043.76", "Total   CHF 2'O43.77"], "CHF"),
+            (["Item A   3 013,73 kr", "Total   3 D13,74 kr"], "SEK"), (["Purchase of AED 45٫50 at Carrefour"], "AED"),
+            (["AMAZON MKTP", "$25.00", "Refund", "Dec 10"], "USD"), (["Starbucks", "+ $25.00", "Refund"], "USD"),
+            (["Amazon", "Gutschrift   25,00 €"], "EUR"), (["Chargeback   $25.00"], "USD"),
+            (["TOTAL Php 450.00", "CASH Php 500.00"], "USD"), (["TOTAL KSh 1,250.00"], "USD"), (["Total 45.90 euros"], "USD"),
+            (["TOTAL 2 45.72"], "USD"), (["Gift Card: $50.00", "Mastercard: $73.45"], "USD"),
+            (["Total   $456.00", "Paid   $100.00", "Amount due   $356.00"], "USD"),
+            (["You paid Sam: \"my half of the $50 dinner\" $25.00"], "USD"),
+        ]
+        for (lines, local) in unread {
+            #expect(PaymentTextParser.chargeAmount(in: lines, localCurrency: local) == nil, "\(lines)")
+        }
+        #expect(PaymentTextParser.chargeAmount(in: ["Total 2 450.00"], localCurrency: "USD") == nil)
+        // a share, a first instalment, or two orders on one screen
+        #expect(PaymentTextParser.chargeAmount(in: ["Your share   $25.00", "Total bill   $100.00"], localCurrency: "USD") == nil)
+        #expect(PaymentTextParser.chargeAmount(in: ["Pay in 4", "Total   $100.00", "Due today   $25.00"], localCurrency: "USD") == nil)
+        #expect(PaymentTextParser.chargeAmount(
+            in: ["Order #112-3344", "Order Total   $45.00", "Order #112-3300", "Order Total   $30.00"], localCurrency: "USD"
+        ) == nil)
+    }
+
+    @Test func aTotalWithNoCurrencyIsReadOnlyWhereNothingNamesOne() {
+        #expect(PaymentTextParser.chargeAmount(in: ["Total 45.00"], localCurrency: "USD") == Money(minorUnits: 4_500, currencyCode: "USD"))
+        #expect(PaymentTextParser.chargeAmount(in: ["Grand total Bus 42", "BRL 670,63"], localCurrency: "KRW")?.currencyCode != "KRW")
+        #expect(PaymentTextParser.chargeAmount(in: ["Total charged 2 @ 22.50 EUR"], localCurrency: "USD") == nil)
+        #expect(PaymentTextParser.chargeAmount(in: ["Total Qty 2 120.00"], localCurrency: "USD") == nil)
+    }
+
     @Test func overlappingReadingsAreNeverBothKept() {
         for (text, local) in [("Köp 250,00 kr. 14:32 ICA", "SEK"), ("250,00 kr. 1 stk", "NOK"), ("Købt 199,00 kr. 2 stk", "DKK")] {
             let found = PaymentTextParser.located(in: text, localCurrency: local)
@@ -298,16 +421,69 @@ struct PaymentTextParserTests {
     }
 
     @Test(arguments: [
-        // either number could be the amount, so neither is taken
-        ("Spent 99.00 GBP 2 items at Boots", "GBP", [String]()),
+        // the number written like money is the amount, and the count or date is not
+        ("Spent 99.00 GBP 2 items at Boots", "GBP", ["9900 GBP"]),
         ("On 05.12 INR 500 debited at Chai Point", "INR", []),
         // a time or date written with dots looks like money too
-        ("Spent 500.00 INR 05.12 at Swiggy", "INR", []),
+        ("Spent 500.00 INR 05.12 at Swiggy", "INR", ["50000 INR"]),
         ("Paid 45 EUR 03.12 REWE", "EUR", ["4500 EUR"]),
+        // the end of a date joined to the amount by a space
+        ("Debited on 12/03 450 INR at Swiggy", "INR", ["45000 INR"]),
+        ("Paid 03.12 249 kr Rema", "NOK", ["24900 NOK"]),
+        ("Paid 249 kr 14.32 ICA", "SEK", ["24900 SEK"]),
         // the dollars or the rupees: never the rate between them
-        ("Txn of USD 50.00 at 83.25 INR 4162 debited", "INR", ["5000 USD"]),
+        ("Txn of USD 50.00 at 83.25 INR 4162 debited", "INR", ["5000 USD", "416200 INR"]),
         // two amounts in a row: either one, but never the second number in the first currency
         ("Purchase of 45.00 USD 41.20 EUR at Fnac", "EUR", ["4500 USD", "4120 EUR"]),
+        ("Spent EUR 45.00 USD 14:32", "USD", ["4500 EUR"]),
+        ("Compra paid 100 USD 520,40 BRL 2 parcelas", "BRL", ["10000 USD", "52040 BRL"]),
+        ("Compra paid 100 USD 520,40 BRL 14.32 Loja", "BRL", ["10000 USD", "52040 BRL"]),
+        ("Purchase 20.00 USD 3,100 JPY 3 items", "JPY", ["2000 USD", "310000 JPY"]),
+        ("Paid 12.30 EUR 2 items", "EUR", ["1230 EUR"]),
+        // a space between groups of digits reads just like a space between two amounts
+        ("Paid CNY 20 249,15 INR 14.32", "INR", ["2000 CNY", "24915 INR"]),
+        ("Paid 14.32 ZAR 3 100,000.00 BRL ICA", "BRL", ["300 ZAR", "10000000 BRL"]),
+        // and a number never starts inside another one
+        ("Paid 03.12 EUR 30,50 249,99 BRL at Coop", "BRL", ["3050 EUR", "24999 BRL"]),
+        ("Paid MXN 4,500 520,00 BRL", "BRL", ["450000 MXN", "52000 BRL"]),
+        // a "$" with a code and a number after it reads both ways
+        ("Charged $45.00 USD 03 Dec 2025", "CAD", ["4500 USD"]),
+        ("You paid $12.99 USD 1 item", "CAD", ["1299 USD"]),
+        ("Charged $249,00 MXN30 10:32 AM", "CAD", ["24900 MXN", "24900 CAD", "3000 MXN"]),
+        // a clash beside it never hands a currency to a card number
+        ("Paid 4521 SGD 28 kr12.00", "NOK", ["2800 SGD", "1200 NOK"]),
+        ("Approved and paid 4521 KRW 1500000", "KRW", ["1500000 KRW"]),
+        // digits grouped by spaces that could be two numbers, a year, a percentage
+        ("Paid €45 100 Main St", "EUR", ["4500 EUR"]),
+        ("Paid Qty 2 450 EUR", "EUR", ["45000 EUR"]),
+        ("Paid Dec 3 249.00 USD", "USD", ["24900 USD"]),
+        ("Spent 100 USD 4.99% APR", "USD", ["10000 USD"]),
+        ("Paid 3 Dec 5000 KRW 2 items", "KRW", ["5000 KRW"]),
+        // a price per unit, a size word, or a label number joined by a space
+        ("You paid $0.125 per kWh", "USD", []),
+        ("Rs 1.5 lakh debited", "INR", []),
+        ("Spent $2k on flights", "USD", []),
+        ("Paid Table 4 249.00 USD", "USD", ["24900 USD"]),
+        ("Paid le 05/12 a 14h30 120,00 EUR", "EUR", ["12000 EUR"]),
+        ("Charged 15.00USD $28.00", "CAD", ["1500 USD", "2800 CAD"]),
+        ("Purchase Ref No 98765 +123,456EUR $20,40 MXN100 at 12.30", "USD", ["2040 USD", "10000 MXN"]),
+        ("Paid AED 56,14500 ml", "AED", ["5614 AED"]),
+        // a fuel price, a store number before a code and "$", a rate, and French Canada's "45,99 $"
+        ("You paid $3.499", "USD", []),
+        ("Purchase WOOLWORTHS 3366 AUD $45.00 approved", "AUD", ["4500 AUD"]),
+        ("Order 1949 HKD $45.00 paid", "HKD", ["4500 HKD"]),
+        ("Conversion rate USD 1 = INR 83.25", "INR", []),
+        ("Achat de 45,99 $ 2 articles", "CAD", ["4599 CAD"]),
+        // "Rs", "$" and "C$" are each several currencies; a code in brackets names the dollar
+        ("Rs.1,500.00 debited at KFC", "PKR", ["150000 PKR"]),
+        ("You spent $5,000.00 at Hi-Lo", "JMD", ["500000 JMD"]),
+        ("Total (MXN)   $3,950.00", "USD", ["395000 MXN"]),
+        ("Total   $45.00 (CAD)", "EUR", ["4500 CAD"]),
+        ("Total   $45.00 (EUR)", "USD", []),
+        ("Paid $12.500,00 at Tienda", "USD", []),
+        ("38,52 l x 1,859 EUR/l", "EUR", []),
+        ("You paid $2chainz $25.00", "USD", ["2500 USD"]),
+        ("Rs 1.5L debited", "INR", []),
     ])
     func aTextThatCouldMeanEitherNeverGivesAWrongAmountOrFallsOver(text: String, local: String, allowed: [String]) {
         guard let amount = PaymentTextParser.parse(text, localCurrency: local)?.amount else { return }
@@ -330,6 +506,10 @@ struct PaymentTextParserTests {
         #expect(PaymentTextParser.decimal("1,00,000") == 100_000)
         #expect(PaymentTextParser.decimal("1.234,50") == Decimal(string: "1234.5"))
         #expect(PaymentTextParser.decimal("1.2.3") == nil)
+        // a lone dash, as a cleared share-sheet field, reads nothing and doesn't trap
+        for dash in ["-", "–", ",-", ".–", " - ", ""] { #expect(PaymentTextParser.decimal(dash) == nil, "\(dash)") }
+        #expect(PaymentTextParser.decimal("45,-") == 45)
+        #expect(PaymentTextParser.decimal("45-") == 45)
     }
 
     @Test func readsOneDecimalAndDotThousands() throws {

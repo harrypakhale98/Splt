@@ -17,19 +17,23 @@ final class RepositoryContext {
         context: ModelContext,
         container: ModelContainer? = nil,
         balanceCache: BalanceCache = BalanceCache(),
+        conflictNotes: SyncConflictNotes = SyncConflictNotes(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.context = context
         self.container = container
         self.now = now
         self.balanceCache = balanceCache
-        self.tracker = ChangeTracker(context: context, balanceCache: balanceCache, now: now)
+        var tracker = ChangeTracker(context: context, balanceCache: balanceCache, now: now)
+        tracker.conflictNotes = conflictNotes
+        self.tracker = tracker
     }
 
     convenience init(
-        container: ModelContainer, balanceCache: BalanceCache = BalanceCache(), now: @escaping @Sendable () -> Date = { Date() }
+        container: ModelContainer, balanceCache: BalanceCache = BalanceCache(),
+        conflictNotes: SyncConflictNotes = SyncConflictNotes(), now: @escaping @Sendable () -> Date = { Date() }
     ) {
-        self.init(context: container.mainContext, container: container, balanceCache: balanceCache, now: now)
+        self.init(context: container.mainContext, container: container, balanceCache: balanceCache, conflictNotes: conflictNotes, now: now)
     }
 
     func save() throws {

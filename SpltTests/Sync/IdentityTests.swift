@@ -389,7 +389,7 @@ struct PlaceholderClaimTests {
             split: .equal(participants: [setup.hana.id, setup.casey.id])
         )
         try services.expenses.add(both)
-        let notes = SyncConflictNotes()
+        let notes = device.services.conflictNotes
         defer { notes.dismiss(both.id) }
         let arriving = try arrivingLater(setup, type: .expense, id: both.id.rawValue)
         try PlaceholderClaimer(tracker: device.tracker).claim(placeholder: setup.hana.id, by: setup.casey.id)

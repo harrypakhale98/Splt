@@ -18,6 +18,8 @@ final class DataServices {
     let claims: any ItemClaimRepository
     let search: any SearchRepository
     let rates: RatesService
+    /// Where sync notes that a change made here lost or brought something back.
+    let conflictNotes: SyncConflictNotes
 
     let groupsStore: GroupsStore
     let friendsStore: FriendsStore
@@ -28,11 +30,13 @@ final class DataServices {
     init(
         container: ModelContainer,
         rates: RatesService = .offline(),
+        conflictNotes: SyncConflictNotes = SyncConflictNotes(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.container = container
         self.rates = rates
-        let environment = RepositoryContext(container: container, now: now)
+        self.conflictNotes = conflictNotes
+        let environment = RepositoryContext(container: container, conflictNotes: conflictNotes, now: now)
         self.environment = environment
         let people = SwiftDataPersonRepository(environment)
         let groups = SwiftDataGroupRepository(environment)
@@ -62,7 +66,7 @@ final class DataServices {
     static func inMemory(
         rates: RatesService = .offline(), now: @escaping @Sendable () -> Date = { Date() }
     ) throws -> DataServices {
-        DataServices(container: try ModelContainerFactory.make(inMemory: true), rates: rates, now: now)
+        DataServices(container: try ModelContainerFactory.make(inMemory: true), rates: rates, conflictNotes: .inMemory(), now: now)
     }
 
     /// Rates for the expense form's seam: pinned group rate first, then the cached latest table.
@@ -77,6 +81,8 @@ final class DataServices {
 
     /// A tracker on the main context for the sync engine, or on a context of its own for background work.
     func makeChangeTracker(context: ModelContext? = nil) -> ChangeTracker {
-        ChangeTracker(context: context ?? container.mainContext, balanceCache: environment.balanceCache, now: environment.now)
+        var tracker = ChangeTracker(context: context ?? container.mainContext, balanceCache: environment.balanceCache, now: environment.now)
+        tracker.conflictNotes = conflictNotes
+        return tracker
     }
 }

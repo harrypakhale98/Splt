@@ -60,11 +60,12 @@ final class ExpenseDetailModel {
     private(set) var actionError: String?
     /// Set when a change made on this device lost to another device's version, or undid a delete.
     private(set) var conflictNote: SyncConflictNotes.Note?
-    @ObservationIgnored var conflictNotes = SyncConflictNotes()
+    @ObservationIgnored var conflictNotes: SyncConflictNotes
 
     init(expenseID: ExpenseID, services: DataServices, locale: Locale = .current) {
         self.expenseID = expenseID
         self.services = services
+        self.conflictNotes = services.conflictNotes
         self.currentLocale = locale
         observer = ContainerChangeObserver(
             container: services.container,

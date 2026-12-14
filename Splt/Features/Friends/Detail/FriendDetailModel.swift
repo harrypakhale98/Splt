@@ -41,7 +41,7 @@ final class FriendDetailModel {
     private(set) var payments: [Payment] = []
     /// Payments where a change made on this device lost to another device's version, or undid an undo.
     private(set) var paymentNotes: [PaymentID: SyncConflictNotes.Note] = [:]
-    @ObservationIgnored var conflictNotes = SyncConflictNotes()
+    @ObservationIgnored var conflictNotes: SyncConflictNotes
     private(set) var people: [PersonID: Person] = [:]
     private(set) var groupNames: [GroupID: String] = [:]
     private(set) var didLoad = false
@@ -62,6 +62,7 @@ final class FriendDetailModel {
     init(friendID: PersonID, services: DataServices) {
         self.friendID = friendID
         self.services = services
+        self.conflictNotes = services.conflictNotes
         observer = ContainerChangeObserver(container: services.container, watching: WatchedRecords.balances) { [weak self] in self?.scheduleRefresh() }
         refresh()
     }
