@@ -355,6 +355,7 @@ struct PaymentTextParserTests {
             (["$85.00 charged at Shell. $15.00 off with fuel rewards."], "USD", 8_500),
             (["Subtotal", "$42.00", "Tax", "$3.72", "Total", "$45.72"], "USD", 4_572),
             (["Zwischensumme", "16,64 €", "Gesamt", "19,80 €"], "EUR", 1_980),
+            (["Deliveroo", "Subtotal", "$30.62", "Delivery Fee", "SGD 3.00", "Taxes", "S$2.44", "You paid", "SGD 39.12"], "SGD", 3_912),
             (["Base fare", "$73.55", "Taxes, fees & charges", "USD 14.71", "Total (2 passengers)", "$88.26"], "USD", 8_826),
             (["Ticket 380,00 €", "Service 76,20 €", "Gesamtsumme 456,20 €"], "EUR", 45_620),
             (["Position 1 380,00 €", "Position 2 76,20 €", "Rechnungsbetrag 456,20 €"], "EUR", 45_620),
@@ -389,6 +390,7 @@ struct PaymentTextParserTests {
             (["Amazon", "Gutschrift   25,00 €"], "EUR"), (["Chargeback   $25.00"], "USD"),
             (["TOTAL Php 450.00", "CASH Php 500.00"], "USD"), (["TOTAL KSh 1,250.00"], "USD"), (["Total 45.90 euros"], "USD"),
             (["TOTAL 2 45.72"], "USD"), (["Gift Card: $50.00", "Mastercard: $73.45"], "USD"),
+            (["Uber Eats", "Promotion", "-MXN 5.00", "Subtotal", "MXN 391.14", "Taxes", "MXN 31.29"], "BRL"),
             (["Total   $456.00", "Paid   $100.00", "Amount due   $356.00"], "USD"),
             (["You paid Sam: \"my half of the $50 dinner\" $25.00"], "USD"),
         ]

@@ -1,5 +1,6 @@
 import Foundation
 import SpltCore
+import Synchronization
 
 /// What a bank text, email or screenshot said was paid.
 struct ParsedPaymentText: Equatable, Sendable {
@@ -52,13 +53,24 @@ enum PaymentTextParser {
     }
 
     static func isDebit(_ lower: String) -> Bool {
-        debits.contains { lower.range(of: "\\b\($0)\\b", options: .regularExpression) != nil }
+        debits.contains { lower.firstMatch("\\b\($0)\\b") != nil }
     }
 
     // MARK: Which amount
 
     private static func matches(_ pattern: String, _ text: String) -> Bool {
-        text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+        text.firstMatch(pattern, caseInsensitive: true) != nil
+    }
+
+    /// Patterns compiled once: the word lists are long, and compiling them on every line made reading slow.
+    private static let compiled = Mutex<[String: NSRegularExpression]>([:])
+
+    static func regex(_ pattern: String, caseInsensitive: Bool) -> NSRegularExpression? {
+        let key = (caseInsensitive ? "i:" : "s:") + pattern
+        if let cached = compiled.withLock({ $0[key] }) { return cached }
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: caseInsensitive ? [.caseInsensitive] : []) else { return nil }
+        compiled.withLock { $0[key] = regex }
+        return regex
     }
 
     /// Balances, limits and the like, in the languages bank apps are most often set to: an amount
@@ -118,12 +130,17 @@ enum PaymentTextParser {
             if found.isEmpty, isTotalLine,
                matches("[0-9][.,][0-9OoIl]{2}(?![0-9])|[0-9][OoIlDSB]|[OoIlDSB][.,]?[0-9]", line) { return nil }
             defer {
-                previousIsBalanceLabel = found.isEmpty && matches(balanceWords, lower)
+                // a balance, a discount or a part of the bill written above its amount, as a delivery app's
+                // "Promotion" or "Subtotal" row
+                previousIsBalanceLabel = found.isEmpty && (matches(balanceWords, lower)
+                    || matches("\\b(?:promo(?:tions?|s)?|discounts?|offers?|coupons?|vouchers?|savings?|you saved)\\b", lower)
+                    || matches(notTotalWords, lower))
                 previousIsMoneyIn = found.isEmpty && matches(moneyInWords, lower)
                 // "Total" on its own line, with its amount on the next, as a stacked app screen or pasted email
                 // a count in brackets, as "Total (2 passengers)", is still only a label
                 let label = lower.replacingOccurrences(of: "\\([^)]*\\)", with: "", options: .regularExpression)
-                totalLabelAbove = found.isEmpty && isTotalLine && !label.contains(where: \.isNumber)
+                let isChargeLabel = matches(chargeWords, lower) && !matches(notTotalWords, lower)
+                totalLabelAbove = found.isEmpty && (isTotalLine || isChargeLabel) && !label.contains(where: \.isNumber)
                     && !matches(balanceWords, lower) ? lower.filter(\.isLetter) : nil
             }
             if matches(moneyInWords, lower) || previousIsMoneyIn { continue }
@@ -136,10 +153,7 @@ enum PaymentTextParser {
                 guard !amount.isPlus else { continue }
                 var before = String(line[start..<amount.range.lowerBound]).lowercased()
                 // the words since the last sentence, though "incl. VAT" or "Avl. Bal." is one label
-                if let stop = before.range(
-                    of: "(?<!\\b(?:incl|inc|inkl|excl|avl|avbl|bal|approx|no|nr|ref|txn|amt|tot))\\. (?!.*(?<!\\b(?:incl|inc|inkl|excl|avl|avbl|bal|approx|no|nr|ref|txn|amt|tot))\\. )",
-                    options: .regularExpression
-                ), start != line.startIndex || before[stop.upperBound...].contains(where: \.isLetter) {
+                if let stop = before.firstMatch("(?<!\\b(?:incl|inc|inkl|excl|avl|avbl|bal|approx|no|nr|ref|txn|amt|tot))\\. (?!.*(?<!\\b(?:incl|inc|inkl|excl|avl|avbl|bal|approx|no|nr|ref|txn|amt|tot))\\. )"), start != line.startIndex || before[stop.upperBound...].contains(where: \.isLetter) {
                     // "Gesamt inkl. MwSt.   4,00 €" has no words after its last ". ", so the label is before it
                     before = String(before[stop.upperBound...])
                 }
@@ -237,22 +251,16 @@ enum PaymentTextParser {
                         unclear: blocksItsRun, undecodable: !blocksItsRun
                     ))
                 }
-                // Yuan are written with their cents, as banks and Wallet write them, and yen never have any.
-                // On a yuan phone a whole ¥ amount could be either, so it is left out rather than guessed.
                 // a number that goes on past a stray space or an Arabic mark, as OCR gives "$1, 234.56" or "45٫50"
-                if text[numberRange.upperBound...].range(
-                    of: "^(?:[.,]\\s[0-9]{3}(?![0-9])|\\s[0-9]{1,3}[.,][0-9]{2}(?![0-9])|[٫٬][0-9]|[.,]?[0-9]?[OoIlDSB](?![a-z])|[\\s'’][0-9]{0,3}[OoIlDSB][.,]?[0-9])",
-                    options: .regularExpression
-                ) != nil && (symbolFirst || text[numberRange.upperBound...].first.map { ".,٫٬".contains($0) } == true)
+                if text[numberRange.upperBound...].firstMatch("^(?:[.,]\\s[0-9]{3}(?![0-9])|\\s[0-9]{1,3}[.,][0-9]{2}(?![0-9])|[٫٬][0-9]|[.,]?[0-9]?[OoIlDSB](?![a-z])|[\\s'’][0-9]{0,3}[OoIlDSB][.,]?[0-9])") != nil && (symbolFirst || text[numberRange.upperBound...].first.map { ".,٫٬".contains($0) } == true)
                     // or that starts inside OCR-damaged digits, as "3D3 629,48" or "32'l57.74"
-                    || text[..<numberRange.lowerBound].suffix(8).range(
-                        of: "(?:[0-9][OoIlDSB]|[OoIlDSB][0-9])[0-9]*[\\s'’.,]?$|[0-9'’.,][OoIl]$|(?<![A-Za-z])[OoIl][\\s'’]?$",
-                        options: .regularExpression
-                    ) != nil {
+                    || text[..<numberRange.lowerBound].suffix(8).firstMatch("(?:[0-9][OoIlDSB]|[OoIlDSB][0-9])[0-9]*[\\s'’.,]?$|[0-9'’.,][OoIl]$|(?<![A-Za-z])[OoIl][\\s'’]?$") != nil {
                     unclear()
                     continue
                 }
-                let hasCents = number.range(of: "[.,][0-9]{2}$", options: .regularExpression) != nil
+                let hasCents = number.firstMatch("[.,][0-9]{2}$") != nil
+                // Yuan are written with their cents, as banks and Wallet write them, and yen never have any.
+                // On a yuan phone a whole ¥ amount could be either, so it is left out rather than guessed.
                 if symbol == "¥", localCurrency == "CNY", !hasCents {
                     unclear()
                     continue
@@ -262,17 +270,17 @@ enum PaymentTextParser {
                 if symbol == "$", symbolFirst {
                     let before = text[..<symbolRange.lowerBound].suffix(24)
                     // "45,99 $ 2 articles", as French Canada writes it: the "$" is the last amount's
-                    if before.range(of: "[0-9][.,][0-9]{2}\\s?$", options: .regularExpression) != nil {
+                    if before.firstMatch("[0-9][.,][0-9]{2}\\s?$") != nil {
                         unclear()
                         continue
                     }
-                    if let found = before.range(of: "(?<![a-z])(?:(?:us|nt)\\s?|\\(?[a-z]{3}\\)?\\s{0,3})$", options: [.regularExpression, .caseInsensitive]) {
+                    if let found = before.firstMatch("(?<![a-z])(?:(?:us|nt)\\s?|\\(?[a-z]{3}\\)?\\s{0,3})$", caseInsensitive: true) {
                         let letters = before[found].filter(\.isLetter)
                         let code = letters.uppercased()
                         let named = code == "US" ? "USD" : code == "NT" ? "TWD" : code
                         // a code from the list in any case, or any other written in capitals, as "UYU $1.250,00"
                         let isCode = ["USD", "TWD"].contains(named)
-                            || named.range(of: "^(?:\(codes))$", options: [.regularExpression, .caseInsensitive]) != nil
+                            || named.firstMatch("^(?:\(codes))$", caseInsensitive: true) != nil
                             || letters == code && isoCodes.contains(code)
                         if isCode {
                             // the code is part of the amount, so "Balance\nHKD $12.00" is still a balance and
@@ -281,7 +289,7 @@ enum PaymentTextParser {
                             whole = found.lowerBound..<whole.upperBound
                         }
                         // "15.50 HKD $45": the code may be the last amount's, so this "$" could be either
-                        let endsAnAmount = before[..<found.lowerBound].range(of: "[0-9]\\s?$", options: .regularExpression) != nil
+                        let endsAnAmount = before[..<found.lowerBound].firstMatch("[0-9]\\s?$") != nil
                         if isCode, endsAnAmount || !dollarCountries.union(pesoCountries).contains(named) {
                             unclear()
                             continue
@@ -290,10 +298,10 @@ enum PaymentTextParser {
                     }
                     // a code after the amount that the code readings don't take, as "$45.00 (CAD)" or "$45.00 ARS"
                     let after = text[numberRange.upperBound...].prefix(8)
-                    if written == nil, let found = after.range(of: "^\\s{0,3}(?:\\([A-Z]{3}\\)|[A-Z]{3})(?![A-Za-z])", options: .regularExpression) {
+                    if written == nil, let found = after.firstMatch("^\\s{0,3}(?:\\([A-Z]{3}\\)|[A-Z]{3})(?![A-Za-z])") {
                         let code = String(after[found].filter(\.isLetter))
                         let bracketed = after[found].contains("(")
-                        let listed = code.range(of: "^(?:\(codes))$", options: [.regularExpression, .caseInsensitive]) != nil
+                        let listed = code.firstMatch("^(?:\(codes))$", caseInsensitive: true) != nil
                         if isoCodes.contains(code), bracketed || !listed {
                             guard dollarCountries.union(pesoCountries).contains(code) else {
                                 unclear()
@@ -307,8 +315,8 @@ enum PaymentTextParser {
                 let symbolCode = symbol == "¥" && hasCents ? "CNY" : written ?? currency(for: symbol, localCurrency: localCurrency)
                 // "$3.499" is a price with three decimals; "$12.500,00" is a peso, not a dollar
                 if let code = symbolCode, dotIsDecimal.contains(code), Currency.minorUnitExponent(for: code) != 3,
-                   number.range(of: "^[0-9]{1,3}(?:\\.[0-9]{3})+$", options: .regularExpression) != nil
-                    || symbol == "$" && written == nil && number.range(of: "\\.[0-9]{3},[0-9]{1,2}$", options: .regularExpression) != nil {
+                   number.firstMatch("^[0-9]{1,3}(?:\\.[0-9]{3})+$") != nil
+                    || symbol == "$" && written == nil && number.firstMatch("\\.[0-9]{3},[0-9]{1,2}$") != nil {
                     unclear()
                     continue
                 }
@@ -493,31 +501,25 @@ enum PaymentTextParser {
     private static func isNotMoney(_ number: Range<String.Index>, in text: String) -> Bool {
         let after = text[number.upperBound...].prefix(10).lowercased()
         // a percentage, or a number with a size word, as "$2k", "1.5 lakh" or "1,2 Mio"
-        if after.range(
-            of: "^\\s?(?:%|k|m|mn|bn|b|l|lakhs?|lacs?|crores?|cr|mio|mrd|millions?|billions?|thousand|tsd)(?![a-z])",
-            options: .regularExpression
-        ) != nil { return true }
+        if after.firstMatch("^\\s?(?:%|k|m|mn|bn|b|l|lakhs?|lacs?|crores?|cr|mio|mrd|millions?|billions?|thousand|tsd)(?![a-z])") != nil { return true }
         // a price per unit, as "1,859 EUR/l"
-        if after.range(
-            of: "^\\s?(?:[a-z]{3}|[$€£¥])?/(?:l|ltr|litres?|liters?|kg|g|lb|gal|kwh|h|hr|hour|m|km|mi|unit|pc|st|stk|night|month|mo)(?![a-z])",
-            options: .regularExpression
-        ) != nil { return true }
+        if after.firstMatch("^\\s?(?:[a-z]{3}|[$€£¥])?/(?:l|ltr|litres?|liters?|kg|g|lb|gal|kwh|h|hr|hour|m|km|mi|unit|pc|st|stk|night|month|mo)(?![a-z])") != nil { return true }
         // letters right after the digits make a name or a size, as "$2chainz" or "12h30"
-        if after.range(of: "^[a-z]", options: .regularExpression) != nil,
-           after.range(of: "^(?:\(codes)|kr|rs|only)", options: .regularExpression) == nil { return true }
+        if after.firstMatch("^[a-z]") != nil,
+           after.firstMatch("^(?:\(codes)|kr|rs|only)") == nil { return true }
         // a whole number joined to a word is a name, as "7-Eleven"
-        if after.range(of: "^-[a-z]", options: .regularExpression) != nil, text[number].allSatisfy(\.isNumber) { return true }
+        if after.firstMatch("^-[a-z]") != nil, text[number].allSatisfy(\.isNumber) { return true }
         let before = text[..<number.lowerBound].suffix(16).lowercased()
         let mark = "(?:[a-z]{3}|[a-z]{0,3}\\$|[€£¥₹₩])?\\s*"
-        if before.range(of: "(?:\\bat\\s*|(?:@|\\brate:?)\\s*\(mark))$", options: .regularExpression) != nil { return true }
+        if before.firstMatch("(?:\\bat\\s*|(?:@|\\brate:?)\\s*\(mark))$") != nil { return true }
         // an exchange rate, as "USD 1 = INR 83.25" or "€1 = $1.08": neither side is a payment
-        if after.range(of: "^\\s*\(mark)=", options: .regularExpression) != nil
-            || before.range(of: "[0-9]\\s*%?\\s*\(mark)=\\s*\(mark)$", options: .regularExpression) != nil { return true }
+        if after.firstMatch("^\\s*\(mark)=") != nil
+            || before.firstMatch("[0-9]\\s*%?\\s*\(mark)=\\s*\(mark)$") != nil { return true }
         let digits = text[number]
         guard digits.allSatisfy({ ("0"..."9").contains($0) }), digits.count >= 4 else { return false }
         let label = "(?:card|karte|kort|cart[aã]o|tarjeta|visa|mastercard|amex|ending(?: in)?|a/c|acct|account|ref|auth|no)"
         return digits.count >= 9
-            || before.range(of: "(?:\\b\(label)\\b[\\s:#.-]*(?:[x*]+)?|[x*]+)$", options: .regularExpression) != nil
+            || before.firstMatch("(?:\\b\(label)\\b[\\s:#.-]*(?:[x*]+)?|[x*]+)$") != nil
     }
 
     /// Whether a "$", "¥" or "kr" could be this currency.
@@ -539,14 +541,11 @@ enum PaymentTextParser {
         let digits = text[number]
         // the year of "Dec 3, 2025" or "3 Dec 2025"
         let day = text[..<number.lowerBound].suffix(14).lowercased()
-        if digits.count == 4, digits.hasPrefix("19") || digits.hasPrefix("20"), day.range(
-            of: "(?:\\b\(months.lowercased())[a-z]*\\.? [0-9]{1,2},?|\\b[0-9]{1,2} \(months.lowercased())[a-z]*\\.?,?) $",
-            options: .regularExpression
-        ) != nil { return true }
+        if digits.count == 4, digits.hasPrefix("19") || digits.hasPrefix("20"), day.firstMatch("(?:\\b\(months.lowercased())[a-z]*\\.? [0-9]{1,2},?|\\b[0-9]{1,2} \(months.lowercased())[a-z]*\\.?,?) $") != nil { return true }
         guard !digits.isEmpty, digits.allSatisfy({ ("0"..."9").contains($0) }), digits.count <= 4 else { return false }
-        return (digits.count <= 2 && after.range(of: "^(?:[:/-][0-9]|-\(months))", options: .regularExpression) != nil)
+        return (digits.count <= 2 && after.firstMatch("^(?:[:/-][0-9]|-\(months))") != nil)
             // "2025-12-03" or "2025/12/03"
-            || (digits.count == 4 && after.range(of: "^[-/.][0-9]{1,2}[-/.]", options: .regularExpression) != nil)
+            || (digits.count == 4 && after.firstMatch("^[-/.][0-9]{1,2}[-/.]") != nil)
     }
 
     /// Digits grouped by spaces that could as well be two numbers: with no cents, as "€45 100 Main St" or
@@ -555,7 +554,7 @@ enum PaymentTextParser {
     private static func isUnclearlyGrouped(_ number: Range<String.Index>, in text: String) -> Bool {
         let digits = text[number]
         guard digits.contains(where: \.isWhitespace) else { return false }
-        if digits.range(of: "[.,][0-9]{1,2}$", options: .regularExpression) == nil { return true }
+        if digits.firstMatch("[.,][0-9]{1,2}$") == nil { return true }
         // only after a payment word, a currency or punctuation: "Table 4 249.00" or "14h30 120,00" could be two numbers
         let before = text[..<number.lowerBound].suffix(16).lowercased().trimmingCharacters(in: .whitespaces)
         guard let last = before.last, last.isLetter || last.isNumber else { return false }
@@ -570,13 +569,13 @@ enum PaymentTextParser {
             "per", "importo", "pagato", "beträgt", "um", "à", "ttc", "betala", "betale", "zapłaty", "due", "totale",
             "gesamtbetrag", "gesamt", "gesamtsumme", "summe", "totaal", "alt", "razem", "pagar", "yhteensä", "toplam"
         ]
-        return !(payment.contains(word) || word.range(of: "^(?:\(codes))$", options: .regularExpression) != nil)
+        return !(payment.contains(word) || word.firstMatch("^(?:\(codes))$") != nil)
     }
 
     /// Right after the start of a date or a time, as the "03" in "12/03" or the "32" in "14:32".
     private static func endsADate(before number: Range<String.Index>, in text: String) -> Bool {
         let before = text[..<number.lowerBound].suffix(4)
-        return before.range(of: "(?:[0-9][:/.-]|(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)-)$", options: .regularExpression) != nil
+        return before.firstMatch("(?:[0-9][:/.-]|(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)-)$") != nil
     }
 
     /// "03.12" or "3.12.": a day and a month written with a dot, which reads like money.
@@ -596,7 +595,7 @@ enum PaymentTextParser {
     /// Written with the currency's decimals, as amounts usually are, where the currency has any.
     private static func hasCents(_ reading: Reading, in text: String) -> Bool {
         let digits = Currency.minorUnitExponent(for: reading.located.money.currencyCode)
-        return digits > 0 && text[reading.number].range(of: "[.,](?:[0-9]{\(digits)}|[-–])$", options: .regularExpression) != nil
+        return digits > 0 && text[reading.number].firstMatch("[.,](?:[0-9]{\(digits)}|[-–])$") != nil
     }
 
     private static let dollarCountries: Set<String> = ["USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN"]
@@ -633,21 +632,20 @@ enum PaymentTextParser {
             + "euros?|pesos?|dollars?|bucks|rupees?|yen|yuan|baht|ringgit|rupiah|lira|liras|dirhams?|riyals?|rials?|dinars?|"
             + "shillings?|francs?|kronor|kroner|krona|krone|zloty|złoty|forint|koruna|leva|reais|rand|naira|cedis?|taka|dong|soles|quetzal(?:es)?|"
             + "col[oó]n(?:es)?|bolivianos?|guaran[ií]es|pounds?|quid|sterling"
-        let capitals = (try? NSRegularExpression(pattern: "(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])"))?
+        let capitals = regex("(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])", caseInsensitive: false)?
             .matches(in: line, range: NSRange(line.startIndex..., in: line)) ?? []
         return capitals.contains { Range($0.range, in: line).map { isoCodes.contains(String(line[$0])) } == true }
-            || line.range(of: "(?<![A-Z])(?:\(codes.uppercased()))(?![A-Z])|Rs|(?i:(?<![a-z])(?:\(codes)|\(words))(?![a-z]))|\\p{Sc}|円|元|원",
-                          options: .regularExpression) != nil
+            || line.firstMatch("(?<![A-Z])(?:\(codes.uppercased()))(?![A-Z])|Rs|(?i:(?<![a-z])(?:\(codes)|\(words))(?![a-z]))|\\p{Sc}|円|元|원") != nil
     }
 
     /// A number on a total line that is a count, a date, a code or digits that could be two numbers.
     private static func readsAsSomethingElse(_ number: Range<String.Index>, in line: String) -> Bool {
         let before = line[..<number.lowerBound].suffix(10).lowercased()
         // an amount never starts "03": that is a day or a month; and "Total 2 450.00" could be a count
-        let leadingZero = line[number].range(of: "^0[0-9]", options: .regularExpression) != nil
+        let leadingZero = line[number].firstMatch("^0[0-9]") != nil
         let spaced = line[number].contains { " \u{00A0}\u{202F}".contains($0) }
         return leadingZero || spaced || isPartOfADate(number, in: line) || isNotMoney(number, in: line) || isUnclearlyGrouped(number, in: line)
-            || before.range(of: "(?:qty|items?|x|pcs|guests?|pers\\.?|#|no\\.?)\\s*:?\\s*$|[0-9]\\s+$", options: .regularExpression) != nil
+            || before.firstMatch("(?:qty|items?|x|pcs|guests?|pers\\.?|#|no\\.?)\\s*:?\\s*$|[0-9]\\s+$") != nil
     }
 
     private static let bareNumber = try? NSRegularExpression(
@@ -661,7 +659,7 @@ enum PaymentTextParser {
         return (bareNumber?.matches(in: line, range: NSRange(line.startIndex..., in: line)) ?? []).compactMap { match in
             guard let range = Range(match.range, in: line) else { return nil }
             let number = String(line[range])
-            let hasDecimals = number.range(of: "[.,][0-9]{\(max(digits, 1))}$", options: .regularExpression) != nil
+            let hasDecimals = number.firstMatch("[.,][0-9]{\(max(digits, 1))}$") != nil
             guard hasDecimals == (digits > 0), !readsAsSomethingElse(range, in: line),
                   let value = decimal(number, fractionDigits: digits),
                   let money = PaymentAmount.money(value, currencyCode: localCurrency) else { return nil }
@@ -720,11 +718,28 @@ enum PaymentTextParser {
                     .trimmingCharacters(in: .whitespaces)
                 let lower = name.lowercased()
                 guard name.count >= 2, !lower.hasPrefix("a/c"), !lower.hasPrefix("ac "),
-                      lower.range(of: "^(?:xx|(?:your|visa|mastercard|amex|card|checkout)\\b)|\\bending\\b", options: .regularExpression) == nil,
+                      lower.firstMatch("^(?:xx|(?:your|visa|mastercard|amex|card|checkout)\\b)|\\bending\\b") == nil,
                       name.contains(where: \.isLetter) else { continue }
                 return name == name.uppercased() ? name.capitalized : name
             }
         }
         return nil
+    }
+}
+
+extension String {
+    /// The first match of a regular expression, as `range(of:options: .regularExpression)` finds it,
+    /// with the pattern compiled once.
+    func firstMatch(_ pattern: String, caseInsensitive: Bool = false) -> Range<Index>? {
+        guard let regex = PaymentTextParser.regex(pattern, caseInsensitive: caseInsensitive),
+              let match = regex.firstMatch(in: self, range: NSRange(startIndex..., in: self)) else { return nil }
+        return Range(match.range, in: self)
+    }
+}
+
+extension Substring {
+    /// A part of a string is searched as Foundation searches it, which can differ from a copy at its edges.
+    func firstMatch(_ pattern: String, caseInsensitive: Bool = false) -> Range<Index>? {
+        range(of: pattern, options: caseInsensitive ? [.regularExpression, .caseInsensitive] : .regularExpression)
     }
 }
