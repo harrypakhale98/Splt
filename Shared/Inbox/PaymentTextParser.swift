@@ -224,12 +224,19 @@ enum PaymentTextParser {
                     }
                 } else if before.symbol.overlaps(after.symbol) {
                     // "n1 USD n2": which number is it?
-                    if currencyAfter.contains(before.number.lowerBound) {
-                        beat(b, by: a)
-                    } else if hasCents(after, in: text) {
-                        // "249,00 SEK 14.32" or "On 05.12 INR 500": a time or a date can look like money too
+                    if hasCents(after, in: text) {
+                        if currencyAfter.contains(before.number.lowerBound) {
+                            // "45.00 USD 41.20 EUR": the 41.20 has a currency of its own
+                            beat(b, by: a)
+                        } else {
+                            // "249,00 SEK 14.32" or "On 05.12 INR 500": a time or a date can look like money too
+                            unsure.formUnion([a, b])
+                        }
+                    } else if looksLikeADayAndMonth(before.number, in: text) {
+                        // "45 EUR 03.12 REWE"
                         unsure.formUnion([a, b])
                     } else {
+                        // "Card 4521 USD 45.00": the card number is not the amount
                         beat(a, by: b)
                     }
                 } else {
@@ -283,7 +290,16 @@ enum PaymentTextParser {
         // only the few characters around the number, so a long line stays quick
         let after = text[number.upperBound...].prefix(4), before = text[..<number.lowerBound].suffix(4)
         return (digits.count <= 2 && after.range(of: "^(?:[:/-][0-9]|-\(months))", options: .regularExpression) != nil)
+            // "2025-12-03" or "2025/12/03"
+            || (digits.count == 4 && after.range(of: "^[-/.][0-9]{1,2}[-/.]", options: .regularExpression) != nil)
             || before.range(of: "(?:[0-9][:/-]|\(months)-)$", options: .regularExpression) != nil
+    }
+
+    /// "03.12" or "3.12.": a day and a month written with a dot, which reads like money.
+    private static func looksLikeADayAndMonth(_ number: Range<String.Index>, in text: String) -> Bool {
+        let parts = text[number].split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts[1].count == 2, let day = Int(parts[0]), let month = Int(parts[1]) else { return false }
+        return (1...31).contains(day) && (1...12).contains(month)
     }
 
     /// Written with the currency's decimals, as amounts usually are, where the currency has any.

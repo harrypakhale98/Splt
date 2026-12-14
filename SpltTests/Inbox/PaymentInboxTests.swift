@@ -262,6 +262,11 @@ struct PaymentTextParserTests {
         ("Paid 05-Dec-2025 SEK 120,00 at ICA", "SEK", "SEK", 12_000),
         // a reference stuck to the amount is not a date, so the card number never wins
         ("Debited: Card 4521 INR 500.00-UPI/12345 SWIGGY", "INR", "INR", 50_000),
+        // the card number before a foreign amount and its local one
+        ("Purchase on Card 4521 USD 45.00 AED 165.30 at AMAZON.COM", "AED", "USD", 4_500),
+        // a date written year first
+        ("Paid 12 USD 2025-12-03 at CVS", "USD", "USD", 1_200),
+        ("Paid 120 SEK 2025-12-03 ICA Maxi", "SEK", "SEK", 12_000),
     ])
     func anAmountNextToATimeOrAnotherCurrencyIsReadRight(text: String, local: String, code: String, minor: Int64) throws {
         let parsed = try #require(PaymentTextParser.parse(text, localCurrency: local))
@@ -294,20 +299,19 @@ struct PaymentTextParserTests {
 
     @Test(arguments: [
         // either number could be the amount, so neither is taken
-        ("Spent 99.00 GBP 2 items at Boots", "GBP", [Int64]()),
+        ("Spent 99.00 GBP 2 items at Boots", "GBP", [String]()),
         ("On 05.12 INR 500 debited at Chai Point", "INR", []),
         // a time or date written with dots looks like money too
         ("Spent 500.00 INR 05.12 at Swiggy", "INR", []),
+        ("Paid 45 EUR 03.12 REWE", "EUR", ["4500 EUR"]),
         // the dollars or the rupees: never the rate between them
-        ("Txn of USD 50.00 at 83.25 INR 4162 debited", "INR", [5_000]),
+        ("Txn of USD 50.00 at 83.25 INR 4162 debited", "INR", ["5000 USD"]),
         // two amounts in a row: either one, but never the second number in the first currency
-        ("Purchase of 45.00 USD 41.20 EUR at Fnac", "EUR", [4_500, 4_120]),
+        ("Purchase of 45.00 USD 41.20 EUR at Fnac", "EUR", ["4500 USD", "4120 EUR"]),
     ])
-    func aTextThatCouldMeanEitherNeverGivesAWrongAmountOrFallsOver(text: String, local: String, allowed: [Int64]) {
+    func aTextThatCouldMeanEitherNeverGivesAWrongAmountOrFallsOver(text: String, local: String, allowed: [String]) {
         guard let amount = PaymentTextParser.parse(text, localCurrency: local)?.amount else { return }
-        let right = [Money(minorUnits: 5_000, currencyCode: "USD"), Money(minorUnits: 4_500, currencyCode: "USD"),
-                     Money(minorUnits: 4_120, currencyCode: "EUR")].filter { allowed.contains($0.minorUnits) }
-        #expect(right.contains(amount), "\(text) read as \(amount)")
+        #expect(allowed.contains("\(amount.minorUnits) \(amount.currencyCode)"), "\(text) read as \(amount)")
     }
 
     @Test func readsEuroWithACommaDecimal() throws {
