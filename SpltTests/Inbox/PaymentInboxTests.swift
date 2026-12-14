@@ -312,6 +312,26 @@ struct PaymentTextParserTests {
         #expect(Date().timeIntervalSince(start) < 5)
     }
 
+    /// A foreign charge is split in the money it was spent in, not what the card turned it into.
+    @Test func aConvertedChargeIsReadInItsOwnCurrency() {
+        let charges: [(String, String, String, Int64)] = [
+            ("Revolut: Paid €45.00 at Café de Flore. Total charged £38.90 including fees.", "GBP", "EUR", 4_500),
+            ("ANZ: Purchase of USD 30.00 at NETFLIX.COM. Converted amount AUD 46.12.", "AUD", "USD", 3_000),
+            ("N26: You paid $45.00 at Amazon.com. Amount charged: €41.20.", "EUR", "USD", 4_500),
+            ("Capital One: A charge of $48.72 (EUR 45.00) was made at CAFE DE FLORE.", "USD", "EUR", 4_500),
+            ("Your card was charged $48.72 for a €45.00 purchase at CAFE DE FLORE.", "USD", "EUR", 4_500),
+            ("Wise: You paid 43.21 GBP. Maria receives 50.00 EUR", "GBP", "EUR", 5_000),
+        ]
+        for (text, local, code, minor) in charges {
+            #expect(PaymentTextParser.chargeAmount(in: [text], localCurrency: local) == Money(minorUnits: minor, currencyCode: code), "\(text)")
+        }
+        #expect(PaymentTextParser.chargeAmount(in: ["Original amount €45.00", "Amount $48.72"], localCurrency: "USD")
+            == Money(minorUnits: 4_500, currencyCode: "EUR"))
+        // two amounts that aren't one converted into the other: the charge is read as before
+        #expect(PaymentTextParser.chargeAmount(in: ["Spent USD 12.00 EUR 5.00 at Fnac"], localCurrency: "USD")
+            == Money(minorUnits: 1_200, currencyCode: "USD"))
+    }
+
     @Test func onlyTheRealTotalIsTheCharge() {
         let charges: [([String], String, Int64)] = [
             (["Apple Card", "Daily Cash $0.90", "Blue Bottle $45.00"], "USD", 4_500),
@@ -373,6 +393,17 @@ struct PaymentTextParserTests {
             (["Total $45.72", "Gift card applied $20.00", "Amount charged to Visa $25.72"], "USD", 2_572),
             (["We charged $9.99 for Duolingo Super. Price increases to $12.99 on Feb 1."], "USD", 999),
             (["You were charged $9.99. Regular price $19.99. You saved $10.00"], "USD", 999),
+            (["US Bank: Card ending in 1234 was used for $45.00 at STARBUCKS. This exceeds your alert amount of $25.00."], "USD", 4_500),
+            (["UPI-Mandate: Rs.199.00 debited from A/c XX1234 for NETFLIX on 03-12-25. Mandate max amount Rs.649.00."], "INR", 19_900),
+            (["You spent £4.50 at Greggs. Round-up amount: £0.50 moved to your Pot."], "GBP", 450),
+            (["Truist Alert: A purchase over $25.00 was made with your debit card ending 1234 for $45.00 at STARBUCKS."], "USD", 4_500),
+            (["You spent $45.00 at Target. Total today: $120.00."], "USD", 4_500),
+            (["You spent £4.50 at Pret. Today's total: £23.80."], "GBP", 450),
+            (["Target: You saved $5.00 on your $45.00 purchase with Target Circle Card."], "USD", 4_500),
+            (["Rs.500.00 spent on your ICICI Credit Card XX1234 at SWIGGY. Total Amount Due: Rs.12,345.00."], "INR", 50_000),
+            (["Uber", "Total   $23.45", "Fare amount   $18.00"], "USD", 2_345),
+            (["Total   $45.00", "Gratuity amount   $8.00"], "USD", 4_500),
+            (["Coop", "Item A   S$3.52", "Item B   S$72.48", "Total after savings   S$76.00"], "SGD", 7_600),
         ]
         for (lines, local, minor) in charges {
             #expect(PaymentTextParser.chargeAmount(in: lines, localCurrency: local) == Money(minorUnits: minor, currencyCode: local), "\(lines)")
@@ -391,6 +422,11 @@ struct PaymentTextParserTests {
             (["TOTAL Php 450.00", "CASH Php 500.00"], "USD"), (["TOTAL KSh 1,250.00"], "USD"), (["Total 45.90 euros"], "USD"),
             (["TOTAL 2 45.72"], "USD"), (["Gift Card: $50.00", "Mastercard: $73.45"], "USD"),
             (["Uber Eats", "Promotion", "-MXN 5.00", "Subtotal", "MXN 391.14", "Taxes", "MXN 31.29"], "BRL"),
+            (["Latte   $5.45", "Muffin   $3.25", "Total", "$8.7O"], "USD"),
+            (["小計 ¥1,364", "(内消費税等 136円)", "合計 ¥1,500"], "CNY"),
+            (["合計 ¥1,500", "お預り 2,000円", "お釣り 500円"], "CNY"),
+            (["Netflix.com", "Item 1   ¥503", "Tax   50円", "Total   ¥553"], "CNY"),
+            (["OCBC: You spent ¥8,370 (¥80.88) at Apple Services."], "CNY"),
             (["Total   $456.00", "Paid   $100.00", "Amount due   $356.00"], "USD"),
             (["You paid Sam: \"my half of the $50 dinner\" $25.00"], "USD"),
         ]

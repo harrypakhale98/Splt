@@ -81,7 +81,15 @@ enum PaymentTextParser {
         // a hold is not the charge, and a fee is not the purchase
         + "pre-?auth(?:ori[sz]ation)?|hold|fees?|surcharge|"
         // what was spent so far, as a budget alert's "You've spent £230.10 this month"
-        + "you(?:'|’)?ve (?:now )?spent|you have (?:now )?spent|total spent|spent (?:so far|this (?:month|week|year)|today)|total payments?|so far)\\b"
+        + "you(?:'|’)?ve (?:now )?spent|you have (?:now )?spent|total spent|spent (?:so far|this (?:month|week|year)|today)|total payments?|so far|"
+        + "total (?:today|this (?:month|week|year))|today(?:'|’)?s total|total spending|spending (?:today|this (?:month|week|year))|"
+        // an alert's own limit, a mandate's ceiling, an instalment or a round-up is not what was charged
+        + "(?:alert|max(?:imum)?|mandate|emi|instal(?:l)?ment|round-?up|threshold|limit) amount|round-?up|"
+        // a card statement's balance, written under a spend alert
+        + "total (?:amount|amt\\.?) due|statement balance|"
+        + "over|above|greater than|more than|exceeding|exceeds|"
+        // a saving, as "You saved $5.00 on your $45.00 purchase"
+        + "you saved|(?<!after )saved|(?<!after )savings?)\\b"
     private static let totalWords = "\\b(?:total|grand total|amount|betrag|amount due|amount charged|amount paid|gesamt|gesamtbetrag|montant|totale|importe|"
         + "net amount|net amt|net payable|amt\\.? due|grand tot|tot\\.? amt|rechnungsbetrag|rechnungssumme|bruttobetrag|"
         // "Price" alone as a label, not "Regular price" or "Price increases to"
@@ -91,6 +99,8 @@ enum PaymentTextParser {
         + "|合計|合计|お支払い?金額|支払金額|お会計|ご請求額|ご利用金額|实付|實付|应付|應付|总计|總計|总额|總額|支付金额|결제\\s?금액|합계|총액|총\\s?금액"
     private static let notTotalWords = "\\b(?:sub[ -]?total|subtotal|zwischensumme|(?<!after )savings?|saved|before tax|items?(?= total|:)|(?<=total )items?\\b(?!\\))|"
         + "(?<!after )discounts?|tendered|payments|remaining|due at|due on arrival|paid today|"
+        // a part of the bill, as "Fare amount", or the home-currency conversion of a foreign charge
+        + "(?:fare|base|item|service|delivery|gratuity|converted|conversion) amount|"
         + "per|rewards?|earned|points|cashback|change|previous|prior|netto|excl\\.?|excluding|"
         + "time|duration|distance|mi|miles|km|kg|gal|gallons?|litres?|liters?|weight|"
         // "Total tax" is not the total, though "Total incl. tax" is
@@ -119,6 +129,8 @@ enum PaymentTextParser {
         }
         // totals by their label, so two orders on one screen are not read as one
         var totals: [String: Money] = [:]
+        // the amount in another currency, as a trip's "€45.00" beside what the card was charged at home
+        var foreign: (score: Int, money: Money)?
         for line in lines {
             let lower = line.lowercased()
             var found = located(in: line, localCurrency: localCurrency)
@@ -127,8 +139,11 @@ enum PaymentTextParser {
             let onlyAmount = !matches(totalWords.replacingOccurrences(of: "amount|betrag|", with: ""), lower)
             if found.isEmpty, isTotalLine, namesNoCurrency, !onlyAmount { found = bare(in: line, localCurrency: localCurrency) }
             // a total that can't be read for sure: any other line would be a part of it, so nothing is read
-            if found.isEmpty, isTotalLine,
-               matches("[0-9][.,][0-9OoIl]{2}(?![0-9])|[0-9][OoIlDSB]|[OoIlDSB][.,]?[0-9]", line) { return nil }
+            // a total that names its money but was left unread, as a whole "¥553" on a yuan phone, counts too
+            let unreadableNumber = "[0-9][.,][0-9OoIl]{2,3}(?![0-9])|[0-9][OoIlDSB]|[OoIlDSB][.,]?[0-9]|[¥￥$€£₹₩]\\s?[0-9]"
+            if found.isEmpty, isTotalLine, matches(unreadableNumber, line) { return nil }
+            // the same under a "Total" label on its own line
+            if found.isEmpty, totalLabelAbove != nil, matches(unreadableNumber, line) { return nil }
             defer {
                 // a balance, a discount or a part of the bill written above its amount, as a delivery app's
                 // "Promotion" or "Subtotal" row
@@ -183,6 +198,10 @@ enum PaymentTextParser {
                 if best == nil || score > best!.score || (score == best!.score && score == 4) {
                     best = (score, amount.money)
                 }
+                if amount.money.currencyCode != localCurrency,
+                   foreign == nil || score > foreign!.score || (score == foreign!.score && score == 4) {
+                    foreign = (score, amount.money)
+                }
             }
         }
         // two different totals where part was paid before, as "Total $456.00 / Paid $100.00 / Amount due $356.00",
@@ -195,6 +214,12 @@ enum PaymentTextParser {
         let partlyPaid = lines.contains { matches("\\b(?:deposit|paid)\\b", $0.lowercased()) }
         let differentTotals = totals.values.contains { $0 != totals.values.first }
         if partlyPaid && differentTotals || splitTender && best?.score == 0 { return nil }
+        // a foreign charge is split in the money it was spent in, not what the card turned it into, when the text
+        // shows one amount converted into the other
+        let all = lines.joined(separator: " ").lowercased()
+        let converted = matches("\\b(?:convert(?:ed|ion)|exchange|fx|rate|including fees?|incl\\.? fees?|charged to your card|card was charged|"
+            + "amount charged|original amount|amount in [a-z]{3}|receives?|approx(?:imately|\\.)?|equivalent)\\b|≈|\\([^)]*[0-9][^)]*\\)", all)
+        if best?.money.currencyCode == localCurrency, let foreign, converted { return foreign.money }
         return best?.money
     }
 
@@ -233,6 +258,7 @@ enum PaymentTextParser {
     static func located(in text: String, localCurrency: String) -> [Located] {
         let range = NSRange(text.startIndex..., in: text)
         var found: [Reading] = []
+        var yenLeftOut = false
         for (regex, symbolFirst) in [(before, true), (after, false)] {
             for match in regex?.matches(in: text, range: range) ?? [] {
                 guard let first = Range(match.range(at: 1), in: text), let second = Range(match.range(at: 2), in: text),
@@ -262,6 +288,7 @@ enum PaymentTextParser {
                 // Yuan are written with their cents, as banks and Wallet write them, and yen never have any.
                 // On a yuan phone a whole ¥ amount could be either, so it is left out rather than guessed.
                 if symbol == "¥", localCurrency == "CNY", !hasCents {
+                    yenLeftOut = true
                     unclear()
                     continue
                 }
@@ -341,6 +368,10 @@ enum PaymentTextParser {
                     guessed: written == nil && ["$", "¥", "kr", "kr."].contains(symbol)
                 ))
             }
+        }
+        // with one "¥" amount that could be yen, as "¥8,370 (¥80.88)", no "¥" amount in the text is sure to be yuan
+        if yenLeftOut {
+            for index in found.indices where ["¥", "￥"].contains(String(text[found[index].symbol])) { found[index].unclear = true }
         }
         return resolved(found, in: text).map(\.located).sorted { $0.range.lowerBound < $1.range.lowerBound }
     }

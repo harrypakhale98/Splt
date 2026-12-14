@@ -72,7 +72,8 @@ enum ScreenshotPaymentReader {
         "wallet", "transactions", "latest transactions", "transaction details", "done", "back", "apple pay", "pending",
         "card balance", "details", "receipt", "today", "yesterday", "total", "amount", "status", "approved", "search",
         "now", "checkout", "inbox", "accounts", "edit", "cancel", "close", "gesamt", "montant", "totale", "betrag",
-        "order total", "amount charged", "amount paid", "grand total", "subtotal", "tax", "tip"
+        "order total", "amount charged", "amount paid", "grand total", "subtotal", "tax", "tip",
+        "foreign transaction", "exchange rate", "original amount", "converted amount"
     ]
     private static let furniture = [
         "\\b(?:text message|imessage|sms)\\b", "\\bending(?: in)?\\b", "•••", "\\b(?:visa|mastercard|amex) [•*x]",
