@@ -212,10 +212,12 @@ extension BackupDocument {
     /// Records of every kind in all groups together.
     static let maximumRecords = 1_000_000
     static let maximumPhotos = 50_000
-    /// Text in one field. The app keeps far less, see `RecordLimits`.
-    static let maximumTextBytes = RecordLimits.text * 4
     /// One blob, such as a split. A CloudKit record holds about a megabyte, so a larger one could never sync.
     static let maximumBlobBytes = 1_000_000
+    /// Text in one field: as much as a record can carry. `RecordLimits` counts characters, and a character
+    /// can take many bytes (a Hindi syllable or a family emoji), and text synced from older versions was
+    /// never cut, so anything the app holds has to come back from its own backup.
+    static let maximumTextBytes = maximumBlobBytes
 
     private struct Header: Decodable {
         var format: String

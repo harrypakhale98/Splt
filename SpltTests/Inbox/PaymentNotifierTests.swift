@@ -27,6 +27,11 @@ private final class FakePaymentCenter: PaymentNotificationCenter {
         delivered
     }
 
+    var deliveredCategories: [String] = []
+    func deliveredNotificationCategories() async -> [String] {
+        deliveredCategories
+    }
+
     func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
         delivered.removeAll { identifiers.contains($0) }
     }
@@ -79,6 +84,28 @@ struct PaymentNotifierTests {
         inbox.runsEffects = false
         inbox.services = services
         return (inbox, payment)
+    }
+
+    @Test func aNudgeStillWaitingKeepsItsButtonsWhenGroupsAreTrimmed() async throws {
+        let fixture = try fixture()
+        let center = FakePaymentCenter()
+        let older = (0..<8).map { _ in "\(PaymentNotifier.categoryPrefix).\(UUID().uuidString)" }
+        center.categories = Set(older.map { UNNotificationCategory(identifier: $0, actions: [], intentIdentifiers: []) })
+        // a nudge for the first group waits, and one for the second is on screen
+        let waiting = UNMutableNotificationContent()
+        waiting.categoryIdentifier = older[0]
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 3_600, repeats: false)
+        try await center.add(UNNotificationRequest(identifier: "nudge", content: waiting, trigger: trigger))
+        center.deliveredCategories = [older[1]]
+
+        _ = await PaymentNotifier.content(
+            for: row(payment(), target: fixture.flat), services: fixture.services, store: isolatedDefaults(), center: center
+        )
+        let kept = Set(center.categories.map(\.identifier))
+        #expect(kept.contains(older[0]))
+        #expect(kept.contains(older[1]))
+        #expect(kept.isDisjoint(with: older[2...]))
+        #expect(kept.contains("\(PaymentNotifier.categoryPrefix).\(fixture.flat.id.rawValue.uuidString)"))
     }
 
     @Test func aFriendsDirectGroupIsNamedAfterTheFriend() async throws {

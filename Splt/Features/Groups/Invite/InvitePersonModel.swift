@@ -163,7 +163,8 @@ final class InvitePersonModel {
             #endif
         }
         guard let group = try services.groups.group(id: groupID) else { throw DataError.notFound("group \(groupID)") }
-        let people = try services.people.people(ids: group.memberIDs)
+        // everyone, not only members: someone who left can still have paid a recent expense or be owed
+        let people = try services.people.allPeople()
         let me = try services.people.me()?.id
         let expenses = try services.expenses.expenses(in: groupID)
         let balances = try? services.groups.balances(for: groupID)

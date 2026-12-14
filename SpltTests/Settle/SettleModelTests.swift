@@ -63,6 +63,22 @@ struct SettleModelTests {
         #expect(!model.canRecord)
     }
 
+    @Test func anAdvanceTheOtherWayKeepsItsAmountWhenTheBalanceMoves() throws {
+        let (fixture, debts) = try scene()
+        let debt = try #require(debts.first { $0.debtor == fixture.sam.id })
+        let model = model(fixture, debts: [debt])
+        model.isReversed = true
+        model.amountMode = .partial
+        model.amountText = "50"
+        // Sam's payment of 4.00 syncs in while the sheet is open
+        try fixture.services.payments.record(
+            Payment(groupID: fixture.group.id, payer: fixture.sam.id, receiver: fixture.me.id, amount: usdAmount(400), date: Date())
+        )
+        model.followBalances()
+        #expect(model.balanceChanged)
+        #expect(model.amount == usdAmount(5000))
+    }
+
     @Test func partialPaymentLeavesTheRest() throws {
         let (fixture, debts) = try scene()
         let debt = try #require(debts.first { $0.debtor == fixture.sam.id })

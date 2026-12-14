@@ -90,7 +90,8 @@ final class SettleModel {
         guard updated != debts else { return }
         debts = updated
         balanceChanged = true
-        if amountMode == .partial, let full = fullAmount, let typed = amount, typed.minorUnits > full.minorUnits {
+        // a payment the other way may be more than the debt, as an advance, so only the usual way is capped
+        if amountMode == .partial, !isReversed, let full = fullAmount, let typed = amount, typed.minorUnits > full.minorUnits {
             amountText = full.plainString(locale: locale)
         }
     }

@@ -150,26 +150,146 @@ enum PaymentTextParser {
 
     static func located(in text: String, localCurrency: String) -> [Located] {
         let range = NSRange(text.startIndex..., in: text)
-        var found: [Located] = []
+        var found: [Reading] = []
         for (regex, symbolFirst) in [(before, true), (after, false)] {
             for match in regex?.matches(in: text, range: range) ?? [] {
                 guard let first = Range(match.range(at: 1), in: text), let second = Range(match.range(at: 2), in: text),
                       let whole = Range(match.range, in: text) else { continue }
-                let symbol = String(text[symbolFirst ? first : second]).lowercased()
-                let number = String(text[symbolFirst ? second : first])
+                let symbolRange = symbolFirst ? first : second, numberRange = symbolFirst ? second : first
+                let symbol = String(text[symbolRange]).lowercased()
+                let number = String(text[numberRange])
                 // Yuan are written with their cents, as banks and Wallet write them, and yen never have any.
                 // On a yuan phone a whole ¥ amount could be either, so it is left out rather than guessed.
                 if symbol == "¥", localCurrency == "CNY",
                    number.range(of: "[.,][0-9]{2}$", options: .regularExpression) == nil { continue }
                 guard let code = currency(for: symbol, localCurrency: localCurrency),
-                      let value = decimal(String(text[symbolFirst ? second : first]), fractionDigits: Currency.minorUnitExponent(for: code)),
+                      let value = decimal(number, fractionDigits: Currency.minorUnitExponent(for: code)),
                       let money = PaymentAmount.money(value, currencyCode: code) else { continue }
-                guard !found.contains(where: { $0.range.overlaps(whole) }) else { continue }
                 let sign = text[..<whole.lowerBound].last
-                found.append(Located(money: money, range: whole, isPlus: sign == "+"))
+                found.append(Reading(
+                    located: Located(money: money, range: whole, isPlus: sign == "+"),
+                    symbol: symbolRange, number: numberRange, symbolFirst: symbolFirst,
+                    guessed: ["$", "¥", "kr", "kr."].contains(symbol)
+                ))
             }
         }
-        return found.sorted { $0.range.lowerBound < $1.range.lowerBound }
+        return resolved(found, in: text).map(\.located).sorted { $0.range.lowerBound < $1.range.lowerBound }
+    }
+
+    private struct Reading {
+        var located: Located
+        var symbol: Range<String.Index>
+        var number: Range<String.Index>
+        var symbolFirst: Bool
+        /// "$", "¥" or "kr": which currency it is comes from this iPhone, not from the text.
+        var guessed: Bool
+    }
+
+    /// A currency between two numbers reads both ways, and a number between two currencies does too. The
+    /// currency written first wins, as in "INR 500" over "Card 4521 INR", unless the text says otherwise:
+    /// - a number that is part of a time or a date, as in "45.00 USD 14:32", is never an amount;
+    /// - "$32.00 USD": the same number, and the written code says which dollars;
+    /// - "45.00 USD 41.20 EUR": the 41.20 has a currency of its own, so the USD is the 45.00's.
+    /// Where the text could mean either, as in "99.00 GBP 2 items" or "On 05.12 INR 500", neither is taken:
+    /// a missed payment is better than a wrong one.
+    private static func resolved(_ found: [Reading], in text: String) -> [Reading] {
+        let alive = found.indices
+            .filter { !isPartOfADate(found[$0].number, in: text) }
+            .sorted { found[$0].located.range.lowerBound < found[$1].located.range.lowerBound }
+        var unsure = Set<Int>()
+        var winners: [Int: [Int]] = [:]
+        let currencyAfter = Set(alive.filter { !found[$0].symbolFirst }.map { found[$0].number.lowerBound })
+        func beat(_ loser: Int, by winner: Int) { winners[loser, default: []].append(winner) }
+        for (position, i) in alive.enumerated() {
+            // sorted by where they start, so only the next few can overlap this one
+            for j in alive[(position + 1)...] {
+                guard found[j].located.range.lowerBound < found[i].located.range.upperBound else { break }
+                guard found[i].located.range.overlaps(found[j].located.range),
+                      found[i].symbolFirst != found[j].symbolFirst else {
+                    if found[i].located.range.overlaps(found[j].located.range) { unsure.formUnion([i, j]) }
+                    continue
+                }
+                let (b, a) = found[i].symbolFirst ? (i, j) : (j, i)
+                let before = found[b], after = found[a]
+                if before.number.overlaps(after.number) {
+                    // "$ n USD": the number is the same, which currency is it?
+                    if before.located.money == after.located.money || before.guessed == after.guessed {
+                        beat(a, by: b)
+                    } else if before.guessed ? couldBe(before, after.located.money.currencyCode, in: text)
+                                              : couldBe(after, before.located.money.currencyCode, in: text) {
+                        // the written code says which dollars, yen or kronor
+                        if before.guessed { beat(b, by: a) } else { beat(a, by: b) }
+                    } else {
+                        unsure.formUnion([a, b])
+                    }
+                } else if before.symbol.overlaps(after.symbol) {
+                    // "n1 USD n2": which number is it?
+                    if currencyAfter.contains(before.number.lowerBound) {
+                        beat(b, by: a)
+                    } else if hasCents(after, in: text) {
+                        // "249,00 SEK 14.32" or "On 05.12 INR 500": a time or a date can look like money too
+                        unsure.formUnion([a, b])
+                    } else {
+                        beat(a, by: b)
+                    }
+                } else {
+                    unsure.formUnion([i, j])
+                }
+            }
+        }
+        // A reading is kept when everything that beats it is gone, and goes when something kept or unsure beats
+        // it. Each is settled after the ones that beat it, in one walk; a loop, which overlaps in a line can't
+        // make, would leave its readings out.
+        var kept = Set<Int>(), gone = Set<Int>(), visiting = Set<Int>()
+        for root in alive where !unsure.contains(root) {
+            var stack = [(root, false)]
+            while let (index, ready) = stack.popLast() {
+                if kept.contains(index) || gone.contains(index) || unsure.contains(index) { continue }
+                let beatenBy = winners[index] ?? []
+                if ready {
+                    visiting.remove(index)
+                    if beatenBy.allSatisfy(gone.contains) { kept.insert(index) } else { gone.insert(index) }
+                } else if !visiting.contains(index) {
+                    visiting.insert(index)
+                    stack.append((index, true))
+                    stack += beatenBy.filter { !visiting.contains($0) }.map { ($0, false) }
+                }
+            }
+        }
+        // the callers cut the line between amounts, so two that overlap would be read as neither
+        let chosen = found.indices.filter(kept.contains).map { found[$0] }
+            .sorted { $0.located.range.lowerBound < $1.located.range.lowerBound }
+        return chosen.indices.filter { index in
+            !(index > 0 && chosen[index - 1].located.range.upperBound > chosen[index].located.range.lowerBound)
+                && !(index + 1 < chosen.count && chosen[index].located.range.upperBound > chosen[index + 1].located.range.lowerBound)
+        }.map { chosen[$0] }
+    }
+
+    /// Whether a "$", "¥" or "kr" could be this currency.
+    private static func couldBe(_ guess: Reading, _ code: String, in text: String) -> Bool {
+        switch text[guess.symbol].lowercased() {
+        case "$": dollarCountries.contains(code)
+        case "¥": code == "JPY" || code == "CNY"
+        default: kronaCountries.contains(code)
+        }
+    }
+
+    /// "14:32", "12/03", "05-12-2025", "05-Dec-2025" or "Dec-2025": a day, month, hour or minute of one, or its
+    /// year. An amount such as "500.00-UPI" is none of these.
+    private static func isPartOfADate(_ number: Range<String.Index>, in text: String) -> Bool {
+        let digits = text[number]
+        guard !digits.isEmpty, digits.allSatisfy({ ("0"..."9").contains($0) }), digits.count <= 4 else { return false }
+        let months = "(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+        // only the few characters around the number, so a long line stays quick
+        let after = text[number.upperBound...].prefix(4), before = text[..<number.lowerBound].suffix(4)
+        return (digits.count <= 2 && after.range(of: "^(?:[:/-][0-9]|-\(months))", options: .regularExpression) != nil)
+            || before.range(of: "(?:[0-9][:/-]|\(months)-)$", options: .regularExpression) != nil
+    }
+
+    /// Written with the currency's decimals, as amounts usually are, where the currency has any.
+    private static func hasCents(_ reading: Reading, in text: String) -> Bool {
+        let digits = Currency.minorUnitExponent(for: reading.located.money.currencyCode)
+        return digits > 0 && text[reading.number].range(of: "[.,][0-9]{\(digits)}$", options: .regularExpression) != nil
     }
 
     private static let dollarCountries: Set<String> = ["USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN"]

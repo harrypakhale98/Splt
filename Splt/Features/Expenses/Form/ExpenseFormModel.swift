@@ -48,6 +48,9 @@ final class ExpenseFormModel {
     /// The expense being edited, with the extras and history stored beside it.
     @ObservationIgnored var original: Expense?
     @ObservationIgnored var originalExtras = ExpenseExtras()
+    /// What the form would have saved the moment it opened. A field the form still builds the same way
+    /// was not edited here, so saving keeps whatever synced into it meanwhile.
+    @ObservationIgnored var openedAsBuilt: Expense?
     @ObservationIgnored var template: RecurringExpense?
 
     /// True when the form was filled from a refund. The amount text holds the size only, as the

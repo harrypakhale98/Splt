@@ -310,14 +310,18 @@ extension BalanceSnapshot {
         return order
     }
 
-    /// Trimmed, on one line and no longer than `limit` characters.
+    /// Trimmed, on one line and no longer than `limit` characters. Read the way the page reads it, which
+    /// turns control characters into spaces and trims U+FEFF too, so nothing kept here is empty there.
     static func clipped(_ text: String?, limit: Int, fallback: String) -> String {
-        let flat = (text ?? "").components(separatedBy: .newlines).joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let flat = (text ?? "").components(separatedBy: .newlines.union(controls)).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
         guard !flat.isEmpty else { return fallback }
         guard flat.count > limit else { return flat }
         return String(flat.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
     }
+
+    private static let controls = CharacterSet(charactersIn: Unicode.Scalar(0x00)!...Unicode.Scalar(0x1F)!)
+        .union(CharacterSet(charactersIn: "\u{7F}"))
 
     /// A calendar day as `yyyy-MM-dd`, read in the sharer's time zone so it never shifts a day. Always a
     /// Gregorian date, which the page reads, even on a phone set to the Buddhist or Japanese calendar.

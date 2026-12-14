@@ -43,7 +43,7 @@ extension ExpenseFormModel {
                 dependencies.defaults.set(added + 1, forKey: PaymentInbox.manualAddsKey)
             }
         case .edit:
-            try saveEdit(expense)
+            expense = try saveEdit(expense)
         case .editRecurring:
             try saveTemplate(expense)
         }
@@ -83,13 +83,18 @@ extension ExpenseFormModel {
         }
     }
 
-    private func saveEdit(_ expense: Expense) throws {
-        var extras = originalExtras
-        let oldName = originalExtras.receiptFileName
+    /// Saves only what was edited here onto the expense as it is now, so a friend's item pick, note or receipt
+    /// that synced in while the form was open is kept. Returns the expense as saved.
+    private func saveEdit(_ edited: Expense) throws -> Expense {
+        let current = try services.expenses.expense(id: edited.id)
+        let expense = merged(edited, onto: current)
+        var extras = try services.expenses.details(id: edited.id)?.extras ?? originalExtras
+        let oldName = extras.receiptFileName
         let newName = try storeNewReceipt()
         if let newName {
             extras.receiptFileName = newName
-        } else if receipt.storedFileName == nil {
+        } else if receipt.storedFileName == nil, originalExtras.receiptFileName != nil {
+            // removed here; a receipt added elsewhere while the form was open is a different one and stays
             extras.receiptFileName = nil
         }
         do {
@@ -101,6 +106,22 @@ extension ExpenseFormModel {
         if let oldName, oldName != extras.receiptFileName {
             dependencies.receipts.delete(oldName)
         }
+        return expense
+    }
+
+    private func merged(_ edited: Expense, onto current: Expense?) -> Expense {
+        guard let opened = openedAsBuilt, var result = current else { return edited }
+        if edited.title != opened.title { result.title = edited.title }
+        if edited.date != opened.date { result.date = edited.date }
+        if edited.category != opened.category { result.category = edited.category }
+        if edited.note != opened.note { result.note = edited.note }
+        // the amount, who paid and the split only add up together, so an edit to any of them takes all three
+        if edited.total != opened.total || edited.payers != opened.payers || edited.split != opened.split {
+            result.total = edited.total
+            result.payers = edited.payers
+            result.split = edited.split
+        }
+        return result
     }
 
     private func saveTemplate(_ expense: Expense) throws {

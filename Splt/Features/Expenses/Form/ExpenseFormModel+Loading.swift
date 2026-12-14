@@ -28,6 +28,7 @@ extension ExpenseFormModel {
                 originalExtras = details?.extras ?? ExpenseExtras()
                 populate(from: expense)
                 receipt = ReceiptAttachment(storedFileName: originalExtras.receiptFileName)
+                openedAsBuilt = makeExpense()
             case .editRecurring(let template):
                 guard let groupID = template.groupID, let group = try services.groups.group(id: groupID) else {
                     return failToLoad()

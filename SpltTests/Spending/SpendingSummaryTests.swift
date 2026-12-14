@@ -65,6 +65,19 @@ struct SpendingSummaryTests {
         #expect(SpendingRange.allTime.dateRange(now: now, calendar: Self.calendar) == nil)
     }
 
+    @Test func everyMonthStartsWhereItReallyStartsWhereAMidnightWasSkipped() throws {
+        // in Asunción, October 2023 began at 1 am: the clocks went forward at midnight
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Asuncion"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 10)))
+        let earliest = try #require(calendar.date(from: DateComponents(year: 2023, month: 9, day: 5)))
+        for range in [SpendingRange.allTime, .last12Months, .thisYear] {
+            let months = range.months(now: now, earliest: earliest, calendar: calendar)
+            #expect(months.allSatisfy { calendar.dateInterval(of: .month, for: $0)?.start == $0 })
+        }
+        #expect(SpendingRange.allTime.months(now: now, earliest: earliest, calendar: calendar).count == 40)
+    }
+
     @Test func expensesOutsideTheRangeAreLeftOut() {
         let summary = make([
             expense(10_000, on: Self.day(2026, 11, 2)),

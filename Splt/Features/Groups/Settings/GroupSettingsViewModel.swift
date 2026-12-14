@@ -60,6 +60,8 @@ final class GroupSettingsViewModel {
     @ObservationIgnored private let leftGroups: LeftGroupsStore
     /// The calendar the date pickers show, which says what day a picked date is.
     @ObservationIgnored private let calendar: Calendar
+    /// The group as the fields were filled from it. Saving writes only what differs from this.
+    @ObservationIgnored private var filledFrom: SplitGroup?
 
     init(
         groupID: GroupID,
@@ -86,6 +88,7 @@ final class GroupSettingsViewModel {
                 return
             }
             group = loaded
+            filledFrom = loaded
             name = loaded.name
             symbol = loaded.symbol
             currencyCode = loaded.currencyCode
@@ -164,6 +167,11 @@ final class GroupSettingsViewModel {
         guard isTrip else { return false }
         if let start = group.tripStart, !isSameDay(start, tripStart) { return true }
         if let end = group.tripEnd, !isSameDay(end, tripEnd) { return true }
+        return rateEdited(since: group)
+    }
+
+    /// Whether the pinned rate fields differ from the rate `group` has.
+    private func rateEdited(since group: SplitGroup) -> Bool {
         if pinsRate != (group.pinnedRate != nil) { return true }
         if let pinned = group.pinnedRate, pinsRate {
             let other = pinned.from == group.currencyCode ? pinned.to : pinned.from
@@ -213,20 +221,41 @@ final class GroupSettingsViewModel {
 
     /// Saves the name, symbol, currency, trip dates, pinned rate and default split.
     func save() throws {
-        guard var edited = group, canSave else { return }
-        edited.name = trimmedName
-        edited.symbol = symbol
-        edited.currencyCode = currencyCode.uppercased()
+        guard let opened = filledFrom, canSave else { return }
+        // only the fields changed here go onto the group as it is now, so whatever synced in while the
+        // sheet was open, like archiving, Simplify Debts or another member's new dates, is kept
+        var edited = try groups.group(id: groupID) ?? opened
+        let code = currencyCode.uppercased()
+        if trimmedName != opened.name { edited.name = trimmedName }
+        if symbol != opened.symbol { edited.symbol = symbol }
+        // the currency and its pinned rate only make sense together, and so do the two trip days,
+        // so an edit to either half saves both as this sheet shows them
+        let currencyEdited = code != opened.currencyCode || (isTrip && rateEdited(since: opened))
+        if currencyEdited { edited.currencyCode = code }
         if isTrip {
-            edited.tripStart = TripDay.stored(tripStart, calendar: calendar)
-            edited.tripEnd = TripDay.stored(tripEnd, calendar: calendar)
-            if pinsRate, let rate {
-                edited.pinnedRate = PinnedRate(from: rateCurrencyCode, to: edited.currencyCode, rate: rate)
-            } else {
-                edited.pinnedRate = nil
+            let startEdited = opened.tripStart.map { !isSameDay($0, tripStart) } ?? true
+            let endEdited = (opened.tripEnd ?? opened.tripStart).map { !isSameDay($0, tripEnd) } ?? true
+            if startEdited || endEdited {
+                edited.tripStart = TripDay.stored(tripStart, calendar: calendar)
+                edited.tripEnd = TripDay.stored(tripEnd, calendar: calendar)
+            }
+            if currencyEdited {
+                edited.pinnedRate = pinsRate ? rate.map { PinnedRate(from: rateCurrencyCode, to: code, rate: $0) } : nil
             }
         }
         try groups.update(edited)
+        // what the sheet shows now is the new starting point: a second save then only writes what changes after
+        // this one, and leaves alone what synced in, which the sheet doesn't show
+        var shown = opened
+        shown.name = trimmedName
+        shown.symbol = symbol
+        shown.currencyCode = code
+        if isTrip {
+            shown.tripStart = TripDay.stored(tripStart, calendar: calendar)
+            shown.tripEnd = TripDay.stored(tripEnd, calendar: calendar)
+            shown.pinnedRate = pinsRate ? rate.map { PinnedRate(from: rateCurrencyCode, to: code, rate: $0) } : nil
+        }
+        filledFrom = shown
         if hasSplitEdits {
             try groups.setDefaultSplit(splitDraft.split(locale: locale), for: groupID)
             savedSplitDraft = splitDraft

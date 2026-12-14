@@ -218,9 +218,14 @@ enum PaymentNotifier {
             actions.insert(split, at: 0)
         }
         var kept = await center.notificationCategories().filter { $0.identifier != identifier }
-        // one category per group, so only a few are kept
+        // one category per group, so only a few are kept: past that, the ones no notification still uses go,
+        // as a nudge waiting or on screen keeps the buttons its category had when it was posted
         let perGroup = kept.filter { $0.identifier.hasPrefix("\(categoryPrefix).") }
-        if perGroup.count >= 8 { kept.subtract(perGroup) }
+        if perGroup.count >= 8 {
+            let pending = await center.pendingNotificationRequests().map(\.content.categoryIdentifier)
+            let inUse = Set(pending + (await center.deliveredNotificationCategories()))
+            kept.subtract(perGroup.filter { !inUse.contains($0.identifier) })
+        }
         kept.insert(UNNotificationCategory(identifier: identifier, actions: actions, intentIdentifiers: []))
         center.setNotificationCategories(kept)
         return identifier
@@ -267,6 +272,8 @@ protocol PaymentNotificationCenter {
     func pendingNotificationRequests() async -> [UNNotificationRequest]
     func removePendingNotificationRequests(withIdentifiers identifiers: [String])
     func deliveredNotificationIdentifiers() async -> [String]
+    /// The categories of the notifications on screen, whose buttons need them kept.
+    func deliveredNotificationCategories() async -> [String]
     func removeDeliveredNotifications(withIdentifiers identifiers: [String])
     func notificationCategories() async -> Set<UNNotificationCategory>
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
@@ -290,6 +297,10 @@ struct SystemPaymentNotificationCenter: PaymentNotificationCenter {
 
     func deliveredNotificationIdentifiers() async -> [String] {
         await center.deliveredNotifications().map(\.request.identifier)
+    }
+
+    func deliveredNotificationCategories() async -> [String] {
+        await center.deliveredNotifications().map(\.request.content.categoryIdentifier)
     }
 
     func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {

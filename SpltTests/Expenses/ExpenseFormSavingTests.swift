@@ -201,6 +201,52 @@ struct ExpenseFormSavingTests {
         #expect(!updated.isActive)
     }
 
+    @Test func editingAnExpenseKeepsWhatSyncedInWhileTheFormWasOpen() throws {
+        let harness = try ExpenseFormHarness()
+        let fixture = harness.fixture
+        let model = harness.newExpense()
+        model.title = "Dinner"
+        model.amountText = "30"
+        let saved = try model.save()
+        let editor = harness.editor(for: saved.id)
+
+        // a friend's phone changes the note, the category and who shares it while this form is open
+        var synced = try #require(try fixture.services.expenses.expense(id: saved.id))
+        synced.note = "Their note"
+        synced.category = .groceries
+        synced.split = .equal(participants: [fixture.me.id, fixture.sam.id])
+        try fixture.services.expenses.update(synced)
+
+        editor.title = "Dinner at Maria's"
+        try editor.save()
+        let stored = try #require(try fixture.services.expenses.expense(id: saved.id))
+        #expect(stored.title == "Dinner at Maria's")
+        #expect(stored.note == "Their note")
+        #expect(stored.category == .groceries)
+        #expect(stored.split == .equal(participants: [fixture.me.id, fixture.sam.id]))
+        #expect(stored.total == usd(3000))
+    }
+
+    @Test func anAmountEditedHereTakesItsSplitWithIt() throws {
+        let harness = try ExpenseFormHarness()
+        let fixture = harness.fixture
+        let model = harness.newExpense()
+        model.title = "Dinner"
+        model.amountText = "30"
+        let saved = try model.save()
+        let editor = harness.editor(for: saved.id)
+        var synced = try #require(try fixture.services.expenses.expense(id: saved.id))
+        synced.split = .equal(participants: [fixture.me.id, fixture.sam.id])
+        try fixture.services.expenses.update(synced)
+
+        editor.amountText = "45"
+        try editor.save()
+        let stored = try #require(try fixture.services.expenses.expense(id: saved.id))
+        // the form's amount and split go together, so they always add up
+        #expect(stored.total == usd(4500))
+        #expect(stored.split == saved.split)
+    }
+
     @Test func aRecurringTemplateOffersNoReceipt() throws {
         let harness = try ExpenseFormHarness()
         let model = harness.newExpense()

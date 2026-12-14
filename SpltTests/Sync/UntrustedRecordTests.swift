@@ -77,6 +77,18 @@ struct UntrustedRecordTests {
         #expect(stored.groupID == victim.populated.group.id.rawValue)
     }
 
+    @Test func aGroupThatNamesSomeoneTwiceListsThemOnce() {
+        let sam = UUID(), priya = UUID()
+        let record = GroupRecord(SplitGroup(name: "Flat", currencyCode: "USD", memberIDs: []))
+        var fields = record.syncFields
+        fields.set("memberIDs", RecordCoding.encode([sam, priya, sam]))
+        record.applySyncFields(fields)
+        #expect(record.memberIDs == [sam, priya])
+        // and a copy stored twice before this check still reads once each
+        record.memberIDs = [priya, priya, sam]
+        #expect(SplitGroup(record).memberIDs == [PersonID(rawValue: priya), PersonID(rawValue: sam)])
+    }
+
     @Test func aGroupRecordCannotTakeOverAnotherGroup() throws {
         let victim = try Victim()
         var fields = GroupRecord(victim.populated.group).syncFields

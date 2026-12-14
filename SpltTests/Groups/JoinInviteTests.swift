@@ -295,6 +295,25 @@ struct JoinInviteTests {
         #expect(model.text(with: links.send).hasSuffix(links.send.absoluteString))
     }
 
+    @Test func anInviteNamesSomeoneWhoLeftButPaidARecentExpense() async throws {
+        let (fixture, hana) = try scene()
+        let priya = Person(name: "Priya Shah", kind: .friend)
+        try fixture.services.people.add(priya)
+        try fixture.services.groups.addMember(priya.id, to: fixture.group.id)
+        // Priya paid for something only she had, so she owes nothing and can leave
+        try fixture.services.expenses.add(fixture.expense("Taxi", cents: 1500, paidBy: priya, splitBetween: [priya.id]))
+        try fixture.services.groups.removeMember(priya.id, from: fixture.group.id)
+        let model = InvitePersonModel(groupID: fixture.group.id, invitee: .person(hana), services: fixture.services)
+        await model.load(using: ICloudSharing(url: shareURL))
+        guard case .ready(let links) = model.state else {
+            Issue.record("not ready: \(model.state)")
+            return
+        }
+        let snapshot = try BalanceLink.snapshot(fromFragment: try #require(links.send.fragment))
+        #expect(snapshot.members.contains { $0.name == "Priya Shah" })
+        #expect(!snapshot.members.contains { $0.name == "Someone" })
+    }
+
     @Test func inviteEveryoneListsWhoIsWaiting() async throws {
         let (fixture, hana) = try scene()
         let model = InvitePersonModel(groupID: fixture.group.id, invitee: .everyone, services: fixture.services)

@@ -478,6 +478,70 @@ struct GroupSettingsViewModelTests {
         #expect(try fixture.services.expenses.expenses(in: fixture.group.id).isEmpty)
     }
 
+    @Test func savingKeepsWhatSyncedInWhileTheSheetWasOpen() throws {
+        let fixture = try Fixture()
+        let model = makeModel(fixture)
+        // another member archives the group and renames it while this sheet is open
+        var synced = try #require(try fixture.services.groups.group(id: fixture.group.id))
+        synced.name = "Flat 2"
+        synced.isArchived = true
+        try fixture.services.groups.update(synced)
+        model.chooseSymbol("house.fill")
+        try model.save()
+        let saved = try #require(try fixture.services.groups.group(id: fixture.group.id))
+        #expect(saved.isArchived)
+        #expect(saved.name == "Flat 2")
+        #expect(saved.symbol == "house.fill")
+    }
+
+    @Test func movingTheStartOfATripWithNoEndKeepsTheDayItShowed() throws {
+        let fixture = try Fixture()
+        let trip = SplitGroup(
+            name: "Porto", currencyCode: "EUR", kind: .trip, memberIDs: [fixture.me.id],
+            tripStart: utcDate(2026, 3, 5), tripEnd: nil
+        )
+        try fixture.services.groups.create(trip)
+        let model = makeModel(fixture, groupID: trip.id)
+        model.tripStart = utcDate(2026, 3, 3)
+        try model.save()
+        let saved = try #require(try fixture.services.groups.group(id: trip.id))
+        #expect(saved.tripStart == TripDay.stored(utcDate(2026, 3, 3), calendar: GroupsTestCalendar.utc))
+        #expect(saved.tripEnd == TripDay.stored(utcDate(2026, 3, 5), calendar: GroupsTestCalendar.utc))
+    }
+
+    @Test func aRateEditedHereTakesItsCurrencyWithIt() throws {
+        let (fixture, trip) = try tripFixture()
+        let model = makeModel(fixture, groupID: trip.id)
+        // another member switches the trip to pounds while this sheet is open
+        var synced = try #require(try fixture.services.groups.group(id: trip.id))
+        synced.currencyCode = "GBP"
+        try fixture.services.groups.update(synced)
+        model.pinsRate = true
+        model.rateCurrencyCode = "USD"
+        model.rateText = "0.92"
+        try model.save()
+        let saved = try #require(try fixture.services.groups.group(id: trip.id))
+        // what this sheet showed is saved whole, so the rate always names the group's own currency
+        #expect(saved.currencyCode == "EUR")
+        #expect(saved.pinnedRate == PinnedRate(from: "USD", to: "EUR", rate: Decimal(string: "0.92")!))
+    }
+
+    @Test func aSecondSaveKeepsWhatSyncedInAfterTheFirst() throws {
+        let fixture = try Fixture()
+        let model = makeModel(fixture)
+        // another member renames the group while this sheet is open
+        var synced = try #require(try fixture.services.groups.group(id: fixture.group.id))
+        synced.name = "Flat 2"
+        try fixture.services.groups.update(synced)
+        model.chooseSymbol("house.fill")
+        try model.save()
+        // the sheet still shows the old name, and is saved again
+        try model.save()
+        let saved = try #require(try fixture.services.groups.group(id: fixture.group.id))
+        #expect(saved.name == "Flat 2")
+        #expect(saved.symbol == "house.fill")
+    }
+
     @Test func savingKeepsAnArchivedGroupArchived() throws {
         let fixture = try Fixture()
         let model = makeModel(fixture)

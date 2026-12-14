@@ -118,6 +118,21 @@ struct BackupRestoreTests {
 
     // MARK: Round trip
 
+    @Test func aNoteAsLongAsTheAppKeepsComesBackInAnyScript() throws {
+        let populated = try PopulatedDevice()
+        var expense = try populated.addExpense()
+        // ten thousand characters, as the app keeps, at 25 bytes each
+        expense.note = String(repeating: "👨‍👩‍👧‍👦", count: RecordLimits.text)
+        try populated.device.services.expenses.update(expense)
+        let document = try backup(of: populated.device)
+        let (target, _) = try emptyDevice()
+        let summary = try restorer(target).restore(document)
+        #expect(summary.groupsRestored == 1)
+        let group = try #require(try target.services.groups.groups(includeArchived: true).first)
+        let restored = try target.services.expenses.expenses(in: group.id)
+        #expect(restored.first?.note.count == RecordLimits.text)
+    }
+
     @Test func roundTripRestoresEveryRecordWithNewIDsConsistently() throws {
         let source = try source()
         let document = try backup(of: source.device)

@@ -71,6 +71,14 @@ struct BalanceLinkTests {
         #expect(decoded == original)
     }
 
+    @Test func aNameThePageWouldReadAsEmptyFallsBack() {
+        for invisible in ["\u{FEFF}", "\u{1}", " \u{7F} ", "\u{FEFF}\u{2028}"] {
+            #expect(BalanceSnapshot.clipped(invisible, limit: 40, fallback: "Someone") == "Someone")
+        }
+        #expect(BalanceSnapshot.clipped("Sam\u{1}Lee", limit: 40, fallback: "Someone") == "Sam Lee")
+        #expect(BalanceSnapshot.clipped("\u{FEFF}Sam", limit: 40, fallback: "Someone") == "Sam")
+    }
+
     @Test func carriesAVersion() throws {
         let text = try json(snapshot())
         #expect(text.contains("\"v\":1"))

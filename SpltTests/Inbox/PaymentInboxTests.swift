@@ -228,6 +228,88 @@ struct PaymentTextParserTests {
         #expect(parsed.merchant == "Nobu Malibu")
     }
 
+    @Test(arguments: [
+        ("Paid 45.00 USD 14:32 at Blue Bottle", "USD", 4_500),
+        ("Bezahlt 12,50 € 14:32 Uhr bei Rewe", "EUR", 1_250),
+        ("Purchase of 23.50 EUR 12/03 at Fnac", "EUR", 2_350),
+        ("You paid 1,250.00 AED 05-Dec-2025 at Carrefour", "AED", 125_000),
+        ("Card 1234 USD 45.00 charged at Target", "USD", 4_500),
+        ("You sent a payment of $32.00 USD to Sam Reed.", "USD", 3_200),
+    ])
+    func aNumberAfterTheCurrencyIsNotTakenForTheAmount(text: String, code: String, minor: Int64) throws {
+        let parsed = try #require(PaymentTextParser.parse(text, localCurrency: code))
+        #expect(parsed.amount == Money(minorUnits: minor, currencyCode: code))
+    }
+
+    @Test(arguments: [
+        // a dollar phone elsewhere: the written code says which dollars
+        ("You sent a payment of $32.00 USD to Sam Reed.", "CAD", "USD", 3_200),
+        ("Paid $1,250 USD at Apple", "AUD", "USD", 125_000),
+        // no decimals on either side: the currency written first
+        ("Card ending 4521 INR 500 spent at Chai Point", "INR", "INR", 50_000),
+        ("Card 1234 JPY 5,000 used at Lawson", "JPY", "JPY", 5_000),
+    ])
+    func aCurrencyBetweenTwoNumbersStillReadsAnAmount(text: String, local: String, code: String, minor: Int64) throws {
+        let parsed = try #require(PaymentTextParser.parse(text, localCurrency: local))
+        #expect(parsed.amount == Money(minorUnits: minor, currencyCode: code))
+    }
+
+    @Test(arguments: [
+        // "kr" and "kr." read the same symbol two ways; a time after the amount is not a second one
+        ("Paid 250,00 kr. 14:32 at ICA", "SEK", "SEK", 25_000),
+        ("Spent EUR 45.00 USD 14:32", "USD", "EUR", 4_500),
+        ("Spent USD 12.00 EUR 5.00 at Fnac", "USD", "USD", 1_200),
+        ("Paid 05-Dec-2025 SEK 120,00 at ICA", "SEK", "SEK", 12_000),
+        // a reference stuck to the amount is not a date, so the card number never wins
+        ("Debited: Card 4521 INR 500.00-UPI/12345 SWIGGY", "INR", "INR", 50_000),
+    ])
+    func anAmountNextToATimeOrAnotherCurrencyIsReadRight(text: String, local: String, code: String, minor: Int64) throws {
+        let parsed = try #require(PaymentTextParser.parse(text, localCurrency: local))
+        #expect(parsed.amount == Money(minorUnits: minor, currencyCode: code))
+    }
+
+    @Test func aTimeWithDotsIsNeverTheAmount() {
+        for (text, local) in [("Paid 249,00 SEK 14.32 ICA Maxi", "SEK"), ("Paid 45.50 CHF 12.03. Migros", "CHF")] {
+            let amount = PaymentTextParser.parse(text, localCurrency: local)?.amount
+            #expect(amount == nil || amount?.minorUnits == 24_900 || amount?.minorUnits == 4_550, "\(text)")
+        }
+    }
+
+    @Test func aLongLineOfAmountsIsReadQuickly() {
+        let start = Date()
+        for unit in ["1.00 USD ", "USD 1.00 EUR ", "1 USD 2 "] {
+            _ = PaymentTextParser.located(in: String(repeating: unit, count: 3_000), localCurrency: "USD")
+        }
+        #expect(Date().timeIntervalSince(start) < 5)
+    }
+
+    @Test func overlappingReadingsAreNeverBothKept() {
+        for (text, local) in [("Köp 250,00 kr. 14:32 ICA", "SEK"), ("250,00 kr. 1 stk", "NOK"), ("Købt 199,00 kr. 2 stk", "DKK")] {
+            let found = PaymentTextParser.located(in: text, localCurrency: local)
+            for (index, one) in found.enumerated() {
+                #expect(!found[(index + 1)...].contains { $0.range.overlaps(one.range) }, "\(text)")
+            }
+        }
+    }
+
+    @Test(arguments: [
+        // either number could be the amount, so neither is taken
+        ("Spent 99.00 GBP 2 items at Boots", "GBP", [Int64]()),
+        ("On 05.12 INR 500 debited at Chai Point", "INR", []),
+        // a time or date written with dots looks like money too
+        ("Spent 500.00 INR 05.12 at Swiggy", "INR", []),
+        // the dollars or the rupees: never the rate between them
+        ("Txn of USD 50.00 at 83.25 INR 4162 debited", "INR", [5_000]),
+        // two amounts in a row: either one, but never the second number in the first currency
+        ("Purchase of 45.00 USD 41.20 EUR at Fnac", "EUR", [4_500, 4_120]),
+    ])
+    func aTextThatCouldMeanEitherNeverGivesAWrongAmountOrFallsOver(text: String, local: String, allowed: [Int64]) {
+        guard let amount = PaymentTextParser.parse(text, localCurrency: local)?.amount else { return }
+        let right = [Money(minorUnits: 5_000, currencyCode: "USD"), Money(minorUnits: 4_500, currencyCode: "USD"),
+                     Money(minorUnits: 4_120, currencyCode: "EUR")].filter { allowed.contains($0.minorUnits) }
+        #expect(right.contains(amount), "\(text) read as \(amount)")
+    }
+
     @Test func readsEuroWithACommaDecimal() throws {
         let parsed = try #require(PaymentTextParser.parse("Card payment of 12,50 € at Café Lisboa was charged.", localCurrency: "EUR"))
         #expect(parsed.amount == Money(minorUnits: 1_250, currencyCode: "EUR"))

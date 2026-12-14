@@ -1,10 +1,13 @@
+import Foundation
 import SpltCore
 
 extension SplitGroup {
     init(_ record: GroupRecord) {
+        // once each, even if an older copy stored someone twice
+        var seen: Set<UUID> = []
         self.init(
             id: record.groupID, name: record.name, symbol: record.symbol, currencyCode: record.currencyCode,
-            kind: record.kind, memberIDs: record.memberIDs.map { PersonID(rawValue: $0) },
+            kind: record.kind, memberIDs: record.memberIDs.filter { seen.insert($0).inserted }.map { PersonID(rawValue: $0) },
             simplifiesDebts: record.simplifiesDebts, isArchived: record.isArchived,
             tripStart: record.tripStart, tripEnd: record.tripEnd,
             pinnedRate: record.pinnedRateData.flatMap { try? RecordCoding.decode(PinnedRate.self, from: $0) },

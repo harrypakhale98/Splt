@@ -42,7 +42,7 @@ enum SpendingRange: String, CaseIterable, Identifiable, Sendable {
         case .thisMonth:
             first = current
         case .last12Months:
-            first = calendar.date(byAdding: .month, value: -11, to: current) ?? current
+            first = calendar.date(byAdding: .month, value: -11, to: current).flatMap { Self.start(of: $0, calendar: calendar) } ?? current
         case .thisYear:
             first = calendar.dateInterval(of: .year, for: now)?.start ?? current
         case .allTime:
@@ -53,10 +53,17 @@ enum SpendingRange: String, CaseIterable, Identifiable, Sendable {
         var month = first
         while month <= current {
             months.append(month)
-            guard let next = calendar.date(byAdding: .month, value: 1, to: month), next > month else { break }
+            // each month from its own start: where a month began after a missing midnight, stepping on
+            // from it would keep that hour and miss every later month's start
+            guard let stepped = calendar.date(byAdding: .month, value: 1, to: month),
+                  let next = Self.start(of: stepped, calendar: calendar), next > month else { break }
             month = next
         }
         return months
+    }
+
+    private static func start(of date: Date, calendar: Calendar) -> Date? {
+        calendar.dateInterval(of: .month, for: date)?.start
     }
 
     /// The dates the range covers, from its first month to the end of this one. Nil for all time.

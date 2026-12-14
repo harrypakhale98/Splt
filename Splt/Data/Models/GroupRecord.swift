@@ -108,7 +108,10 @@ extension GroupRecord: SyncTracked {
         symbol = fields.string("symbol") ?? symbol
         currencyCode = fields.string("currencyCode") ?? currencyCode
         kindRaw = fields.string("kind") ?? kindRaw
-        memberIDs = fields.data("memberIDs").flatMap { try? RecordCoding.decode([UUID].self, from: $0) } ?? memberIDs
+        // a record written elsewhere can name someone twice, which every list of members assumes can't happen
+        var seen: Set<UUID> = []
+        memberIDs = (fields.data("memberIDs").flatMap { try? RecordCoding.decode([UUID].self, from: $0) } ?? memberIDs)
+            .filter { seen.insert($0).inserted }
         simplifiesDebts = fields.bool("simplifiesDebts")
         isArchived = fields.bool("isArchived")
         tripStart = fields.date("tripStart")
