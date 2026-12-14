@@ -542,6 +542,44 @@ struct SyncCoordinatorTests {
         #expect(joiner.device.adapter.metadata.membershipAfterFetch == nil)
     }
 
+    @Test func noFetchIsWholeOnceABatchWasLostForTheRun() async throws {
+        let joiner = try Joiner()
+        let syncer = DatabaseSyncer(scope: .sharedDatabase, coordinator: joiner.coordinator, store: joiner.device.store)
+        let first = FakeEngineHandle(), second = FakeEngineHandle()
+        var made = 0
+        syncer.start { _, _ in
+            made += 1
+            return made == 1 ? first : second
+        }
+        joiner.coordinator.attach(syncer, for: .sharedDatabase)
+        let failing: (SyncEngineInput) throws -> Void = { input in
+            if case .fetchedRecords = input { throw CKError(.internalError) }
+        }
+        // the first lost batch brings a new engine; the second is lost until the next launch
+        syncer.applyFault = failing
+        syncer.handle(.fetchedRecords(modifications: [], deletions: []))
+        syncer.applyFault = nil
+        #expect(await eventually { second.fetchCount == 1 })
+        syncer.applyFault = failing
+        syncer.handle(.fetchedRecords(modifications: [], deletions: []))
+        syncer.applyFault = nil
+
+        try joiner.device.tracker.markSynced(
+            recordType: .group, recordName: joiner.owner.zone, sentModifiedAt: .distantFuture, systemFields: nil
+        )
+        let records = try joiner.cloud.records.values.map { record -> CKRecord in
+            var payload = try RecordMapper.payload(from: record)
+            payload.systemFields = nil
+            return RecordMapper.record(for: payload, in: joiner.sharedZone)
+        }
+        // a later fetch goes through, but the lost batch may have held the removal: the join keeps waiting
+        syncer.handle(.fetchStarted)
+        syncer.handle(.fetchedRecords(modifications: records, deletions: []))
+        syncer.handle(.fetchEnded)
+        #expect(joiner.device.adapter.metadata.membershipAfterFetch == [joiner.owner.zone])
+        #expect(try !joiner.isMember)
+    }
+
     @Test func aJoinLostToAConflictIsRepaired() throws {
         let joiner = try Joiner()
         // another member's older copy of the group replaced this device's join, with no removal anywhere

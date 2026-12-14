@@ -375,7 +375,8 @@ final class DatabaseSyncer: CKSyncEngineDelegate, EngineQueue {
         case .operationStarted:
             coordinator.updateStatus { $0.began() }
         case .fetchStarted:
-            fetchFellShort = false
+            // a batch lost earlier in this run does not come back, so no fetch in it is whole after that
+            fetchFellShort = lostFetchedChanges
             coordinator.updateStatus { $0.began() }
         case .operationEnded:
             coordinator.updateStatus { $0.ended() }

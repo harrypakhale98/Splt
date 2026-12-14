@@ -48,7 +48,7 @@ struct PaymentDateWordTests {
         PaymentDate(date: calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 12))!, hasTime: false)
     }
 
-    @Test(arguments: ["Whole Foods, 12 Market St", "Whole Foods Market 5", "Marina Bay 3", "Mayfair 1", "Order #3-15", "Food Mart 3", "Mini Mart, 12 Mart St"])
+    @Test(arguments: ["Whole Foods, 12 Market St", "Whole Foods Market 5", "Marina Bay 3", "Mayfair 1", "Order #3-15", "Food Mart 3", "Mini Mart, 12 Mart St", "Mayor 4", "Decathlon 7", "Junction 9"])
     func wordsThatStartLikeAMonthAreNotDates(text: String) {
         #expect(PaymentDateReader.find(in: text, now: now, calendar: calendar, monthFirst: true) == nil)
     }
@@ -62,9 +62,11 @@ struct PaymentDateWordTests {
 
     /// Names in other languages that the month pattern read before it took only whole words.
     @Test(arguments: [
-        ("januari", 1), ("janeiro", 1), ("februari", 2), ("febrero", 2), ("marts", 3), ("aprilie", 4),
-        ("mayo", 5), ("junho", 6), ("julho", 7), ("augusti", 8), ("septiembre", 9), ("octubre", 10),
-        ("octombrie", 10), ("novembro", 11), ("noviembre", 11), ("december", 12)
+        ("januari", 1), ("janeiro", 1), ("janv.", 1), ("februari", 2), ("febrero", 2), ("febr.", 2),
+        ("febrer", 2), ("februarie", 2), ("marts", 3), ("marca", 3), ("martxoaren", 3), ("maret", 3), ("martie", 3), ("aprilie", 4), ("mayo", 5),
+        ("junho", 6), ("juny", 6), ("junie", 6), ("julho", 7), ("julai", 7), ("augusti", 8), ("augusztus", 8), ("septiembre", 9),
+        ("septembrie", 9), ("octubre", 10), ("octombrie", 10), ("novembro", 11), ("noviembre", 11),
+        ("december", 12), ("decembrie", 12)
     ])
     func monthNamesInOtherLanguagesAreRead(word: String, month: Int) {
         let now = calendar.date(from: DateComponents(year: 2026, month: month, day: 20, hour: 9))!

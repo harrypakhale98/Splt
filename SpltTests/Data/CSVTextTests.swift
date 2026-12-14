@@ -40,6 +40,13 @@ struct CSVTextTests {
         #expect(CSVText.restored(CSVText.neutralized(text)) == text)
     }
 
+    @Test func aCellOfThousandsOfApostrophesIsReadWithoutRunningOutOfStack() {
+        let text = String(repeating: "'", count: 200_000) + "=1+1"
+        let written = CSVText.neutralized(text)
+        #expect(written.count == text.count + 1)
+        #expect(CSVText.restored(written) == text)
+    }
+
     @Test func aMemberNameIsNoLongerThanAnyNameCanBe() {
         let huge = String(repeating: "a", count: RecordLimits.name * 4)
         let columns = GroupCSVImporter.memberColumns(in: ["Date", huge], from: 1)

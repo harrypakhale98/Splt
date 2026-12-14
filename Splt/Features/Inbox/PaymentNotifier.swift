@@ -155,31 +155,33 @@ enum PaymentNotifier {
         try? await center.add(UNNotificationRequest(identifier: digestID, content: content, trigger: trigger))
     }
 
-    /// On the evening a trip ends, one reminder to split what was paid on it. Any other wrap-up reminder goes:
+    /// On the evening each trip ends, a reminder to split what was paid on it. Any other wrap-up reminder goes:
     /// its trip has ended, moved or been archived, or its payments were all split or dismissed.
     static func scheduleWrapUp(
-        _ review: InboxReview, calendar: Calendar = .current,
+        _ review: InboxReview, calendar: Calendar = .current, store: UserDefaults = .standard,
         center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
     ) async {
-        let waiting = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(wrapUpPrefix) }
-        if !waiting.isEmpty { center.removePendingNotificationRequests(withIdentifiers: waiting) }
-        guard isOn(.standard), let trip = review.activeTrip, review.rows.contains(where: \.isInActiveTrip),
-              let range = SplitTargetPicker.tripRange(of: trip, calendar: calendar) else { return }
-        let fire = InboxReview.wrapUpOpens(range, calendar: calendar)
-        guard fire > review.now else { return }
-        let content = UNMutableNotificationContent()
-        if NotificationPrivacy.isHidingDetails() {
-            content.title = "Splt"
-            content.body = String(localized: "A trip is ready to wrap up.")
-        } else {
-            content.title = String(localized: "Wrap Up \(trip.name)")
-            content.body = String(localized: "Split what you paid on the trip in one go.")
+        let wanted = isOn(store) ? review.upcomingWrapUps : []
+        let keep = Set(wanted.map { wrapUpPrefix + $0.trip.id.rawValue.uuidString })
+        // a reminder whose trip has nothing left to wrap up is taken back; the others stay, one for each trip
+        let stale = await center.pendingNotificationRequests().map(\.identifier)
+            .filter { $0.hasPrefix(wrapUpPrefix) && !keep.contains($0) }
+        if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }
+        for upcoming in wanted {
+            let content = UNMutableNotificationContent()
+            if NotificationPrivacy.isHidingDetails() {
+                content.title = "Splt"
+                content.body = String(localized: "A trip is ready to wrap up.")
+            } else {
+                content.title = String(localized: "Wrap Up \(upcoming.trip.name)")
+                content.body = String(localized: "Split what you paid on the trip in one go.")
+            }
+            content.userInfo = [SystemReminderCenter.linkKey: DeepLink.activity.url.absoluteString]
+            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: upcoming.opens)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+            let id = wrapUpPrefix + upcoming.trip.id.rawValue.uuidString
+            try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
         }
-        content.userInfo = [SystemReminderCenter.linkKey: DeepLink.activity.url.absoluteString]
-        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
-        let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
-        let id = wrapUpPrefix + trip.id.rawValue.uuidString
-        try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
 
     /// Drops every nudge, evening summary and trip wrap-up still waiting, for when Notifications is turned off.

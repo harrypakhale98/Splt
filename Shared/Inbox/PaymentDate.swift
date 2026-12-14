@@ -68,12 +68,26 @@ enum PaymentDateReader {
     // MARK: Day
 
     private static let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-    /// A month's name or its short form, in English and the other languages whose names share its first
-    /// three letters. Only whole words, so "12 Market St" is not 12 March.
-    private static let month = "(jan(?:uary|uar|uari|vier|eiro)?|feb(?:ruary|ruar|ruari|rero|braio)?"
-        + "|mar(?:ch|s|zo|ts)?|apr(?:il|ile|ilie)?|may(?:o)?|jun(?:e|i|io|ho)?|jul(?:y|i|io|ho)?"
-        + "|aug(?:ust|ustus|usti)?|sep(?:t|tember|tembre|tiembre)?|oct(?:ober|obre|ubre|ombrie)?"
-        + "|nov(?:ember|embre|iembre|embro)?|dec(?:ember)?)(?![a-z])\\.?"
+    /// What follows each month's first three letters in its names and short forms, in every language the
+    /// system knows, written in plain letters. Only these whole words count, so "12 Market St" is not 12 March.
+    /// Turkish "mart" is left out, as it would read "Food Mart 3" as 3 March.
+    private static let monthEndings = [
+        "aayo|abari|airu|ar|eiro|eiru|er|eru|eware|naayo|nar|newa|newaris|oary|uaar|uaari|uaarip|uali|uar|uara|uari|uarie|uario|uaro|uary|uwale|uwari|v|vier|waliyo|yuwari",
+        "braio|ereware|luali|r|raayo|raro|reiro|rer|rero|reru|rewaris|roary|ruaar|ruaari|ruaarip|ruar|ruara|ruari|ruarie|ruario|ruaro|ruary|ruwari|uluwale|urari|uruye|waliyo",
+        "ca|ch|co|ec|et|is|isi|s|si|sip|so|su|te|tie|tio|to|ts|tsa|txoa|txoaren|tzu|z|zec|zo|zu",
+        "el|eli|ell|iili|iilip|il|ile|ili|ilie|ill|ilo|ily|ilyi|yl|yla",
+        "o|u|yu",
+        "e|h|ho|hu|i|ie|ij|ija|io|y|yi|yu",
+        "aayi|ae|ai|ayi|het|ho|hu|i|ie|ij|ija|io|iol|y|yai|yu",
+        "uscht|ust|usta|usti|usto|usts|ustus|usztus",
+        "itema|t|tam|tambra|temba|tembar|tembari|tembarip|tember|tembra|tembre|tembrie|tembris|tembro|themba|tiembre|timber|tiyembre|utemba",
+        "ober|obre|ombrie|ubre",
+        "am|ambra|emba|embar|embari|embarip|ember|embr|embra|embre|embris|embro|embru|enbre|iembre|imber",
+        "embar|embari|embarip|ember|embra|embre|embrie|embris|embro"
+    ]
+    private static let month = "("
+        + zip(months, monthEndings).map { "\($0)(?:\($1))?" }.joined(separator: "|")
+        + ")(?![a-z])\\.?"
     private static let iso = try? NSRegularExpression(pattern: "\\b(20[0-9]{2})-([0-9]{1,2})-([0-9]{1,2})(?![0-9])")
     private static let numeric = try? NSRegularExpression(
         pattern: "(?<![0-9/.,#-])([0-9]{1,2})([/-])([0-9]{1,2})(?:\\2([0-9]{4}|[0-9]{2}))?(?![0-9/]|[.,][0-9])|(?<![0-9.,])([0-9]{1,2})\\.([0-9]{1,2})\\.([0-9]{4})(?![0-9])"

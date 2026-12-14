@@ -218,6 +218,41 @@ struct PaymentNotifierTests {
         #expect(center.pending[stale] == nil)
     }
 
+    @Test func aTripThatStartsAsAnotherEndsKeepsBothReminders() async throws {
+        let fixture = try fixture()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ day: Int, _ hour: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour))!
+        }
+        var lisbon = SplitGroup(name: "Lisbon", currencyCode: "USD", kind: .trip, memberIDs: [fixture.me.id, fixture.sam.id])
+        lisbon.tripStart = at(1, 12)
+        lisbon.tripEnd = at(5, 12)
+        var porto = SplitGroup(name: "Porto", currencyCode: "USD", kind: .trip, memberIDs: [fixture.me.id, fixture.sam.id])
+        porto.tripStart = at(5, 12)
+        porto.tripEnd = at(8, 12)
+        try fixture.services.groups.create(lisbon)
+        try fixture.services.groups.create(porto)
+        var state = PaymentInboxState()
+        _ = state.capture(merchant: "Taxi", amount: Money(minorUnits: 2_000, currencyCode: "USD"), date: at(3, 10), source: .wallet, now: at(3, 10))
+        _ = state.capture(merchant: "Train", amount: Money(minorUnits: 3_000, currencyCode: "USD"), date: at(5, 9), source: .wallet, now: at(5, 9))
+        let store = isolatedDefaults()
+        store.set(true, forKey: Preferences.Key.notificationsEnabled)
+        let center = FakePaymentCenter()
+        // on the morning both trips share, Porto is the active one, and Lisbon still ends that evening
+        let review = InboxReview(state: state, services: fixture.services, now: at(5, 10), calendar: calendar)
+        #expect(review.activeTrip?.id == porto.id)
+        await PaymentNotifier.scheduleWrapUp(review, calendar: calendar, store: store, center: center)
+        #expect(Set(center.pending.keys) == [
+            PaymentNotifier.wrapUpPrefix + lisbon.id.rawValue.uuidString,
+            PaymentNotifier.wrapUpPrefix + porto.id.rawValue.uuidString
+        ])
+        // once Lisbon's evening has come, only Porto's reminder is still to come
+        let later = InboxReview(state: state, services: fixture.services, now: at(5, 21), calendar: calendar)
+        await PaymentNotifier.scheduleWrapUp(later, calendar: calendar, store: store, center: center)
+        #expect(Set(center.pending.keys) == [PaymentNotifier.wrapUpPrefix + porto.id.rawValue.uuidString])
+    }
+
     @Test func theWrapUpIsOfferedWhenItsReminderFires() throws {
         let fixture = try fixture()
         var calendar = Calendar(identifier: .gregorian)

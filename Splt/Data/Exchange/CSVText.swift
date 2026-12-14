@@ -84,8 +84,8 @@ enum CSVText {
 
     /// Starts like a formula, or with apostrophes before one, which `restored` would otherwise take as the guard.
     private static func needsGuard(_ text: Substring) -> Bool {
-        guard let first = text.unicodeScalars.first else { return false }
-        if first == "'" { return needsGuard(text.dropFirst()) }
+        // a loop, not recursion: a cell can hold thousands of apostrophes
+        guard let first = text.unicodeScalars.first(where: { $0 != "'" }) else { return false }
         return "=+-@\t\r".unicodeScalars.contains(first)
     }
 }

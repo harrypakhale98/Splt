@@ -153,6 +153,13 @@ struct InboxReview {
         var id: GroupID { trip.id }
     }
 
+    /// A trip whose wrap-up is still to come, with payments from it already waiting.
+    struct UpcomingWrapUp: Hashable {
+        var trip: SplitGroup
+        /// When its wrap-up opens, and its reminder fires.
+        var opens: Date
+    }
+
     static let staleAfter = ToSplitSnapshot.staleAfter
     static let wrapUpWindow: TimeInterval = 14 * 86_400
     /// The hour on a trip's last day when its wrap-up is offered, and its reminder fires.
@@ -162,6 +169,8 @@ struct InboxReview {
     let rows: [Row]
     let activeTrip: SplitGroup?
     let wrapUps: [WrapUp]
+    /// Every trip that gets a wrap-up reminder: trips can follow each other, so this is not only the active one.
+    let upcomingWrapUps: [UpcomingWrapUp]
 
     init(
         state: PaymentInboxState, services: DataServices, now: Date, calendar: Calendar = .current,
@@ -198,6 +207,12 @@ struct InboxReview {
             return fromTrip.isEmpty
                 ? nil
                 : WrapUp(trip: trip, payments: fromTrip, offeredUntil: range.upperBound.addingTimeInterval(Self.wrapUpWindow))
+        }
+        upcomingWrapUps = trips.compactMap { trip in
+            guard let range = SplitTargetPicker.tripRange(of: trip, calendar: calendar) else { return nil }
+            let opens = Self.wrapUpOpens(range, calendar: calendar)
+            guard opens > now, pending.contains(where: { range.contains($0.date) }) else { return nil }
+            return UpcomingWrapUp(trip: trip, opens: opens)
         }
     }
 
