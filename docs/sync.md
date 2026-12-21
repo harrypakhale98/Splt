@@ -90,7 +90,7 @@ What one Mac cannot show is a change arriving from another device, and sharing b
 3. B taps Leave Group. B is gone from A's member list and from A's invite sheet, and B shows no sync error. A invites B again and the history comes back.
 4. A makes a link and C joins with it. A sets the invite sheet to invited people only: the group leaves C's phone. A opens the link again and C joins again.
 5. A invites B by name and then opens the link. B still has the group.
-6. A adds B by name and invites B with B's own link: A sees Hasn't joined yet next to B until B accepts, then the label clears and the joined count goes up. B is not asked which name is theirs. On B's phone, a friend who hasn't joined shows no label.
+6. A adds B by name and invites B with B's own link: A sees Not on Splt yet next to B until B joins, then the label clears and the joined count goes up. B is not asked which name is theirs. Then A makes a second group with B, who is now on Splt, and shares it: A sees Hasn't joined yet next to B until B accepts. On B's phone, a friend who hasn't joined shows no label.
 7. A stops sharing: the group leaves B's phone and stays on A's. A shares again, then deletes the group: it leaves B's phone.
 8. On A, open Settings, iCloud, Manage Account Storage, Splt, and delete its data. A's groups stay on A's phone and are not uploaded again.
 

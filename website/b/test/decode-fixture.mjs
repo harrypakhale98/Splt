@@ -52,6 +52,14 @@ await check("the CSP pins the inline script and allows nothing from other hosts"
   assert.ok(!/<script[^>]+src=|<link[^>]+href="https?:/.test(page), "no external scripts or styles");
 });
 
+// The "Get Splt, free" handler navigates with window.location.href, where the
+// anchor's rel="noopener noreferrer" doesn't apply, so this tag alone keeps
+// the jump to the App Store free of a Referer.
+await check("the page sends no referrer", () => {
+  const head = page.replace(/<!--[\s\S]*?-->/g, "").split("</head>")[0];
+  assert.ok(head.includes('<meta name="referrer" content="no-referrer">'), "missing the no-referrer meta tag");
+});
+
 await check("the script never writes HTML", () => {
   for (const banned of ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"]) {
     assert.ok(!script.includes(banned), `uses ${banned}`);

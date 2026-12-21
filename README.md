@@ -4,7 +4,7 @@
 
 Split costs with friends and groups on iPhone.
 
-**Coming soon to the App Store.** See [splt-app.com](https://splt-app.com/).
+[Get Splt on the App Store](https://apps.apple.com/app/splt-split-bills-expenses/id6832841859). See [splt-app.com](https://splt-app.com/).
 
 Splt is free forever: no daily limit on expenses, no ads, no account and no subscription. Groups sync through your own iCloud, and the smart features run on the device. There is no Splt server.
 

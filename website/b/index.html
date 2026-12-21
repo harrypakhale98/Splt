@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qtaaEQki2oFZVxZn+ECz9EeBRLmv69/Gxv1g6k2rPEI='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-I7fhIAkhqNK8hDLQ7oCJJFUb5bVCpEsmtSQHUy2eLao='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -31,9 +31,8 @@
 // BalanceSnapshot.swift documents the layout. Anyone can craft a link, so every field is checked
 // and everything is drawn with textContent and createElement, never as HTML.
 
-// The App Store listing. Until Splt has one, this points at the Splt website.
-// REPLACE with https://apps.apple.com/app/id<number> once the listing is live.
-const APP_STORE_URL = "https://splt-app.com/";
+// The App Store listing, with no country code so Apple opens each visitor's own storefront.
+const APP_STORE_URL = "https://apps.apple.com/app/splt-split-bills-expenses/id6832841859";
 
 const FORMAT_VERSION = 1;
 const MAX_FRAGMENT = 12000;

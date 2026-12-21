@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
 description: Splt does not collect your data. There is no Splt server, no account and no analytics. Your groups stay on your device and in your own iCloud.
-updated: 2026-12-20
+updated: 2026-12-21
 permalink: /privacy
 ---
 # Privacy Policy
@@ -27,7 +27,7 @@ Splt does not collect your data. There is no Splt server, no account and no anal
 | Invite links | Inside the link itself | Anyone who has the link, without joining |
 | Backups | A file you save | Whoever can open where you keep it |
 | Exchange rate lookups | Not kept. A currency code and a date go to Frankfurter | Frankfurter sees your IP address |
-| This website | Nothing. No cookies or analytics | GitHub Pages sees your IP address |
+| This website | Nothing. No cookies or analytics | GitHub Pages sees your IP address. On iPhone and iPad, Apple does too, for its App Store banner |
 {: .glance}
 
 ## Where your data lives
@@ -101,7 +101,7 @@ Deleting a group in the app removes it from your devices and your iCloud. Its re
 
 ## This website
 
-splt-app.com has no analytics, cookies or trackers, and its pages load nothing from other sites. A few pages run small scripts from this site: the split bar on the home page, the calculators and the balance link page. They work only in your browser and send nothing. The one thing kept is which person you chose on a balance link page, in your browser. It is hosted on GitHub Pages, which, like any web host, sees your IP address when you visit.
+splt-app.com has no analytics, cookies or trackers, and its pages load nothing from other sites. A few pages run small scripts from this site: the split bar on the home page, the calculators and the balance link page. They work only in your browser and send nothing. The one thing kept is which person you chose on a balance link page, in your browser. It is hosted on GitHub Pages, which, like any web host, sees your IP address when you visit. On iPhone and iPad, Safari shows Apple's App Store banner for Splt and gets it from Apple, so Apple sees your IP address too. The App Store links go to Apple, which sees only that you came from splt-app.com.
 
 ## Children
 

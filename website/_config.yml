@@ -3,10 +3,10 @@ description: A free bill splitting app for iPhone. Split costs with friends, roo
 url: https://splt-app.com
 lang: en
 
-# The App Store listing. Leave it empty until the app is live: the pages then say "Coming soon to
-# the App Store". Once it is live, set it to https://apps.apple.com/app/id6832841859 and the pages
-# link to it, show Apple's Smart App Banner and describe the app to search engines.
-app_store_url: ""
+# The App Store listing. The pages link to it, show Apple's Smart App Banner (from app_store_id) and
+# describe the app to search engines. No country code, so Apple opens each visitor's own storefront.
+# Left empty, the pages say "Coming soon to the App Store" instead.
+app_store_url: "https://apps.apple.com/app/splt-split-bills-expenses/id6832841859"
 app_store_id: "6832841859"
 
 repository_url: https://github.com/harrypakhale98/Splt
