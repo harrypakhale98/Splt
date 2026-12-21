@@ -46,6 +46,8 @@ No indexes are needed: the app never queries, it only reads zone changes.
 4. People you added by name before they joined are placeholders. When the real person joins, claim the placeholder: every expense, payment and comment that mentioned the placeholder is rewritten to the real person. The phone that made the claim remembers it, so a record added offline that still names the placeholder is rewritten when it arrives later. Other phones only see ordinary edits.
 5. A friend leaves a group with Leave Group in the group's settings. Their removal from the member list reaches the others first, and if they are offline it is sent once they are back. Then the app deletes the group's share record from their shared database, which is how CloudKit has a participant leave. If CloudKit refuses that, the app gives up the zone instead, as version 1.0.0 did. The system invite sheet is only shown to the person who shared the group, because its Remove Me option would leave the share without leaving the member list.
 6. The person who shared a group cannot leave it, because it lives in their iCloud and CloudKit cannot hand it to someone else. They can stop sharing from the invite sheet, which keeps the group on their own devices and removes it from everyone else's, or delete the group, which removes it for everyone.
+7. Group Settings marks people added by name as Not on Splt yet. On the owner's phone, a friend who uses Splt but hasn't accepted the share is marked Hasn't joined yet, and the group screen counts who has joined. This comes from the share's accepted participants, which the app reads when the share changes and once for each group after an update. Other phones can't see every participant, so they show nothing for them. Invite links carry an id only for a person added by name, never for someone on Splt.
+8. A friend opening a group link is asked which name is theirs, unless the group's activity shows someone else added them by their own id. Then they join as themselves.
 
 ## What a group member can do
 
@@ -88,8 +90,9 @@ What one Mac cannot show is a change arriving from another device, and sharing b
 3. B taps Leave Group. B is gone from A's member list and from A's invite sheet, and B shows no sync error. A invites B again and the history comes back.
 4. A makes a link and C joins with it. A sets the invite sheet to invited people only: the group leaves C's phone. A opens the link again and C joins again.
 5. A invites B by name and then opens the link. B still has the group.
-6. A stops sharing: the group leaves B's phone and stays on A's. A shares again, then deletes the group: it leaves B's phone.
-7. On A, open Settings, iCloud, Manage Account Storage, Splt, and delete its data. A's groups stay on A's phone and are not uploaded again.
+6. A adds B by name and invites B with B's own link: A sees Hasn't joined yet next to B until B accepts, then the label clears and the joined count goes up. B is not asked which name is theirs. On B's phone, a friend who hasn't joined shows no label.
+7. A stops sharing: the group leaves B's phone and stays on A's. A shares again, then deletes the group: it leaves B's phone.
+8. On A, open Settings, iCloud, Manage Account Storage, Splt, and delete its data. A's groups stay on A's phone and are not uploaded again.
 
 ## Known limits
 
@@ -104,4 +107,5 @@ What one Mac cannot show is a change arriving from another device, and sharing b
 - Closing a link does not take the people it removed off the group's member list. Remove them in the group's settings, or invite them again by name.
 - A device that stays offline for a very long time may have to refetch everything. A group deleted elsewhere in the meantime is removed there too while iCloud still remembers the deletion. After that a group of your own stays on that device as a local copy and is not uploaded again, and a group someone else shared is removed. A comment or person deleted elsewhere in the meantime can come back until it is deleted again.
 - Deleting a shared group as its owner removes it for everyone.
+- Picks added from a balance link for a friend added by name can be lost when that friend joined on another phone moments before. The phone that added them still shows the picks, and the other phones do not take them. The friend can pick again in the app.
 - A group is stored in its owner's iCloud. When the owner's storage is full, nobody can upload changes to that group, and the app tells the others it is the owner's storage. Changes stay on each device and sync once space is available.

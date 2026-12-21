@@ -8,11 +8,26 @@ struct FriendInviteTests {
     private let id = UUID(uuidString: "6F9619FF-8B86-D011-B42D-00C04FC964FF")!
 
     @Test func linkRoundTrips() throws {
-        let invite = FriendInvite(name: "Maya Chen", personID: id)
+        let invite = FriendInvite(name: "Maya Chen")
         let parsed = try #require(FriendInvite(url: invite.url))
         #expect(parsed == invite)
         #expect(invite.url.scheme == "splt")
         #expect(invite.url.host() == "invite")
+    }
+
+    @Test func aLinkCarriesOnlyTheName() throws {
+        // even an invite that knows an id leaves it off the link, and so off the QR code
+        let url = FriendInvite(name: "Maya Chen", personID: id).url
+        let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        #expect(items.map(\.name) == ["name"])
+        #expect(!url.absoluteString.contains(id.uuidString))
+    }
+
+    @Test func anOlderLinkStillReadsItsId() throws {
+        // only to recognise someone already on this phone, or yourself
+        let invite = try #require(FriendInvite(url: URL(string: "splt://invite?name=Sam&id=\(id.uuidString)")!))
+        #expect(invite.personID == id)
+        #expect(invite.name == "Sam")
     }
 
     @Test func namesWithSpacesAndSymbolsSurvive() throws {
@@ -47,7 +62,7 @@ struct FriendInviteTests {
     }
 
     @Test func deepLinkParsesInviteAndSettle() throws {
-        let invite = FriendInvite(name: "Sam", personID: id)
+        let invite = FriendInvite(name: "Sam")
         #expect(DeepLink(url: invite.url) == .invite(invite))
         #expect(DeepLink.invite(invite).url == invite.url)
         let settle = URL(string: "splt://settle/\(id.uuidString)")!
@@ -59,7 +74,7 @@ struct FriendInviteTests {
 
     @Test func routerHoldsAnInviteForTheSheet() {
         let router = Router()
-        let invite = FriendInvite(name: "Sam", personID: id)
+        let invite = FriendInvite(name: "Sam")
         #expect(router.open(invite.url))
         #expect(router.pendingInvite == invite)
         #expect(router.sheet == .newFriend)
@@ -74,7 +89,7 @@ struct FriendInviteTests {
     }
 
     @Test func scanningReadsOnlySpltInvites() {
-        let invite = FriendInvite(name: "Sam", personID: id)
+        let invite = FriendInvite(name: "Sam")
         #expect(QRInviteScan.invite(from: invite.url.absoluteString) == invite)
         #expect(QRInviteScan.invite(from: "  \(invite.url.absoluteString)\n") == invite)
         #expect(QRInviteScan.invite(from: "https://example.com") == nil)

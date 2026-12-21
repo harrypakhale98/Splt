@@ -84,7 +84,8 @@ struct RemindSheet: View {
                 Text("The reminder couldn't be saved. Please try again.")
             }
             .alert("Turn On Notifications", isPresented: $showsSettingsPrompt) {
-                Button("Open Settings") {
+                // it opens Account, where the switch is, so it says so
+                Button("Open Account") {
                     opensAccount = true
                     dismiss()
                 }

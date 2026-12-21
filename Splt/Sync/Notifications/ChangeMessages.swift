@@ -17,7 +17,9 @@ enum ChangeMessages {
     static func contents(
         for activities: [SyncPayload], names: Names, now: Date
     ) -> [LocalNotificationContent] {
+        let gone = expensesThatCameAndWent(in: activities, me: names.me)
         let items = activities
+            .filter { payload in expense(of: payload).map { !gone.contains($0) } ?? true }
             .compactMap { message(for: $0, names: names, now: now) }
             .sorted { $0.date < $1.date }
         guard items.count > individualLimit else {
@@ -32,6 +34,58 @@ enum ChangeMessages {
     private struct Item {
         var content: LocalNotificationContent
         var date: Date
+    }
+
+    // MARK: Expenses that never really existed
+
+    /// The expenses this batch both adds and leaves deleted, such as one made from To Split and undone
+    /// straight away. This phone never had them, so nothing about them is worth a message: not the add,
+    /// not the delete, and not an edit or a comment in between. Only a batch that holds the add counts.
+    /// A delete that arrives later is about an expense this phone did show, and is told as before, and
+    /// so is one that was restored after its last delete, which is still there. An expense `me` added,
+    /// on another of their devices, is one they did have: when someone deletes it before this phone has
+    /// fetched it, the delete is still news to them.
+    static func expensesThatCameAndWent(in activities: [SyncPayload], me: PersonID? = nil) -> Set<ExpenseID> {
+        var added = Set<ExpenseID>()
+        var deleted: [ExpenseID: Date] = [:]
+        var restored: [ExpenseID: Date] = [:]
+        for payload in activities {
+            guard let (event, date) = event(of: payload) else { continue }
+            switch event {
+            case .expenseAdded(let expense):
+                let actor = payload.fields.uuid("actorID").map(PersonID.init(rawValue:))
+                if me == nil || actor != me { added.insert(expense.id) }
+            case .expenseDeleted(let expense): deleted[expense.id] = max(deleted[expense.id] ?? date, date)
+            case .expenseRestored(let expense): restored[expense.id] = max(restored[expense.id] ?? date, date)
+            default: continue
+            }
+        }
+        // an expense is always added before it is deleted, whatever two phones' clocks say
+        return added.filter { id in
+            guard let deletedAt = deleted[id] else { return false }
+            return restored[id].map { $0 < deletedAt } ?? true
+        }
+    }
+
+    private static func event(of payload: SyncPayload) -> (ActivityEvent, Date)? {
+        guard payload.recordType == .activity, let created = payload.fields.date("createdAt"),
+              let data = payload.fields.data("event"),
+              let event = try? RecordCoding.decode(ActivityEvent.self, from: data) else { return nil }
+        return (event, created)
+    }
+
+    /// The expense an activity entry is about, if it is about one.
+    private static func expense(of payload: SyncPayload) -> ExpenseID? {
+        guard let (event, _) = event(of: payload) else { return nil }
+        switch event {
+        case .expenseAdded(let expense), .expenseEdited(let expense), .expenseDeleted(let expense),
+             .expenseRestored(let expense):
+            return expense.id
+        case .commentAdded(let expense, _):
+            return expense?.id
+        default:
+            return nil
+        }
     }
 
     private static func message(for payload: SyncPayload, names: Names, now: Date) -> Item? {

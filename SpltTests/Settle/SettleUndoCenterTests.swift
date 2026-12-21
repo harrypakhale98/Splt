@@ -46,10 +46,59 @@ struct SettleUndoCenterTests {
     }
 
     @Test func theBannerHidesItselfAfterAWhile() async throws {
-        let center = SettleUndoCenter(visibleFor: .milliseconds(30))
+        let center = SettleUndoCenter(visibleFor: .milliseconds(30), voiceOverIsRunning: { false })
         center.show(SettleReceipt(paymentIDs: [], message: "Recorded", total: []))
         #expect(center.banner != nil)
         try await Task.sleep(for: .milliseconds(300))
+        #expect(center.banner == nil)
+    }
+
+    @Test func withVoiceOverOnTheBannerWaitsForTheNextSettle() async throws {
+        let center = SettleUndoCenter(visibleFor: .milliseconds(30), voiceOverIsRunning: { true })
+        let first = SettleReceipt(paymentIDs: [], message: "First", total: [])
+        center.show(first)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(center.banner == .recorded(first))
+        let second = SettleReceipt(paymentIDs: [], message: "Second", total: [])
+        center.show(second)
+        #expect(center.banner == .recorded(second))
+        // leaving Splt ends it
+        center.dismiss()
+        #expect(center.banner == nil)
+    }
+
+    @MainActor private final class VoiceOverSwitch {
+        var isOn = true
+    }
+
+    @Test func withVoiceOverOnWhatUndoDidStillGoesOnTime() async throws {
+        let fixture = try Fixture()
+        let center = SettleUndoCenter(visibleFor: .milliseconds(30), voiceOverIsRunning: { true }, voiceOverChanges: { AsyncStream { _ in } })
+        center.show(SettleReceipt(paymentIDs: [], message: "Recorded", total: []))
+        #expect(center.undo(using: fixture.services.payments))
+        #expect(center.banner == .undone("Payment undone"))
+        // it has no Undo on it, so nothing waits for VoiceOver to reach it
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(center.banner == nil)
+    }
+
+    @Test func aBannerWaitingForVoiceOverGetsItsTimeAgainWhenVoiceOverGoesOff() async throws {
+        let voiceOver = VoiceOverSwitch()
+        let (changes, change) = AsyncStream<Void>.makeStream()
+        let center = SettleUndoCenter(
+            visibleFor: .milliseconds(30), voiceOverIsRunning: { voiceOver.isOn }, voiceOverChanges: { changes }
+        )
+        let receipt = SettleReceipt(paymentIDs: [], message: "Recorded", total: [])
+        center.show(receipt)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(center.banner == .recorded(receipt))
+
+        // VoiceOver goes off, so the banner goes once its time is up again
+        voiceOver.isOn = false
+        change.yield()
+        for _ in 0..<200 where center.banner != nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         #expect(center.banner == nil)
     }
 

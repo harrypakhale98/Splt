@@ -278,6 +278,7 @@ struct JoinInviteTests {
         func leave(groupID: GroupID) async throws {}
         func isSharedByMe(groupID: GroupID) async -> Bool { true }
         func groupsSharedWithMe() async -> Set<GroupID> { [] }
+        func groupsSharedByMe() async -> Set<GroupID> { [] }
     }
 
     @Test func theInviteSheetMakesASendLinkAndAShorterScanLink() async throws {

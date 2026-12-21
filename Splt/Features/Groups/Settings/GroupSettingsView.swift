@@ -5,6 +5,8 @@ import SwiftUI
 /// Rename, change the cover photo, symbol, currency and trip details, manage members, invite, export, leave or delete.
 struct GroupSettingsView: View {
     let groupID: GroupID
+    /// Opens scrolled to the member list, for the group screen's "2 of 5 joined".
+    var opensAtMembers = false
     /// Called after the group is deleted or you leave it, so the screen behind can step back.
     var onGroupRemoved: () -> Void = {}
 
@@ -20,7 +22,9 @@ struct GroupSettingsView: View {
     @ViewBuilder
     private var content: some View {
         if let services {
-            GroupSettingsForm(groupID: groupID, services: services, onGroupRemoved: onGroupRemoved)
+            GroupSettingsForm(
+                groupID: groupID, services: services, opensAtMembers: opensAtMembers, onGroupRemoved: onGroupRemoved
+            )
         } else {
             EmptyStateView.dataUnavailable
         }
@@ -30,52 +34,20 @@ struct GroupSettingsView: View {
 /// The cover photo, members, archive and exports take effect as soon as they are tapped, so there is no
 /// Cancel to suggest otherwise. Done saves the name, symbol, currency, trip fields and default split.
 private struct GroupSettingsForm: View {
+    let opensAtMembers: Bool
     let onGroupRemoved: () -> Void
 
-    /// Invites go through iCloud, so without it there is nothing to send. The sample trip shows them anyway.
-    private var canInvite: Bool {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-sampledata") { return true }
-        #endif
-        return SyncRuntime.shared.status.isConnected
-    }
+    private var canInvite: Bool { GroupInvites.canSend }
 
-    /// A member, and for someone added by name, an Invite that sends a link made for them.
-    @ViewBuilder
+    /// A member, and for someone still waiting to get the group, an Invite that sends a link made for them.
     private func memberRow(_ row: GroupSettingsViewModel.MemberRow) -> some View {
-        let label = HStack(spacing: 12) {
-            AvatarView(person: row.person, members: model.memberRows.map(\.person.id), size: 28)
-            VStack(alignment: .leading) {
-                Text(row.isMe ? String(localized: "You") : row.person.name)
-                    .foregroundStyle(Ink.text)
-                if row.person.isPlaceholder {
-                    Text("Not on Splt yet")
-                        .font(.subheadline)
-                        .foregroundStyle(Ink.secondary)
-                }
-            }
-        }
-        if row.person.isPlaceholder, canInvite {
-            Button {
-                invitee = .person(row.person)
-            } label: {
-                HStack {
-                    label
-                    Spacer()
-                    Text("Invite")
-                        .foregroundStyle(Ink.secondary)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Ink.tertiary)
-                }
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityHint("Sends \(row.person.name) a link made for them")
-            .accessibilityIdentifier("member.invite")
-        } else {
-            label
-                .accessibilityElement(children: .combine)
-        }
+        MemberStatusRow(
+            person: row.person,
+            name: row.isMe ? String(localized: "You") : row.person.name,
+            memberIDs: model.memberRows.map(\.person.id),
+            status: model.status(of: row),
+            invite: canInvite ? { invitee = .person(row.person) } : nil
+        )
     }
 
     @Environment(\.dismiss) private var dismiss
@@ -85,6 +57,8 @@ private struct GroupSettingsForm: View {
     @State private var model: GroupSettingsViewModel
     @State private var showsContacts = false
     @State private var showsDeleteConfirmation = false
+    /// A shared group waiting for the person to say archiving it for everyone is what they want.
+    @State private var pendingArchive: GroupID?
     @State private var showsLeaveConfirmation = false
     @State private var newMemberName = ""
     @State private var showsPhotoPicker = false
@@ -94,7 +68,8 @@ private struct GroupSettingsForm: View {
     @State private var invitee: Invitee?
     private let services: DataServices
 
-    init(groupID: GroupID, services: DataServices, onGroupRemoved: @escaping () -> Void) {
+    init(groupID: GroupID, services: DataServices, opensAtMembers: Bool, onGroupRemoved: @escaping () -> Void) {
+        self.opensAtMembers = opensAtMembers
         self.onGroupRemoved = onGroupRemoved
         self.services = services
         _model = State(initialValue: GroupSettingsViewModel(groupID: groupID, services: services))
@@ -155,6 +130,7 @@ private struct GroupSettingsForm: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+        .archiveConfirmation(for: $pendingArchive) { _ in model.toggleArchived() }
         .confirmationDialog("Delete Group?", isPresented: $showsDeleteConfirmation, titleVisibility: .visible) {
             Button("Delete Group", role: .destructive) {
                 if model.delete() {
@@ -230,7 +206,7 @@ private struct GroupSettingsForm: View {
                     groupID: group.id, groupName: group.name, symbol: model.symbol, coverFileName: model.coverFileName,
                     isSharedWithMe: model.isSharedWithMe == true,
                     // one link for the group chat is worth it once two or more people are still waiting
-                    inviteEveryone: canInvite && model.memberRows.filter(\.person.isPlaceholder).count >= 2
+                    inviteEveryone: canInvite && model.waitingMembers.count >= 2
                         ? { invitee = .everyone } : nil
                 )
             }
@@ -245,7 +221,12 @@ private struct GroupSettingsForm: View {
                         }
                     } else {
                         Button("Archive Group", systemImage: "archivebox") {
-                            model.toggleArchived()
+                            // a group other people have asks first; one that is only yours goes straight away
+                            if model.asksBeforeArchiving {
+                                pendingArchive = model.groupID
+                            } else {
+                                model.toggleArchived()
+                            }
                         }
                     }
                     // you leave a group you joined and delete one of your own, never the other way round
@@ -270,6 +251,7 @@ private struct GroupSettingsForm: View {
         .keepsFriendSuggestionsInView(
             query: newMemberName, showing: !model.friendSuggestions(for: newMemberName).isEmpty
         )
+        .opensScrolled(to: model.memberRows.first?.id, when: opensAtMembers)
         .paperBackground()
         .onChange(of: model.tripStart) { model.tripStartChanged() }
         .photosPicker(isPresented: $showsPhotoPicker, selection: $pickedPhoto, matching: .images)
@@ -400,6 +382,8 @@ private struct GroupSettingsForm: View {
                             }
                         }
                     }
+                    // where the joined line on the group screen opens the sheet
+                    .id(row.id)
                 }
                 HStack {
                     TextField("Add by Name", text: $newMemberName)
@@ -458,7 +442,9 @@ private struct GroupSettingsForm: View {
     private var exportSection: some View {
         Section {
             RaisedRows {
-                GroupExportRow(groupName: model.group?.name ?? "", state: { model.exportState($0) }) { kind in
+                GroupExportRow(
+                    groupName: model.group?.name ?? "", leftOut: model.exportLeftOut, state: { model.exportState($0) }
+                ) { kind in
                     Task { await model.prepareExport(kind) }
                 }
             }
@@ -489,6 +475,47 @@ private struct GroupSettingsForm: View {
             dismiss()
         } catch {
             model.errorMessage = GroupErrorMessage.text(for: error)
+        }
+    }
+}
+
+private extension View {
+    /// Scrolls the form to the row with `id` as it first shows, when `isOn`. Coming back from a picker
+    /// leaves it where it is.
+    func opensScrolled<ID: Hashable & Sendable>(to id: ID?, when isOn: Bool) -> some View {
+        modifier(OpensScrolled(id: id, isOn: isOn))
+    }
+}
+
+private struct OpensScrolled<ID: Hashable & Sendable>: ViewModifier {
+    let id: ID?
+    let isOn: Bool
+    @State private var didScroll = false
+
+    /// Room above the row for its section's header. A list scrolls a row to just under the sheet's bar,
+    /// which leaves the header above it under the bar's blur, so a sheet that opens scrolled starts its
+    /// rows this much lower. It grows with the text, as the header does.
+    @ScaledMetric(relativeTo: .subheadline) private var headerRoom: CGFloat = 48
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            withRoom(content).task {
+                guard isOn, !didScroll, let id else { return }
+                didScroll = true
+                // after the first layout, or there is nothing to scroll to yet. No animation: the sheet
+                // rises already showing the members.
+                await Task.yield()
+                proxy.scrollTo(id, anchor: .top)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func withRoom(_ content: Content) -> some View {
+        if isOn {
+            content.safeAreaPadding(.top, headerRoom)
+        } else {
+            content
         }
     }
 }

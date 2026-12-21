@@ -32,6 +32,10 @@ struct SyncGroupSharing: GroupSharing {
         await Self.groupsSharedWithMe(runtime: runtime)
     }
 
+    func groupsSharedByMe() async -> Set<GroupID> {
+        await Self.groupsSharedByMe(runtime: runtime)
+    }
+
     @MainActor
     private static func shareURL(for groupID: GroupID, runtime: SyncRuntime) async throws -> URL? {
         guard runtime.status.isConnected else { return nil }
@@ -60,6 +64,11 @@ struct SyncGroupSharing: GroupSharing {
     @MainActor
     private static func groupsSharedWithMe(runtime: SyncRuntime) async -> Set<GroupID> {
         runtime.engine.groupsSharedWithMe
+    }
+
+    @MainActor
+    private static func groupsSharedByMe(runtime: SyncRuntime) async -> Set<GroupID> {
+        runtime.engine.groupsSharedByMe
     }
 
     @MainActor

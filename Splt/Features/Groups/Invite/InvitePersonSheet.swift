@@ -1,9 +1,9 @@
 import SpltCore
 import SwiftUI
 
-/// Invites people added by name, built like Remind: the message, then the ways to send it. The link is
-/// made for one person, or for the whole group chat where each person picks themselves, so they see their
-/// balance before installing and join as themselves.
+/// Invites people who don't have the group yet, built like Remind: the message, then the ways to send it.
+/// The link is made for one person, or for the whole group chat, so they see their balance before
+/// installing and join as themselves. Someone added by name picks that name when they join.
 struct InvitePersonSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.groupSharing) private var sharing
@@ -129,7 +129,7 @@ struct InvitePersonSheet: View {
             RaisedRows {
                 ForEach(model.waiting) { person in
                     HStack(spacing: 12) {
-                        AvatarView(person: person, size: 28)
+                        AvatarView(person: person, members: model.memberIDs, size: 28)
                             .accessibilityHidden(true)
                         Text(person.name)
                     }
@@ -137,7 +137,7 @@ struct InvitePersonSheet: View {
                 }
             }
         } header: {
-            SectionHeader("Not on Splt yet")
+            SectionHeader("Haven't joined yet")
                 .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
@@ -148,17 +148,12 @@ struct InvitePersonSheet: View {
     }
 
     private func footer(direct: InvitePersonModel.Recipient?) -> String {
-        guard let person = model.person else {
-            return String(localized: "Send it to the group chat. Each person picks their own name, so they keep everything already added for them.")
-        }
-        let base = String(localized: "The link is made for \(model.firstName), so joining keeps everything already added for \(person.name).")
-        guard let direct else { return base }
-        return base + " " + String(localized: "Send Invite writes to \(direct.address).")
+        model.footer(sendsTo: direct?.address)
     }
 
     private var qrCaption: String {
         if model.person == nil {
-            return String(localized: "Anyone not on Splt yet can scan this with the iPhone camera, then pick their name.")
+            return String(localized: "Anyone who hasn't joined can scan this with the iPhone camera to join.")
         }
         return String(localized: "\(model.firstName) can scan this with the iPhone camera to open the invite.")
     }

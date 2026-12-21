@@ -13,4 +13,14 @@ enum CloudIdentity {
         let uuid = bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
         return PersonID(rawValue: uuid)
     }
+
+    /// Whether an id could have been made by `personID(forUserRecordName:)`. Those carry the mark of a
+    /// name-based id, which the random ids given to people added in the app never do. It is not proof:
+    /// a restored backup gives its people ids with the same mark (`BackupIDMap`), and nothing in an id
+    /// tells the two apart. Restored people are added by name, so nobody asks this about them until they
+    /// join, and then their record names their iCloud user.
+    static func isDerived(_ id: PersonID) -> Bool {
+        let bytes = id.rawValue.uuid
+        return bytes.6 & 0xf0 == 0x50 && bytes.8 & 0xc0 == 0x80
+    }
 }

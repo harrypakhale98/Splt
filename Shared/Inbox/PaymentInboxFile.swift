@@ -1,4 +1,5 @@
 import Foundation
+import SpltCore
 
 /// The inbox on disk. One small JSON file, shared through the app group so the share extension
 /// and the widgets see the same payments. It is readable while the phone is locked once it has been
@@ -69,5 +70,22 @@ struct PaymentInboxFile: Sendable {
         guard let data = try? JSONEncoder().encode(state) else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+}
+
+extension PaymentInboxFile {
+    /// Saves a payment added by hand, as the share sheet does. One shared again waits a week from now, so the
+    /// widgets count it again even if the app had set it aside as too old, until the app next looks at it.
+    /// Nil when the file can't be read right now.
+    @discardableResult
+    func captureByHand(
+        merchant: String, amount: Money, date: Date, timeKnown: Bool, now: Date,
+        defaults: UserDefaults = PaymentInboxFile.sharedDefaults
+    ) -> PendingPayment? {
+        guard let caught = update({
+            $0.capture(merchant: merchant, amount: amount, date: date, source: .screenshot, timeKnown: timeKnown, now: now)
+        }) else { return nil }
+        if caught.payment.status == .pending { ToSplitSnapshot.recount(caught.payment.id, in: defaults) }
+        return caught.payment
     }
 }

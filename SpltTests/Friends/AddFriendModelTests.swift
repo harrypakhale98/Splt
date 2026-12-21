@@ -56,17 +56,49 @@ struct AddFriendModelTests {
         #expect(priya.kind == .placeholder)
     }
 
-    @Test func acceptingAnInviteKeepsTheSendersId() throws {
+    @Test func acceptingAnInviteAddsThePersonByName() throws {
         let services = try DataServices.inMemory()
         let model = model(services)
-        let id = UUID()
-        let result = try #require(model.accept(FriendInvite(name: "Sam", personID: id)))
-        #expect(result.person.id.rawValue == id)
-        #expect(result.person.kind == .friend)
-        guard case .existing = try #require(model.accept(FriendInvite(name: "Sam", personID: id))) else {
-            Issue.record("expected the existing person the second time")
+        guard case .created(let sam) = try #require(model.accept(FriendInvite(name: "Sam"))) else {
+            Issue.record("expected a new person")
             return
         }
+        // not on Splt yet, until they join a group with you and take the name over
+        #expect(sam.kind == .placeholder)
+        #expect(sam.isWithoutTheApp)
+    }
+
+    @Test func anOlderLinksIdOnlyRecognisesSomeoneAlreadyHere() throws {
+        let services = try DataServices.inMemory()
+        let known = Person(name: "Samuel", kind: .friend)
+        try services.people.add(known)
+        let model = model(services)
+        guard case .existing(let person) = try #require(model.accept(FriendInvite(name: "Sam", personID: known.id.rawValue))) else {
+            Issue.record("expected the person already here")
+            return
+        }
+        #expect(person.id == known.id)
+        #expect(try services.people.friends().count == 1)
+    }
+
+    @Test func anOlderLinkFromAPhoneWithoutItsICloudIdNeverMakesAFriendNobodyCanTakeOver() throws {
+        // the sender's phone hadn't taken its iCloud id yet, so the link's id is not the one they will join
+        // groups as. A friend made with it would sit beside them for good, as a second Sam.
+        let services = try DataServices.inMemory()
+        let model = model(services)
+        let oldID = UUID()
+        let result = try #require(model.accept(FriendInvite(name: "Sam", personID: oldID)))
+        guard case .created(let sam) = result else { Issue.record("expected a new person"); return }
+        #expect(sam.id.rawValue != oldID)
+        #expect(sam.kind == .placeholder)
+        #expect(sam.isWithoutTheApp)
+        #expect(try services.people.person(id: PersonID(rawValue: oldID)) == nil)
+        // the same link again finds them by name
+        guard case .existing(let again) = try #require(model.accept(FriendInvite(name: "Sam", personID: oldID))) else {
+            Issue.record("expected the same person the second time")
+            return
+        }
+        #expect(again.id == sam.id)
         #expect(try services.people.friends().count == 1)
     }
 
@@ -78,6 +110,25 @@ struct AddFriendModelTests {
         #expect(model.errorMessage != nil)
     }
 
+    @Test func aLinkWithYourOwnInviteNameIsRefused() throws {
+        let services = try DataServices.inMemory()
+        _ = try services.people.ensureMe(name: "Me")
+        let model = model(services)
+        model.inviteName = "Jamie Rivera"
+        // your own link, pasted back in: it carries only the name now
+        #expect(model.accept(FriendInvite(name: "  jamie rivera ")) == nil)
+        #expect(model.errorMessage == "That invite is from you.")
+        #expect(try services.people.friends().isEmpty)
+        // only the exact name: another Jamie is someone else
+        model.errorMessage = nil
+        guard case .created(let other) = try #require(model.accept(FriendInvite(name: "Jamie"))) else {
+            Issue.record("expected a new person")
+            return
+        }
+        #expect(other.name == "Jamie")
+        #expect(model.errorMessage == nil)
+    }
+
     @Test func theInviteNeedsYourName() throws {
         let services = try DataServices.inMemory()
         let me = try services.people.ensureMe(name: String(localized: "You"))
@@ -86,7 +137,9 @@ struct AddFriendModelTests {
         model.inviteName = "  Jamie "
         let invite = try #require(model.myInvite)
         #expect(invite.name == "Jamie")
-        #expect(invite.personID == me.id.rawValue)
+        // the link carries the name only
+        #expect(invite.personID == nil)
+        #expect(!invite.url.absoluteString.contains(me.id.rawValue.uuidString))
     }
 
     @Test func theInviteNameIsRemembered() throws {

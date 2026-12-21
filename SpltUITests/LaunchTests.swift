@@ -69,9 +69,9 @@ final class LaunchTests: XCTestCase {
         let tomorrow = app.buttons["Tomorrow"]
         XCTAssertTrue(tomorrow.waitForExistence(timeout: 5))
         tomorrow.tap()
-        let openSettings = app.buttons["Open Settings"]
-        XCTAssertTrue(openSettings.waitForExistence(timeout: 5))
-        openSettings.tap()
+        let openAccount = app.buttons["Open Account"]
+        XCTAssertTrue(openAccount.waitForExistence(timeout: 5))
+        openAccount.tap()
         XCTAssertTrue(app.navigationBars["Account"].waitForExistence(timeout: 10))
     }
 

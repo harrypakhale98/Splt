@@ -31,6 +31,36 @@ extension ItemClaim {
     }
 }
 
+/// How this device can save picks for a person: its own, or ones a friend made on a balance link.
+///
+/// Every other phone checks who wrote a claim (`SyncStoreAdapter.isWrittenByItsClaimant`). It takes one
+/// that someone else wrote only for a friend without the app. Anyone on Splt picks as themselves, whether
+/// or not they have joined this group yet, so a claim saved here in their name would be refused
+/// everywhere else, and this phone would show picks nobody else has. This is that rule from the writing
+/// side, so nothing is saved here that another phone turns down.
+enum PickSaving: Equatable, Sendable {
+    /// As the person's claim. Every phone accepts it, and the devices of whoever added the expense fold it in.
+    case claim
+    /// Straight into the split of an expense you added, as a fold of their claim would, with no claim kept.
+    /// The changed expense is all that syncs, and every phone takes that.
+    case split
+    /// Not from this device. The person has joined the group, or may have, and picks in the app themselves.
+    /// Or they have not, and only whoever added the expense can save their picks.
+    case refused
+
+    /// `status` is the picker's in the expense's group (`MemberStatus`).
+    static func of(picker: Person, status: MemberStatus, expenseCreatedBy creator: PersonID?, me: PersonID?) -> PickSaving {
+        guard let me else { return .refused }
+        if picker.id == me { return .claim }
+        // Someone who has the group, or may have it, picks in the app: nobody saves picks for them. The
+        // status comes before the record, which any member could have rewritten to look like a name
+        // added by hand, while the share that says who joined is iCloud's own.
+        if status.picksOnlyInApp(picker) { return .refused }
+        if picker.isWithoutTheApp { return .claim }
+        return creator == me ? .split : .refused
+    }
+}
+
 /// Folds people's claims into an expense split by item.
 ///
 /// A claim is applied only when it is newer than the last change to the expense's split (see

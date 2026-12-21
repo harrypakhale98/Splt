@@ -79,7 +79,7 @@ struct SplitTargetPicker {
         defaults: UserDefaults = .standard, shared: UserDefaults = PaymentInboxFile.sharedDefaults
     ) {
         let left = LeftGroupsStore(defaults: defaults)
-        let groups = ((try? services.groups.groups(includeArchived: false)) ?? []).filter { !left.contains($0.id) }
+        let groups = Self.offeredGroups(services: services, defaults: defaults)
         self.groups = groups
         self.now = now
         self.calendar = calendar
@@ -91,6 +91,13 @@ struct SplitTargetPicker {
         let window = earliest..<Date.distantFuture
         let expenses = (try? services.expenses.expenses(in: Set(groups.map(\.id)), dated: window)) ?? []
         recent = expenses.compactMap { expense in expense.groupID.map { (group: $0, date: expense.date) } }
+    }
+
+    /// The groups To Split offers a payment to: open groups you haven't left, friends' direct groups included.
+    /// A button made earlier, like a notification's, checks its group is still one of these.
+    static func offeredGroups(services: DataServices, defaults: UserDefaults = .standard) -> [SplitGroup] {
+        let left = LeftGroupsStore(defaults: defaults)
+        return ((try? services.groups.groups(includeArchived: false)) ?? []).filter { !left.contains($0.id) }
     }
 
     func target(for payment: PendingPayment, memory: MerchantMemory?) -> SplitGroup? {
@@ -178,8 +185,7 @@ struct InboxReview {
     ) {
         self.now = now
         let pending = state.pending
-        let monthAgo = now.addingTimeInterval(-30 * 86_400)
-        let earliest = min(pending.last?.date ?? monthAgo, monthAgo).addingTimeInterval(-3 * 3_600)
+        let earliest = Self.readsFrom(pending: pending, now: now)
         let picker = SplitTargetPicker(services: services, now: now, earliest: earliest, calendar: calendar, defaults: defaults)
         let trips = picker.groups.filter { $0.kind == .trip }
         let current = SplitTargetPicker.activeTrip(among: trips, on: now, calendar: calendar)
@@ -195,7 +201,7 @@ struct InboxReview {
                 priority: scorer.priority(of: payment, in: state),
                 target: picker.target(for: payment, memory: memory),
                 category: memory?.category ?? PaymentScorer.kind(of: payment),
-                isStale: now.timeIntervalSince(payment.date) > Self.staleAfter,
+                isStale: now.timeIntervalSince(payment.agesFrom) > Self.staleAfter,
                 isInActiveTrip: trip != nil && trip?.id == current?.id
             )
         }
@@ -216,6 +222,15 @@ struct InboxReview {
         }
     }
 
+    /// How far back the review reads expenses, to place each payment by what was added near it: the last month,
+    /// or back to the oldest payment waiting. Never more than the 90 days a payment is kept, however long ago
+    /// one added by hand says it was paid, so the read stays small.
+    static func readsFrom(pending: [PendingPayment], now: Date) -> Date {
+        let monthAgo = now.addingTimeInterval(-30 * 86_400)
+        let oldest = min(pending.map(\.date).min() ?? monthAgo, monthAgo)
+        return max(oldest, now.addingTimeInterval(-PaymentInboxState.keepPendingFor)).addingTimeInterval(-3 * 3_600)
+    }
+
     /// The evening of a trip's last day, when the wrap-up reminder says it is ready.
     static func wrapUpOpens(_ range: Range<Date>, calendar: Calendar) -> Date {
         let lastDay = calendar.date(byAdding: .day, value: -1, to: range.upperBound) ?? range.lowerBound
@@ -232,7 +247,7 @@ struct InboxReview {
         rows.filter { !$0.isStale && $0.priority != .quiet }
     }
 
-    /// Muted, recurring or more than a week old. Kept, never counted or announced.
+    /// Muted, recurring or more than a week old (from when it was added, for one added by hand). Kept, never counted or announced.
     var everythingElse: [Row] {
         rows.filter { $0.isStale || $0.priority == .quiet }
     }

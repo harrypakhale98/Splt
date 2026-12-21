@@ -150,6 +150,21 @@ await check("reads an invite made for one member", async () => {
   assert.equal((await page$.decodeFragment(pack(valid))).join, null);
 });
 
+await check("an invite with the all-zero id names nobody, so older versions don't ask for a name", async () => {
+  const share = "https://www.icloud.com/share/0AbCdEfGh";
+  const plain = "splt://join?share=" + encodeURIComponent(share);
+  const noID = "00000000-0000-0000-0000-000000000000";
+  const one = await page$.decodeFragment(pack({ ...valid, j: [share, 1, noID] }));
+  assert.equal(page$.joinLink(one.join, "B"), plain);
+  const group = await page$.decodeFragment(pack({ ...valid, k: [share, [[0, noID], [1, joinID]]] }));
+  assert.equal(page$.joinLink({ url: share, id: group.groupJoin.seats[0].id }, "A"), plain);
+  assert.equal(page$.joinLink({ url: share, id: group.groupJoin.seats[1].id }, "B"),
+    plain + "&as=" + joinID + "&name=B");
+  // an id that only starts or ends with zeros is a real one
+  const almost = "00000000-0000-0000-0000-000000000001";
+  assert.equal(page$.joinLink({ url: share, id: almost }, "B"), plain + "&as=" + almost + "&name=B");
+});
+
 await check("refuses invites that aren't iCloud's", async () => {
   const cases = {
     "another host": ["https://evil.example/share/x", 1, joinID],
@@ -529,6 +544,175 @@ await check("refuses broken and hostile replies calmly", async () => {
   }
   assert.equal(await page$.decodeReply(pack({ ...good, v: 2 })).then(() => "opened", (error) => error.kind), "newer");
   assert.equal(await page$.decodeReply("x".repeat(5000)).then(() => "opened", (error) => error.kind), "broken");
+});
+
+// MARK: The invite page on each device
+
+// Just enough of a page to draw the invite views and tap their buttons, so the checks see what a visitor sees.
+class FakeNode {
+  constructor(tag, text = "") {
+    this.tagName = tag ? tag.toUpperCase() : "#text";
+    this.children = [];
+    this.attributes = {};
+    this.listeners = {};
+    this.style = {};
+    this.dataset = {};
+    this.className = "";
+    this.own = text;
+    const node = this;
+    this.classList = {
+      add: (name) => { node.className = (node.className + " " + name).trim(); },
+      replace: (from, to) => { node.className = node.className.split(" ").map((name) => (name === from ? to : name)).join(" "); }
+    };
+  }
+  appendChild(child) { this.children.push(child); return child; }
+  setAttribute(key, value) { this.attributes[key] = String(value); }
+  addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
+  focus() {}
+  get textContent() { return this.own + this.children.map((child) => child.textContent).join(""); }
+  set textContent(value) { this.own = String(value); this.children = []; }
+}
+const nodesIn = (node) => [node, ...node.children.flatMap(nodesIn)];
+const links = (root) => nodesIn(root).filter((node) => node.tagName === "A");
+async function tap(node) {
+  for (const listener of node.listeners.click || []) await listener({ preventDefault() {} });
+}
+
+const agents = {
+  iPhone: ["Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1", 5],
+  "Chrome on iPhone": ["Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1", 5],
+  "iPad asking for phone pages": ["Mozilla/5.0 (iPad; CPU OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1", 5],
+  "iPad asking for desktop pages": ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15", 5],
+  "Safari on a Mac": ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15", 0],
+  "Chrome on a Mac": ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", 0],
+  "Firefox on a Mac": ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0", undefined],
+  "Windows with a touch screen": ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0", 10],
+  "Linux": ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", 0],
+  Android: ["Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36", 5],
+  "no user agent": ["", 0]
+};
+const joinsOn = new Set(["iPhone", "Chrome on iPhone", "iPad asking for phone pages", "iPad asking for desktop pages"]);
+
+// Draws a view as the browser named in `agents` would, then runs `then` on it in the same browser, and
+// returns the page, its text and what was copied.
+async function drawOn(agent, draw, then) {
+  const [userAgent, maxTouchPoints] = agents[agent];
+  const copied = [];
+  sandbox.document = {
+    createElement: (tag) => new FakeNode(tag),
+    createElementNS: (_, tag) => new FakeNode(tag),
+    createTextNode: (value) => new FakeNode(null, String(value))
+  };
+  sandbox.navigator = { userAgent, maxTouchPoints, clipboard: { writeText: async (value) => { copied.push(value); } } };
+  sandbox.window = { location: { href: "https://splt-app.com/b/#invite" } };
+  const root = new FakeNode("main");
+  try {
+    await draw(root);
+    if (then) await then(root);
+  } finally {
+    // the other checks run without a page
+    delete sandbox.document;
+    delete sandbox.navigator;
+    delete sandbox.window;
+  }
+  return { root, copied, text: root.textContent };
+}
+const noState = { show() {}, look() {}, joinAs() {} };
+const appLinks = (root) => links(root).filter((link) => /^splt:/.test(link.href || ""));
+
+await check("only an iPhone or iPad counts as able to open Splt, an iPad asking for desktop pages included", () => {
+  for (const [name, [agent, touches]] of Object.entries(agents)) {
+    assert.equal(page$.isIPhoneOrIPad(agent, touches), joinsOn.has(name), name);
+  }
+  assert.equal(page$.isIPhoneOrIPad(undefined, undefined), false);
+});
+
+await check("an invite on a computer or Android says to open it on an iPhone, with no button that can't open", async () => {
+  const snapshot = await page$.decodeFragment(pack(joined));
+  for (const agent of Object.keys(agents).filter((name) => !joinsOn.has(name))) {
+    const { root, text } = await drawOn(agent, (main) => page$.drawJoin(main, snapshot, noState));
+    assert.equal(appLinks(root).length, 0, `${agent} offers a splt:// link`);
+    assert.ok(text.includes("Open this invite on your iPhone to join."), agent);
+    assert.ok(!text.includes("Get Splt, free"), agent);
+    assert.ok(links(root).some((link) => link.textContent === "See the Balances"), agent);
+  }
+});
+
+await check("an invite on an iPhone or iPad joins in Splt", async () => {
+  const snapshot = await page$.decodeFragment(pack(joined));
+  for (const agent of joinsOn) {
+    const { root, text } = await drawOn(agent, (main) => page$.drawJoin(main, snapshot, noState));
+    assert.deepEqual(appLinks(root).map((link) => link.href), [page$.joinLink(snapshot.join, "B")], agent);
+    assert.ok(!text.includes("Open this invite on your iPhone"), agent);
+  }
+});
+
+await check("invite views date their balances like the balance views", async () => {
+  const one = await page$.decodeFragment(pack(joined));
+  const group = await page$.decodeFragment(pack({ ...valid, k: ["https://www.icloud.com/share/0AbCdEfGh", [[1, joinID]]] }));
+  for (const agent of ["iPhone", "Chrome on a Mac"]) {
+    for (const [name, draw] of [
+      ["invite for one", (main) => page$.drawJoin(main, one, noState)],
+      ["group invite", (main) => page$.drawJoinPicker(main, group, noState)]
+    ]) {
+      const { text } = await drawOn(agent, draw);
+      assert.ok(text.includes("A snapshot from "), `${name} on ${agent}`);
+      assert.ok(text.includes("It won't change when the group does."), `${name} on ${agent}`);
+    }
+  }
+});
+
+await check("a group invite offers Join as someone new only where Splt opens", async () => {
+  const group = await page$.decodeFragment(pack({ ...valid, k: ["https://www.icloud.com/share/0AbCdEfGh", [[1, joinID]]] }));
+  const phone = await drawOn("iPhone", (main) => page$.drawJoinPicker(main, group, noState));
+  assert.deepEqual(appLinks(phone.root).map((link) => link.href), [page$.joinLink({ url: group.groupJoin.url, id: null }, null)]);
+  const mac = await drawOn("Safari on a Mac", (main) => page$.drawJoinPicker(main, group, noState));
+  assert.equal(appLinks(mac.root).length, 0);
+});
+
+await check("Get Splt copies the picked person's own join link, which keeps their name through the install", async () => {
+  const share = "https://www.icloud.com/share/0AbCdEfGh";
+  const otherID = "1A2B3C4D-5E6F-4A7B-8C9D-0E1F2A3B4C5D";
+  const raw = { ...valid, m: [["A", 0, 0], ["B", 1, 0], ["Hana Sato & Co", 2, 0]], k: [share, [[1, joinID], [2, otherID]]] };
+  const snapshot = await page$.decodeFragment(pack(raw));
+  // picking a name from the group's list, as state.joinAs does
+  snapshot.join = { url: snapshot.groupJoin.url, person: 2, id: otherID };
+  const getSplt = (root) => links(root).find((link) => link.textContent === "Get Splt, free");
+  let went, store;
+  const { copied } = await drawOn("iPhone", (main) => page$.drawJoin(main, snapshot, noState), async (root) => {
+    store = getSplt(root).href;
+    await tap(getSplt(root));
+    went = sandbox.window.location.href;
+  });
+  assert.equal(went, store, "goes on to get Splt");
+  assert.deepEqual(copied, [page$.joinLink(snapshot.join, "Hana Sato & Co")]);
+  // read the way JoinInvite(url:) reads a splt://join link: the share, who it's for and their name
+  const link = new URL(copied[0]);
+  assert.equal(link.protocol, "splt:");
+  assert.equal(link.host, "join");
+  assert.equal(link.searchParams.get("share"), share);
+  assert.equal(link.searchParams.get("as"), otherID);
+  assert.equal(link.searchParams.get("name"), "Hana Sato & Co");
+  // an invite made for one person copies the same link its Join button opens
+  const one = await page$.decodeFragment(pack(joined));
+  const single = await drawOn("iPhone", (main) => page$.drawJoin(main, one, noState), (root) => tap(getSplt(root)));
+  assert.deepEqual(single.copied, [page$.joinLink(one.join, "B")]);
+  // a friend already on Splt has no id in the link, so what is copied and opened names nobody
+  const friend = await page$.decodeFragment(pack({ ...valid, j: [share, 1, "00000000-0000-0000-0000-000000000000"] }));
+  const plain = "splt://join?share=" + encodeURIComponent(share);
+  const onSplt = await drawOn("iPhone", (main) => page$.drawJoin(main, friend, noState), (root) => tap(getSplt(root)));
+  assert.deepEqual(onSplt.copied, [plain]);
+  assert.deepEqual(appLinks(onSplt.root).map((link) => link.href), [plain]);
+});
+
+await check("a reply opened away from an iPhone or iPad has no button that can't open", async () => {
+  const payload = readFileSync(join(here, "reply-fixture.txt"), "utf8").trim().split("#r.")[1];
+  const reply = await page$.decodeReply(payload);
+  const mac = await drawOn("Chrome on a Mac", (main) => page$.drawReply(main, reply, payload));
+  assert.equal(appLinks(mac.root).length, 0);
+  assert.ok(mac.text.includes("Open this link on the iPhone that shared the balances."));
+  const phone = await drawOn("iPhone", (main) => page$.drawReply(main, reply, payload));
+  assert.deepEqual(appLinks(phone.root).map((link) => link.href), [page$.appReplyLink(payload)]);
 });
 
 console.log(`\nfixture link: ${smallLink.length} characters`);

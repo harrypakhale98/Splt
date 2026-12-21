@@ -131,17 +131,27 @@ private struct RestoreBackupContent: View {
     private func planList(_ plan: BackupRestorer.Plan) -> some View {
         List {
             if sync.isFetchingForTheFirstTime {
+                // offline or in trouble, nothing is on its way, so there is nothing to wait here for
+                let notChecked = OfflineNote.groupsNotChecked(for: sync.status)
                 Section {
                     RaisedRows {
-                        Label {
-                            Text("iCloud is still bringing your groups to this iPhone. Restoring before it's done can add a second copy of a group that is on its way, so wait here until this goes away.")
-                        } icon: {
-                            ProgressView()
+                        if let notChecked {
+                            Label {
+                                Text(notChecked)
+                            } icon: {
+                                Image(systemName: "icloud.slash").foregroundStyle(Ink.tertiary)
+                            }
+                        } else {
+                            Label {
+                                Text("iCloud is still bringing your groups to this iPhone. Restoring before it's done can add a second copy of a group that is on its way, so wait here until this goes away.")
+                            } icon: {
+                                ProgressView()
+                            }
                         }
                     }
                     .font(.subheadline)
                 } header: {
-                    SectionHeader("Waiting for iCloud")
+                    SectionHeader(notChecked == nil ? "Waiting for iCloud" : "iCloud Sync")
                 }
                 .paperSection()
             }

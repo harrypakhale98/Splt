@@ -43,6 +43,8 @@ private struct SyncLifecycle: ViewModifier {
                     await runtime.start(services: services)
                     #if DEBUG
                     showSampleJoin(services: services)
+                    showSampleStatus(services: services)
+                    if let sample = SampleSyncEngine() { runtime.use(sample) }
                     #endif
                 }
             }
@@ -98,6 +100,25 @@ private struct SyncLifecycle: ViewModifier {
         router.open(.group(trip.id.rawValue))
         let everyone = ProcessInfo.processInfo.arguments.contains("-samplejoineveryone")
         router.joinClaim = JoinClaim(group: trip.id, person: everyone ? nil : hana.id)
+    }
+
+    /// `-sampledata -samplestatus` shows who has the sample groups as the phone that owns them would:
+    /// Maya has joined the Lisbon Trip and the other friends haven't, and every other group, including
+    /// one made now, has no share yet. Without it, nobody on Splt gets a label, as with iCloud off.
+    /// Each friend gets an iCloud user, since only someone a share could recognise is said not to have joined.
+    private func showSampleStatus(services: DataServices) {
+        guard ProcessInfo.processInfo.arguments.contains("-samplestatus"),
+              let trip = (try? services.groups.groups(includeArchived: false))?.first(where: { $0.name == "Lisbon Trip" }),
+              let members = try? services.people.people(ids: trip.memberIDs),
+              let maya = members.first(where: { $0.name == "Maya Chen" })
+        else { return }
+        let mayasICloud = "_sampleMaya"
+        for friend in members where !friend.isMe && !friend.isPlaceholder {
+            try? services.people.claim(friend.id, cloudUserID: friend.id == maya.id ? mayasICloud : "_sample\(friend.avatarSeed)")
+        }
+        services.memberStatus.publish(
+            [trip.id: .shared(accepted: AcceptedParticipants([mayasICloud]), isOwner: true)], unlisted: .notShared
+        )
     }
     #endif
 

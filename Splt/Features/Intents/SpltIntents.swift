@@ -18,10 +18,24 @@ struct AddExpenseIntent: AppIntent {
     @Parameter(title: "Friend")
     var friend: FriendEntity?
 
+    // a group or a friend, never both: once one is set the other is hidden, and a group wins in a shortcut
+    // saved with both, as in View Balance
     static var parameterSummary: some ParameterSummary {
-        Summary("Add \(\.$title) for \(\.$amount)") {
-            \.$group
-            \.$friend
+        When(\.$group, .hasAnyValue) {
+            Summary("Add \(\.$title) for \(\.$amount)") {
+                \.$group
+            }
+        } otherwise: {
+            When(\.$friend, .hasAnyValue) {
+                Summary("Add \(\.$title) for \(\.$amount)") {
+                    \.$friend
+                }
+            } otherwise: {
+                Summary("Add \(\.$title) for \(\.$amount)") {
+                    \.$group
+                    \.$friend
+                }
+            }
         }
     }
 
@@ -70,9 +84,18 @@ struct ViewBalanceIntent: AppIntent {
     @Parameter(title: "Group")
     var group: GroupEntity?
 
+    // a friend or a group, never both, as in Add Expense
     static var parameterSummary: some ParameterSummary {
-        Summary("View balance with \(\.$friend)") {
-            \.$group
+        When(\.$group, .hasAnyValue) {
+            Summary("View balance in \(\.$group)")
+        } otherwise: {
+            When(\.$friend, .hasAnyValue) {
+                Summary("View balance with \(\.$friend)")
+            } otherwise: {
+                Summary("View balance with \(\.$friend)") {
+                    \.$group
+                }
+            }
         }
     }
 

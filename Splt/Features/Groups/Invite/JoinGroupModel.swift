@@ -39,7 +39,10 @@ final class JoinGroupModel {
         } else {
             groupName = group?.name ?? ""
         }
-        let waiting = members.filter(\.isPlaceholder)
+        // An invite made for someone already on Splt is for them as they are. Taking over a name is only
+        // for people added by name, so nobody is offered.
+        let isForSomeoneOnSplt = claim.person.flatMap { try? services.people.person(id: $0) }.map { !$0.isPlaceholder } ?? false
+        let waiting = isForSomeoneOnSplt ? [] : members.filter(\.isPlaceholder)
         invited = claim.person.flatMap { person in waiting.first { $0.id == person } }
         others = waiting.filter { $0.id != invited?.id }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         if let invited {

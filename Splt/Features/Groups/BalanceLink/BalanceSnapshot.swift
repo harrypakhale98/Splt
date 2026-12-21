@@ -4,11 +4,16 @@ import SpltCore
 /// What a balance link carries: one group's balances at one moment, for a friend without the app.
 ///
 /// It holds names, colors and amounts only. People are short indexes into `members`, so no id,
-/// contact detail or iCloud identifier ever leaves the device. The one exception is an invite link,
-/// made for one person who isn't on Splt yet: it adds the group's iCloud invite and that person's id,
-/// so they can join as themselves. The web page at `website/b/` reads the same layout, so a change here
-/// needs a new `version` and a matching change there. A new optional key keeps the version, because
-/// both sides already skip keys they don't know.
+/// contact detail or iCloud identifier ever leaves the device. The one exception is an invite link: it
+/// adds the group's iCloud invite, and for each person it invites who was added by name and isn't on
+/// Splt yet, the id this phone gave that name, so whoever joins can take the name over. That id is
+/// random. Nobody on Splt has their id in a link, invited or not: theirs is made from their iCloud
+/// user and is the same in every group, so it could tie one person across links. They need none,
+/// because the group knows them when they join.
+///
+/// The web page at `website/b/` reads the same layout, so a change here needs a new `version` and a
+/// matching change there. A new optional key keeps the version, because both sides already skip keys
+/// they don't know.
 ///
 /// The JSON keys, all short to keep links short:
 /// - `v` version, `n` group name, `d` trip days `[start, end]` as `yyyy-MM-dd` (optional)
@@ -18,8 +23,10 @@ import SpltCore
 /// - `e` recent expenses, newest first (optional): `[title, yyyy-MM-dd, currency index, total,
 ///   [[payer, paid]], [[person, share]]]`
 /// - `s` the member who shared it, or -1, and `t` the snapshot time in seconds since 1970
-/// - `j` an invite (optional): `[iCloud invite link, the invited member, that member's id]`
-/// - `k` an invite for everyone not on Splt yet (optional): `[iCloud invite link, [[member, id]]]`
+/// - `j` an invite (optional): `[iCloud invite link, the invited member, that member's id]`. The id is
+///   all zeros (`Join.noID`) unless the member was added by name and isn't on Splt yet.
+/// - `k` an invite for everyone still waiting to join (optional): `[iCloud invite link, [[member, id]]]`,
+///   with the same rule for each id
 /// - `r` a reply code (optional): a random string the sharing phone remembers, so the page can offer
 ///   to send an expense, a payment or item picks back. See `BalanceReply`. It carries no id either.
 /// - `i` the items of expenses split by item (optional): `[[expense, [[name, amount, [person]]]]]`, where
@@ -51,7 +58,8 @@ struct BalanceSnapshot: Equatable, Sendable {
         var paid: Int64
         /// Someone who left the group but still has money in it.
         var hasLeft = false
-        /// Someone who has joined with iCloud, and so picks their own items in the app.
+        /// Someone who has joined the group with iCloud, or may have where this phone cannot tell, and so
+        /// picks their own items in the app.
         var usesSplt = false
     }
 
@@ -67,14 +75,34 @@ struct BalanceSnapshot: Equatable, Sendable {
         var amount: Int64
     }
 
-    /// An invite for one member who isn't on Splt yet.
+    /// An invite for one member who hasn't joined yet.
     struct Join: Equatable, Sendable {
         /// The group's iCloud invite, open to anyone with the link.
         var shareURL: URL
         /// The member it is for.
         var person: Int
-        /// That member's id, so joining takes over the same person.
-        var personID: UUID
+        /// That member's id, so joining takes over the same person. Only for someone added by name who
+        /// isn't on Splt yet. Nil for anyone on Splt, who joins as themselves.
+        var personID: UUID?
+
+        /// What a link carries in place of an id it leaves out. The invite page and older versions of
+        /// Splt expect an id there, and this one is nobody's.
+        static let noID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+
+        /// The id as a link carries it.
+        static func linkText(for id: UUID?) -> String { (id ?? noID).uuidString }
+
+        /// The id a link carries, or nil when it left one out. Throws when it isn't an id at all.
+        static func id(fromLinkText text: String) throws -> UUID? {
+            guard let id = UUID(uuidString: text) else { throw FormatError.invalid("join") }
+            return id == noID ? nil : id
+        }
+
+        /// The only id an invite may carry for a person: the random one of a name nobody has joined as.
+        static func claimableID(of person: Person?) -> UUID? {
+            guard let person, person.isWithoutTheApp else { return nil }
+            return person.id.rawValue
+        }
 
         /// iCloud invite links are on icloud.com. Anything else is not one.
         static func isShareURL(_ url: URL) -> Bool {
@@ -89,10 +117,10 @@ struct BalanceSnapshot: Equatable, Sendable {
         var seats: [Seat]
     }
 
-    /// Someone added by name, waiting to be claimed.
+    /// Someone still waiting to join. `personID` follows the rule of `Join.personID`.
     struct Seat: Equatable, Sendable {
         var person: Int
-        var personID: UUID
+        var personID: UUID?
     }
 
     /// The items of one expense split by item, in the receipt's order.
@@ -159,7 +187,8 @@ extension BalanceSnapshot {
         calendar: Calendar = .current,
         invite: (shareURL: URL, person: PersonID)? = nil,
         inviteEveryone: (shareURL: URL, people: [PersonID])? = nil,
-        replyToken: String? = nil
+        replyToken: String? = nil,
+        share: GroupShareState = .unknown
     ) {
         let live = expenses.filter { !$0.isDeleted }
         let recent = Self.recent(live, includesExpenses: includesExpenses)
@@ -192,8 +221,11 @@ extension BalanceSnapshot {
                 colorIndex: hues[id] ?? PersonPalette.index(for: id),
                 paid: paid[id] ?? 0,
                 hasLeft: !current.contains(id),
-                // only a link that takes replies needs it, to send people on Splt to the app to pick
-                usesSplt: replyToken != nil && people[id]?.claimedByCloudUserID != nil
+                // Only a link that takes replies needs it, to send people to the app to pick. Being on Splt is
+                // not enough: someone this phone knows has not joined the group cannot open it there, so they
+                // pick on the page. It is the same rule the review uses, so the page never offers picks the
+                // review would refuse (`MemberStatus.picksOnlyInApp`).
+                usesSplt: replyToken != nil && (id == me || people[id].map { share.status(of: $0).picksOnlyInApp($0) } == true)
             )
         }
         let transfers = debts.compactMap { debt -> Transfer? in
@@ -231,10 +263,14 @@ extension BalanceSnapshot {
             sharedBy: me.flatMap { index[$0] } ?? -1,
             createdAt: Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down)),
             join: invite.flatMap { invite in
-                index[invite.person].map { Join(shareURL: invite.shareURL, person: $0, personID: invite.person.rawValue) }
+                index[invite.person].map {
+                    Join(shareURL: invite.shareURL, person: $0, personID: Join.claimableID(of: people[invite.person]))
+                }
             },
             groupJoin: inviteEveryone.flatMap { invite in
-                let seats = invite.people.compactMap { id in index[id].map { Seat(person: $0, personID: id.rawValue) } }
+                let seats = invite.people.compactMap { id in
+                    index[id].map { Seat(person: $0, personID: Join.claimableID(of: people[id])) }
+                }
                 return seats.isEmpty ? nil : GroupJoin(shareURL: invite.shareURL, seats: seats)
             },
             replyToken: replyToken,
@@ -394,7 +430,7 @@ extension BalanceSnapshot: Codable {
             var item = root.nestedUnkeyedContainer(forKey: .j)
             try item.encode(join.shareURL.absoluteString)
             try item.encode(join.person)
-            try item.encode(join.personID.uuidString)
+            try item.encode(Join.linkText(for: join.personID))
         }
         if let groupJoin {
             var item = root.nestedUnkeyedContainer(forKey: .k)
@@ -403,7 +439,7 @@ extension BalanceSnapshot: Codable {
             for seat in groupJoin.seats {
                 var pair = seatList.nestedUnkeyedContainer()
                 try pair.encode(seat.person)
-                try pair.encode(seat.personID.uuidString)
+                try pair.encode(Join.linkText(for: seat.personID))
             }
         }
         try root.encodeIfPresent(replyToken, forKey: .r)
@@ -492,8 +528,7 @@ extension BalanceSnapshot: Codable {
             var item = try root.nestedUnkeyedContainer(forKey: .j)
             guard let url = URL(string: try item.decode(String.self)) else { throw FormatError.invalid("join") }
             let person = try item.decode(Int.self)
-            guard let id = UUID(uuidString: try item.decode(String.self)) else { throw FormatError.invalid("join") }
-            join = Join(shareURL: url, person: person, personID: id)
+            join = Join(shareURL: url, person: person, personID: try Join.id(fromLinkText: try item.decode(String.self)))
         } else {
             join = nil
         }
@@ -505,8 +540,7 @@ extension BalanceSnapshot: Codable {
             while !seatList.isAtEnd {
                 var pair = try seatList.nestedUnkeyedContainer()
                 let person = try pair.decode(Int.self)
-                guard let id = UUID(uuidString: try pair.decode(String.self)) else { throw FormatError.invalid("join") }
-                seats.append(Seat(person: person, personID: id))
+                seats.append(Seat(person: person, personID: try Join.id(fromLinkText: try pair.decode(String.self))))
             }
             groupJoin = GroupJoin(shareURL: url, seats: seats)
         } else {

@@ -72,10 +72,12 @@ struct DictationTests {
             self.heard = heard
         }
         func requestPermission() async -> DictationPermission { permission }
-        func start(locale: Locale) async -> AsyncStream<String> {
+        /// Hears the words, if any, once the microphone is on. With none, it never came on.
+        func start(locale: Locale) async -> AsyncStream<DictationEvent> {
             let words = heard
             return AsyncStream { continuation in
-                words.forEach { continuation.yield($0) }
+                if !words.isEmpty { continuation.yield(.listening) }
+                words.forEach { continuation.yield(.heard($0)) }
                 continuation.finish()
             }
         }
@@ -106,13 +108,22 @@ struct DictationTests {
         #expect(controller.notice?.contains("could not start") == true)
     }
 
-    /// Listens until stopped, like the real service. A stop that comes before the start stops nothing.
+    /// Listens until stopped, like the real service. A stop that comes before the start stops nothing. Unless it
+    /// `goesLive`, the microphone never comes on, as while the speech model downloads.
     private actor ListeningDictation: Dictating {
-        private var continuation: AsyncStream<String>.Continuation?
+        let goesLive: Bool
+        private var continuation: AsyncStream<DictationEvent>.Continuation?
+        init(goesLive: Bool = false) {
+            self.goesLive = goesLive
+        }
         func requestPermission() async -> DictationPermission { .granted }
-        func start(locale: Locale) async -> AsyncStream<String> {
-            let (stream, continuation) = AsyncStream<String>.makeStream()
+        func start(locale: Locale) async -> AsyncStream<DictationEvent> {
+            let (stream, continuation) = AsyncStream<DictationEvent>.makeStream()
             self.continuation = continuation
+            if goesLive {
+                continuation.yield(.listening)
+                continuation.yield(.heard("dinner"))
+            }
             return stream
         }
         func stop() async {
@@ -128,7 +139,40 @@ struct DictationTests {
             controller.toggle(locale: Locale(identifier: "en_US"), update: { _ in }, finished: { done.resume() })
             controller.stop()
         }
-        #expect(!controller.isListening)
+        #expect(!controller.isActive)
+        // the microphone never came on, so the person is told why nothing was heard
+        #expect(controller.notice == "Dictation stopped before it could listen. You can try again.")
+    }
+
+    @MainActor
+    @Test func theStopButtonWaitsForTheMicrophone() async {
+        let controller = DictationController(service: ListeningDictation(goesLive: true))
+        var listeningWhenHeard = false
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            controller.toggle(locale: Locale(identifier: "en_US"), update: { _ in
+                listeningWhenHeard = controller.isListening && !controller.isPreparing
+                controller.stop()
+            }, finished: { done.resume() })
+            // getting ready, not listening, until the service says the microphone is on
+            #expect(controller.isPreparing)
+            #expect(!controller.isListening)
+            #expect(controller.isActive)
+        }
+        #expect(listeningWhenHeard)
+        #expect(!controller.isActive)
+        // stopped after the microphone came on: nothing to explain
+        #expect(controller.notice == nil)
+    }
+
+    @MainActor
+    @Test func leavingWhileGettingReadySaysNothing() async {
+        let controller = DictationController(service: ListeningDictation())
+        var finished = false
+        controller.toggle(locale: Locale(identifier: "en_US"), update: { _ in }, finished: { finished = true })
+        #expect(controller.isPreparing)
+        controller.cancel()
+        while controller.isActive { await Task.yield() }
+        #expect(!finished)
         #expect(controller.notice == nil)
     }
 

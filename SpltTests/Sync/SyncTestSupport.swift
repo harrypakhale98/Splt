@@ -59,6 +59,7 @@ final class FakeSyncEngine: SyncEngine {
     func isSharedByMe(group: GroupID) async -> Bool { sharedByMe }
 
     var groupsSharedWithMe: Set<GroupID> = []
+    var groupsSharedByMe: Set<GroupID> = []
 }
 
 final class FakeAccountProbe: AccountProbe {

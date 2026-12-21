@@ -1,4 +1,5 @@
 import Foundation
+import SpltCore
 import SwiftUI
 
 enum LaunchServices {
@@ -10,6 +11,8 @@ enum LaunchServices {
         if arguments.contains("-sampledata") {
             // the widgets show the sample trip too, for screenshots
             let services = SampleData.previewServices()
+            if arguments.contains("-samplenewer") { addSampleFromNewerVersion(to: services) }
+            if arguments.contains("-sampletosplit") { addSamplePaymentToSplit() }
             BalanceWidgetPublisher.start(services: services)
             return services
         }
@@ -34,6 +37,31 @@ enum LaunchServices {
         }
         return services
     }
+
+    #if DEBUG
+    /// `-sampledata -samplenewer` adds an expense to the sample trip as a newer version of Splt might save
+    /// it, with a split this version can't read, to see what the group screen and exports say about it.
+    @MainActor
+    private static func addSampleFromNewerVersion(to services: DataServices) {
+        guard let trip = (try? services.groups.groups(includeArchived: false))?.first(where: { $0.name == "Lisbon Trip" }) else { return }
+        let record = ExpenseRecord(
+            groupID: trip.id.rawValue, title: "From a newer Splt", totalMinorUnits: 500, currencyCode: trip.currencyCode,
+            date: Date(), splitData: Data(#"{"futureSplit":{}}"#.utf8)
+        )
+        services.environment.context.insert(record)
+        try? services.environment.context.save()
+    }
+
+    /// `-sampledata -sampletosplit` starts To Split on one card payment waiting, made just now, to see its
+    /// rows and the Undo line a swipe leaves. It goes in the sample's own inbox for this launch, never the real one.
+    @MainActor
+    private static func addSamplePaymentToSplit() {
+        let now = Date()
+        PaymentInbox.launchFile.update { state in
+            _ = state.capture(merchant: "Blue Bottle", amount: Money(minorUnits: 640, currencyCode: "EUR"), date: now, source: .wallet, now: now)
+        }
+    }
+    #endif
 
     /// Files that outlived what they belong to: photos of deleted groups, and exports and backups already sent.
     /// Then, once, photos from before 1.1 are queued for sync.

@@ -280,19 +280,39 @@ struct BalanceLinkTests {
         var priyaByName = priya, samByName = sam
         priyaByName.kind = .placeholder
         samByName.kind = .placeholder
-        let built = BalanceSnapshot(
-            group: group, me: maya.id, people: [maya.id: maya, leo.id: leoOnSplt, priya.id: priyaByName, sam.id: samByName],
-            expenses: expenses, balances: nil, includesExpenses: true, now: utcDate(2026, 11, 13),
-            replyToken: BalanceReplyFormatTests.token
-        )
+        let everyone = [maya.id: maya, leo.id: leoOnSplt, priya.id: priyaByName, sam.id: samByName]
+        func snapshot(_ share: GroupShareState, replies: Bool = true) -> BalanceSnapshot {
+            BalanceSnapshot(
+                group: group, me: maya.id, people: everyone, expenses: expenses, balances: nil,
+                includesExpenses: true, now: utcDate(2026, 11, 13),
+                replyToken: replies ? BalanceReplyFormatTests.token : nil, share: share
+            )
+        }
+        func shared(_ accepted: Set<String>, isOwner: Bool) -> GroupShareState {
+            .shared(accepted: AcceptedParticipants(accepted), isOwner: isOwner)
+        }
+        // Leo accepted the group's share, so he has it in the app and picks there
+        let built = snapshot(shared(["_cloudUserMaya123", "_cloudUserLeo"], isOwner: true))
         #expect(built.members.map(\.usesSplt) == [true, true, false, false])
         #expect(try BalanceLink.snapshot(fromFragment: try BalanceLink.fragment(for: built)) == built)
         // a link without replies doesn't say who uses Splt
-        let quiet = BalanceSnapshot(
-            group: group, me: maya.id, people: [maya.id: maya, leo.id: leoOnSplt], expenses: [], balances: nil,
-            includesExpenses: false, now: utcDate(2026, 11, 13)
-        )
-        #expect(quiet.members.allSatisfy { !$0.usesSplt })
+        #expect(snapshot(shared(["_cloudUserMaya123", "_cloudUserLeo"], isOwner: true), replies: false).members.allSatisfy { !$0.usesSplt })
+
+        // Leo is on Splt but has not joined this group, so he can't open it there: the page lets him pick
+        let onlyMaya = [true, false, false, false]
+        #expect(snapshot(shared(["_cloudUserMaya123"], isOwner: true)).members.map(\.usesSplt) == onlyMaya)
+        #expect(snapshot(.notShared).members.map(\.usesSplt) == onlyMaya)
+        // Where this phone cannot tell, on a phone that joined the group and with iCloud off, he may have
+        // the group, so the page sends him to the app, as the review would turn his picks down
+        let mayaAndLeo = [true, true, false, false]
+        #expect(snapshot(shared(["_owner", "_cloudUserMaya123"], isOwner: false)).members.map(\.usesSplt) == mayaAndLeo)
+        #expect(snapshot(.unknown).members.map(\.usesSplt) == mayaAndLeo)
+        // a phone that joined sends someone it does see in the share to the app
+        #expect(snapshot(shared(["_cloudUserMaya123", "_cloudUserLeo"], isOwner: false)).members.map(\.usesSplt)
+            == [true, true, false, false])
+        // the format is as it was: the people on Splt are listed under the same key
+        let packed = try BalanceLink.fragment(for: built)
+        #expect(try BalanceLink.snapshot(fromFragment: packed).members.map(\.usesSplt) == [true, true, false, false])
         // a friend added from their invite who hasn't joined this group with iCloud can't see it in the app,
         // so the page lets them pick
         let friend = BalanceSnapshot(

@@ -98,12 +98,7 @@ final class ShareModel {
         guard let amount else { return }
         let now = Date()
         let name = merchant, paid = PaymentDate.resolved(read: paidAt, pickedDay: pickedDay, now: now)
-        PaymentInboxFile.shared.update {
-            $0.capture(
-                merchant: name, amount: amount, date: paid.date, source: .screenshot,
-                timeKnown: paid.hasTime, now: now
-            )
-        }
+        PaymentInboxFile.shared.captureByHand(merchant: name, amount: amount, date: paid.date, timeKnown: paid.hasTime, now: now)
         WidgetCenter.shared.reloadAllTimelines()
         context?.completeRequest(returningItems: nil)
     }

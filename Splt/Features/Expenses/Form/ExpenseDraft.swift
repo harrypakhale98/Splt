@@ -8,6 +8,9 @@ struct ExpenseDraft: Hashable, Sendable {
     var total: Money?
     var date: Date?
     var category: ExpenseCategory?
+    /// True when a person chose `category`, as on a copied expense. Otherwise the app found it, as for a payment
+    /// from To Split, so the form marks it with the sparkle and lets a new title change it.
+    var categoryIsChosen = false
     var note: String = ""
     /// Empty means you paid.
     var payers: [PersonID: Money] = [:]
@@ -42,5 +45,6 @@ struct ExpenseDraft: Hashable, Sendable {
             title: expense.title, total: expense.total, date: nil, category: expense.category,
             note: expense.note, payers: expense.payers, split: expense.split
         )
+        categoryIsChosen = true
     }
 }

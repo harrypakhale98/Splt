@@ -13,26 +13,41 @@ struct FriendEntity: AppEntity, IndexedEntity {
     @Property(title: "Name")
     var name: String
 
+    /// False for someone added by name who hasn't got Splt yet.
+    var isOnSplt: Bool
+
+    /// The same words in Siri, Shortcuts and Spotlight, and as Search says it in the app.
+    var subtitle: LocalizedStringResource {
+        isOnSplt ? "Splt friend" : "Not on Splt yet"
+    }
+
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(name)", subtitle: "Splt friend")
+        DisplayRepresentation(title: "\(name)", subtitle: subtitle)
     }
 
     var attributeSet: CSSearchableItemAttributeSet {
         let attributes = CSSearchableItemAttributeSet(contentType: .content)
         attributes.title = name
         attributes.displayName = name
-        attributes.contentDescription = String(localized: "Splt friend")
+        attributes.contentDescription = String(localized: subtitle)
         attributes.keywords = [name, "Splt", "friend"]
         return attributes
     }
 
-    init(id: UUID, name: String) {
+    init(id: UUID, name: String, isOnSplt: Bool = true) {
         self.id = id
+        // before the name, whose @Property setter needs everything else set
+        self.isOnSplt = isOnSplt
         self.name = name
     }
 
     init(_ person: Person) {
-        self.init(id: person.id.rawValue, name: person.name)
+        self.init(id: person.id.rawValue, name: person.name, isOnSplt: Self.isOnSplt(person))
+    }
+
+    /// Being on Splt belongs to the person, not to a group: anyone but someone added by name who hasn't claimed it.
+    static func isOnSplt(_ person: Person) -> Bool {
+        !(person.isPlaceholder && person.claimedByCloudUserID == nil)
     }
 }
 

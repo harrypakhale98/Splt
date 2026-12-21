@@ -36,8 +36,11 @@ final class CloudKitSyncEngine: SyncEngine {
     @ObservationIgnored private var isOnline = true
     @ObservationIgnored private var isStarted = false
     @ObservationIgnored private var isRereading = false
+    @ObservationIgnored private var isReadingShares = false
     /// Called when changes arrive for a group someone else shared and this person is a member of it.
     @ObservationIgnored var onMembership: (@MainActor (GroupID) -> Void)?
+    /// Called when a group joined from an invitation already listed this person. See `SyncCoordinator`.
+    @ObservationIgnored var onJoinedAsKnownMember: (@MainActor (GroupID) -> Void)?
 
     convenience init(
         containerIdentifier: String, services: DataServices,
@@ -68,6 +71,7 @@ final class CloudKitSyncEngine: SyncEngine {
         coordinator.onStatusChange = { [weak self] in self?.publish($0) }
         coordinator.onRemoteChanges = { [weak self] report in self?.notifier?.notify(for: report, services: self?.services) }
         coordinator.onMembership = { [weak self] in self?.onMembership?($0) }
+        coordinator.onJoinedAsKnownMember = { [weak self] in self?.onJoinedAsKnownMember?($0) }
         coordinator.onFetchSucceeded = { [weak self] in self?.fetchSucceeded(scope: $0) }
     }
 
@@ -98,7 +102,10 @@ final class CloudKitSyncEngine: SyncEngine {
         coordinator.attach(privateSyncer, for: .privateDatabase)
         coordinator.attach(sharedSyncer, for: .sharedDatabase)
         let hadState = privateSyncer.hasSavedState
-        if hadState { hasFetchedOnce = true }
+        if hadState {
+            hasFetchedOnce = true
+            coordinator.noteFetchedOnce()
+        }
         // with no saved state everything is about to be fetched, and read by this version
         if !syncers.contains(where: \.hasSavedState) { coordinator.noteSchemaRead() }
         for syncer in syncers {
@@ -114,6 +121,7 @@ final class CloudKitSyncEngine: SyncEngine {
 
     func stop() async {
         isStarted = false
+        coordinator.end()
         coordinator.cancelRetry()
         connectivityTask?.cancel()
         connectivityTask = nil
@@ -139,6 +147,30 @@ final class CloudKitSyncEngine: SyncEngine {
             // the retry scheduler picks this up; local changes stay queued on disk
         }
         markReadyAndReconcile()
+        await readUnreadShares()
+    }
+
+    /// Who accepted a group's share is kept on this device, and the engines hand a share over only when it
+    /// changes. So a group whose share this version has not read, as after an update, is asked for once.
+    /// One that cannot be read now is asked for again at the next start or retry; until then nobody in it
+    /// is said to be missing.
+    private func readUnreadShares() async {
+        guard !isReadingShares, isStarted else { return }
+        isReadingShares = true
+        defer { isReadingShares = false }
+        let user = coordinator.userRecordName
+        let service = backend.shareService
+        for zone in coordinator.zonesWithUnreadShare() {
+            let share: CKShare?
+            do {
+                share = try await service.share(zoneID: zone)
+            } catch {
+                continue
+            }
+            // sync was stopped or the account changed while the answer was on its way
+            guard isStarted, coordinator.userRecordName == user else { return }
+            coordinator.noteShare(share, in: zone, onlyIfUnread: true)
+        }
     }
 
     /// An app only keeps the fields it knows, and the engines never hand a record over a second time.
@@ -169,6 +201,7 @@ final class CloudKitSyncEngine: SyncEngine {
         fetchedScopes.insert(scope)
         if !hasFetchedOnce, syncers.allSatisfy({ fetchedScopes.contains($0.scope) }) {
             hasFetchedOnce = true
+            coordinator.noteFetchedOnce()
         }
     }
 
@@ -200,6 +233,7 @@ final class CloudKitSyncEngine: SyncEngine {
                 Task { [weak self] in
                     await self?.rereadAfterUpdate()
                     try? await self?.fetchChanges()
+                    await self?.readUnreadShares()
                 }
             }
         }
@@ -229,6 +263,7 @@ final class CloudKitSyncEngine: SyncEngine {
         try? coordinator.reconcile()
         try? await sendChanges()
         try? await fetchChanges()
+        await readUnreadShares()
     }
 
     // MARK: SyncEngine
@@ -264,6 +299,7 @@ final class CloudKitSyncEngine: SyncEngine {
             // so only the owner is given it. Everyone else leaves with Leave Group.
             guard anyoneWithLink else { throw SyncError.ownerInvites }
             guard let existing = try await service.share(zoneID: zoneID) else { throw SyncError.notShared }
+            coordinator.noteShare(existing, in: zoneID)
             if anyoneWithLink, existing.publicPermission == .none { throw SyncError.linkNotOpen }
             return try backend.groupShare(existing, groupName: value.name)
         }
@@ -272,14 +308,16 @@ final class CloudKitSyncEngine: SyncEngine {
         try await privateSyncer.sendChanges()
         let share = try await service.prepare(zoneID: zoneID, title: value.name, anyoneWithLink: anyoneWithLink)
         coordinator.noteOwnShare(zoneName: zoneID.zoneName, exists: true)
+        coordinator.noteShare(share, in: zoneID)
         return try backend.groupShare(share, groupName: value.name)
     }
 
     func isSharedInviteOnly(group: GroupID) async throws -> Bool {
         let zoneID = adapter.metadata.zoneID(forZoneName: group.description)
         guard zoneID.scope == .privateDatabase else { return false }
-        guard let existing = try await backend.shareService.share(zoneID: zoneID) else { return false }
-        return existing.publicPermission == .none
+        let existing = try await backend.shareService.share(zoneID: zoneID)
+        coordinator.noteShare(existing, in: zoneID)
+        return existing.map { $0.publicPermission == .none } ?? false
     }
 
     func accept(_ invitation: ShareInvitation) async throws {
@@ -308,15 +346,20 @@ final class CloudKitSyncEngine: SyncEngine {
         let zoneID = adapter.metadata.zoneID(forZoneName: group.description)
         guard zoneID.scope == .privateDatabase else { return false }
         do {
-            let shared = try await backend.shareService.share(zoneID: zoneID) != nil
-            coordinator.noteOwnShare(zoneName: zoneID.zoneName, exists: shared)
-            return shared
+            let share = try await backend.shareService.share(zoneID: zoneID)
+            coordinator.noteOwnShare(zoneName: zoneID.zoneName, exists: share != nil)
+            // this is asked whenever the group's settings open, which keeps who has joined fresh there
+            coordinator.noteShare(share, in: zoneID)
+            return share != nil
         } catch {
             return adapter.metadata.ownedShares?.contains(zoneID.zoneName) == true
         }
     }
 
     var groupsSharedWithMe: Set<GroupID> { adapter.metadata.groupsSharedWithMe }
+
+    /// What `isSharedByMe` falls back to with no network, for every group at once.
+    var groupsSharedByMe: Set<GroupID> { adapter.metadata.groupsSharedByMe }
 
     func leave(group: GroupID) async throws {
         guard try services.groups.group(id: group) != nil else { throw SyncError.groupNotFound }

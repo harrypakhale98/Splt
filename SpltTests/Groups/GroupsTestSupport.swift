@@ -42,6 +42,7 @@ struct JoinedSharing: GroupSharing {
     func leave(groupID: GroupID) async throws {}
     func isSharedByMe(groupID: GroupID) async -> Bool { false }
     func groupsSharedWithMe() async -> Set<GroupID> { groups }
+    func groupsSharedByMe() async -> Set<GroupID> { [] }
 }
 
 /// A left-groups record that lives only for one test.

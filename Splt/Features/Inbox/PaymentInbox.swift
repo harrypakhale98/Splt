@@ -11,15 +11,17 @@ import WidgetKit
 final class PaymentInbox {
     static let shared = PaymentInbox(file: launchFile)
 
-    /// UI tests start on an empty store, so they get an empty inbox too, whatever an earlier run left behind.
-    private static var launchFile: PaymentInboxFile {
+    /// UI tests start on an empty store, and screenshots on the sample trip, so both get an inbox of their own
+    /// for this launch too, whatever an earlier run left behind, and never touch the real one.
+    static let launchFile: PaymentInboxFile = {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-uitesting") {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-uitesting") || arguments.contains("-sampledata") {
             return PaymentInboxFile(url: FileManager.default.temporaryDirectory.appending(path: "PaymentInbox-\(UUID().uuidString).json"))
         }
         #endif
         return .shared
-    }
+    }()
 
     /// How many manual expenses you have added, so setup is offered once it would help.
     static let manualAddsKey = "inbox.manualAdds"
@@ -103,11 +105,39 @@ final class PaymentInbox {
         afterChange(resolved: id)
     }
 
+    /// Puts a payment you just split or kept back to waiting, taking back what the swipe taught Splt about its
+    /// merchant, the change from `before` to `after`. For Undo. False when it is no longer as the swipe left it.
+    @discardableResult
+    func reopen(
+        _ id: UUID, from status: PendingPayment.Status, expenseID: UUID? = nil, before: MerchantMemory?, after: MerchantMemory?
+    ) -> Bool {
+        let reopened = file.update { $0.reopen(id: id, from: status, expenseID: expenseID, before: before, after: after) } ?? false
+        reload()
+        afterChange()
+        return reopened
+    }
+
+    /// A payment put back by Undo keeps the id of the expense taken back. Once that expense is live again,
+    /// restored from Activity or on another device, the payment counts as split, so it is never split twice.
+    /// Returns true when any payment changed.
+    @discardableResult
+    func settleRestored(services: DataServices) -> Bool {
+        let taken = Set(state.pending.compactMap { $0.expenseID.map(ExpenseID.init(rawValue:)) })
+        guard !taken.isEmpty, let found = try? services.expenses.expenses(ids: taken) else { return false }
+        let live = Set(found.filter { !$0.isDeleted }.map(\.id.rawValue))
+        guard !live.isEmpty else { return false }
+        let now = now()
+        let changed = file.update { $0.settleRestored(isLive: live.contains, now: now) } ?? false
+        reload()
+        return changed
+    }
+
     /// Adds a payment to a group with its usual split, paid by you. Nil when the payment is no longer
     /// waiting, because it was split or kept already here, from its notification or from the widget.
     @discardableResult
     func split(_ payment: PendingPayment, into group: SplitGroup, services: DataServices) throws -> Expense? {
         reload()
+        settleRestored(services: services)
         guard state.payment(id: payment.id)?.status == .pending else { return nil }
         let expense = try PaymentSplitter(services: services)
             .split(payment, into: group, category: state.memory(for: payment)?.category)
@@ -124,6 +154,7 @@ final class PaymentInbox {
     /// Picks up what an extension added and brings everything that shows the inbox up to date.
     func refresh() {
         reload()
+        if let services = services ?? IntentServices.shared.live() { settleRestored(services: services) }
         afterChange()
         fillMissingCategories()
     }
@@ -166,8 +197,10 @@ final class PaymentInbox {
         pendingStoreChange?.cancel()
         pendingStoreChange = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            self?.afterChange()
+            guard !Task.isCancelled, let self else { return }
+            // an expense restored from Activity may be one an Undo took back
+            if let services = self.services { self.settleRestored(services: services) }
+            self.afterChange()
         }
     }
 

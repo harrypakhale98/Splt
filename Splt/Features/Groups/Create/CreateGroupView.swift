@@ -1,21 +1,32 @@
 import SpltCore
 import SwiftUI
 
-/// The new group sheet. Brings its own navigation stack.
+/// The new group sheet. Brings its own navigation stack. After Create it can offer to invite the people
+/// who don't have the group yet (`InviteStep`), then opens the group.
 struct CreateGroupView: View {
-    /// Called with the new group's id after it is saved, before the sheet closes.
+    /// Opens the new group: called once it is saved, or once the invite step is done, before the sheet closes.
     var onCreated: (GroupID) -> Void = { _ in }
 
     @Environment(\.dataServices) private var services
     @Environment(\.dismiss) private var dismiss
+    @Environment(Router.self) private var router: Router?
+    @State private var inviteStep: InviteStep?
+    /// The group the invite step is for, kept apart from the step so closing the sheet can still open it.
+    @State private var invitingFor: GroupID?
+    /// The links the router had opened when the invite step showed. One opened since then wins over the group.
+    @State private var linksBeforeStep: Int?
+    @State private var didOpenGroup = false
 
     var body: some View {
         NavigationStack {
             if let services {
-                CreateGroupForm(services: services, onCreated: { id in
-                    onCreated(id)
-                    dismiss()
-                })
+                CreateGroupForm(services: services, onCreated: { id in created(id, services: services) })
+                    .navigationDestination(item: $inviteStep) { step in
+                        InviteGroupStepView(step: step, services: services) {
+                            openGroup(step.groupID)
+                            dismiss()
+                        }
+                    }
             } else {
                 EmptyStateView.dataUnavailable
                 .toolbar {
@@ -25,6 +36,28 @@ struct CreateGroupView: View {
                 }
             }
         }
+        // the group is saved, so swiping the sheet away from the invite step opens it, as Done does
+        .onDisappear {
+            guard let invitingFor, router?.openedLinks == linksBeforeStep else { return }
+            openGroup(invitingFor)
+        }
+    }
+
+    private func created(_ id: GroupID, services: DataServices) {
+        guard let step = InviteStep(groupID: id, services: services, canInvite: GroupInvites.canSend) else {
+            openGroup(id)
+            dismiss()
+            return
+        }
+        invitingFor = id
+        linksBeforeStep = router?.openedLinks
+        inviteStep = step
+    }
+
+    private func openGroup(_ id: GroupID) {
+        guard !didOpenGroup else { return }
+        didOpenGroup = true
+        onCreated(id)
     }
 }
 
@@ -233,7 +266,7 @@ private struct CreateGroupForm: View {
             SectionHeader("Members")
                 .padding(.horizontal, Depth.pageMargin + 4)
         } footer: {
-            Text("People without the app are added by name and can join later.")
+            Text("You can invite people after you create the group.")
                 .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()

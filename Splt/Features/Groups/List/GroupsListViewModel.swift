@@ -11,6 +11,9 @@ final class GroupsListViewModel {
 
     /// Groups other people shared with you. They are left from their settings, never deleted here.
     private(set) var joined: Set<GroupID> = []
+    /// Groups you shared with others, as last known here, so archiving one asks first even before
+    /// sync has read its share, or all session when Splt opened offline.
+    private(set) var sharedByMe: Set<GroupID> = []
 
     /// Friends who owe you something, and friends you owe, for the hero at the top.
     private(set) var owedBy: [Person] = []
@@ -20,6 +23,7 @@ final class GroupsListViewModel {
     @ObservationIgnored private let people: any PersonRepository
     @ObservationIgnored private let groups: any GroupRepository
     @ObservationIgnored private let leftGroups: LeftGroupsStore
+    @ObservationIgnored private let memberStatus: MemberStatusStore
     @ObservationIgnored private var observer: ContainerChangeObserver?
     @ObservationIgnored private let now: () -> Date
 
@@ -28,6 +32,7 @@ final class GroupsListViewModel {
         people = services.people
         groups = services.groups
         self.leftGroups = leftGroups
+        memberStatus = services.memberStatus
         now = services.environment.now
         refresh()
         // the totals come from the store, which follows every save; the avatars beside them follow too,
@@ -61,6 +66,29 @@ final class GroupsListViewModel {
     }
 
     var hasGroups: Bool { !listed.isEmpty }
+
+    /// What the list shows when it has nothing to list.
+    enum EmptyState: Equatable {
+        /// iCloud is still bringing this person's groups, as on a new or reinstalled phone. Offering to
+        /// create or import now could make a second copy of a group that is on its way.
+        case waitingForICloud
+        /// Nothing to list. `iCloudNote` says why iCloud couldn't be checked for groups yet, when it
+        /// couldn't: offline or in trouble, nothing is on its way, so waiting would never end.
+        case noGroups(iCloudNote: String?)
+        case noResults
+    }
+
+    /// Nil while there is something to list. `fetchingFirstTime` is sync's `isFetchingForTheFirstTime`,
+    /// `status` its status now.
+    func emptyState(fetchingFirstTime: Bool, status: SyncStatus) -> EmptyState? {
+        if !hasGroups {
+            guard fetchingFirstTime else { return .noGroups(iCloudNote: nil) }
+            if let note = OfflineNote.groupsNotChecked(for: status) { return .noGroups(iCloudNote: note) }
+            return .waitingForICloud
+        }
+        if isSearching && !hasResults { return .noResults }
+        return nil
+    }
     var isSearching: Bool { !trimmedQuery.isEmpty }
     /// Groups with money still to sort out, and settled ones that are new or just settled.
     var active: [GroupSummary] { matching(listed.filter { !$0.group.isArchived && !isResting($0) }) }
@@ -91,6 +119,11 @@ final class GroupsListViewModel {
         perform { try groups.setArchived(true, id: id) }
     }
 
+    /// True when other people have the group, so archiving it, which puts it away for them too, asks first.
+    func asksBeforeArchiving(_ id: GroupID) -> Bool {
+        GroupArchiving.asksFirst(share: memberStatus.share(for: id), sharedWithMe: joined.contains(id), sharedByMe: sharedByMe.contains(id))
+    }
+
     func restore(_ id: GroupID) {
         perform { try groups.setArchived(false, id: id) }
     }
@@ -98,6 +131,7 @@ final class GroupsListViewModel {
     /// Finds out which groups are someone else's. Call it again when the groups change.
     func loadSharing(using sharing: any GroupSharing) async {
         joined = await sharing.groupsSharedWithMe()
+        sharedByMe = await sharing.groupsSharedByMe()
     }
 
     /// Every listed group, so the screen can ask about sharing again when one comes or goes.

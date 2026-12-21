@@ -10,9 +10,19 @@ extension View {
 
 private struct SettleUndoBannerModifier: ViewModifier {
     @State private var center = SettleUndoCenter()
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        placed(content)
+            // a payment can't be taken back from here after leaving Splt, which matters with VoiceOver on,
+            // where the banner waits for the next settle instead of going after a few seconds
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { center.dismiss() }
+            }
+    }
 
     @ViewBuilder
-    func body(content: Content) -> some View {
+    private func placed(_ content: Content) -> some View {
         if #available(iOS 26.1, *) {
             // The system places the accessory just above the tab bar, whatever its size or state,
             // and gives it the bar's glass.

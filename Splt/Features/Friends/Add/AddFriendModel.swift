@@ -53,7 +53,7 @@ final class AddFriendModel {
     var myInvite: FriendInvite? {
         let trimmed = inviteName.tidied
         guard !trimmed.isEmpty else { return nil }
-        return FriendInvite(name: trimmed, personID: me?.id.rawValue)
+        return FriendInvite(name: trimmed)
     }
 
     // MARK: Adding
@@ -82,20 +82,20 @@ final class AddFriendModel {
         return results
     }
 
+    /// Adds the person an invite is from by name, as Add by name does. They show as not on Splt yet
+    /// and take the name over when they join a group with you. An older link's id only recognises
+    /// someone already here, or you: a person is never made with it, since it may not be the id the
+    /// sender ends up with, and a friend made with it could then never be taken over. A link with no id
+    /// is yours when it carries the name your own invite does.
     func accept(_ invite: FriendInvite) -> Result? {
         do {
-            if let id = invite.personID {
-                if id == me?.id.rawValue { throw Failure.yourself }
-                if let known = try people.person(id: PersonID(rawValue: id)) { return .existing(known) }
-            } else if let match = try people.friends().first(where: { Self.sameName($0.name, invite.name) }) {
-                return .existing(match)
+            if let id = invite.personID.map(PersonID.init(rawValue:)) {
+                if id == me?.id { throw Failure.yourself }
+                if let known = try people.person(id: id) { return .existing(known) }
+            } else if isMyInviteName(invite.name) {
+                throw Failure.yourself
             }
-            let person = Person(
-                id: invite.personID.map { PersonID(rawValue: $0) } ?? PersonID(),
-                name: invite.name, kind: .friend
-            )
-            try people.add(person)
-            return .created(person)
+            return try add(name: invite.name, contactHint: nil, kind: .placeholder)
         } catch {
             errorMessage = message(for: error)
             return nil
@@ -111,6 +111,12 @@ final class AddFriendModel {
         let person = Person(name: tidy, contactHint: contactHint, kind: kind)
         try people.add(person)
         return .created(person)
+    }
+
+    /// The name exactly as your own invite gives it, ignoring case and spaces at the ends.
+    private func isMyInviteName(_ name: String) -> Bool {
+        let mine = inviteName.tidied
+        return !mine.isEmpty && mine.caseInsensitiveCompare(name.tidied) == .orderedSame
     }
 
     private static func sameName(_ lhs: String, _ rhs: String) -> Bool {

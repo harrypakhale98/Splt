@@ -13,7 +13,10 @@ extension ExpenseFormModel {
     /// always answers, so this works without the on-device language model. `keepingAmount` leaves an
     /// amount already typed on the number pad as it is. With `onlyIfTitleIs`, the result is dropped when
     /// the title changed while the note was being read, so a slow read never overwrites newer typing.
-    func fillFromNote(keepingAmount: Bool = false, onlyIfTitleIs expected: String? = nil) async {
+    ///
+    /// `paid` is what the payment reader found in the same text. When the note gives the same number, the
+    /// payment reader's currency stands: it reads "$" and "Rs" against the group's own currency.
+    func fillFromNote(keepingAmount: Bool = false, onlyIfTitleIs expected: String? = nil, paid: Money? = nil) async {
         let text = String(describeText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.longestNote))
         guard !text.isEmpty else { return }
         beginReading()
@@ -23,6 +26,10 @@ extension ExpenseFormModel {
         var draft = await dependencies.parser.parse(text, context: context)
         guard !Task.isCancelled else { return }
         if let expected, title.trimmingCharacters(in: .whitespacesAndNewlines) != expected { return }
+        if let paid, let read = draft.amount, Self.sameNumber(read, paid) {
+            draft.amount = paid
+            draft.currencyHint = paid.currencyCode
+        }
         if keepingAmount {
             draft.amount = nil
             draft.currencyHint = nil
@@ -31,23 +38,50 @@ extension ExpenseFormModel {
         Motion.perform(Motion.snappy) { apply(quickAdd: draft) }
     }
 
-    /// Fills the form from pasted text. A bank text or receipt gives the shop and the amount; anything else
-    /// is read like a typed description.
+    /// Fills the form from pasted text. A bank text or receipt gives the shop, the amount and the day; anything
+    /// else is read like a typed description, and so is a payment that says who shares it.
     func fill(fromPasted text: String, onlyIfTitleIs expected: String? = nil) async {
         let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.longestNote))
-        if let payment = PaymentTextParser.parse(trimmed, localCurrency: currencyCode) {
-            let before = FillUndo(self)
+        let payment = PaymentTextParser.parse(trimmed, localCurrency: currencyCode, now: dependencies.now())
+        if let payment, !saysWhoShares(trimmed, paid: payment) {
+            let before = FillState(self)
+            // a payment typed into the title is the person's own description, not pasted text
+            let typed = expected != nil
             Motion.perform(Motion.snappy) {
                 apply(ExpenseDraft(title: payment.merchant ?? "", total: payment.amount))
-                filledNotice = String(localized: "Filled in from the pasted text.")
+                // the day the text gives, unless the person picked one already
+                var filled: [String] = []
+                let day = applyNoteDay(payment.date?.date, filled: &filled, from: typed ? .note : .pastedText)
+                let source = typed
+                    ? String(localized: "Filled in from your description.")
+                    : String(localized: "Filled in from the pasted text.")
+                filledNotice = ([source] + [day].compactMap { $0 }).joined(separator: " ")
                 unmatchedNames = []
                 ambiguousNames = []
             }
-            finishFill(undo: before)
+            finishFill(before: before)
             return
         }
         describeText = trimmed
-        await fillFromNote(onlyIfTitleIs: expected)
+        await fillFromNote(onlyIfTitleIs: expected, paid: payment?.amount)
+    }
+
+    /// "Lunch $40, Priya paid" reads as a payment too, but it says who shares the cost, so it is a description.
+    /// In a person's own words the description wins when it finds an amount, even one it works out, as "$20 each"
+    /// does. Beside a bank's words, only when both readers find the same number, so a receipt keeps its total.
+    private func saysWhoShares(_ text: String, paid payment: ParsedPaymentText) -> Bool {
+        let others = members.filter { $0.id != me?.id }.map(\.name)
+        let context = QuickAddContext(candidateNames: others, defaultCurrencyCode: currencyCode, locale: locale, now: dependencies.now())
+        guard let note = RuleBasedQuickAddParser().sharingReading(text, context: context) else { return false }
+        guard RuleBasedQuickAddParser.readsAsBankWording(text) else { return note.amount != nil }
+        return note.amount.map { Self.sameNumber($0, payment.amount) } == true
+    }
+
+    /// True when two readings of a text give the same number. Only the number counts, since the two readers can
+    /// take "$" or "Rs" for different currencies, and those currencies must have the same number of decimals.
+    private static func sameNumber(_ one: Money, _ other: Money) -> Bool {
+        one.minorUnits == other.minorUnits
+            && Currency.minorUnitExponent(for: one.currencyCode) == Currency.minorUnitExponent(for: other.currencyCode)
     }
 
     private func beginReading() {
@@ -135,10 +169,10 @@ extension ExpenseFormModel {
             filledNotice = String(localized: "Nothing to fill in. Try adding an amount and what it was for.")
             unmatchedNames = []
             ambiguousNames = []
-            finishFill(undo: nil)
+            finishFill(before: nil)
             return
         }
-        let before = FillUndo(self)
+        let before = FillState(self)
         var filled: [String] = []
         if let amount = draft.amount {
             currencyCode = amount.currencyCode
@@ -205,14 +239,14 @@ extension ExpenseFormModel {
         let notes = [applyNoteDay(draft.date, filled: &filled)].compactMap { $0 }
             + draft.doubts.filter { $0 != .amount || total == nil }.map(\.notice)
         if !notes.isEmpty { filledNotice = ([filledNotice].compactMap { $0 } + notes).joined(separator: " ") }
-        finishFill(undo: filled.isEmpty ? nil : before)
+        finishFill(before: filled.isEmpty ? nil : before)
     }
 
-    /// Notes what a fill did: the state to go back to for Undo, and the form as the fill left it, so its
-    /// notice goes away once the person changes anything.
-    private func finishFill(undo: FillUndo?) {
-        fillUndo = undo
-        if undo != nil { fillCount += 1 }
+    /// Notes what a fill did: the form just before it and as it left it, for Undo, and the parts its notice
+    /// describes, so the notice goes away once the person changes any of them. Nil `before` offers no Undo.
+    private func finishFill(before: FillState?, isScan: Bool = false) {
+        fillUndo = before.map { FillUndo(before: $0, after: FillState(self), isScan: isScan) }
+        if before != nil { fillCount += 1 }
         fillMark = FillMark(self)
     }
 
@@ -224,12 +258,17 @@ extension ExpenseFormModel {
 
     var canUndoFill: Bool { showsFillNotice && fillUndo != nil }
 
-    /// Puts back everything the last fill changed, the typed title included. That title then counts as read,
-    /// so leaving the field does not fill it again.
+    /// True when Undo would take back a receipt scan rather than a description or a pasted text.
+    var undoesScan: Bool { fillUndo?.isScan == true }
+
+    /// Puts back what the last fill changed, the typed title included, and leaves what the person changed since.
+    /// That title then counts as read, so leaving the field does not fill it again.
     func undoFill() {
         guard let undo = fillUndo else { return }
         titleFillTask?.cancel()
         titleFillTask = nil
+        // a category still being found for the filled title would land on the title put back
+        categoryTask?.cancel()
         undo.restore(into: self)
         lastDescribedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         fillUndo = nil
@@ -467,6 +506,9 @@ extension ExpenseFormModel {
             scanNotice = String(localized: "The receipt is attached, but no items could be read. Add them by hand.")
             return
         }
+        // the form as it was, so a scan that replaces a typed amount can say so and Undo can go back to it
+        let before = FillState(self)
+        let typed = total
         if let merchant = parsed.merchant, title.trimmingCharacters(in: .whitespaces).isEmpty { title = merchant }
         var changedDay: Date?
         if let receiptDate = parsed.date {
@@ -488,7 +530,11 @@ extension ExpenseFormModel {
         split.method = .itemized
         selectedItemID = split.items.first?.id
         let computed = split.itemizedTotal(currencyCode: parsed.currencyCode, locale: locale)
-        if let amount = parsed.total ?? computed { setAmount(amount) }
+        var replaced: Money?
+        if let amount = parsed.total ?? computed {
+            if let typed, !typed.isZero, typed != amount { replaced = amount }
+            setAmount(amount)
+        }
         var notice = parsed.isConsistent
             ? String(localized: "Scanned \(charged.count) items. Tap people under each item to assign it.")
             : String(localized: "Scanned \(charged.count) items. The numbers do not fully add up, so check them against the receipt.")
@@ -501,6 +547,15 @@ extension ExpenseFormModel {
             notice += " " + String(localized: "The currency is now \(parsed.currencyCode), from the receipt.")
         }
         scanNotice = notice
+
+        // A typed amount the receipt replaced is said under the amount, with Undo. Undo goes back to the form
+        // before the scan: the amount, its currency, and the split without the scanned items.
+        guard let replaced else { return }
+        let amount = MoneyFormatting.string(replaced, locale: locale)
+        filledNotice = String(localized: "The amount is now \(amount), from the receipt.")
+        unmatchedNames = []
+        ambiguousNames = []
+        finishFill(before: before, isScan: true)
     }
 }
 
@@ -517,48 +572,90 @@ struct PeopleChoice: Equatable {
     }
 }
 
-/// The parts of the form a fill can change, kept from just before it so Undo can put them back.
-struct FillUndo {
-    var amountText: String
-    var isRefund: Bool
-    var currencyCode: String
-    var title: String
-    var category: ExpenseCategory
-    var autoCategory: ExpenseCategory?
-    var categoryPickedByHand: Bool
-    var suggestedCategory: ExpenseCategory?
-    var date: Date
-    var people: PeopleChoice
-    var autoPeople: PeopleChoice?
-
-    @MainActor init(_ model: ExpenseFormModel) {
-        amountText = model.amountText
-        isRefund = model.isRefund
-        currencyCode = model.currencyCode
-        title = model.title
-        category = model.category
-        autoCategory = model.autoCategory
-        categoryPickedByHand = model.categoryPickedByHand
-        suggestedCategory = model.suggestedCategory
-        date = model.date
-        people = PeopleChoice(model)
-        autoPeople = model.autoPeople
+/// The parts of the form a fill can change, at one moment.
+struct FillState: Equatable {
+    /// The amount as typed, whether it is a refund, and its currency.
+    struct Amount: Equatable {
+        var text: String
+        var isRefund: Bool
+        var currencyCode: String
     }
 
+    /// The category, and whether the person or the app chose it.
+    struct Category: Equatable {
+        var category: ExpenseCategory
+        var autoCategory: ExpenseCategory?
+        var pickedByHand: Bool
+        var suggested: ExpenseCategory?
+        /// The title the category was worked out for, so the title put back is not read again.
+        var title: String?
+    }
+
+    var amount: Amount
+    var title: String
+    var category: Category
+    var date: Date
+    var participants: Set<PersonID>
+    var payer: PayerState
+    var split: SplitEditorState
+    var selectedItemID: ItemDraft.ID?
+    var autoPeople: PeopleChoice?
+    var scanNotice: String?
+
+    @MainActor init(_ model: ExpenseFormModel) {
+        amount = Amount(text: model.amountText, isRefund: model.isRefund, currencyCode: model.currencyCode)
+        title = model.title
+        category = Category(
+            category: model.category, autoCategory: model.autoCategory, pickedByHand: model.categoryPickedByHand,
+            suggested: model.suggestedCategory, title: model.categoryTitle
+        )
+        date = model.date
+        participants = model.participants
+        payer = model.payer
+        split = model.split
+        selectedItemID = model.selectedItemID
+        autoPeople = model.autoPeople
+        scanNotice = model.scanNotice
+    }
+}
+
+/// What the last fill changed, for its Undo: the form just before the fill and as the fill left it. Undo puts
+/// back only the parts that are still as the fill left them, so whatever the person changed since stays, such
+/// as a day or a category they picked. A category the app found since, for the filled title, goes back too.
+struct FillUndo {
+    var before: FillState
+    var after: FillState
+    /// True when the fill was a receipt scan, so Undo's hint can say so.
+    var isScan = false
+
     @MainActor func restore(into model: ExpenseFormModel) {
-        model.amountText = amountText
-        model.isRefund = isRefund
-        model.currencyCode = currencyCode
-        model.title = title
-        model.category = category
-        model.autoCategory = autoCategory
-        model.categoryPickedByHand = categoryPickedByHand
-        model.suggestedCategory = suggestedCategory
-        model.date = date
-        model.participants = people.participants
-        model.payer = people.payer
-        model.split = people.split
-        model.autoPeople = autoPeople
+        let now = FillState(model)
+        if now.amount == after.amount {
+            model.amountText = before.amount.text
+            model.isRefund = before.amount.isRefund
+            model.currencyCode = before.amount.currencyCode
+        }
+        if now.title == after.title { model.title = before.title }
+        // a category found for the filled title since goes back too; one the person picked stays
+        if now.category == after.category || !now.category.pickedByHand {
+            model.category = before.category.category
+            model.autoCategory = before.category.autoCategory
+            model.categoryPickedByHand = before.category.pickedByHand
+            model.suggestedCategory = before.category.suggested
+            model.categoryTitle = before.category.title
+        }
+        if now.date == after.date { model.date = before.date }
+        if now.participants == after.participants { model.participants = before.participants }
+        if now.payer == after.payer { model.payer = before.payer }
+        if now.split == after.split {
+            model.split = before.split
+            model.selectedItemID = before.selectedItemID
+        }
+        // who is in, who paid and the split count as the form's own choice again only when all three went back
+        if now.participants == after.participants, now.payer == after.payer, now.split == after.split {
+            model.autoPeople = before.autoPeople
+        }
+        if now.scanNotice == after.scanNotice { model.scanNotice = before.scanNotice }
     }
 }
 

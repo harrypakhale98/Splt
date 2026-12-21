@@ -316,6 +316,53 @@ struct UntrustedRecordTests {
         #expect(stored.claimedByCloudUserID == "_bob2")
     }
 
+    /// A name added by hand can be picked for, and taken over, by other people. So no member can make a
+    /// real person into one: this phone keeps them as the person it knew.
+    @Test func aMemberCannotTurnARealPersonIntoANameAddedByHand() throws {
+        let victim = try Victim()
+        let people = victim.device.services.people
+        let bob = Person(name: "Bob", kind: .friend, claimedByCloudUserID: "_bob")
+        let hana = Person(name: "Hana", kind: .placeholder)
+        try people.add(bob)
+        try people.add(hana)
+        try FakeCloud().upload(from: victim.device)
+        var author = "_mallory"
+        victim.adapter.lastModifier = { _ in author }
+        let later = Date().addingTimeInterval(86_400)
+
+        // a friend known by their iCloud user, and one this phone has no iCloud user for
+        for friend in [bob, victim.populated.sam] {
+            var fields = personFields(friend, name: friend.name + "!")
+            fields.set("kind", PersonKind.placeholder.rawValue)
+            fields.set("claimedByCloudUserID", nil as String?)
+            let forged = victim.crafted(.person, name: friend.id.description, in: victim.sharedZone, at: later, fields: fields)
+            try victim.adapter.applyFetched(modifications: [forged], deletions: [])
+            let stored = try #require(try people.person(id: friend.id))
+            // the name is anyone's to fix
+            #expect(stored.name == friend.name + "!")
+            #expect(stored.kind == .friend)
+            #expect(stored.claimedByCloudUserID == friend.claimedByCloudUserID)
+            #expect(!stored.isWithoutTheApp)
+        }
+
+        // a name someone has since joined as is still taken from any member's copy of the record
+        var joined = personFields(hana, name: "Hana")
+        joined.set("kind", PersonKind.friend.rawValue)
+        let relayed = victim.crafted(.person, name: hana.id.description, in: victim.sharedZone, at: later, fields: joined)
+        try victim.adapter.applyFetched(modifications: [relayed], deletions: [])
+        #expect(try people.person(id: hana.id)?.kind == .friend)
+
+        // and what a person's own devices say about them is taken as it is
+        author = "_bob"
+        var own = personFields(bob, name: "Bob")
+        own.set("kind", PersonKind.placeholder.rawValue)
+        let mine = victim.crafted(
+            .person, name: bob.id.description, in: victim.sharedZone, at: later.addingTimeInterval(86_400), fields: own
+        )
+        try victim.adapter.applyFetched(modifications: [mine], deletions: [])
+        #expect(try people.person(id: bob.id)?.kind == .placeholder)
+    }
+
     /// Refusing the rename must not leave the two devices sending their own version back and forth for good.
     @Test func aForgedFutureRenameOfYouEndsAfterOneUpload() throws {
         let victim = try Victim()

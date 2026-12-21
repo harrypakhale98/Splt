@@ -51,11 +51,8 @@ struct GroupInviteSection: View {
             SectionHeader("Invite")
                 .padding(.horizontal, Depth.pageMargin + 4)
         } footer: {
-            if !runtime.status.isConnected {
-                Text("Turn on iCloud to invite people; a link only opens the group on a device that already has it.")
-                    .padding(.horizontal, Depth.pageMargin + 4)
-            } else if isSharedWithMe {
-                Text("Only the person who shared this group can invite people with iCloud.")
+            if let footer = Self.footer(for: runtime.status, isSharedWithMe: isSharedWithMe) {
+                Text(footer)
                     .padding(.horizontal, Depth.pageMargin + 4)
             }
         }
@@ -75,6 +72,27 @@ struct GroupInviteSection: View {
             Button("OK", role: .cancel) { sharing?.dismissError() }
         } message: {
             Text(failureMessage)
+        }
+    }
+
+    /// Why Invite with iCloud is missing, in words that fit the reason. Only an iCloud that is really
+    /// off is asked to be turned on. Nil when there is nothing to explain.
+    static func footer(for status: SyncStatus, isSharedWithMe: Bool) -> String? {
+        let linkOnly = String(localized: "A link only opens the group on a device that already has it.")
+        switch status {
+        case .idle, .syncing:
+            return isSharedWithMe ? String(localized: "Only the person who shared this group can invite people with iCloud.") : nil
+        case .noAccount:
+            return String(localized: "Sign in to iCloud in the Settings app to invite people.") + " " + linkOnly
+        case .offline:
+            return String(localized: "You're offline. Invite with iCloud comes back when you're online.") + " " + linkOnly
+        case .restricted:
+            return String(localized: "iCloud is restricted on this device, so people can't be invited with it.") + " " + linkOnly
+        case .error:
+            return String(localized: "iCloud sync needs attention, so people can't be invited with it now. Account says what to do.") + " " + linkOnly
+        case .unavailable:
+            // checking the account at launch, or a build that can't sync: what Account says about it
+            return status.detail + " " + linkOnly
         }
     }
 

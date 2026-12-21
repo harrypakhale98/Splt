@@ -6,8 +6,16 @@ import Speech
 @MainActor
 @Observable
 final class DictationController {
+    /// True from the tap until the microphone is on. The first time, the speech model may still be downloading.
+    private(set) var isPreparing = false {
+        didSet { if !isPreparing { endSlowStart() } }
+    }
+    /// True once getting ready has taken a while, as when the speech model downloads, so the form can say
+    /// so under the spinner. A quick start shows the spinner only, so no line flashes by.
+    private(set) var isSlowToStart = false
+    /// True while the microphone is on.
     private(set) var isListening = false
-    /// Why dictation ended without hearing anything, when the person did not stop it themselves.
+    /// Why dictation ended without hearing anything: it could not start, or was stopped before it could listen.
     private(set) var notice: String?
 
     @ObservationIgnored private let service: any Dictating
@@ -16,19 +24,43 @@ final class DictationController {
     @ObservationIgnored private var skipsFinish = false
     @ObservationIgnored private var stopRequested = false
 
-    init(service: any Dictating = SpeechDictationService()) {
+    @ObservationIgnored private let slowAfter: Duration
+    @ObservationIgnored private var slowStart: Task<Void, Never>?
+
+    init(service: any Dictating = DictationController.launchService, slowAfter: Duration = .seconds(1)) {
         self.service = service
+        self.slowAfter = slowAfter
     }
 
     /// False on devices and languages without on-device dictation, where the microphone button is hidden.
-    static var isSupported: Bool { SpeechTranscriber.isAvailable }
+    static var isSupported: Bool {
+        #if DEBUG
+        if SlowDictation.isAsked { return true }
+        #endif
+        return SpeechTranscriber.isAvailable
+    }
+
+    static var launchService: any Dictating {
+        #if DEBUG
+        if SlowDictation.isAsked { return SlowDictation() }
+        #endif
+        return SpeechDictationService()
+    }
+
+    /// True from the tap until dictation ends, getting ready or listening.
+    var isActive: Bool { isPreparing || isListening }
 
     func toggle(locale: Locale, update: @escaping @MainActor (String) -> Void, finished: @escaping @MainActor () -> Void) {
-        if isListening {
+        if isActive {
             stop()
             return
         }
-        isListening = true
+        isPreparing = true
+        slowStart = Task { [slowAfter] in
+            try? await Task.sleep(for: slowAfter)
+            guard !Task.isCancelled, isPreparing else { return }
+            Motion.perform { isSlowToStart = true }
+        }
         skipsFinish = false
         notice = nil
         stopRequested = false
@@ -36,13 +68,25 @@ final class DictationController {
             let stream = await service.start(locale: locale)
             // a stop sent before the service started had nothing to stop, so send it again
             if stopRequested { await service.stop() }
+            var wentLive = false
             var heardSomething = false
-            for await text in stream {
-                heardSomething = true
-                update(text)
+            for await event in stream {
+                // words can only come once the microphone is on, so either event means it is
+                if !wentLive {
+                    wentLive = true
+                    isPreparing = false
+                    isListening = true
+                }
+                if case .heard(let text) = event {
+                    heardSomething = true
+                    update(text)
+                }
             }
+            isPreparing = false
             isListening = false
-            if !heardSomething, !stopRequested {
+            if stopRequested, !wentLive, !skipsFinish {
+                notice = String(localized: "Dictation stopped before it could listen. You can try again.")
+            } else if !heardSomething, !stopRequested {
                 notice = await service.requestPermission() == .denied
                     ? String(localized: "Microphone access is off for Splt. Turn it on in Settings, or type instead.")
                     : String(localized: "Dictation could not start. You can type instead.")
@@ -52,15 +96,46 @@ final class DictationController {
         }
     }
 
+    private func endSlowStart() {
+        slowStart?.cancel()
+        slowStart = nil
+        isSlowToStart = false
+    }
+
     func stop() {
         stopRequested = true
+        // stopping while getting ready: no line about getting ready now
+        slowStart?.cancel()
         Task { [service] in await service.stop() }
     }
 
     /// Stops listening without filling in the form, for when the person leaves the field or the screen.
     func cancel() {
-        guard isListening else { return }
+        guard isActive else { return }
         skipsFinish = true
         stop()
     }
 }
+
+#if DEBUG
+/// `-slowdictation`: a microphone that never comes on, as while the speech model downloads, to see the
+/// form getting ready to listen. A stop ends it. Debug builds only.
+private actor SlowDictation: Dictating {
+    static var isAsked: Bool { ProcessInfo.processInfo.arguments.contains("-slowdictation") }
+
+    private var continuation: AsyncStream<DictationEvent>.Continuation?
+
+    func requestPermission() async -> DictationPermission { .granted }
+
+    func start(locale: Locale) async -> AsyncStream<DictationEvent> {
+        let (stream, continuation) = AsyncStream<DictationEvent>.makeStream()
+        self.continuation = continuation
+        return stream
+    }
+
+    func stop() async {
+        continuation?.finish()
+        continuation = nil
+    }
+}
+#endif

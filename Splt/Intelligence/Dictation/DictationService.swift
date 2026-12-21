@@ -10,11 +10,19 @@ enum DictationPermission: Equatable, Sendable {
     case unavailable
 }
 
-/// Live, on-device dictation. The stream carries the whole text heard so far each time it
-/// changes, and finishes when dictation stops or cannot run. It never throws.
+/// What live dictation reports while it runs.
+enum DictationEvent: Equatable, Sendable {
+    /// The microphone is on. Before this the speech model may still be downloading, and nothing is heard.
+    case listening
+    /// The whole text heard so far.
+    case heard(String)
+}
+
+/// Live, on-device dictation. The stream says when the microphone comes on, then carries the whole text
+/// heard so far each time it changes, and finishes when dictation stops or cannot run. It never throws.
 protocol Dictating: Sendable {
     func requestPermission() async -> DictationPermission
-    func start(locale: Locale) async -> AsyncStream<String>
+    func start(locale: Locale) async -> AsyncStream<DictationEvent>
     func stop() async
 }
 
@@ -52,7 +60,7 @@ actor SpeechDictationService: Dictating {
     /// step, so a stop that arrives while dictation is still being set up never leaves the microphone on.
     private var generation = 0
     private var task: Task<Void, Never>?
-    private var output: AsyncStream<String>.Continuation?
+    private var output: AsyncStream<DictationEvent>.Continuation?
     /// The microphone once it is running. Set with no await after the run's last check, so a stop finds
     /// either a session still being set up or one it can finish.
     private var live: Live?
@@ -71,11 +79,11 @@ actor SpeechDictationService: Dictating {
         }
     }
 
-    func start(locale: Locale) async -> AsyncStream<String> {
+    func start(locale: Locale) async -> AsyncStream<DictationEvent> {
         await stop()
         generation += 1
         let number = generation
-        let (stream, output) = AsyncStream<String>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let (stream, output) = AsyncStream<DictationEvent>.makeStream(bufferingPolicy: .bufferingNewest(1))
         // only this session: a late call from an old stream must not stop a newer one
         output.onTermination = { [weak self] _ in
             Task { await self?.stop(generation: number) }
@@ -117,7 +125,7 @@ actor SpeechDictationService: Dictating {
         }
     }
 
-    private func run(locale: Locale, generation number: Int, output: AsyncStream<String>.Continuation) async {
+    private func run(locale: Locale, generation number: Int, output: AsyncStream<DictationEvent>.Continuation) async {
         defer { output.finish() }
         defer { tearDown(generation: number) }
         guard await requestPermission() == .granted, number == generation,
@@ -167,11 +175,13 @@ actor SpeechDictationService: Dictating {
                 return
             }
             live = Live(generation: number, engine: engine, analyzer: analyzer, input: inputContinuation)
+            // the microphone is on: only from here can anything be heard
+            output.yield(.listening)
 
             var transcript = DictationTranscript()
             for try await result in transcriber.results {
                 transcript.apply(String(result.text.characters), isFinal: result.isFinal)
-                output.yield(transcript.text)
+                output.yield(.heard(transcript.text))
             }
         } catch {
             // no banner: the stream just ends and the keyboard stays available

@@ -25,7 +25,8 @@ private struct GroupDetailContent: View {
 
     @State private var model: GroupDetailViewModel
     @State private var showsAddExpense = false
-    @State private var showsSettings = false
+    /// Group Settings, and where it opens: at its member list when the joined line asked for it.
+    @State private var settings: SettingsOpening?
     @State private var showsActivity = false
     @State private var showsCustomRange = false
     @State private var settleRoute: SettleRoute?
@@ -52,6 +53,8 @@ private struct GroupDetailContent: View {
                             totals: model.myTotals,
                             canSettle: !model.transfers.isEmpty,
                             paid: model.primaryTotals?.byPerson ?? [],
+                            joined: model.joinedSummary,
+                            onShowMembers: { settings = .members },
                             onSettleUp: { settleRoute = model.settleRoute() }
                         )
                     }
@@ -102,8 +105,8 @@ private struct GroupDetailContent: View {
         .sheet(isPresented: $showsAddExpense) {
             ExpenseFormView(mode: .add(groupID: model.groupID, prefill: nil))
         }
-        .sheet(isPresented: $showsSettings) {
-            GroupSettingsView(groupID: model.groupID, onGroupRemoved: { dismiss() })
+        .sheet(item: $settings) { opening in
+            GroupSettingsView(groupID: model.groupID, opensAtMembers: opening == .members, onGroupRemoved: { dismiss() })
         }
         .sheet(isPresented: $showsCustomRange) {
             DateRangeSheet(start: model.filter.customStart, end: model.filter.customEnd) { start, end in
@@ -128,7 +131,7 @@ private struct GroupDetailContent: View {
         .closingSheetsOnLink {
             showsRecap = false
             showsAddExpense = false
-            showsSettings = false
+            settings = nil
             showsCustomRange = false
             settleRoute = nil
             showsBalanceLink = false
@@ -170,6 +173,13 @@ private struct GroupDetailContent: View {
             }
             }
             .id(Self.listTop)
+            // only while offline, so changes made here are known to be safe until they sync
+            if let offline = OfflineNote.current {
+                offline
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 0, trailing: 20))
+            }
         }
     }
 
@@ -296,7 +306,7 @@ private struct GroupDetailContent: View {
                 router.push(.recurringExpenses(model.groupID.rawValue))
             }
             Button("Group Settings", systemImage: "gearshape") {
-                showsSettings = true
+                settings = .top
             }
         }
     }
@@ -356,6 +366,13 @@ private struct GroupDetailContent: View {
     private var errorBinding: Binding<Bool> {
         Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
     }
+}
+
+/// Where Group Settings opens: at the top from the menu, or at the member list from the joined line.
+private enum SettingsOpening: Identifiable {
+    case top, members
+
+    var id: Self { self }
 }
 
 /// Two dates for the custom filter period. Nothing changes until Apply.

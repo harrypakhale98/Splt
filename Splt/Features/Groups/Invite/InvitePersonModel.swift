@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SpltCore
 
-/// Who an invite is for: one person added by name, or everyone in the group still waiting to join.
+/// Who an invite is for: one person still waiting to join, or everyone in the group who is.
 enum Invitee: Identifiable, Hashable {
     case person(Person)
     case everyone
@@ -15,8 +15,9 @@ enum Invitee: Identifiable, Hashable {
     }
 }
 
-/// Builds an invite for people added by name: the group's iCloud invite plus who it is for, on the invite
-/// page, so they see their balance before installing and join as themselves.
+/// Builds an invite for people who don't have the group yet: the group's iCloud invite plus who it is for,
+/// on the invite page, so they see their balance before installing and join as themselves. Someone added
+/// by name takes that name over when they join. A friend already on Splt joins as they are.
 @MainActor
 @Observable
 final class InvitePersonModel {
@@ -64,8 +65,12 @@ final class InvitePersonModel {
     let groupID: GroupID
     let invitee: Invitee
     private(set) var groupName = ""
-    /// Everyone still waiting to join, for an invite to all of them.
+    /// Everyone still waiting to join, for an invite to all of them: the people added by name, and on the
+    /// phone of the person who owns the group also the friends on Splt who have not joined it
+    /// (`MemberStatus`). A phone that cannot tell lists only the people added by name.
     private(set) var waiting: [Person] = []
+    /// The group's members in order, so a disc has the color it has everywhere in the group.
+    private(set) var memberIDs: [PersonID] = []
     private(set) var state: State = .loading
 
     @ObservationIgnored private let services: DataServices
@@ -83,7 +88,13 @@ final class InvitePersonModel {
         self.isDirect = isDirect
         // the friend joins you, not a group named after them
         groupName = isDirect ? Self.ownName(services: services) : (group?.name ?? "")
-        waiting = ((try? services.people.people(ids: group?.memberIDs ?? [])) ?? []).filter(\.isPlaceholder)
+        waiting = Self.waiting(in: group, services: services)
+        memberIDs = group?.memberIDs ?? []
+    }
+
+    private static func waiting(in group: SplitGroup?, services: DataServices) -> [Person] {
+        guard let group, let members = try? services.people.people(ids: group.memberIDs) else { return [] }
+        return services.memberStatus.waiting(among: members, in: group.id)
     }
 
     /// Your one-to-one expenses with a friend, rather than a group.
@@ -108,10 +119,23 @@ final class InvitePersonModel {
         person == nil ? String(localized: "Invite Everyone") : String(localized: "Invite \(firstName)")
     }
 
+    /// Under the message: who the link is for, and where Send Invite writes to when it writes to someone.
+    func footer(sendsTo address: String?) -> String {
+        guard let person else {
+            return String(localized: "Send it to the group chat. People added by name pick that name when they join, so they keep everything already added for them.")
+        }
+        // only someone added by name has expenses waiting for whoever joins as them
+        let base = services.memberStatus.status(of: person, in: groupID) == .notOnSplt
+            ? String(localized: "The link is made for \(firstName), so joining keeps everything already added for \(person.name).")
+            : String(localized: "The link is made for \(firstName).")
+        guard let address else { return base }
+        return base + " " + String(localized: "Send Invite writes to \(address).")
+    }
+
     /// The words sent with the link. The link goes after them.
     var message: String {
         if person == nil {
-            return String(localized: "Hi everyone, I've added you to \(groupName) on Splt. Open the link, pick your name, and you're in.")
+            return String(localized: "Hi everyone, I've added you to \(groupName) on Splt. Open the link to join. If it asks, pick your name.")
         }
         if isDirect {
             return String(localized: "Hi \(firstName), I've added you on Splt. Join to see what you owe and add expenses too.")
@@ -163,6 +187,8 @@ final class InvitePersonModel {
             #endif
         }
         guard let group = try services.groups.group(id: groupID) else { throw DataError.notFound("group \(groupID)") }
+        // asked again now: making the invite reads the share, which can be the first time this phone learns who has joined
+        waiting = Self.waiting(in: group, services: services)
         // everyone, not only members: someone who left can still have paid a recent expense or be owed
         let people = try services.people.allPeople()
         let me = try services.people.me()?.id

@@ -1,7 +1,7 @@
 ---
 title: Support
 description: Help with Splt, and answers about sharing groups, friends without an iPhone, importing, backups, catching card payments and deleting your data.
-updated: 2026-12-08
+updated: 2026-12-20
 permalink: /support
 ---
 # Support
@@ -27,7 +27,7 @@ No. Your Apple Account is your identity and there is nothing to sign up for. You
 
 ### Is there an iPad, Mac or Android app?
 
-Splt is made for iPhone. Friends on any phone can follow a group with a balance link.
+Splt is made for iPhone. Friends on any phone or computer can see a group's balances with a balance link. It's a snapshot, so it doesn't change after you send it.
 
 ### Can I bring my groups from another app?
 
@@ -37,9 +37,15 @@ Yes, if it exports a group as a CSV file. Export the group from that app, save t
 
 ### Do my friends need Splt?
 
-To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they appear in the group as a placeholder. If they join later, Splt asks which one they are, so their history carries over.
+To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they show as Not on Splt yet in the group. If they join later, Splt asks which one they are, so their history carries over.
 
-A friend without an iPhone can still follow along. Open the group and tap the share button at the top, Share as a Link. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link, and nothing changes until you check it in Splt.
+A friend without an iPhone can still see the balances. Open the group and tap the share button at the top, Share as a Link. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. It's a snapshot and won't change after you send it, so send a new link when you want them to see newer balances. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link, and nothing changes until you check it in Splt.
+
+### How do I invite people and see who has joined?
+
+After you create a group, Invite Your Group lists everyone who hasn't joined. Tap Invite Everyone to send one link to the group chat, or Invite next to one person to send a link made for them. When only one person is waiting, the button says Invite and their name. You can also invite from Group Settings.
+
+In Group Settings, someone you added by name shows Not on Splt yet, and a friend who uses Splt but hasn't accepted the group shows Hasn't joined yet. The group screen shows how many have joined, like 2 of 5 joined, until everyone has. Hasn't joined yet shows only on the iPhone of the person who made the group. The count shows there too, and others in the group can see it when everyone who hasn't joined was added by name. Neither shows while iCloud is off.
 
 ### Why is sync not working?
 
@@ -53,7 +59,7 @@ Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts au
 
 ### How do I lock Splt?
 
-Open Account and turn on Require Face ID. Splt then asks for Face ID when it opens, and again after you've been away for 30 seconds, and keeps names and amounts out of notifications, widgets and Spotlight.
+Open Account and turn on Require Face ID, or Require Touch ID on an iPhone with Touch ID. Splt then asks for it when it opens, and again after you've been away for 30 seconds, and keeps names and amounts out of notifications, widgets and Spotlight.
 
 ## Your data
 

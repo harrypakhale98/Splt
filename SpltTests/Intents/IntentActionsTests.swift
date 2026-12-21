@@ -133,6 +133,18 @@ struct IntentActionsTests {
         #expect(IntentActions.overallSentence(even, locale: english) == "You're even: friends owe you $10.00, and you owe $10.00.")
     }
 
+    @Test func withAGroupAndAFriendBothIntentsUseTheGroup() throws {
+        let fixture = try Fixture()
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        let actions = actions(fixture)
+        let added = try actions.addExpense(title: "Museum", amount: 20, group: trip.id.rawValue, friend: fixture.sam.id.rawValue)
+        #expect(added.groupName == "Trip")
+        #expect(try fixture.services.expenses.expenses(in: trip.id).count == 1)
+        #expect(try actions.balanceSentence(friend: fixture.sam.id.rawValue, group: trip.id.rawValue, locale: english)
+            == "In Trip, you are owed $10.00.")
+    }
+
     @Test func unknownTargetsThrow() throws {
         let fixture = try Fixture()
         #expect(throws: IntentActions.Failure.unknownFriend) {
@@ -237,7 +249,20 @@ struct FriendSpotlightTests {
         #expect(item.uniqueIdentifier == FriendSpotlight.identifier(for: ana.id))
         #expect(item.domainIdentifier == FriendSpotlight.domain)
         #expect(item.attributeSet.title == "Ana Pena")
-        #expect(item.attributeSet.contentDescription?.contains("not on Splt yet") == true)
+        #expect(item.attributeSet.contentDescription == "Not on Splt yet")
+    }
+
+    @Test func siriShortcutsAndSpotlightSayTheSameAboutBeingOnSplt() throws {
+        let added = Person(name: "Ana", kind: .placeholder)
+        let claimed = Person(name: "Ben", kind: .placeholder, claimedByCloudUserID: "_ben")
+        let friend = Person(name: "Cy")
+        for (person, isOnSplt) in [(added, false), (claimed, true), (friend, true)] {
+            let entity = FriendEntity(person)
+            #expect(entity.isOnSplt == isOnSplt)
+            let picker = try #require(entity.displayRepresentation.subtitle)
+            #expect(String(localized: picker) == (isOnSplt ? "Splt friend" : "Not on Splt yet"))
+            #expect(FriendSpotlight.item(for: person).attributeSet.contentDescription == String(localized: picker))
+        }
     }
 
     @Test func theIndexerReplacesEverythingAndSkipsBlockedPeople() async {

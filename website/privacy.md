@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
 description: Splt does not collect your data. There is no Splt server, no account and no analytics. Your groups stay on your device and in your own iCloud.
-updated: 2026-12-08
+updated: 2026-12-20
 permalink: /privacy
 ---
 # Privacy Policy
@@ -24,6 +24,7 @@ Splt does not collect your data. There is no Splt server, no account and no anal
 | Receipt and group photos | The same, with their expense or group | The same |
 | Card payments you catch | One file on your iPhone. They never sync | Only you |
 | Balance links | Inside the link itself | Whoever you send it to |
+| Invite links | Inside the link itself | Anyone who has the link, without joining |
 | Backups | A file you save | Whoever can open where you keep it |
 | Exchange rate lookups | Not kept. A currency code and a date go to Frankfurter | Frankfurter sees your IP address |
 | This website | Nothing. No cookies or analytics | GitHub Pages sees your IP address |
@@ -38,9 +39,11 @@ If you turn iCloud off, Splt keeps working and keeps everything on the device.
 
 ## Who can see a group
 
-You and the people who join that group. There are two ways to invite. Invite with iCloud sends an invitation to the people you choose, and only they can join. Link or QR Code makes a link that anyone who has it can use to join, so send it only to people you trust. You can close the link again in Invite with iCloud, under who can join, which also removes the people who joined through it. People who join can see the group's members, expenses, payments, comments, receipt photos and cover photo, and which receipt items each person picked. Everyone in a group can add, change and remove what is in it.
+You and the people who join that group. There are three ways to invite. Invite with iCloud sends an invitation to the people you choose, and only they can join. Link or QR Code makes a link that anyone who has it can use to join, so send it only to people you trust. Invite Everyone, and Invite next to someone who hasn't joined, send an invite link, which anyone who has it can also use to join. An invite link also shows a snapshot of the group to anyone who opens it, without joining. See [Invite links](#invite-links). You can close these links again in Invite with iCloud, under who can join, which also removes the people who joined through them. Closing a link only stops people joining with it: anyone who already has an invite link can still see the snapshot inside it. People who join can see the group's members, expenses, payments, comments, receipt photos and cover photo, and which receipt items each person picked. Everyone in a group can add, change and remove what is in it.
 
 An email address or phone number that you pick from Contacts stays on your device. It is not shared with the group.
+
+The Add Friend link and QR code carry only the name you type. Anyone you send it to can see that name.
 
 ## What Splt does not do
 
@@ -84,9 +87,13 @@ Back Up Everything, in Account, makes one file with your groups, people, expense
 
 ## Balance links
 
-Share as a Link, the share button at the top of a group, makes a web link for a friend without an iPhone. The group's name, trip dates, people's names and colors, who pays whom and, if you leave Recent Expenses on, up to the latest fifty expenses with each person's share, and the items of any bill split by item with who is on each, are packed into the link itself, after the "#". When Let Them Send Expenses Back is on, it also marks which people use Splt, so the page asks them to pick their items in the app. Browsers never send that part to a server, so the page on this website reads it in the browser and nothing is uploaded. The page loads nothing from any other site and runs no analytics. The link holds no contact details, no account and no identifiers. It is a snapshot that never changes, and it can't be taken back: anyone who has it can see those names and amounts, so send it only to the people in the group. The page remembers which person you chose, in your browser only.
+Share as a Link, the share button at the top of a group, makes a web link for a friend without an iPhone. Packed into the link itself, after the "#", are the group's name, trip dates and currencies, people's names and colors, how much each person has paid, who has left the group, who pays whom, who made the link and when, and, if you leave Recent Expenses on, up to the latest fifty expenses with each one's name, date, total, who paid and each person's share, and the items of any bill split by item with who is on each. When Let Them Send Expenses Back is on, it also marks you and the people who have joined the group in Splt, so the page asks them to pick their items in the app. Where your iPhone can't tell whether someone has joined, it marks them if they use Splt. Browsers never send that part to a server, so the page on this website reads it in the browser and nothing is uploaded. The page loads nothing from any other site and runs no analytics. The link holds no contact details, no account and no id for anyone. It is a snapshot that never changes, and it can't be taken back: anyone who has it can see those names and amounts, so send it only to the people in the group. The page remembers which person you chose, in your browser only.
 
 If you leave Let Them Send Expenses Back on, the link also carries a random reply code. It names no person or group; only your iPhone knows which group, people and expenses it stands for, and it forgets after six months. A friend can then fill in an expense or a payment on the page, or pick the items they had on a bill split by item, and the page packs it into a new link the same way, in their browser. Nothing is uploaded: the friend sends that link to you however they like. When you open it, Splt shows what it says and changes nothing until you tap the button to add it. Picks are saved the way Pick Your Items saves your own. Turning the switch off leaves the code out, and the page then offers no form.
+
+## Invite links
+
+Invite Everyone, and Invite next to someone who hasn't joined, make an invite link that opens on the same page. It carries the same snapshot of the group as a balance link with Recent Expenses on, inside the link after the "#". The QR code leaves the expenses out. It also carries the group's iCloud link, which anyone who has it can use to join, and who the link is for or, from Invite Everyone, who is still waiting to join. For a person added by name, it also carries an id Splt made for that name when it was added, so whoever joins can take the name over. The id is random, or for a name restored from a backup, scrambled from its old id and yours so that neither can be read from it. It names no account, and a name keeps its id in every group you add it to. It carries no id for a friend who is already on Splt. An invite link holds no contact details. Anyone the link is forwarded to can see all of this without joining, and it can't be taken back, so send it only to the people in the group.
 
 ## Deleting your data
 

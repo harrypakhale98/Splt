@@ -1,3 +1,4 @@
+import Foundation
 import SpltCore
 import Testing
 @testable import Splt
@@ -130,6 +131,79 @@ struct AutomaticSyncEngineTests {
         await engine.stop()
     }
 
+    /// iCloud did not answer at launch on a new or restored phone. Its groups are still in iCloud, so the
+    /// app waits for them instead of showing a list with nothing in it.
+    @Test func aPhoneThatNeverFetchedIsStillWaitingWhileTheAccountIsOutOfReach() async {
+        let store = InMemorySyncStateStore()
+        let probe = FakeAccountProbe(.unknown)
+        let made = Made()
+        let engine = AutomaticSyncEngine(
+            environment: { .signedDevice() }, probe: probe, accountChanges: { AsyncStream { _ in } },
+            stateStore: store,
+            makeCloudKitEngine: { identifier in
+                let fake = FakeSyncEngine(identifier: identifier)
+                fake.hasFetchedOnce = false
+                made.engines.append(fake)
+                return fake
+            }
+        )
+        let runtime = SyncRuntime()
+        runtime.use(engine)
+        // before the account has been looked at
+        #expect(runtime.isFetchingForTheFirstTime)
+
+        await engine.start()
+        #expect(engine.choice == .noOp(.accountUnavailable))
+        #expect(engine.status == .offline)
+        #expect(!engine.hasFetchedOnce)
+        #expect(runtime.isFetchingForTheFirstTime)
+
+        // once iCloud answers, the CloudKit engine says for itself
+        probe.set(.available)
+        await engine.reevaluate()
+        #expect(made.engines.count == 1)
+        #expect(!engine.hasFetchedOnce)
+        made.engines[0].hasFetchedOnce = true
+        #expect(engine.hasFetchedOnce)
+        #expect(!runtime.isFetchingForTheFirstTime)
+        await engine.stop()
+    }
+
+    /// A phone that fetched everything on an earlier launch has its groups, so nothing is waited for.
+    @Test func aPhoneThatFetchedBeforeIsNotWaitingWhileTheAccountIsOutOfReach() async {
+        let store = InMemorySyncStateStore()
+        store.saveEngineState(Data([1]), scope: .privateDatabase)
+        let engine = AutomaticSyncEngine(
+            environment: { .signedDevice() }, probe: FakeAccountProbe(.unknown), accountChanges: { AsyncStream { _ in } },
+            stateStore: store, makeCloudKitEngine: { FakeSyncEngine(identifier: $0) }
+        )
+        let runtime = SyncRuntime()
+        runtime.use(engine)
+        await engine.start()
+        #expect(engine.choice == .noOp(.accountUnavailable))
+        #expect(engine.hasFetchedOnce)
+        #expect(!runtime.isFetchingForTheFirstTime)
+        await engine.stop()
+    }
+
+    /// Only an account that may yet answer is waited for. With nobody signed in, or a build that cannot
+    /// sync, there is nothing on its way.
+    @Test func nothingIsWaitedForWhenSyncCannotStart() async {
+        for (account, entitlements) in [(AccountAvailability.noAccount, true), (.restricted, true), (.available, false)] {
+            let engine = AutomaticSyncEngine(
+                environment: { entitlements ? .signedDevice() : .signedDevice(entitlements: .none) },
+                probe: FakeAccountProbe(account), accountChanges: { AsyncStream { _ in } },
+                stateStore: InMemorySyncStateStore(), makeCloudKitEngine: { FakeSyncEngine(identifier: $0) }
+            )
+            let runtime = SyncRuntime()
+            runtime.use(engine)
+            await engine.start()
+            #expect(engine.hasFetchedOnce)
+            #expect(!runtime.isFetchingForTheFirstTime)
+            await engine.stop()
+        }
+    }
+
     @Test func leavingWhileTheAccountIsOutOfReachIsRememberedForTheEngine() async {
         let store = InMemorySyncStateStore()
         let engine = AutomaticSyncEngine(
@@ -200,6 +274,36 @@ struct AutomaticSyncEngineTests {
         await engine.start()
         #expect(await engine.isSharedByMe(group: group))
         #expect(await !engine.isSharedByMe(group: GroupID()))
+        await engine.stop()
+    }
+
+    @Test func theGroupsYouSharedAreKnownWhileTheAccountIsOutOfReachAndComeFromCloudKitOnceChosen() async {
+        let store = InMemorySyncStateStore()
+        let owned = GroupID()
+        var metadata = store.loadMetadata()
+        metadata.ownedShares = [owned.description]
+        store.saveMetadata(metadata)
+        let probe = FakeAccountProbe(.unknown)
+        let made = Made()
+        let engine = AutomaticSyncEngine(
+            environment: { .signedDevice() }, probe: probe, accountChanges: { AsyncStream { _ in } }, stateStore: store,
+            makeCloudKitEngine: { identifier in
+                let fake = FakeSyncEngine(identifier: identifier)
+                made.engines.append(fake)
+                return fake
+            }
+        )
+        await engine.start()
+        // no network: what this device last saw, for every group at once
+        #expect(engine.groupsSharedByMe == [owned])
+
+        probe.set(.available)
+        await engine.reevaluate()
+        let cloudKit = made.engines.first
+        #expect(cloudKit != nil)
+        let another = GroupID()
+        cloudKit?.groupsSharedByMe = [another]
+        #expect(engine.groupsSharedByMe == [another])
         await engine.stop()
     }
 

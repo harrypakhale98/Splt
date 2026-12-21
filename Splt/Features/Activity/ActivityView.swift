@@ -66,7 +66,7 @@ private struct ActivityContent: View {
                                         .tint(Ink.text)
                                 }
                             }
-                            .swipeActions(edge: .trailing) { paymentAction(for: entry) }
+                            .swipeActions(edge: .trailing) { rowAction(for: entry) }
                             .onAppear { model.loadMore(after: entry) }
                         }
                     }
@@ -91,6 +91,17 @@ private struct ActivityContent: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.errorMessage ?? "")
+        }
+    }
+
+    /// Undo or restore a payment, or restore a deleted expense, from the newest row about it.
+    @ViewBuilder
+    private func rowAction(for entry: ActivityEntry) -> some View {
+        if model.restorableExpenses.contains(entry.id) {
+            Button("Restore Expense", systemImage: "arrow.uturn.forward") { Motion.perform { model.restoreExpense(on: entry) } }
+                .tint(Ink.text)
+        } else {
+            paymentAction(for: entry)
         }
     }
 

@@ -215,6 +215,39 @@ struct PaymentNotifierTests {
         #expect(try fixture.services.expenses.expenses(in: fixture.flat.id, includeDeleted: false).count == 1)
     }
 
+    @Test func splitFromANotificationLeavesAnArchivedGroupAlone() throws {
+        let fixture = try fixture()
+        let (inbox, payment) = try waitingInbox(with: fixture.services)
+        // archived after the nudge was written, so its button still names the group
+        try fixture.services.groups.setArchived(true, id: fixture.flat.id)
+
+        let outcome = PaymentNotificationActions.handle(
+            action: PaymentNotifier.Action.split, paymentID: payment.id.uuidString,
+            groupID: fixture.flat.id.rawValue.uuidString, inbox: inbox, store: isolatedDefaults()
+        )
+        #expect(outcome.link == DeepLink.payment(payment.id).url)
+        #expect(!outcome.changed)
+        #expect(inbox.payment(id: payment.id)?.status == .pending)
+        #expect(try fixture.services.expenses.expenses(in: fixture.flat.id, includeDeleted: true).isEmpty)
+    }
+
+    @Test func splitFromANotificationNeverRejoinsALeftGroup() throws {
+        let fixture = try fixture()
+        let (inbox, payment) = try waitingInbox(with: fixture.services)
+        let store = isolatedDefaults()
+        LeftGroupsStore(defaults: store).insert(fixture.flat.id)
+
+        let outcome = PaymentNotificationActions.handle(
+            action: PaymentNotifier.Action.split, paymentID: payment.id.uuidString,
+            groupID: fixture.flat.id.rawValue.uuidString, inbox: inbox, store: store
+        )
+        #expect(outcome.link == DeepLink.payment(payment.id).url)
+        #expect(!outcome.changed)
+        #expect(inbox.payment(id: payment.id)?.status == .pending)
+        #expect(try fixture.services.expenses.expenses(in: fixture.flat.id, includeDeleted: true).isEmpty)
+        #expect(LeftGroupsStore(defaults: store).contains(fixture.flat.id))
+    }
+
     @Test func aNudgeThatWouldLandAtNightWaitsForTheMorning() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

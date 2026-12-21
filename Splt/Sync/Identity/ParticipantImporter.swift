@@ -10,6 +10,8 @@ struct ParticipantSnapshot: Equatable, Sendable {
     var contactHints: [String]
     var isCurrentUser: Bool
     var hasJoined: Bool
+    /// The person whose iCloud holds the group. They have it whatever the share says of them.
+    var isOwner = false
 }
 
 enum ParticipantMapper {
@@ -24,7 +26,8 @@ enum ParticipantMapper {
                 displayName: identity.nameComponents.map { $0.formatted(.name(style: .medium)) }.flatMap { $0.isEmpty ? nil : $0 },
                 contactHints: hints,
                 isCurrentUser: isCurrent,
-                hasJoined: participant.acceptanceStatus == .accepted
+                hasJoined: participant.acceptanceStatus == .accepted,
+                isOwner: participant.role == .owner
             )
         }
     }
@@ -40,7 +43,16 @@ struct ParticipantImporter {
         for snapshot in snapshots where snapshot.hasJoined && !snapshot.isCurrentUser {
             guard let recordName = snapshot.userRecordName, recordName != myUserRecordName else { continue }
             let id = CloudIdentity.personID(forUserRecordName: recordName)
-            guard try services.people.person(id: id) == nil else { continue }
+            if let known = try PersonRecord.find(recordName: id.rawValue.uuidString, in: services.environment.context) {
+                // Their id is the one made from this iCloud user, so the share has just said who they are.
+                // It is kept on this device only, as what the share says is: nothing is sent for it, and
+                // from then on only that user changes it (`keepWhoTheyAre`).
+                if known.claimedByCloudUserID == nil, known.kind != .me, known.deletedAt == nil {
+                    known.claimedByCloudUserID = recordName
+                    try services.environment.save()
+                }
+                continue
+            }
             try addStandIn(Person(
                 id: id,
                 name: snapshot.displayName ?? String(localized: "Friend"),
@@ -80,6 +92,40 @@ struct ParticipantImporter {
         guard try services.people.person(id: me) != nil else { return false }
         try services.groups.addMember(me, to: groupID)
         return true
+    }
+
+    /// How the group here came to list this person, as far as its activity says.
+    enum Listing: Equatable {
+        /// Not listed, or listed through their own join, on this device or another of theirs, or nothing
+        /// says. They are asked who they are, as ever.
+        case notBySomeoneElse
+        /// The latest row about them says someone else added them: whoever shared the group added them
+        /// as themselves.
+        case addedBySomeoneElse
+        /// No row is about them, and someone else made the group: they were on its list from the start.
+        /// This is only as good as the activity that has arrived. A page still on its way may hold their
+        /// own join, so it is not acted on until the fetch has ended.
+        case sinceSomeoneElseMadeTheGroup
+    }
+
+    /// A row that names no actor says nothing about who did it, so it never counts as someone else.
+    func listing(of userRecordName: String, inZone zoneName: String) throws -> Listing {
+        guard let groupID = UUID(uuidString: zoneName).map(GroupID.init(rawValue:)),
+              let group = try services.groups.group(id: groupID) else { return .notBySomeoneElse }
+        let me = CloudIdentity.personID(forUserRecordName: userRecordName)
+        guard group.memberIDs.contains(me) else { return .notBySomeoneElse }
+        func isSomeoneElse(_ actor: PersonID?) -> Bool { actor != nil && actor != me }
+        // newest first, so the first word about this person is the latest
+        var madeBySomeoneElse = false
+        for entry in try services.activity.entries(in: groupID, limit: 1_000) {
+            switch entry.event {
+            case .memberAdded(me): return isSomeoneElse(entry.actorID) ? .addedBySomeoneElse : .notBySomeoneElse
+            case .memberRemoved(me): return .notBySomeoneElse
+            case .groupCreated: madeBySomeoneElse = isSomeoneElse(entry.actorID)
+            default: continue
+            }
+        }
+        return madeBySomeoneElse ? .sinceSomeoneElseMadeTheGroup : .notBySomeoneElse
     }
 
     /// True when the group is here without this person and nothing here says they were removed, so

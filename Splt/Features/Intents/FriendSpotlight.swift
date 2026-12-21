@@ -29,10 +29,8 @@ enum FriendSpotlight {
 
     static func item(for person: Person) -> CSSearchableItem {
         let entity = FriendEntity(person)
+        // says whether they are on Splt as the Siri and Shortcuts picker does
         let attributes = entity.attributeSet
-        attributes.contentDescription = person.isPlaceholder
-            ? String(localized: "Splt friend, not on Splt yet")
-            : String(localized: "Splt friend")
         let item = CSSearchableItem(uniqueIdentifier: identifier(for: person.id), domainIdentifier: domain, attributeSet: attributes)
         item.associateAppEntity(entity, priority: 1)
         return item
@@ -87,7 +85,7 @@ private struct FriendSpotlightModifier: ViewModifier {
     private struct Entry: Hashable {
         var id: PersonID
         var name: String
-        var isPlaceholder: Bool
+        var isOnSplt: Bool
     }
 
     private struct IndexState: Hashable {
@@ -97,7 +95,7 @@ private struct FriendSpotlightModifier: ViewModifier {
     }
 
     private var entries: [Entry] {
-        (services?.friendsStore.summaries ?? []).map { Entry(id: $0.id, name: $0.person.name, isPlaceholder: $0.person.isPlaceholder) }
+        (services?.friendsStore.summaries ?? []).map { Entry(id: $0.id, name: $0.person.name, isOnSplt: FriendEntity.isOnSplt($0.person)) }
     }
 
     func body(content: Content) -> some View {

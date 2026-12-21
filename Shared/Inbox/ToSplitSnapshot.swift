@@ -49,9 +49,10 @@ struct ToSplitSnapshot: Codable, Hashable, Sendable {
         hidesDetails = try container.decodeIfPresent(Bool.self, forKey: .hidesDetails) ?? false
     }
 
-    /// Whether a payment counts at `now`. One the app hasn't looked at yet counts until it is a week old.
+    /// Whether a payment counts at `now`. One the app hasn't looked at yet counts until it is a week old:
+    /// a week after it was paid, or after it was added for one added by hand.
     func counts(_ payment: PendingPayment, at now: Date) -> Bool {
-        guard now.timeIntervalSince(payment.date) <= Self.staleAfter else { return false }
+        guard now.timeIntervalSince(payment.agesFrom) <= Self.staleAfter else { return false }
         return !reviewed.contains(payment.id) || counted.contains(payment.id)
     }
 
@@ -78,7 +79,7 @@ struct ToSplitSnapshot: Codable, Hashable, Sendable {
     /// The moments after `now` when what the widgets show changes: a counted payment turns a week old,
     /// or a wrap-up stops being offered. Earliest first.
     func changes(in pending: [PendingPayment], after now: Date) -> [Date] {
-        let drops = pending.filter { counts($0, at: now) }.map { $0.date.addingTimeInterval(Self.staleAfter + 1) }
+        let drops = pending.filter { counts($0, at: now) }.map { $0.agesFrom.addingTimeInterval(Self.staleAfter + 1) }
         let endings = wrapUps(in: pending, at: now).map(\.offeredUntil)
         return Set(drops + endings).filter { $0 > now }.sorted()
     }
@@ -91,6 +92,14 @@ struct ToSplitSnapshot: Codable, Hashable, Sendable {
         let end = hourly[hourly.count - 1]
         let soon = changes(in: pending, after: now).filter { $0 < end }
         return Set([now] + soon + hourly).sorted()
+    }
+
+    /// Counts a payment again until the app next looks at it, as one it has never seen. For a payment shared
+    /// again, which waits a week from now even when the app had set it aside as more than a week old.
+    static func recount(_ id: UUID, in defaults: UserDefaults) {
+        var snapshot = load(from: defaults)
+        guard snapshot.reviewed.remove(id) != nil else { return }
+        snapshot.save(to: defaults)
     }
 
     static func load(from defaults: UserDefaults) -> ToSplitSnapshot {

@@ -48,7 +48,9 @@ struct SyncMetadata: Codable, Equatable, Sendable {
     var pendingJoins: Set<String>?
     /// Shared groups that arrived without this person, with no removal here yet. A fetch comes in pages, and
     /// the group's change can come a page before the note that the owner removed them, so the join is only
-    /// repaired once the shared database's fetch has ended. Optional for the same reason.
+    /// repaired once the shared database's fetch has ended. A group whose invitation was accepted waits
+    /// here too while only the row that made it says this person was on its list: their own join from
+    /// another device may be a page behind. Optional for the same reason.
     var membershipAfterFetch: Set<String>?
     /// The photo the server holds in each asset field, per group zone and then per slot
     /// (`AttachmentSync.slot`), so an unchanged photo is not uploaded again. Optional for the same reason.
@@ -60,6 +62,10 @@ struct SyncMetadata: Codable, Equatable, Sendable {
     /// that the server has not listed yet. Kept here so a fetch cut short by the app closing still decides
     /// which groups are gone once it finishes. Optional for the same reason.
     var unlistedZones: [DatabaseScope: Set<String>]?
+    /// What each group's iCloud share last said about who accepted it, per group zone. It only ever lives
+    /// here: it is not a synced field and not in a backup. A zone with no entry has not had its share read
+    /// by this version yet. Optional for the same reason.
+    var shareReadings: [String: ShareReading]?
 
     func isDetached(zoneName: String) -> Bool {
         detachedZones?.contains(zoneName) == true
@@ -79,6 +85,11 @@ struct SyncMetadata: Codable, Equatable, Sendable {
         Set(zones.keys.filter { zoneID(forZoneName: $0).scope == .sharedDatabase }.compactMap {
             UUID(uuidString: $0).map(GroupID.init(rawValue:))
         })
+    }
+
+    /// The groups in your own iCloud last known to be shared with others.
+    var groupsSharedByMe: Set<GroupID> {
+        Set((ownedShares ?? []).compactMap { UUID(uuidString: $0).map(GroupID.init(rawValue:)) })
     }
 
     func isKnown(zoneName: String) -> Bool {
@@ -128,7 +139,22 @@ struct SyncMetadata: Codable, Equatable, Sendable {
         attachmentsOnServer = all.isEmpty ? nil : all
     }
 
+    /// What this phone knows about who each group is shared with. A group kept as a local copy is not
+    /// in iCloud for this account, so nothing is known about it. A group that is not listed here at all
+    /// has no zone yet.
+    func shareStates() -> [GroupID: GroupShareState] {
+        var states: [GroupID: GroupShareState] = [:]
+        for zone in detachedZones ?? [] {
+            if let id = GroupID(uuidString: zone) { states[id] = .unknown }
+        }
+        for zone in zones.keys {
+            if let id = GroupID(uuidString: zone) { states[id] = shareReadings?[zone]?.state ?? .unknown }
+        }
+        return states
+    }
+
     mutating func forget(zoneName: String) {
+        shareReadings?[zoneName] = nil
         attachmentsOnServer?[zoneName] = nil
         zones[zoneName] = nil
         personCopies[zoneName] = nil

@@ -32,6 +32,8 @@ final class SyncRuntime {
     @ObservationIgnored private let makeEngine: (@MainActor (DataServices) -> any SyncEngine)?
     /// Who each joined group's invite was made for, until the group's screen asks.
     @ObservationIgnored private var claims: [GroupID: JoinAs] = [:]
+    /// Groups joined from an invite that already listed this person, so there is nobody for them to become.
+    @ObservationIgnored private var joinedAsThemselves: Set<GroupID> = []
 
     /// `makeEngine` replaces the engine that `start` builds, for tests.
     init(
@@ -78,6 +80,7 @@ final class SyncRuntime {
         return AutomaticSyncEngine(probe: CloudKitAccountProbe()) { [weak self] identifier in
             let engine = CloudKitSyncEngine(containerIdentifier: identifier, services: services, notifier: notifier)
             engine.onMembership = { self?.groupArrived($0) }
+            engine.onJoinedAsKnownMember = { self?.noteJoinedAsThemselves(in: $0) }
             return engine
         }
     }
@@ -132,9 +135,11 @@ final class SyncRuntime {
                 // a link from Splt's invite page: read it the way the system reads a tapped one
                 answered = ShareInvitation(metadata: try await engine.shareMetadata(for: url), claim: invitation.claim)
             }
+            let joining = answered.metadata.flatMap { GroupID(uuidString: $0.share.recordID.zoneID.zoneName) }
+            // what an earlier invitation to this group found says nothing about this one
+            if let joining { joinedAsThemselves.remove(joining) }
             try await engine.accept(answered)
-            if let metadata = answered.metadata, let id = UUID(uuidString: metadata.share.recordID.zoneID.zoneName) {
-                let group = GroupID(rawValue: id)
+            if let metadata = answered.metadata, let group = joining {
                 // the person who shared the group opened their own link: there is nobody to become
                 if let claim = answered.claim, metadata.participantRole != .owner { claims[group] = claim }
                 groupJoined(group)
@@ -147,8 +152,27 @@ final class SyncRuntime {
     }
 
     /// Who a group's invite was for, once. The group's screen asks right after joining.
+    ///
+    /// Nil when there is nobody for the person joining to become. An invite made for someone already on
+    /// Splt is for them as they are: taking over a name is only for people added by name. And someone
+    /// a group lists because somebody else added them was added as themselves, so its group chat link
+    /// never asks them which of the people added by name they are, however often they open it. Someone
+    /// on the list by their own join is asked each time, as they may not have answered yet.
     func takeClaim(for group: GroupID) -> JoinAs? {
-        claims.removeValue(forKey: group)
+        let wasListed = joinedAsThemselves.remove(group) != nil
+        guard let claim = claims.removeValue(forKey: group) else { return nil }
+        switch claim {
+        case .person(let id):
+            if let person = try? liveServices()?.people.person(id: id), !person.isPlaceholder { return nil }
+            return claim
+        case .askWho:
+            return wasListed ? nil : claim
+        }
+    }
+
+    /// The group an accepted invitation was for already listed this person when it arrived.
+    func noteJoinedAsThemselves(in group: GroupID) {
+        joinedAsThemselves.insert(group)
     }
 
     /// Notes who an invite was for, as if it had just been accepted. For tests.

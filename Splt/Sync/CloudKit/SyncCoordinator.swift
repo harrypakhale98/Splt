@@ -39,11 +39,19 @@ final class SyncCoordinator {
     var onMembership: (@MainActor (GroupID) -> Void)?
     /// Called when a fetch of one database finished with every zone in it.
     var onFetchSucceeded: (@MainActor (DatabaseScope) -> Void)?
+    /// Called, before `onMembership`, when an invitation this person accepted is settled and the group
+    /// lists them because someone else put them there: whoever shared it had added them as themselves,
+    /// so they take over nobody. Not called for a group that lists them through their own join, on this
+    /// device or another of theirs, or when the group's activity does not say who added them.
+    var onJoinedAsKnownMember: (@MainActor (GroupID) -> Void)?
+    /// Reads who is in a share. A seam for tests: a share built on the device has only its owner.
+    var participants: (CKShare) -> [ParticipantSnapshot] = ParticipantMapper.snapshots(from:)
 
     init(services: DataServices, adapter: SyncStoreAdapter, retry: RetryScheduler? = nil) {
         self.services = services
         self.adapter = adapter
         self.retry = retry
+        adapter.onMetadataChange = { [weak self] in self?.publishShares() }
     }
 
     func setRetry(_ scheduler: RetryScheduler) {
@@ -68,10 +76,12 @@ final class SyncCoordinator {
             $0.pendingJoins = ($0.pendingJoins ?? []).union([zoneName])
         }
         guard let user = userRecordName else { return }
-        try settleMembership(of: user, inZone: zoneName)
+        // the engine fetches right after an invitation is accepted, so anything unsure waits for that fetch
+        try settleMembership(of: user, inZone: zoneName, waitsForFetch: true)
     }
 
-    /// Every page of a fetch in `scope` has been applied, so a removal that was on its way has arrived.
+    /// Every page of a fetch in `scope` has been applied, so a removal that was on its way has arrived,
+    /// and so has every row that says who added whom.
     /// Shared groups waiting on it are settled now; each one leaves the list once it is.
     func fetchEnded(scope: DatabaseScope) throws {
         guard scope == .sharedDatabase, let user = userRecordName,
@@ -91,10 +101,23 @@ final class SyncCoordinator {
             adapter.updateMetadata { $0.membershipAfterFetch = ($0.membershipAfterFetch ?? []).union([zone]) }
             return
         }
+        // Asked before the join can add them. They were added as themselves only when the group lists them
+        // and its activity says someone else put them there, whenever the group reached this device. One
+        // that lists them through their own join, here or on another of their devices, says nothing of the
+        // kind, so they are still asked which of the people added by name they are.
+        let listing = try invited ? importer.listing(of: user, inZone: zone) : .notBySomeoneElse
+        if waitsForFetch, listing == .sinceSomeoneElseMadeTheGroup {
+            // Only the row that made the group speaks for them, and a page still on its way may hold their
+            // own join from another device. The whole fetch decides, as it does for a removal.
+            adapter.updateMetadata { $0.membershipAfterFetch = ($0.membershipAfterFetch ?? []).union([zone]) }
+            return
+        }
+        let wasListed = listing != .notBySomeoneElse
         guard try importer.ensureMembership(ofMe: user, inZone: zone, afterInvitation: invited) else { return }
         adapter.updateMetadata { $0.pendingJoins?.remove(zone) }
         // a group that is being left stays hidden while its last changes go out
         guard adapter.metadata.pendingLeaves?.contains(zone) != true, let id = UUID(uuidString: zone) else { return }
+        if wasListed { onJoinedAsKnownMember?(GroupID(rawValue: id)) }
         onMembership?(GroupID(rawValue: id))
     }
 
@@ -115,6 +138,15 @@ final class SyncCoordinator {
             adapter.updateMetadata { $0.userRecordName = user }
         }
         try adoptIdentity()
+        showsShares = true
+        publishShares()
+    }
+
+    /// Sync is stopping or nobody is signed in, so this phone can no longer tell who has which group.
+    func end() {
+        showsShares = false
+        shownShares = nil
+        services.memberStatus.clear()
     }
 
     /// Local changes are only queued once the first fetch has told us which zones are shared.
@@ -175,6 +207,84 @@ final class SyncCoordinator {
             if exists { owned.insert(zoneName) } else { owned.remove(zoneName) }
             metadata.ownedShares = owned
         }
+    }
+
+    // MARK: Who has each group
+
+    /// True from `begin` until `end`: only then is what the shares said shown to the screens.
+    private var showsShares = false
+    private var shownShares: ShownShares?
+    /// True once this device has fetched everything iCloud holds. From then on a group with no zone was made
+    /// here and is still on its way, so it has no share.
+    private(set) var hasFetchedOnce = false
+
+    /// What the screens' view of the shares is made from, to leave them alone while none of it changed.
+    private struct ShownShares: Equatable {
+        var zones: [String: ZoneInfo]
+        var detached: Set<String>?
+        var readings: [String: ShareReading]?
+        var hasListedEverything: Bool
+    }
+
+    func noteFetchedOnce() {
+        guard !hasFetchedOnce else { return }
+        hasFetchedOnce = true
+        publishShares()
+    }
+
+    private func publishShares() {
+        guard showsShares else { return }
+        let metadata = adapter.metadata
+        // while a fetch that began with nothing is still listing zones, one of them may be this very group
+        let shown = ShownShares(
+            zones: metadata.zones, detached: metadata.detachedZones, readings: metadata.shareReadings,
+            hasListedEverything: hasFetchedOnce && metadata.unlistedZones == nil
+        )
+        guard shown != shownShares else { return }
+        shownShares = shown
+        services.memberStatus.publish(metadata.shareStates(), unlisted: shown.hasListedEverything ? .notShared : .unknown)
+    }
+
+    /// Keeps what a group's share says about who accepted it, or that the group has no share (nil).
+    /// The share is not echoed back to the device that changed it, so one this device made or asked
+    /// the server for is noted here too. With `onlyIfUnread` it only fills a gap: the answer was asked
+    /// for a while ago and a fetch may have brought a newer one since.
+    func noteShare(_ share: CKShare?, in zone: CKRecordZone.ID, onlyIfUnread: Bool = false) {
+        guard let user = userRecordName else { return }
+        let isOwner = zone.scope == .privateDatabase
+        guard let share else {
+            // A group of your own without a share is one nobody else has. One somebody else shared always
+            // has a share, so not finding it says nothing about who is in it.
+            note(isOwner ? .notShared : nil, in: zone, onlyIfUnread: onlyIfUnread)
+            return
+        }
+        let reading = ShareReading(
+            participants: participants(share), isOwner: isOwner, myUserRecordName: user, modifiedAt: share.modificationDate
+        )
+        note(reading, in: zone, onlyIfUnread: onlyIfUnread)
+    }
+
+    /// Stores a reading for a group this device knows is in iCloud. Nil forgets what was read.
+    func note(_ reading: ShareReading?, in zone: CKRecordZone.ID, onlyIfUnread: Bool = false) {
+        guard adapter.metadata.isKnown(zoneName: zone.zoneName), !adapter.isImpostor(zone) else { return }
+        adapter.updateMetadata { metadata in
+            let old = metadata.shareReadings?[zone.zoneName]
+            if old == reading || (onlyIfUnread && old != nil) { return }
+            // two answers can pass each other on the way here: the one iCloud changed later stands
+            if let known = old?.modifiedAt, let new = reading?.modifiedAt, new < known { return }
+            var readings = metadata.shareReadings ?? [:]
+            readings[zone.zoneName] = reading
+            metadata.shareReadings = readings
+        }
+    }
+
+    /// The groups whose share this version has not read yet, as after an update: the engines hand a
+    /// share over only when it changes, so these are asked for once.
+    func zonesWithUnreadShare() -> [CKRecordZone.ID] {
+        let metadata = adapter.metadata
+        let leaving = metadata.pendingLeaves ?? []
+        return metadata.zones.keys.filter { metadata.shareReadings?[$0] == nil && !leaving.contains($0) }
+            .sorted().map(metadata.zoneID(forZoneName:))
     }
 
     func updateStatus(_ change: (inout SyncStatusMachine) -> Void) {
@@ -251,6 +361,10 @@ final class SyncCoordinator {
 
     func fetchedRecords(modifications: [CKRecord], deletions: [(id: CKRecord.ID, recordType: String)]) throws {
         let report = try adapter.applyFetched(modifications: modifications, deletions: deletions)
+        // a share that is gone: the group is no longer shared, or this person is no longer in it
+        for deletion in deletions where deletion.id.recordName == CKRecordNameZoneWideShare {
+            noteShare(nil, in: deletion.id.zoneID)
+        }
         try take(report)
         onRemoteChanges?(report)
     }
@@ -299,7 +413,8 @@ final class SyncCoordinator {
         for share in report.shares {
             let zone = share.recordID.zoneID
             if zone.scope == .privateDatabase { noteOwnShare(zoneName: zone.zoneName, exists: true) }
-            try importer.importPeople(from: ParticipantMapper.snapshots(from: share), myUserRecordName: user)
+            noteShare(share, in: zone)
+            try importer.importPeople(from: participants(share), myUserRecordName: user)
         }
         for zone in report.touchedZones where adapter.metadata.scope(forZoneName: zone) == .sharedDatabase {
             try settleMembership(of: user, inZone: zone, waitsForFetch: true)
@@ -314,6 +429,11 @@ final class SyncCoordinator {
         deleted: [CKRecordZone.ID], failedDeletes: [CKRecordZone.ID: CKError], scope: DatabaseScope
     ) throws {
         adapter.zonesSaved(saved)
+        // A zone this device made, after it had seen everything iCloud holds, is new there and has no
+        // share. Before that the zone may have been in iCloud all along, so its share is asked for instead.
+        if scope == .privateDatabase, hasFetchedOnce {
+            for zone in saved { noteShare(nil, in: zone.zoneID, onlyIfUnread: true) }
+        }
         for id in deleted {
             try adapter.zoneDeleteConfirmed(id)
         }
@@ -434,6 +554,7 @@ final class SyncCoordinator {
             try begin(user: user)
             updateStatus { $0.clearProblems() }
         case .signedOut:
+            end()
             updateStatus { $0.failed(.noAccount, source: .init(scope: .privateDatabase, isSending: false)) }
         case .switched(let user):
             userRecordName = user

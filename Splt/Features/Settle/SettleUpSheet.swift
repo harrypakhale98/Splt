@@ -64,6 +64,10 @@ private struct SettleUpContent: View {
                         SettleControls(model: model, onPayWith: { url in Task { await payWith(url) } })
                             .motionTransition(.opacity)
                     }
+                    // a payment recorded offline is kept here and sent later, which this says quietly
+                    if let offline = OfflineNote.current {
+                        offline
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)

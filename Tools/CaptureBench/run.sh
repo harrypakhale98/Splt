@@ -9,6 +9,6 @@ xcrun swiftc -swift-version 6 -O -parse-as-library -module-name SpltCore -emit-m
   -emit-module-path "$out/SpltCore.swiftmodule" -emit-library -static -o "$out/libSpltCore.a" \
   $(find Packages/SpltKit/Sources/SpltCore -name '*.swift')
 xcrun swiftc -swift-version 6 -O -module-name CaptureBench -I "$out" -L "$out" -lSpltCore -o "$out/capture-bench" \
-  $(find Shared/Inbox -name '*.swift' ! -name 'ToSplitSnapshot.swift') \
+  $(find Shared/Inbox -name '*.swift') \
   Tools/CaptureBench/main.swift
 CAPTURE_BENCH_OUT="$out" exec "$out/capture-bench" "$@"

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5pdbxfiDYi7y9MKC2eW+/oug6T62WVNasFyj9joX8jA='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qtaaEQki2oFZVxZn+ECz9EeBRLmv69/Gxv1g6k2rPEI='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -845,16 +845,32 @@ function drawPerson(root, snapshot, index, state) {
   root.appendChild(getSplt(snapshot));
 }
 
+// An all-zero id is the app's stand-in for no id (Join.noID), for a friend on Splt who joins as themselves.
+// Older versions of Splt don't know it, so the link leaves it out, and every version asks who is joining
+// from the names still waiting, as for a group invite.
+const NO_ID = /^0{8}-0{4}-0{4}-0{4}-0{12}$/;
+
 // An invite made for one member: who invited them, the group, their own line, and the way in.
 function joinLink(join, name) {
   let link = "splt://join?share=" + encodeURIComponent(join.url);
-  if (join.id) link += "&as=" + encodeURIComponent(join.id);
-  if (join.id && name) link += "&name=" + encodeURIComponent(name);
+  const id = join.id && !NO_ID.test(join.id) ? join.id : null;
+  if (id) link += "&as=" + encodeURIComponent(id);
+  if (id && name) link += "&name=" + encodeURIComponent(name);
   return link;
 }
 
-function isAndroid() {
-  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent || "");
+// Splt opens on an iPhone or iPad, so only they get buttons that open the app or get it. Anything else,
+// a computer or an Android phone, gets the balances. iPadOS asks for desktop pages with a Mac's user
+// agent, so a "Mac" with a touch screen is an iPad: no Mac has one.
+function isIPhoneOrIPad(agent, touchPoints) {
+  const ua = typeof agent === "string" ? agent : "";
+  if (/Android/i.test(ua)) return false;
+  if (/iPhone|iPad|iPod/.test(ua)) return true;
+  return /Macintosh/.test(ua) && Number(touchPoints) > 1;
+}
+
+function onIPhoneOrIPad() {
+  return typeof navigator !== "undefined" && isIPhoneOrIPad(navigator.userAgent, navigator.maxTouchPoints);
 }
 
 function inviteLine(snapshot, index) {
@@ -901,16 +917,20 @@ function drawJoin(root, snapshot, state) {
   const who = add(el("div", "grow", "You're " + me.name), el("div", "foot", sharer ? "Added by " + sharer.name : "Added to the group"));
   add(row, disc(me, false), who, inviteLine(snapshot, join.person));
   root.appendChild(add(card, row));
+  root.appendChild(snapLine(snapshot, "It won't change when the group does."));
 
-  if (isAndroid()) {
-    root.appendChild(el("p", "foot center note", "Splt is on iPhone for now. You can still see the balances."));
+  if (!onIPhoneOrIPad()) {
+    root.appendChild(el("p", "foot center note", "Open this invite on your iPhone to join. You can still see the balances here."));
     const look = el("a", "primary", "See the Balances");
     look.href = "#";
     look.addEventListener("click", (event) => { event.preventDefault(); state.look(); });
     root.appendChild(look);
   } else {
+    // the person's own join link, which Splt's paste box reads, so a name picked from a group invite
+    // is still picked after installing
+    const invite = joinLink(join, me.name);
     const open = el("a", "primary", "Join in Splt");
-    open.href = joinLink(join, me.name);
+    open.href = invite;
     const get = el("a", "secondary", "Get Splt, free");
     get.href = APP_STORE_URL;
     get.rel = "noopener noreferrer";
@@ -918,7 +938,7 @@ function drawJoin(root, snapshot, state) {
     get.addEventListener("click", async (event) => {
       event.preventDefault();
       try {
-        if (navigator.clipboard) await navigator.clipboard.writeText(window.location.href);
+        if (navigator.clipboard) await navigator.clipboard.writeText(invite);
       } catch (_) {
         // no clipboard: the link is still in the message, so it can be copied from there
       }
@@ -956,8 +976,9 @@ function drawJoinPicker(root, snapshot, state) {
     card.appendChild(row);
   }
   root.appendChild(card);
+  root.appendChild(snapLine(snapshot, "It won't change when the group does."));
 
-  if (!isAndroid()) {
+  if (onIPhoneOrIPad()) {
     const note = el("p", "foot note");
     note.textContent = "Not on the list? ";
     const someoneNew = el("a", "link", "Join as someone new");
@@ -1319,7 +1340,7 @@ function drawReply(root, reply, payload) {
   root.appendChild(el("p", "sub lead invited", author + " sent this for"));
   root.appendChild(add(el("div"), el("h1", "title", reply.group)));
   root.appendChild(replyCard(reply, -1));
-  if (isAndroid()) {
+  if (!onIPhoneOrIPad()) {
     root.appendChild(el("p", "foot center note", "Open this link on the iPhone that shared the balances. Splt adds it there, after a check."));
   } else {
     const open = el("a", "primary", "Check it in Splt");
@@ -1523,6 +1544,7 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
 } else {
   globalThis.SpltBalanceLink = {
     decodeFragment, validate, money, describePerson, expenseFor, stripSlices, subtitle, initial, joinLink, LinkProblem,
+    isIPhoneOrIPad, drawJoin, drawJoinPicker, drawReply,
     parseAmount, plainAmount, buildReply, encodeReply, decodeReply, validateReply, replyLink, appReplyLink, replyMoney,
     canPick, picksInApp, shortDay, canAddExpense, paymentTargets, paidLabel,
     setLocale: (value) => { locale = value; formatters.clear(); }

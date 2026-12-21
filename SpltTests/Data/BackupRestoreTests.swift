@@ -118,6 +118,55 @@ struct BackupRestoreTests {
 
     // MARK: Round trip
 
+    /// A restored person's new id is worked out from the old one, and carries the same name-based mark
+    /// as an id made from an iCloud user, though no iCloud user has it. Restored people are added by
+    /// name, so no phone ever says such a person "hasn't joined yet": they are not on Splt, as far as
+    /// the restored group can tell, until they join and take the name over.
+    @Test func aRestoredFriendIsAddedByNameAndNeverSaidToBeWaitingToJoin() throws {
+        let populated = try PopulatedDevice()
+        try populated.addExpense()
+        let groups = populated.device.services.groups, people = populated.device.services.people
+        // friends on Splt, as the phone that wrote the backup knew them: by iCloud user, and by id alone
+        let ruchi = Person(
+            id: CloudIdentity.personID(forUserRecordName: "_ruchi"), name: "Ruchi", kind: .friend, claimedByCloudUserID: "_ruchi"
+        )
+        let leo = Person(id: CloudIdentity.personID(forUserRecordName: "_leo"), name: "Leo", kind: .friend)
+        for friend in [ruchi, leo] {
+            try people.add(friend)
+            try groups.addMember(friend.id, to: populated.group.id)
+        }
+        let document = try backup(of: populated.device)
+        let (target, me) = try emptyDevice()
+        #expect(try restorer(target).restore(document).groupsRestored == 1)
+
+        let owned: [GroupShareState] = [.notShared, .shared(accepted: AcceptedParticipants(["_me"]), isOwner: true)]
+        let others: [GroupShareState] = [.unknown, .shared(accepted: AcceptedParticipants(["_owner", "_me"]), isOwner: false)]
+        for friend in [ruchi, leo, populated.sam] {
+            let id = PersonID(rawValue: BackupIDMap.derived(friend.id.rawValue, salt: me.id.rawValue))
+            let restored = try #require(try target.services.people.person(id: id))
+            #expect(restored.name == friend.name)
+            #expect(restored.kind == .placeholder)
+            #expect(restored.claimedByCloudUserID == nil)
+            #expect(restored.isWithoutTheApp)
+            // the mark alone cannot tell this id from one made from an iCloud user
+            #expect(CloudIdentity.isDerived(restored.id))
+            for state in owned + others {
+                #expect(MemberStatus.of(restored, share: state) == .notOnSplt)
+            }
+            // nobody on Splt has the old id here either
+            #expect(try target.services.people.person(id: friend.id) == nil)
+        }
+        // nobody but you came back as a person on Splt
+        #expect(try target.services.people.friends().allSatisfy(\.isWithoutTheApp))
+
+        // once one of them joins and takes the name over, the share speaks for them by their iCloud user
+        let id = PersonID(rawValue: BackupIDMap.derived(ruchi.id.rawValue, salt: me.id.rawValue))
+        try target.services.people.claim(id, cloudUserID: "_ruchi")
+        let joined = try #require(try target.services.people.person(id: id))
+        #expect(MemberStatus.of(joined, share: .shared(accepted: AcceptedParticipants(["_me", "_ruchi"]), isOwner: true)) == .joined)
+        #expect(MemberStatus.of(joined, share: owned[1]) == .notJoinedYet)
+    }
+
     @Test func aNoteAsLongAsTheAppKeepsComesBackInAnyScript() throws {
         let populated = try PopulatedDevice()
         var expense = try populated.addExpense()

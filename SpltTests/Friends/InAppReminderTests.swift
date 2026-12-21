@@ -41,6 +41,24 @@ struct InAppReminderTests {
         #expect(reminder.state(for: priya, synced: [fixture.group.id]) == .unavailable)
     }
 
+    @Test func notOfferedInAGroupTheFriendHasNotJoined() throws {
+        let (fixture, sam) = try samOwesMe()
+        let reminder = InAppReminder(services: fixture.services, now: fixture.clock.reading)
+        let status = fixture.services.memberStatus
+        // Sam is on Splt, but has not accepted this group's share: the row would reach nobody
+        status.publish([fixture.group.id: .shared(accepted: AcceptedParticipants(["_me"]), isOwner: true)], unlisted: .unknown)
+        #expect(reminder.state(for: sam, synced: [fixture.group.id]) == .unavailable)
+
+        let ready = InAppReminder.State.ready([InAppReminder.Target(groupID: fixture.group.id, amounts: [usdAmount(1_500)])])
+        status.publish([fixture.group.id: .shared(accepted: AcceptedParticipants(["_me", "_sam"]), isOwner: true)], unlisted: .unknown)
+        #expect(reminder.state(for: sam, synced: [fixture.group.id]) == ready)
+        // a phone that joined the group cannot tell who else has, so it reminds as before
+        status.publish([fixture.group.id: .shared(accepted: AcceptedParticipants(["_owner", "_me"]), isOwner: false)], unlisted: .unknown)
+        #expect(reminder.state(for: sam, synced: [fixture.group.id]) == ready)
+        status.clear()
+        #expect(reminder.state(for: sam, synced: [fixture.group.id]) == ready)
+    }
+
     @Test func placeholdersAreNeverTargets() {
         let group = GroupID()
         let person = Person(name: "Jo", kind: .placeholder, claimedByCloudUserID: "_jo")

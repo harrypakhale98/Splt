@@ -309,7 +309,14 @@ struct PlaceholderClaimTests {
         let pizza = UUID(), beer = UUID()
         let expense = try addItemized(setup, items: [pizza, beer])
         try services.claims.setPicks([pizza], on: expense.id, for: setup.hana.id)
-        try services.claims.setPicks([beer], on: expense.id, for: setup.casey.id)
+        // Casey is on Splt, so Casey's own picks come from Casey's phone: this one never writes them
+        let tracker = setup.populated.device.tracker
+        let own = ItemClaimRecord(
+            groupID: setup.populated.group.id.rawValue, expenseID: expense.id.rawValue, personID: setup.casey.id.rawValue,
+            itemIDs: [beer], createdAt: setup.populated.device.clock.now()
+        )
+        tracker.context.insert(own)
+        try tracker.save()
 
         try PlaceholderClaimer(tracker: setup.populated.device.tracker).claim(placeholder: setup.hana.id, by: setup.casey.id)
 
@@ -433,6 +440,45 @@ struct ParticipantImporterTests {
         #expect(person.name == "Casey Lee")
         #expect(person.claimedByCloudUserID == "_casey")
         #expect(try populated.device.services.people.person(id: CloudIdentity.personID(forUserRecordName: "_pending")) == nil)
+    }
+
+    /// A friend this phone knew by id alone, such as one added from their invite. Once the share has
+    /// them, their record names their iCloud user here, so nobody else can write picks in their name.
+    @Test func someoneTheShareHasIsKnownByTheirICloudUserFromThenOn() throws {
+        let populated = try PopulatedDevice()
+        let people = populated.device.services.people
+        let casey = Person(id: CloudIdentity.personID(forUserRecordName: "_casey"), name: "Casey", kind: .friend)
+        let waiting = Person(id: CloudIdentity.personID(forUserRecordName: "_pending"), name: "Pat", kind: .friend)
+        for friend in [casey, waiting] {
+            try people.add(friend)
+            try populated.device.services.groups.addMember(friend.id, to: populated.group.id)
+        }
+        try FakeCloud().upload(from: populated.device)
+        let unsent = Set(try populated.device.tracker.pendingChanges())
+        let me = try #require(try people.me())
+
+        try ParticipantImporter(services: populated.device.services).importPeople(
+            from: [
+                snapshot("_casey", display: "Casey Lee"), snapshot("_pending", display: "Pat", joined: false),
+                snapshot("_me", display: "Me", current: true)
+            ],
+            myUserRecordName: "_me"
+        )
+
+        let stored = try #require(try people.person(id: casey.id))
+        #expect(stored.claimedByCloudUserID == "_casey")
+        // the name and kind this phone had are kept
+        #expect(stored.name == "Casey")
+        #expect(stored.kind == .friend)
+        // someone who has not accepted is not named, and neither are you
+        #expect(try people.person(id: waiting.id)?.claimedByCloudUserID == nil)
+        #expect(try people.me() == me)
+        // it stays on this phone: nothing is sent for it
+        #expect(try Set(populated.device.tracker.pendingChanges()) == unsent)
+        // and a share that has them now speaks for them by that user
+        let owned = GroupShareState.shared(accepted: AcceptedParticipants(["_me", "_casey"]), isOwner: true)
+        #expect(MemberStatus.of(stored, share: owned) == .joined)
+        #expect(MemberStatus.unknown.picksOnlyInApp(stored))
     }
 
     @Test func importingTwiceDoesNotDuplicateAndSkipsYou() throws {

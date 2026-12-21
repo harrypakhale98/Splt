@@ -204,7 +204,9 @@ extension SyncStoreAdapter {
     /// Anyone in a group can rewrite a person in it, which is how a name added by hand gets fixed. Which
     /// iCloud user a person is, once known, only that user changes: otherwise a member could make
     /// themselves someone else, and write item claims in their name. A change from anyone else keeps
-    /// what this device already had. (The phone or email "Pay with" uses is never taken from a record.)
+    /// what this device already had. The same goes for turning a real person into a name added by hand:
+    /// a name can be picked for and taken over by others, so only the person's own devices could ever
+    /// say that, and they never do. (The phone or email "Pay with" uses is never taken from a record.)
     private func keepWhoTheyAre(_ payload: inout SyncPayload, local: PersonRecord, record: CKRecord) {
         guard !isFromMe(record), let author = lastModifier(record) else { return }
         let isThemselves = local.claimedByCloudUserID == author
@@ -214,6 +216,9 @@ extension SyncStoreAdapter {
         guard !isThemselves else { return }
         if let claimed = local.claimedByCloudUserID, payload.fields.string("claimedByCloudUserID") != claimed {
             payload.fields.set("claimedByCloudUserID", claimed)
+        }
+        if local.kind != .placeholder, payload.fields.string("kind") == PersonKind.placeholder.rawValue {
+            payload.fields.set("kind", local.kindRaw)
         }
     }
 

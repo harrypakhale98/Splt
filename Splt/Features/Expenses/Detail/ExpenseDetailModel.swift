@@ -190,7 +190,9 @@ final class ExpenseDetailModel {
 
     // MARK: Actions
 
-    func delete() {
+    /// Returns false, with an error to show, when the expense couldn't be deleted.
+    @discardableResult
+    func delete() -> Bool {
         perform { try services.expenses.delete(id: expenseID) }
     }
 
@@ -272,11 +274,18 @@ final class ExpenseDetailModel {
     }
 
     /// Someone other than you can open the group: the expense came from another device's person,
-    /// or a member has joined with iCloud.
+    /// or a member has joined the group with iCloud. Being on Splt is not enough: a friend who has not
+    /// accepted this group yet can't open it. Only the phone that owns the group knows that for sure, so
+    /// where this phone can't tell, a member with an iCloud identity counts, as before (`MemberStatus`).
     private var isSharedWithOthers: Bool {
         guard let me = me?.id else { return false }
         if !isCreatedByMe { return true }
-        return (group?.memberIDs ?? []).contains { $0 != me && people[$0]?.claimedByCloudUserID != nil }
+        guard let group else { return false }
+        return group.memberIDs.contains { id in
+            guard id != me, let person = people[id] else { return false }
+            // the same rule that refuses a link's picks for someone who has the group
+            return services.memberStatus.status(of: person, in: group.id).picksOnlyInApp(person)
+        }
     }
 
     /// You can pick your items on a live expense split by item in a shared group, when you are in

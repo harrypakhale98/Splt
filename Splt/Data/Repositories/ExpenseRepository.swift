@@ -13,6 +13,8 @@ protocol ExpenseRepository {
     /// came from a newer version of Splt and can't be read here, so they are left out of balances.
     func storedCount(in group: GroupID) throws -> Int
     func expense(id: ExpenseID) throws -> Expense?
+    /// The expenses with these ids, deleted ones too, in one query. Ones this version can't read are left out.
+    func expenses(ids: Set<ExpenseID>) throws -> [Expense]
     func details(id: ExpenseID) throws -> ExpenseDetails?
 
     /// Validates the expense, stores it and writes an activity entry.

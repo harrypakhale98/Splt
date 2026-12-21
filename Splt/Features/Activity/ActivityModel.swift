@@ -27,6 +27,8 @@ final class ActivityModel {
     private(set) var me: Person?
     private(set) var names: [PersonID: String] = [:]
     private(set) var paymentActions: [UUID: PaymentAction] = [:]
+    /// Rows that offer Restore Expense: the newest event about an expense that is deleted now.
+    private(set) var restorableExpenses: Set<UUID> = []
     private(set) var didLoad = false
 
     // Worked out when the entries or the filters change, not on every redraw.
@@ -86,7 +88,7 @@ final class ActivityModel {
         // a group's events come from the store for that group alone, so a quiet group fills in one read
         do {
             entries = try services.activity.entries(in: groupFilter, limit: limit)
-            paymentActions = try loadPaymentActions()
+            try loadRowActions()
         } catch {
             errorMessage = String(localized: "Something went wrong. Please try again.")
         }
@@ -103,7 +105,7 @@ final class ActivityModel {
                 try services.groups.groups(includeArchived: true).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }
             )
             entries = try services.activity.entries(in: groupFilter, limit: limit)
-            paymentActions = try loadPaymentActions()
+            try loadRowActions()
         } catch {
             errorMessage = String(localized: "Something went wrong. Please try again.")
         }
@@ -155,7 +157,7 @@ final class ActivityModel {
         }
         guard extraPages > 0 else { return }
         do {
-            paymentActions = try loadPaymentActions()
+            try loadRowActions()
         } catch {
             errorMessage = String(localized: "Something went wrong. Please try again.")
         }
@@ -220,6 +222,12 @@ final class ActivityModel {
         perform { try services.activity.markAllRead() }
     }
 
+    /// Brings back the deleted expense the row is about, as Undo on its own screen does. It syncs as an edit.
+    func restoreExpense(on entry: ActivityEntry) {
+        guard restorableExpenses.contains(entry.id), let expense = expenseID(of: entry) else { return }
+        perform { try services.expenses.restore(id: expense) }
+    }
+
     func perform(_ action: PaymentAction, on entry: ActivityEntry) {
         guard let payment = paymentID(of: entry) else { return }
         perform {
@@ -237,6 +245,34 @@ final class ActivityModel {
         case .paymentRecorded(let payment), .paymentUndone(let payment): payment.id
         default: nil
         }
+    }
+
+    private func expenseID(of entry: ActivityEntry) -> ExpenseID? {
+        switch entry.event {
+        case .expenseAdded(let expense), .expenseEdited(let expense), .expenseDeleted(let expense), .expenseRestored(let expense):
+            expense.id
+        default: nil
+        }
+    }
+
+    private func loadRowActions() throws {
+        paymentActions = try loadPaymentActions()
+        restorableExpenses = try loadRestorableExpenses()
+    }
+
+    /// As with payments, only the newest event about an expense offers Restore, and only while it is deleted.
+    /// Never in a group you left or are leaving: the expense would come back where you no longer are.
+    private func loadRestorableExpenses() throws -> Set<UUID> {
+        var newest: [(entry: UUID, expense: ExpenseID)] = []
+        var seen = Set<ExpenseID>()
+        for entry in entries {
+            guard let id = expenseID(of: entry), seen.insert(id).inserted else { continue }
+            newest.append((entry.id, id))
+        }
+        let deleted = Set(try services.expenses.expenses(ids: seen).filter { expense in
+            expense.isDeleted && !(expense.groupID.map(leftGroups.contains) ?? false)
+        }.map(\.id))
+        return Set(newest.filter { deleted.contains($0.expense) }.map(\.entry))
     }
 
     /// Only the newest event about a payment offers an action, so an old row never contradicts the current state.

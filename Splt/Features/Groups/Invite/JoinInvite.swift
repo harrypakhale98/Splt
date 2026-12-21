@@ -3,11 +3,14 @@ import SpltCore
 
 /// An invite to a group: the group's iCloud invite and, for an invite made for one person who isn't on
 /// Splt yet, who that is and their name, so joining takes over that person instead of adding a second one.
-/// An invite for the whole group chat has no person: whoever opens it picks themselves.
+/// An invite for the whole group chat has no person: whoever opens it picks themselves. Neither has an
+/// invite for someone already on Splt. No link carries their id (`BalanceSnapshot.Join.noID` stands in
+/// for it), and the group knows them when they join.
 ///
 /// It arrives two ways. The invite page's Join button opens
 /// `splt://join?share=<iCloud link>&as=<id>&name=<name>`, with `as` and `name` only for one person.
-/// Someone who installed Splt first pastes the invite page's own link, which carries the same after its `#`.
+/// Someone who installed Splt first pastes that same `splt://join` link, which the invite page copies for
+/// them. A copy of the page's own link, from before, still works: it carries the same after its `#`.
 struct JoinInvite: Hashable, Sendable {
     var shareURL: URL
     /// Who the invite was made for, or nil when the person joining picks themselves.
@@ -29,9 +32,11 @@ struct JoinInvite: Hashable, Sendable {
                   BalanceSnapshot.Join.isShareURL(share)
             else { return nil }
             let person = items.first(where: { $0.name == "as" })?.value
-            let id = person.flatMap(UUID.init(uuidString:))
+            let read = person.flatMap(UUID.init(uuidString:))
             // a person that doesn't read as an id is a broken link, not an invite for anyone
-            guard person == nil || id != nil else { return nil }
+            guard person == nil || read != nil else { return nil }
+            // the id a link carries for someone already on Splt is nobody's
+            let id = read == BalanceSnapshot.Join.noID ? nil : read
             self.init(
                 shareURL: share, personID: id.map(PersonID.init(rawValue:)),
                 name: id == nil ? nil : items.first(where: { $0.name == "name" })?.value
@@ -43,8 +48,8 @@ struct JoinInvite: Hashable, Sendable {
         else { return nil }
         if let join = snapshot.join {
             self.init(
-                shareURL: join.shareURL, personID: PersonID(rawValue: join.personID),
-                name: snapshot.members[join.person].name
+                shareURL: join.shareURL, personID: join.personID.map(PersonID.init(rawValue:)),
+                name: join.personID == nil ? nil : snapshot.members[join.person].name
             )
         } else if let group = snapshot.groupJoin {
             self.init(shareURL: group.shareURL, personID: nil)

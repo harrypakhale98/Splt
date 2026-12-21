@@ -28,6 +28,7 @@ struct IntentActions {
 
     /// Records an expense you paid, split the group's usual way, as To Split and the form do. With one
     /// friend it goes in your direct group with them. With neither, it goes in the group you used last.
+    /// With both, the group wins, as in `balanceSentence`.
     @discardableResult
     func addExpense(title: String, amount: Double, group: UUID?, friend: UUID?) throws -> AddedExpense {
         let me = try services.people.me() ?? services.people.ensureMe(name: String(localized: "You"))
@@ -78,17 +79,9 @@ struct IntentActions {
 
     // MARK: Balance
 
-    /// One sentence about what is owed with a friend, in a group, or overall.
+    /// One sentence about what is owed in a group, with a friend, or overall. With both a group and a friend,
+    /// the group wins, as in `addExpense`, and as the Shortcuts editor shows it.
     func balanceSentence(friend: UUID?, group: UUID?, locale: Locale = .current) throws -> String {
-        if let friend {
-            let id = PersonID(rawValue: friend)
-            guard let person = try services.people.person(id: id) else { throw Failure.unknownFriend }
-            let balance = try services.people.friendBalance(with: id)
-            // what cancels across groups is still owed in each, so it is said both ways rather than "settled up"
-            let byGroup = BalanceTotals(amounts: balance.byGroup.flatMap(\.amounts))
-            let amounts = try balance.total.isEmpty ? byGroup.owedToYou + byGroup.youOwe.map { try $0.negated() } : balance.total
-            return Self.sentence(about: person.name, amounts: amounts, locale: locale)
-        }
         if let group {
             let id = GroupID(rawValue: group)
             guard let found = try services.groups.group(id: id), let me = try services.people.me() else { throw Failure.unknownGroup }
@@ -97,6 +90,15 @@ struct IntentActions {
             // that cancel are both said rather than "settled up"
             let totals = BalanceTotals(amounts: balances.settlingAmounts(for: me.id))
             return try Self.groupSentence(name: found.name, amounts: totals.owedToYou + totals.youOwe.map { try $0.negated() }, locale: locale)
+        }
+        if let friend {
+            let id = PersonID(rawValue: friend)
+            guard let person = try services.people.person(id: id) else { throw Failure.unknownFriend }
+            let balance = try services.people.friendBalance(with: id)
+            // what cancels across groups is still owed in each, so it is said both ways rather than "settled up"
+            let byGroup = BalanceTotals(amounts: balance.byGroup.flatMap(\.amounts))
+            let amounts = try balance.total.isEmpty ? byGroup.owedToYou + byGroup.youOwe.map { try $0.negated() } : balance.total
+            return Self.sentence(about: person.name, amounts: amounts, locale: locale)
         }
         services.friendsStore.refresh()
         let totals = services.friendsStore.totals

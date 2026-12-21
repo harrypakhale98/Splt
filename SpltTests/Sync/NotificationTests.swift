@@ -125,6 +125,119 @@ struct ChangeMessagesTests {
         #expect(contents[0].body == "5 new updates in your groups.")
     }
 
+    // MARK: An expense added and deleted again before this phone had it
+
+    /// What undoing "Split with Lisbon" sends: the expense it made, then its delete.
+    @Test func anExpenseAddedAndDeletedInOneBatchIsNotMentioned() {
+        let dinner = reference("Dinner")
+        let added = activity(.expenseAdded(dinner), age: 30)
+        let deleted = activity(.expenseDeleted(dinner), age: 20)
+        #expect(ChangeMessages.contents(for: [added, deleted], names: names, now: now).isEmpty)
+        // whichever way the batch lists them, and whatever two phones' clocks say
+        #expect(ChangeMessages.contents(for: [deleted, added], names: names, now: now).isEmpty)
+        let early = activity(.expenseDeleted(dinner), age: 40)
+        #expect(ChangeMessages.contents(for: [added, early], names: names, now: now).isEmpty)
+        // even when the add is too old to be told by itself: this phone never had the expense
+        let old = activity(.expenseAdded(dinner), age: 2 * 3600)
+        #expect(ChangeMessages.contents(for: [old, deleted], names: names, now: now).isEmpty)
+    }
+
+    /// You added it on your iPad and Sam deleted it before this phone fetched. It was your expense, on
+    /// your own devices, so its delete is news here, though this phone never showed it.
+    @Test func aDeleteOfAnExpenseYouAddedOnAnotherDeviceIsStillTold() {
+        let dinner = reference("Dinner")
+        let mine = activity(.expenseAdded(dinner), actor: me, age: 30)
+        let deleted = activity(.expenseDeleted(dinner), age: 20, name: "D1")
+        for batch in [[mine, deleted], [deleted, mine]] {
+            let contents = ChangeMessages.contents(for: batch, names: names, now: now)
+            #expect(contents.map(\.identifier) == ["splt.activity.D1"])
+            #expect(contents.first?.body.contains("Dinner") == true)
+        }
+        #expect(ChangeMessages.expensesThatCameAndWent(in: [mine, deleted], me: me).isEmpty)
+        // someone else's add and delete in the same batch are still dropped
+        let lunch = reference("Lunch")
+        let batch = [mine, deleted, activity(.expenseAdded(lunch), age: 15), activity(.expenseDeleted(lunch), age: 10)]
+        #expect(ChangeMessages.expensesThatCameAndWent(in: batch, me: me) == [lunch.id])
+        #expect(ChangeMessages.contents(for: batch, names: names, now: now).map(\.identifier) == ["splt.activity.D1"])
+    }
+
+    @Test func theRestOfTheBatchIsStillTold() {
+        let dinner = reference("Dinner")
+        let batch = [
+            activity(.expenseAdded(dinner), age: 50),
+            activity(.expenseAdded(reference("Taxi")), age: 40, name: "T1"),
+            activity(.expenseDeleted(dinner), age: 30),
+            activity(.commentAdded(expense: nil, text: "hi"), age: 20, name: "C1"),
+        ]
+        let contents = ChangeMessages.contents(for: batch, names: names, now: now)
+        #expect(contents.map(\.identifier) == ["splt.activity.T1", "splt.activity.C1"])
+        #expect(contents.map(\.body) == ["Sam added Taxi in Lisbon", "Sam left a comment in Lisbon"])
+    }
+
+    @Test func aSummaryDoesNotCountWhatCameAndWent() {
+        let dinner = reference("Dinner")
+        let kept = (0..<4).map { activity(.expenseAdded(reference("Item \($0)")), age: Double(100 - $0)) }
+        let batch = kept + [activity(.expenseAdded(dinner), age: 30), activity(.expenseDeleted(dinner), age: 20)]
+        #expect(ChangeMessages.contents(for: batch, names: names, now: now).map(\.body) == ["4 new updates in your groups."])
+        // and three real changes are still told one by one
+        let three = Array(kept.prefix(3)) + [activity(.expenseAdded(dinner), age: 30), activity(.expenseDeleted(dinner), age: 20)]
+        #expect(ChangeMessages.contents(for: three, names: names, now: now).count == 3)
+    }
+
+    @Test func aDeleteInALaterBatchIsStillTold() {
+        let dinner = reference("Dinner")
+        let first = ChangeMessages.contents(for: [activity(.expenseAdded(dinner), age: 30, name: "A1")], names: names, now: now)
+        #expect(first.map(\.body) == ["Sam added Dinner in Lisbon"])
+        // this phone showed the expense, so its going is news
+        let later = ChangeMessages.contents(for: [activity(.expenseDeleted(dinner), age: 10, name: "D1")], names: names, now: now)
+        #expect(later == [LocalNotificationContent(identifier: "splt.activity.D1", title: "Splt", body: "Sam deleted Dinner in Lisbon")])
+    }
+
+    @Test func anExpenseEditedThenDeletedInOneBatchIsToldInOrder() {
+        // added in an earlier batch, so both things happened to an expense this phone had
+        let taxi = reference("Taxi")
+        let batch = [activity(.expenseDeleted(taxi), age: 10), activity(.expenseEdited(taxi), age: 20)]
+        let contents = ChangeMessages.contents(for: batch, names: names, now: now)
+        #expect(contents.map(\.body) == ["Sam edited Taxi in Lisbon", "Sam deleted Taxi in Lisbon"])
+    }
+
+    @Test func nothingAboutAnExpenseThatCameAndWentIsTold() {
+        let dinner = reference("Dinner")
+        let batch = [
+            activity(.expenseAdded(dinner), age: 50),
+            activity(.expenseEdited(dinner), age: 40),
+            activity(.commentAdded(expense: dinner, text: "Wrong one"), actor: me, age: 35),
+            activity(.commentAdded(expense: dinner, text: "Oops"), age: 30),
+            activity(.expenseDeleted(dinner), age: 20),
+        ]
+        #expect(ChangeMessages.contents(for: batch, names: names, now: now).isEmpty)
+        #expect(ChangeMessages.expensesThatCameAndWent(in: batch) == [dinner.id])
+    }
+
+    @Test func anExpenseThatWasBroughtBackIsToldAsBefore() {
+        let dinner = reference("Dinner")
+        let batch = [
+            activity(.expenseAdded(dinner), age: 50),
+            activity(.expenseDeleted(dinner), age: 40),
+            activity(.expenseRestored(dinner), age: 30),
+        ]
+        let contents = ChangeMessages.contents(for: batch, names: names, now: now)
+        #expect(contents.map(\.body) == ["Sam added Dinner in Lisbon", "Sam deleted Dinner in Lisbon", "Sam restored Dinner in Lisbon"])
+        // deleted once more after that, it is gone again
+        let gone = batch + [activity(.expenseDeleted(dinner), age: 20)]
+        #expect(ChangeMessages.contents(for: gone, names: names, now: now).isEmpty)
+    }
+
+    @Test func twoExpensesWithTheSameTitleAreNotConfused() {
+        let kept = reference("Dinner"), undone = reference("Dinner")
+        let batch = [
+            activity(.expenseAdded(kept), age: 50, name: "K1"),
+            activity(.expenseAdded(undone), age: 40),
+            activity(.expenseDeleted(undone), age: 30),
+        ]
+        #expect(ChangeMessages.contents(for: batch, names: names, now: now).map(\.identifier) == ["splt.activity.K1"])
+    }
+
     @Test func messagesAreInOrderAndNeverUseDashes() {
         let first = activity(.expenseAdded(reference("First")), age: 300, name: "X1")
         let second = activity(.expenseAdded(reference("Second")), age: 100, name: "X2")
@@ -169,6 +282,36 @@ struct RemoteChangeNotifierTests {
         notifier(poster).notify(for: try report(for: populated, actor: populated.sam), services: populated.device.services)
         #expect(await eventually { poster.posted.count == 1 })
         #expect(poster.posted[0].body == "Sam added Dinner in Flat")
+    }
+
+    /// The two activity entries a member's phone receives when someone splits a payment and undoes it.
+    @Test func staysQuietAboutAnExpenseThatWasUndone() async throws {
+        let populated = try PopulatedDevice()
+        let services = populated.device.services
+        let dinner = ExpenseReference(id: ExpenseID(), title: "Dinner", amount: Money(minorUnits: 4200, currencyCode: "USD"))
+        func entry(_ event: ActivityEvent, at date: Date) -> SyncPayload {
+            var fields = SyncFields()
+            fields.set("groupID", populated.group.id.rawValue)
+            fields.set("actorID", populated.sam.id.rawValue)
+            fields.set("kind", event.kind.rawValue)
+            fields.set("event", RecordCoding.encode(event))
+            fields.set("createdAt", date)
+            return SyncPayload(recordType: .activity, recordName: UUID().uuidString, modifiedAt: date, fields: fields)
+        }
+        let added = entry(.expenseAdded(dinner), at: Date().addingTimeInterval(-5))
+        let deleted = entry(.expenseDeleted(dinner), at: Date())
+        let poster = FakePoster()
+        notifier(poster).notify(for: ApplyReport(inserted: [added, deleted]), services: services)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(poster.posted.isEmpty)
+
+        // the same delete arriving after the add was shown is still told
+        let later = FakePoster()
+        notifier(later).notify(for: ApplyReport(inserted: [added]), services: services)
+        #expect(await eventually { later.posted.count == 1 })
+        notifier(later).notify(for: ApplyReport(inserted: [deleted]), services: services)
+        #expect(await eventually { later.posted.count == 2 })
+        #expect(later.posted.map(\.body) == ["Sam added Dinner in Flat", "Sam deleted Dinner in Flat"])
     }
 
     @Test func aFriendsDirectGroupIsNotNamed() async throws {

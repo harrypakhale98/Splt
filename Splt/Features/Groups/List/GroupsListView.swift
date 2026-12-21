@@ -30,6 +30,8 @@ private struct GroupsListContent: View {
     @Environment(\.groupSharing) private var sharing
     @State private var model: GroupsListViewModel
     @State private var pendingDelete: SplitGroup?
+    /// A shared group waiting for the person to say archiving it for everyone is what they want.
+    @State private var pendingArchive: SplitGroup?
     @State private var settingsGroup: SplitGroup?
     @AppStorage("groups.showsSettled") private var showsSettled = false
 
@@ -134,6 +136,9 @@ private struct GroupsListContent: View {
         } message: { _ in
             Text("Every expense and payment in this group is removed for everyone. This can't be undone.")
         }
+        .archiveConfirmation(for: $pendingArchive) { group in
+            Motion.perform { model.archive(group.id) }
+        }
         .alert("Couldn't Finish", isPresented: errorBinding) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -143,7 +148,16 @@ private struct GroupsListContent: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if !model.hasGroups {
+        let sync = SyncRuntime.shared
+        switch model.emptyState(fetchingFirstTime: sync.isFetchingForTheFirstTime, status: sync.status) {
+        case .waitingForICloud:
+            EmptyStateView(
+                title: "Waiting for iCloud",
+                systemImage: "icloud",
+                description: "iCloud is still bringing your groups to this iPhone.",
+                showsProgress: true
+            )
+        case .noGroups(let iCloudNote):
             EmptyStateView(
                 title: "No Groups Yet",
                 systemImage: "person.3",
@@ -151,10 +165,13 @@ private struct GroupsListContent: View {
                 actionTitle: "Create Group",
                 action: { router.present(.newGroup) },
                 secondaryTitle: "Import",
-                secondaryAction: { router.present(.importGroup) }
+                secondaryAction: { router.present(.importGroup) },
+                note: iCloudNote
             )
-        } else if model.isSearching && !model.hasResults {
+        case .noResults:
             EmptyStateView.search(query: model.query)
+        case nil:
+            EmptyView()
         }
     }
 
@@ -172,10 +189,8 @@ private struct GroupsListContent: View {
                 }
                 .tint(Ink.secondary)
             } else {
-                Button("Archive", systemImage: "archivebox") {
-                    Motion.perform { model.archive(summary.group.id) }
-                }
-                .tint(Ink.secondary)
+                Button("Archive", systemImage: "archivebox") { archive(summary.group) }
+                    .tint(Ink.secondary)
             }
         }
         .raisedContextMenuShape()
@@ -185,9 +200,7 @@ private struct GroupsListContent: View {
                     Motion.perform { model.restore(summary.group.id) }
                 }
             } else {
-                Button("Archive", systemImage: "archivebox") {
-                    Motion.perform { model.archive(summary.group.id) }
-                }
+                Button("Archive", systemImage: "archivebox") { archive(summary.group) }
             }
             Button("Group Settings", systemImage: "gearshape") {
                 settingsGroup = summary.group
@@ -198,6 +211,15 @@ private struct GroupsListContent: View {
                     pendingDelete = summary.group
                 }
             }
+        }
+    }
+
+    /// A group other people have asks first; one that is only yours goes straight away.
+    private func archive(_ group: SplitGroup) {
+        if model.asksBeforeArchiving(group.id) {
+            pendingArchive = group
+        } else {
+            Motion.perform { model.archive(group.id) }
         }
     }
 

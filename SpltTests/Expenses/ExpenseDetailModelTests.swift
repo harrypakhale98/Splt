@@ -53,6 +53,47 @@ struct ExpenseDetailModelTests {
         #expect(spoken.contains("tax"))
     }
 
+    /// Picking is for groups someone else can open. A friend on Splt who has not joined this group can't.
+    @Test func picksAreOfferedOnceSomeoneElseHasJoinedTheGroup() throws {
+        let fixture = try Fixture()
+        var sam = fixture.sam
+        sam.claimedByCloudUserID = "_sam"
+        try fixture.services.people.update(sam)
+        let split = SplitDefinition.itemized(ItemizedSplit(items: [
+            SplitItem(name: "Pizza", amount: usd(2000), assignees: [fixture.me.id, fixture.sam.id])
+        ]))
+        let mine = Expense(
+            groupID: fixture.group.id, title: "Night", total: usd(2000), date: fixture.clock.start,
+            paidBy: fixture.me.id, split: split
+        )
+        try fixture.services.expenses.add(mine)
+        let model = ExpenseDetailModel(expenseID: mine.id, services: fixture.services, locale: us)
+        let status = fixture.services.memberStatus
+        func publish(_ state: GroupShareState) { status.publish([fixture.group.id: state], unlisted: .unknown) }
+
+        // this phone can't tell who has joined, so someone on iCloud counts, as before
+        #expect(model.canPickItems)
+        publish(.shared(accepted: AcceptedParticipants(["_owner", "_me"]), isOwner: false))
+        #expect(model.canPickItems)
+        // the owner's phone knows Sam hasn't joined, and nobody else is on Splt
+        publish(.shared(accepted: AcceptedParticipants(["_me"]), isOwner: true))
+        #expect(!model.canPickItems)
+        publish(.notShared)
+        #expect(!model.canPickItems)
+        publish(.shared(accepted: AcceptedParticipants(["_me", "_sam"]), isOwner: true))
+        #expect(model.canPickItems)
+
+        // an expense someone else added came from their phone, whatever this one knows about the share
+        let theirs = Expense(
+            groupID: fixture.group.id, title: "Brunch", total: usd(2000), date: fixture.clock.start,
+            paidBy: fixture.me.id, split: split
+        )
+        try SwiftDataExpenseRepository(fixture.services.environment).insertBatch([theirs], createdBy: fixture.priya.id)
+        try fixture.services.environment.save()
+        publish(.notShared)
+        #expect(ExpenseDetailModel(expenseID: theirs.id, services: fixture.services, locale: us).canPickItems)
+    }
+
     @Test func deleteCanBeUndone() throws {
         let fixture = try Fixture()
         let expense = try fixture.addExpense()

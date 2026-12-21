@@ -126,6 +126,13 @@ struct TitleField: View {
         Group {
             if model.isReading {
                 ProgressView()
+            } else if dictation.isPreparing {
+                // the microphone is not on yet, so no stop button that says it is listening; a tap still stops it
+                Button(action: toggleDictation) {
+                    ProgressView()
+                }
+                .accessibilityLabel("Stop dictating")
+                .accessibilityValue("Getting ready to listen…")
             } else if dictation.isListening {
                 // the words heard so far fill the title, so this stays until the person stops
                 Button(action: toggleDictation) {
@@ -163,21 +170,30 @@ struct TitleField: View {
     private var notices: some View {
         let lines = noticeLines
         if !lines.isEmpty || model.canUndoFill {
-            VStack(spacing: 2) {
+            let large = typeSize.isAccessibilitySize
+            VStack(alignment: large ? .leading : .center, spacing: 2) {
                 if let notice = model.filledNotice, model.showsFillNotice {
-                    HStack(spacing: 8) {
+                    // at accessibility sizes Undo gets its own line under the notice, like the member rows
+                    let layout = large
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                        : AnyLayout(HStackLayout(spacing: 8))
+                    layout {
                         Text(notice)
                         if model.canUndoFill {
                             Button("Undo") {
                                 Haptics.play(.tick)
                                 Motion.perform(Motion.snappy) { model.undoFill() }
                             }
-                            .font(.footnote.weight(.medium))
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(Ink.text)
                             .buttonStyle(.plain)
                             .frame(minHeight: 44)
                             .contentShape(.rect)
-                            .accessibilityHint("Puts back what you typed and how it was split")
+                            .accessibilityHint(
+                                model.undoesScan
+                                    ? Text("Puts back what you had before the scan")
+                                    : Text("Puts back what you typed and how it was split")
+                            )
                             .accessibilityIdentifier("expense-undo-fill")
                         }
                     }
@@ -188,15 +204,17 @@ struct TitleField: View {
             }
             .font(.footnote)
             .foregroundStyle(Ink.secondary)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(large ? .leading : .center)
+            .frame(maxWidth: .infinity, alignment: large ? .leading : .center)
             .motionTransition(.opacity)
         }
     }
 
-    /// Lines about what filling in could not do, or why dictation stopped.
+    /// Lines about what filling in could not do, or how dictation is doing.
     private var noticeLines: [String] {
         var lines: [String] = []
+        // only once it takes a while: a quick start would flash the line by under the spinner
+        if dictation.isSlowToStart { lines.append(String(localized: "Getting ready to listen…")) }
         if let notice = dictation.notice { lines.append(notice) }
         guard model.showsFillNotice else { return lines }
         let unmatched = model.unmatchedNames

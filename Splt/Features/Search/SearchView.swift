@@ -73,7 +73,7 @@ private struct SearchContent: View {
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(person.name)
-                                    if person.isPlaceholder {
+                                    if person.isWithoutTheApp {
                                         Text("Not on Splt yet")
                                             .font(.footnote)
                                             .foregroundStyle(Ink.secondary)

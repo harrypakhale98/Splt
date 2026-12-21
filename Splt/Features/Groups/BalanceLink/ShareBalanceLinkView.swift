@@ -13,6 +13,8 @@ struct ShareBalanceLinkView: View {
     @State private var balances: GroupBalances?
 
     @Environment(\.dismiss) private var dismiss
+    /// For who has joined the group: they pick their items in the app, everyone else on the page.
+    @Environment(\.dataServices) private var services
     @State private var includesExpenses = true
     @State private var allowsReplies = true
     /// The moment the sheet opened: the link is a snapshot of it.
@@ -33,7 +35,8 @@ struct ShareBalanceLinkView: View {
         try? BalanceLink.url(for: BalanceSnapshot(
             group: group, me: me, people: people, expenses: expenses, balances: balances,
             includesExpenses: includesExpenses, now: now,
-            replyToken: allowsReplies ? replyToken : nil
+            replyToken: allowsReplies ? replyToken : nil,
+            share: services?.memberStatus.share(for: group.id) ?? .unknown
         ))
     }
 

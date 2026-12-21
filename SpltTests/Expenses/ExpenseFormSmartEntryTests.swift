@@ -173,6 +173,80 @@ struct ExpenseFormSmartEntryTests {
         #expect(model.category == .gifts)
     }
 
+    @Test func aToSplitCategoryIsMarkedAndFollowsANewTitle() async throws {
+        let harness = try ExpenseFormHarness()
+        // a payment from To Split brings the category the app found for its shop
+        let model = harness.newExpense(prefill: ExpenseDraft(title: "Starbucks", total: usd(640), category: .gifts))
+        #expect(model.category == .gifts)
+        // the category chip shows the sparkle for a category the app set
+        #expect(model.autoCategory == .gifts)
+        #expect(!model.isDirty)
+
+        model.title = "Uber to the airport"
+        model.detectCategory(delay: .zero)
+        await model.categoryTask?.value
+        #expect(model.category == .transport)
+        #expect(model.autoCategory == .transport)
+    }
+
+    @Test func aCategoryPickedByHandBeatsAToSplitOne() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense(prefill: ExpenseDraft(title: "Starbucks", total: usd(640), category: .drinks))
+        model.pickCategory(.gifts)
+        model.title = "Uber to the airport"
+        model.detectCategory(delay: .zero)
+        await model.categoryTask?.value
+        #expect(model.category == .gifts)
+        #expect(model.offeredCategory == .transport)
+    }
+
+    @Test func aDuplicatedExpenseKeepsItsCategoryUnmarked() async throws {
+        let harness = try ExpenseFormHarness()
+        let old = Expense(
+            groupID: harness.fixture.group.id, title: "Flat", total: usd(90_000), date: Date(), category: .rent,
+            paidBy: harness.me, split: .equal(participants: harness.fixture.everyone)
+        )
+        let model = harness.newExpense(prefill: ExpenseDraft(copying: old))
+        #expect(model.category == .rent)
+        #expect(model.autoCategory == nil)
+
+        model.title = "Uber to the airport"
+        model.detectCategory(delay: .zero)
+        await model.categoryTask?.value
+        #expect(model.category == .rent)
+    }
+
+    @Test func aToSplitCategoryComesBackWithUndo() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense(prefill: ExpenseDraft(title: "Starbucks", total: usd(640), category: .gifts))
+        // the title it came with is not read again, so the To Split category stays
+        model.detectCategory(delay: .zero)
+        await model.categoryTask?.value
+        #expect(model.category == .gifts)
+
+        await model.fill(fromPasted: "You spent $12.00 at Blue Bottle")
+        #expect(model.title == "Blue Bottle")
+        // the title field finds a category for the new title, as it does after any change
+        model.detectCategory(delay: .zero)
+        await model.categoryTask?.value
+
+        model.undoFill()
+        #expect(model.title == "Starbucks")
+        #expect(model.category == .gifts)
+        #expect(model.autoCategory == .gifts)
+        // and the title put back is not read again either
+        model.detectCategory(delay: .zero)
+        await model.categoryTask?.value
+        #expect(model.category == .gifts)
+    }
+
+    @Test func aRememberedGeneralCategoryHasNoSparkle() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense(prefill: ExpenseDraft(title: "Corner shop", total: usd(640), category: .general))
+        #expect(model.category == .general)
+        #expect(model.autoCategory == nil)
+    }
+
     @Test func categoryHintsMapOntoAppCategories() {
         #expect(ExpenseCategory(.food) == .dining)
         #expect(ExpenseCategory(.lodging) == .lodging)
@@ -404,6 +478,199 @@ struct ExpenseFormSmartEntryTests {
         // the restored text counts as read, so leaving the field does not fill it again
         await model.fillFromTitleIfDescribed()
         #expect(model.amountText.isEmpty)
+    }
+
+    @Test func undoKeepsACategoryPickedByHandSince() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.title = "Taxi 30 with Sam, I paid"
+        await model.fillFromTitleIfDescribed()
+        model.pickCategory(.gifts)
+        #expect(model.canUndoFill)
+
+        model.undoFill()
+        #expect(model.amountText.isEmpty)
+        #expect(model.title == "Taxi 30 with Sam, I paid")
+        #expect(model.category == .gifts)
+        #expect(model.categoryPickedByHand)
+    }
+
+    @Test func undoKeepsADayChangedSince() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.title = "Taxi 30 with Sam"
+        await model.fillFromTitleIfDescribed()
+        let picked = try #require(Calendar.current.date(byAdding: .day, value: -4, to: model.date))
+        model.date = picked
+        #expect(model.canUndoFill)
+
+        model.undoFill()
+        #expect(model.amountText.isEmpty)
+        #expect(model.participants == harness.fixture.everyone)
+        #expect(model.date == picked)
+    }
+
+    // MARK: Descriptions that read like a payment
+
+    @Test func aTitleWithAPriceAndAPayerIsADescription() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.title = "Lunch $40, Priya paid"
+        await model.fillFromTitleIfDescribed()
+
+        #expect(model.amountText == "40.00")
+        #expect(model.payer.single == harness.priya)
+        #expect(model.participants.contains(harness.priya))
+        #expect(model.title.localizedCaseInsensitiveContains("lunch"))
+        #expect(!model.title.localizedCaseInsensitiveContains("priya"))
+        #expect(model.filledNotice?.contains("pasted") == false)
+    }
+
+    @Test func aTitleInAnotherCurrencyWithPeopleIsADescription() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.title = "Dinner €60 with Sam, I paid"
+        await model.fillFromTitleIfDescribed()
+
+        #expect(model.currencyCode == "EUR")
+        #expect(model.amountText == "60.00")
+        #expect(model.participants == [harness.me, harness.sam])
+        #expect(model.payer.single == harness.me)
+        #expect(model.title.localizedCaseInsensitiveContains("dinner"))
+    }
+
+    @Test func aPastedNoteThatSaysWhoPaidIsADescription() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        await model.fill(fromPasted: "Groceries $85 paid by Sam")
+        #expect(model.amountText == "85.00")
+        #expect(model.payer.single == harness.sam)
+        #expect(model.filledNotice?.contains("pasted") == false)
+    }
+
+    @Test func aWorkedOutTotalStaysWithTheDescription() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        // the payment reader sees $20; the note says it was $20 for each of three
+        await model.fill(fromPasted: "Pizza $20 each with Sam and Priya, I paid")
+        #expect(model.amountText == "60.00")
+        #expect(model.participants == harness.fixture.everyone)
+        #expect(model.payer.single == harness.me)
+        #expect(model.filledNotice?.contains("pasted") == false)
+    }
+
+    @Test func aDollarOrRupeeSignIsReadInTheGroupsOwnCurrency() async throws {
+        let harness = try ExpenseFormHarness()
+        let rupees = harness.newExpense()
+        rupees.changeCurrency(to: "PKR")
+        await rupees.fill(fromPasted: "Dinner Rs 1,200 with Sam, I paid by card")
+        #expect(rupees.total == Money(minorUnits: 120_000, currencyCode: "PKR"))
+        #expect(rupees.participants == [harness.me, harness.sam])
+        #expect(rupees.payer.single == harness.me)
+
+        let dollars = harness.newExpense()
+        dollars.changeCurrency(to: "TWD")
+        await dollars.fill(fromPasted: "Lunch $40, Sam paid")
+        #expect(dollars.total == Money(minorUnits: 4000, currencyCode: "TWD"))
+        #expect(dollars.payer.single == harness.sam)
+    }
+
+    /// Bank texts and receipts that say "paid", "with" or a member's name still read as payments.
+    @Test func pastedBankTextsAndReceiptsStayPayments() async throws {
+        let harness = try ExpenseFormHarness()
+        // "Bill paid" is a member paying in a note, and a bill being paid in a bank text
+        let bill = Person(name: "Bill", avatarSeed: 4)
+        try harness.fixture.services.people.add(bill)
+        var group = harness.fixture.group
+        group.memberIDs.append(bill.id)
+        try harness.fixture.services.groups.update(group)
+        let texts = [
+            "Bill paid: $120.00 to PG&E from your account ending 4321.",
+            "Server: Sam\nPaid $45.00",
+            "You paid $18.75 to Joe's Pizza with Apple Cash.",
+            "Venmo: You paid Priya $25.00 for pizza",
+            "PayPal: You sent $60.00 USD to Priya Nair.",
+            "Chase: You made a $45.00 transaction with BLUE BOTTLE COFFEE on your card ending in 1234.",
+            "Thanks for riding with Sam!\nLyft fare (12.4mi, 23m 10s) $21.30\nTip $4.00\nTotal charged $25.30\nVisa *1234",
+            "Your receipt from Sweetgreen\nKale Caesar $13.95\nLemonade $4.50\nSubtotal $18.45\nTax $1.62\nTotal $20.07\nPaid with Visa",
+            "Paid $12.00 at Blue Bottle with Apple Pay. Sam's Club points earned."
+        ]
+        for text in texts {
+            let model = harness.newExpense()
+            let everyone = model.participants
+            let payment = try #require(PaymentTextParser.parse(text, localCurrency: "USD", now: harness.fixture.clock.start), "\(text)")
+            await model.fill(fromPasted: text)
+            #expect(model.total == payment.amount, "\(text)")
+            #expect(model.title == (payment.merchant ?? ""), "\(text)")
+            #expect(model.participants == everyone, "\(text)")
+            #expect(model.payer.single == harness.me, "\(text)")
+            #expect(model.filledNotice?.hasPrefix("Filled in from the pasted text.") == true, "\(text)")
+        }
+    }
+
+    @Test func aPastedBankTextMovesTheDayItGives() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        let calendar = Calendar.current
+        let start = harness.fixture.clock.start
+        let earlier = try #require(calendar.date(byAdding: .day, value: -3, to: start))
+        let written = earlier.formatted(.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US")))
+        await model.fill(fromPasted: "Card ending 9921 charged $7.25 at CORNERSTORE 22 on \(written).")
+
+        #expect(model.amountText == "7.25")
+        #expect(calendar.isDate(model.date, inSameDayAs: earlier))
+        #expect(model.filledNotice?.hasPrefix("Filled in from the pasted text.") == true)
+        #expect(model.filledNotice?.hasSuffix("from the pasted text.") == true)
+        model.undoFill()
+        #expect(calendar.isDate(model.date, inSameDayAs: start))
+    }
+
+    @Test func undoingAPastedBankTextKeepsADayChangedSince() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        let calendar = Calendar.current
+        let start = harness.fixture.clock.start
+        let earlier = try #require(calendar.date(byAdding: .day, value: -3, to: start))
+        let written = earlier.formatted(.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US")))
+        await model.fill(fromPasted: "Card ending 9921 charged $7.25 at CORNERSTORE 22 on \(written).")
+        let picked = try #require(calendar.date(byAdding: .day, value: -10, to: start))
+        model.date = picked
+        #expect(model.canUndoFill)
+
+        model.undoFill()
+        #expect(model.amountText.isEmpty)
+        #expect(model.date == picked)
+    }
+
+    @Test func aPaymentTypedIntoTheTitleIsCalledADescription() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        let calendar = Calendar.current
+        let start = harness.fixture.clock.start
+        let earlier = try #require(calendar.date(byAdding: .day, value: -3, to: start))
+        let written = earlier.formatted(.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US")))
+        model.title = "Card ending 9921 charged $7.25 at CORNERSTORE 22 on \(written)."
+        await model.fillFromTitleIfDescribed()
+
+        #expect(model.amountText == "7.25")
+        #expect(calendar.isDate(model.date, inSameDayAs: earlier))
+        #expect(model.filledNotice?.hasPrefix("Filled in from your description.") == true)
+        #expect(model.filledNotice?.hasSuffix("from your note.") == true)
+        #expect(model.filledNotice?.contains("pasted") == false)
+    }
+
+    @Test func aPastedBankTextLeavesAPickedDayAlone() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        let calendar = Calendar.current
+        let start = harness.fixture.clock.start
+        let picked = try #require(calendar.date(byAdding: .day, value: -10, to: start))
+        model.date = picked
+        let earlier = try #require(calendar.date(byAdding: .day, value: -3, to: start))
+        let written = earlier.formatted(.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US")))
+        await model.fill(fromPasted: "Card ending 9921 charged $7.25 at CORNERSTORE 22 on \(written).")
+        #expect(model.date == picked)
+        #expect(model.filledNotice?.contains("The date is now") == false)
     }
 
     @Test func theNoticeGoesOnceTheFormChanges() async throws {

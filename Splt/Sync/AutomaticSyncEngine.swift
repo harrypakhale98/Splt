@@ -30,6 +30,8 @@ final class AutomaticSyncEngine: SyncEngine {
     @ObservationIgnored private let stateStore: any SyncStateStore
     @ObservationIgnored private var isEvaluating = false
     @ObservationIgnored private var evaluateAgain = false
+    /// Whether an earlier launch left saved engine state, read when iCloud turned out to be out of reach.
+    @ObservationIgnored private var fetchedOnAnEarlierLaunch = true
 
     init(
         environment: @escaping @Sendable () -> SyncEnvironment = { .current },
@@ -78,7 +80,14 @@ final class AutomaticSyncEngine: SyncEngine {
         try await current.sendChanges()
     }
 
-    var hasFetchedOnce: Bool { current.hasFetchedOnce }
+    /// While iCloud is only out of reach for now, nothing is being fetched, but that is not the same as
+    /// having nothing to fetch: on a new or restored phone the groups are still in iCloud. Whether this
+    /// device ever fetched them is what an earlier launch saved, as the CloudKit engine reads it when it
+    /// starts. Saying "yes" here would show an empty list as if there were no groups.
+    var hasFetchedOnce: Bool {
+        if case .noOp(.accountUnavailable)? = choice { return fetchedOnAnEarlierLaunch }
+        return current.hasFetchedOnce
+    }
 
     func fetchChanges() async throws {
         try await current.fetchChanges()
@@ -145,6 +154,13 @@ final class AutomaticSyncEngine: SyncEngine {
         return current.groupsSharedWithMe
     }
 
+    var groupsSharedByMe: Set<GroupID> {
+        if answersFromLastKnownState {
+            return stateStore.loadMetadata().groupsSharedByMe
+        }
+        return current.groupsSharedByMe
+    }
+
     /// Before the account has been looked at, and while it cannot be reached, whose group is whose
     /// is what was last saved. Answering "nobody's" would offer Delete for a group you only joined.
     private var answersFromLastKnownState: Bool {
@@ -195,6 +211,9 @@ final class AutomaticSyncEngine: SyncEngine {
         case .cloudKit(let identifier):
             current = makeCloudKitEngine(identifier)
         case .noOp(let reason):
+            if reason == .accountUnavailable {
+                fetchedOnAnEarlierLaunch = stateStore.loadEngineState(.privateDatabase) != nil
+            }
             current = NoOpSyncEngine(reason: reason)
         }
         publish(current.status)

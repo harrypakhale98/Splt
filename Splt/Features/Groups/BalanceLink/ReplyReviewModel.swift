@@ -20,8 +20,9 @@ final class ReplyReviewModel {
             /// Shares in the group's member order.
             case expense(Expense, payer: Person, shares: [ShareLine])
             case payment(Payment, from: Person, to: Person)
-            /// Someone's picks on a receipt, saved as Pick Your Items saves them. `creator` is who
-            /// updates the split from everyone's picks, or nil when that is you.
+            /// Someone's picks on a receipt, saved as Pick Your Items saves them, or straight into the
+            /// split when they are on Splt and you added the expense. `creator` is who updates the split
+            /// from everyone's picks, or nil when that is you.
             case picks(Expense, picker: Person, items: [SplitItem], creator: String?)
         }
 
@@ -57,9 +58,14 @@ final class ReplyReviewModel {
         case receiptChanged(groupName: String)
         /// The person isn't in the expense, so they have nothing to pick, as in the app.
         case notInExpense(name: String)
-        /// Picks that name you, or someone on Splt, who pick their own items in the app. Only a friend
-        /// without the app picks from a link, so these didn't come from the person they name.
+        /// Picks that name you, or someone who has joined the group or may have, who pick their own items in the app.
+        /// Only a friend who can't open the group in Splt picks from a link, so these didn't come from the
+        /// person they name.
         case picksInApp(name: String, isYou: Bool)
+        /// Picks for someone on Splt, on an expense someone else added. Every other phone would refuse them
+        /// if they were saved here (`PickSaving`), and only the phone of whoever added an expense changes
+        /// its split. `adder` is nil when the expense doesn't say who added it.
+        case picksNeedAdder(name: String, adder: String?)
     }
 
     enum State: Equatable {
@@ -76,12 +82,36 @@ final class ReplyReviewModel {
     private let store: BalanceReplyStore
     private let replyID: String
     private let token: String?
+    private let fragment: String
+    private let now: Date
 
     init(fragment: String, services: DataServices, store: BalanceReplyStore = BalanceReplyStore(), now: Date = Date()) {
         self.services = services
         self.store = store
+        self.fragment = fragment
+        self.now = now
         replyID = BalanceReply.id(ofFragment: fragment)
         token = (try? BalanceReply(fragment: fragment))?.token
+        state = Self.resolve(fragment: fragment, services: services, store: store, now: now)
+    }
+
+    /// The group whose share should be read again before these picks are added: they are for someone on
+    /// Splt this phone takes not to have joined, which it knows from the last time it read the share.
+    /// They may have joined since, and then they pick in the app. Nil for anything else.
+    var groupToReadAgain: GroupID? {
+        guard case .ready(let proposal) = state, case .picks(_, let picker, _, _) = proposal.item,
+              services.memberStatus.status(of: picker, in: proposal.group.id) == .notJoinedYet else { return nil }
+        return proposal.group.id
+    }
+
+    /// Reads that group's share from iCloud, which records who has accepted it, and reads the reply again
+    /// with what was found. Offline, or when the read fails, nothing new is known and the review stays as
+    /// it is, for you to check. Saving looks at who has joined once more either way.
+    func readShareAgain(using sharing: any GroupSharing) async {
+        guard let group = groupToReadAgain else { return }
+        _ = await sharing.isSharedByMe(groupID: group)
+        // only a review still waiting: one added meanwhile has said so already
+        guard case .ready = state else { return }
         state = Self.resolve(fragment: fragment, services: services, store: store, now: now)
     }
 
@@ -187,8 +217,12 @@ final class ReplyReviewModel {
             if !members.contains(author.id) {
                 return .problem(.personLeft(name: author.name, groupName: groupName))
             }
-            // a link's picks are for friends without the app; anyone on Splt picks in the app, as themselves
-            if author.id == me || author.claimedByCloudUserID != nil {
+            // A link's picks are for friends who can't open the group in Splt: someone added by name, or
+            // someone on Splt this phone knows has not joined. Anyone who has joined picks in the app, as
+            // themselves, and so does anyone on iCloud where this phone cannot tell, so a reply made up in
+            // their name never changes their picks (`MemberStatus.picksOnlyInApp`).
+            let status = services.memberStatus.status(of: author, in: group.id)
+            if author.id == me || status.picksOnlyInApp(author) {
                 return .problem(.picksInApp(name: author.name, isYou: author.id == me))
             }
             // the numbers point into the list this phone kept when it made the link
@@ -204,6 +238,12 @@ final class ReplyReviewModel {
             let details = try? services.expenses.details(id: expense.id)
             let creator: String? = details?.createdBy.flatMap { creator in
                 creator == me ? nil : ((try? services.people.people(ids: [creator]))?.first?.name ?? String(localized: "Someone"))
+            }
+            // Nothing is saved here that another phone would turn down. Picks for a friend without the app
+            // count from any member. For someone on Splt they count only from that person, so this phone
+            // can put them into an expense you added, and into nobody else's.
+            if PickSaving.of(picker: author, status: status, expenseCreatedBy: details?.createdBy, me: me) == .refused {
+                return .problem(.picksNeedAdder(name: author.name, adder: creator))
             }
             return .ready(Proposal(
                 group: group, author: author, me: me,

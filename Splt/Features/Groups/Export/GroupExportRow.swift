@@ -5,6 +5,8 @@ import SwiftUI
 struct GroupExportRow: View {
     /// The group's name, the subject when the file goes by mail.
     let groupName: String
+    /// Expenses from a newer version of Splt that the files leave out.
+    var leftOut = 0
     let state: (GroupExportKind) -> GroupExportState
     let prepare: (GroupExportKind) -> Void
 
@@ -46,7 +48,18 @@ struct GroupExportRow: View {
             .accessibilityElement(children: .combine)
         case .ready(let url):
             ShareLink(item: url, subject: Text(groupName)) {
-                Label("Share \(shortName(kind))", systemImage: "square.and.arrow.up")
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Share \(shortName(kind))")
+                        if let leftOutNote {
+                            Text(leftOutNote)
+                                .font(.subheadline)
+                                .foregroundStyle(Ink.secondary)
+                        }
+                    }
+                } icon: {
+                    Image(systemName: "square.and.arrow.up")
+                }
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 8) {
@@ -55,6 +68,15 @@ struct GroupExportRow: View {
                     .foregroundStyle(Ink.owe)
                 Button("Try Again", systemImage: "arrow.clockwise") { prepare(kind) }
             }
+        }
+    }
+
+    /// The same reason the group screen gives for leaving them out of its balances.
+    private var leftOutNote: LocalizedStringKey? {
+        switch leftOut {
+        case ...0: nil
+        case 1: "One expense came from a newer version of Splt and isn't included. Update Splt to include it."
+        default: "\(leftOut) expenses came from a newer version of Splt and aren't included. Update Splt to include them."
         }
     }
 
@@ -87,9 +109,10 @@ struct GroupExportRow: View {
     List {
         GroupExportRow(
             groupName: "Lisbon Trip",
+            leftOut: 1,
             state: { kind in
                 switch kind {
-                case .csv: .idle
+                case .csv: .ready(URL(filePath: "/tmp/Lisbon Trip.csv"))
                 case .pdf: .preparing
                 case .json: .failed("Couldn't prepare the export. Try again.")
                 }

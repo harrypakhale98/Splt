@@ -31,8 +31,8 @@ struct InboxSection: View {
                             }
                         }
                     }
-                    if let muted = controller.mutedNotice {
-                        mutedRow(muted)
+                    if let notice = controller.undoNotice {
+                        undoRow(notice)
                     }
                     if !review.rows.isEmpty {
                         Button("Missed One? Add It") { router.present(.addExpense) }
@@ -61,7 +61,7 @@ struct InboxSection: View {
     /// Whether the section shows anything, so Activity can leave its empty state off while it does.
     static func hasContent(_ review: InboxReview?, controller: InboxController, manualAdds: Int, offerDismissed: Bool) -> Bool {
         guard let review else { return false }
-        return !review.rows.isEmpty || !review.wrapUps.isEmpty || controller.mutedNotice != nil
+        return !review.rows.isEmpty || !review.wrapUps.isEmpty || controller.undoNotice != nil
             || showsOffer(controller: controller, manualAdds: manualAdds, offerDismissed: offerDismissed)
     }
 
@@ -170,14 +170,15 @@ struct InboxSection: View {
         .accessibilityValue(controller.showsEverythingElse ? String(localized: "Shown") : String(localized: "Hidden"))
     }
 
-    private func mutedRow(_ payment: PendingPayment) -> some View {
+    /// "Split with Lisbon.", "Kept as yours." or, when Mine muted the merchant, that Splt won't ask again. Undo takes the swipe back.
+    private func undoRow(_ notice: UndoNotice) -> some View {
         HStack {
-            Text("Splt won't ask about \(payment.merchant) again.")
+            Text(notice.message)
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
             Spacer(minLength: 8)
             // the label fills a 44 point tall target, so a tap finds the button and not just its word
-            Button { Motion.perform(Motion.smooth) { controller.undoMute() } } label: {
+            Button { Motion.perform(Motion.smooth) { controller.undo() } } label: {
                 Text("Undo").frame(minHeight: 44).contentShape(Rectangle())
             }
             .font(.footnote.weight(.semibold))
@@ -254,6 +255,8 @@ struct InboxPresentation: ViewModifier {
             .onChange(of: router.pendingPayment) { openPending() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { controller.inbox.refresh() }
+                // a swipe can't be taken back after leaving Splt, as Settle Up's can't
+                if phase == .background { controller.dropUndo() }
             }
             .sheet(item: $controller.editing) { editing in
                 ExpenseFormView(mode: .add(groupID: editing.groupID, prefill: editing.draft)) { expense in
@@ -266,7 +269,7 @@ struct InboxPresentation: ViewModifier {
             .sheet(isPresented: $controller.showsSetup) {
                 NavigationStack { PaymentCaptureSetupView(showsDone: true) }
             }
-            .alert("Couldn't Split", isPresented: errorShown) {
+            .alert(controller.errorTitle ?? String(localized: "Couldn't Split"), isPresented: errorShown) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(controller.errorMessage ?? "")
@@ -277,14 +280,9 @@ struct InboxPresentation: ViewModifier {
         Binding(get: { controller.errorMessage != nil }, set: { if !$0 { controller.errorMessage = nil } })
     }
 
-    /// A payment a notification or Siri asked to open, once the list knows about it.
+    /// A payment a widget, notification or Siri asked to open.
     private func openPending() {
-        guard let id = router.pendingPayment, controller.review != nil else { return }
-        router.pendingPayment = nil
-        if !controller.openPayment(id), controller.review?.row(for: id)?.target == nil,
-           controller.review?.row(for: id) != nil {
-            router.present(.newGroup)
-        }
+        controller.openLinkedPayment(router: router)
     }
 }
 

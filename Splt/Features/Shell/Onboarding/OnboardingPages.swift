@@ -27,9 +27,26 @@ enum OnboardingLayout {
     static let margin = Depth.pageMargin
 }
 
+/// An invite pasted on the welcome page: to join a group, or to become friends with whoever sent it.
+enum PastedInvite: Equatable {
+    case group(JoinInvite)
+    case friend(FriendInvite)
+
+    /// The first invite in pasted text. A group invite wins when the text holds both.
+    init?(text: String) {
+        if let invite = JoinInvite(text: text) {
+            self = .group(invite)
+        } else if let invite = FriendInvite(text: text) {
+            self = .friend(invite)
+        } else {
+            return nil
+        }
+    }
+}
+
 /// What Splt is, and a way in for someone who came from an invite.
 struct OnboardingWelcomePage: View {
-    var onInvite: (JoinInvite) -> Void = { _ in }
+    var onInvite: (PastedInvite) -> Void = { _ in }
     @State private var notAnInvite = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -72,7 +89,7 @@ struct OnboardingWelcomePage: View {
             }
             if !stacked { Spacer(minLength: 8) }
             PasteButton(payloadType: String.self) { strings in
-                let invite = strings.lazy.compactMap { JoinInvite(text: $0) }.first
+                let invite = strings.lazy.compactMap { PastedInvite(text: $0) }.first
                 Task { @MainActor in
                     if let invite {
                         notAnInvite = false

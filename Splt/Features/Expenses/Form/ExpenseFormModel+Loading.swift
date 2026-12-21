@@ -99,7 +99,14 @@ extension ExpenseFormModel {
             setAmount(total)
         }
         if let date = draft.date { self.date = date }
-        if let category = draft.category { self.category = category }
+        if let category = draft.category {
+            self.category = category
+            // the category goes with this title, so the same title is not read again, after an Undo either
+            categoryTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Found by the app, not chosen: it shows the sparkle, and a new title may change it. General is no
+            // finding, so it shows none, and a new title may change it all the same.
+            if !draft.categoryIsChosen, category != .general { autoCategory = category }
+        }
         if !draft.note.isEmpty { note = draft.note }
         if let repeats = draft.repeats { repeatChoice.frequency = repeats }
         // The draft can name people who have left the group since. The form cannot show them,

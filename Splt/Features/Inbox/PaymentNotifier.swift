@@ -254,9 +254,12 @@ enum PaymentNotificationActions {
             // a nudge written before the Face ID lock was on still has this button. The lock blocks splitting
             // from it, so the payment waits in To Split and shows the next time Splt opens.
             guard !NotificationPrivacy.isHidingDetails(store: store) else { return (link, false) }
+            // the group may have been archived or left since the nudge was written. Only a group To Split would
+            // still offer is split into, so leaving a group stays left; otherwise the payment waits in the app.
             guard let services = inbox.services ?? IntentServices.shared.live(),
                   let groupID = groupID.flatMap(UUID.init(uuidString:)),
-                  let group = try? services.groups.group(id: GroupID(rawValue: groupID)),
+                  let group = SplitTargetPicker.offeredGroups(services: services, defaults: store)
+                      .first(where: { $0.id.rawValue == groupID }),
                   (try? inbox.split(payment, into: group, services: services)) != nil else { return (link, false) }
             return (nil, true)
         default:

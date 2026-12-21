@@ -23,6 +23,8 @@ final class DataServices {
 
     let groupsStore: GroupsStore
     let friendsStore: FriendsStore
+    /// Who has each group, as sync last read it from the groups' iCloud shares. Empty without iCloud.
+    let memberStatus: MemberStatusStore
 
     private var currencyObserver: ContainerChangeObserver?
     private var warmedCurrencies: Set<String> = []
@@ -49,7 +51,9 @@ final class DataServices {
         self.comments = SwiftDataCommentRepository(environment)
         self.activity = activity
         self.recurring = SwiftDataRecurringExpenseRepository(environment)
-        self.claims = SwiftDataItemClaimRepository(environment, expenses: expenses)
+        let memberStatus = MemberStatusStore()
+        self.memberStatus = memberStatus
+        self.claims = SwiftDataItemClaimRepository(environment, expenses: expenses, memberStatus: memberStatus)
         self.search = SwiftDataSearchRepository(environment)
         self.groupsStore = GroupsStore(groups: groups, people: people, activity: activity, container: container)
         self.friendsStore = FriendsStore(people: people, container: container)

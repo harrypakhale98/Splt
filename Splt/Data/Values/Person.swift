@@ -31,4 +31,7 @@ struct Person: Hashable, Sendable, Codable, Identifiable {
 
     var isMe: Bool { kind == .me }
     var isPlaceholder: Bool { kind == .placeholder }
+    /// Added by name, and nobody has joined as them: the one kind of person whose id is random, who can
+    /// be taken over by whoever joins, and whose picks any member may save.
+    var isWithoutTheApp: Bool { isPlaceholder && claimedByCloudUserID == nil }
 }

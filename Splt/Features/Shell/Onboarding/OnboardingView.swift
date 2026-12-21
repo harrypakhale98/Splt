@@ -65,7 +65,7 @@ struct OnboardingView: View {
     @ViewBuilder
     private func pageView(_ page: OnboardingPage) -> some View {
         switch page {
-        case .welcome: OnboardingWelcomePage(onInvite: join)
+        case .welcome: OnboardingWelcomePage(onInvite: accept)
         case .profile: OnboardingProfilePage(profile: profile, preferences: preferences)
         case .demo: OnboardingDemoPage(demo: demo)
         }
@@ -84,7 +84,18 @@ struct OnboardingView: View {
         path.append(next)
     }
 
-    /// A pasted invite skips the rest of the tour: joining is what this person came for.
+    /// A pasted invite skips the rest of the tour: joining, or adding the friend who sent it, is what
+    /// this person came for.
+    private func accept(_ invite: PastedInvite) {
+        switch invite {
+        case .group(let invite):
+            join(invite)
+        case .friend(let invite):
+            finish()
+            router?.open(.invite(invite))
+        }
+    }
+
     private func join(_ invite: JoinInvite) {
         // the name page was skipped, so take the name the invite was made for over a guess from the device
         if let name = invite.name, !profile.hasChosenName { profile.displayName = name }

@@ -58,6 +58,9 @@ final class GroupSettingsViewModel {
     @ObservationIgnored private let payments: any PaymentRepository
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let leftGroups: LeftGroupsStore
+    /// Who has the group, as far as this phone can tell. Read live, so a share iCloud reads while the
+    /// sheet is open updates the rows.
+    @ObservationIgnored private let memberStatus: MemberStatusStore
     /// The calendar the date pickers show, which says what day a picked date is.
     @ObservationIgnored private let calendar: Calendar
     /// The group as the fields were filled from it. Saving writes only what differs from this.
@@ -77,6 +80,7 @@ final class GroupSettingsViewModel {
         people = services.people
         expenses = services.expenses
         payments = services.payments
+        memberStatus = services.memberStatus
         self.now = now
         load()
     }
@@ -353,6 +357,16 @@ final class GroupSettingsViewModel {
         memberRows.contains { $0.id == person.id }
     }
 
+    /// Whether a member has the group, by the one rule every member row follows.
+    func status(of row: MemberRow) -> MemberStatus {
+        memberStatus.status(of: row.person, in: groupID)
+    }
+
+    /// The members still waiting to get the group, in member order, for Invite Everyone.
+    var waitingMembers: [Person] {
+        memberStatus.waiting(among: memberRows.map(\.person), in: groupID)
+    }
+
     /// Adds a friend from the picker. Removing stays a swipe on the member list, where a
     /// "settle up first" message can be seen; the picker sits over it and would hide that alert.
     func addFriend(_ person: Person) {
@@ -429,6 +443,13 @@ final class GroupSettingsViewModel {
         return true
     }
 
+    /// True when other people have the group, so archiving it, which puts it away for them too, asks first.
+    var asksBeforeArchiving: Bool {
+        GroupArchiving.asksFirst(
+            share: memberStatus.share(for: groupID), sharedWithMe: isSharedWithMe == true, sharedByMe: isSharedByMe
+        )
+    }
+
     func toggleArchived() {
         guard let group else { return }
         perform { try groups.setArchived(!group.isArchived, id: groupID) }
@@ -452,6 +473,9 @@ final class GroupSettingsViewModel {
     // MARK: Export
 
     private(set) var exportStates: [GroupExportKind: GroupExportState] = [:]
+    /// Expenses from a newer version of Splt that the last export left out, because this version can't
+    /// read them. The Share rows say so, as the group screen does for its balances.
+    private(set) var exportLeftOut = 0
     /// Where export files are written. Tests point it somewhere else.
     @ObservationIgnored var exportDirectory = GroupExportFile.defaultDirectory
 
@@ -477,6 +501,10 @@ final class GroupSettingsViewModel {
     func prepareExport(_ kind: GroupExportKind) async {
         if exportState(kind) == .preparing { return }
         exportStates[kind] = .preparing
+        // every format reads the expenses this version can read, so all of them leave out the same ones
+        let stored = (try? expenses.storedCount(in: groupID)) ?? 0
+        let readable = (try? expenses.expenses(in: groupID).count) ?? stored
+        exportLeftOut = max(0, stored - readable)
         do {
             let url = try await exportJob(kind).run()
             exportStates[kind] = .ready(url)

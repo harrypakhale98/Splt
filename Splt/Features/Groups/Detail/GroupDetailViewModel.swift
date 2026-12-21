@@ -51,6 +51,10 @@ final class GroupDetailViewModel {
     @ObservationIgnored private let people: any PersonRepository
     @ObservationIgnored private let expenseRepository: any ExpenseRepository
     @ObservationIgnored private let activityRepository: any ActivityRepository
+    /// Who has the group, as far as this phone can tell. Read live, so the joined line follows sync.
+    @ObservationIgnored private let memberStatus: MemberStatusStore
+    /// Whether anyone could be invited now. Without iCloud nobody can, so the joined line has nothing to offer.
+    @ObservationIgnored private let canInvite: @MainActor () -> Bool
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private var observer: ContainerChangeObserver?
@@ -100,13 +104,16 @@ final class GroupDetailViewModel {
         groupID: GroupID,
         services: DataServices,
         now: @escaping @Sendable () -> Date = { Date() },
-        calendar: Calendar = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent,
+        canInvite: @escaping @MainActor () -> Bool = { GroupInvites.canSend }
     ) {
         self.groupID = groupID
+        self.canInvite = canInvite
         groups = services.groups
         people = services.people
         expenseRepository = services.expenses
         activityRepository = services.activity
+        memberStatus = services.memberStatus
         self.now = now
         self.calendar = calendar
         observer = ContainerChangeObserver(container: services.container) { [weak self] in self?.scheduleRefresh() }
@@ -173,6 +180,16 @@ final class GroupDetailViewModel {
 
     var isSettled: Bool {
         balances?.isSettled ?? true
+    }
+
+    /// How many members have the group, for "2 of 5 joined". Nil hides the line: iCloud sync isn't
+    /// connected so nobody can be invited, everyone has it, this phone can't tell for someone, or it is
+    /// your one-to-one group with a friend.
+    var joinedSummary: JoinedSummary? {
+        guard canInvite(), let group, group.kind != .friend,
+              let summary = memberStatus.summary(of: members, in: groupID), !summary.isEveryone
+        else { return nil }
+        return summary
     }
 
     // MARK: Expenses

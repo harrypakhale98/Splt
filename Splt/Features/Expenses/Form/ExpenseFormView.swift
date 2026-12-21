@@ -192,6 +192,9 @@ private struct ExpenseFormScreen: View {
             model.refreshDuplicates()
         }
         .onChange(of: model.amountText) { model.refollowPayments() }
+        #if DEBUG
+        .onAppear { model.applySampleReceiptIfAsked() }
+        #endif
         .onChange(of: focus) { _, new in if new != nil { closeKeypad() } }
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 8) {

@@ -1,5 +1,6 @@
 import Observation
 import SwiftUI
+import UIKit
 
 /// Holds the payment that was just recorded so a banner can offer to undo it for a few seconds.
 /// The activity feed offers the same undo later.
@@ -16,15 +17,24 @@ final class SettleUndoCenter {
             case .undone(let text): text
             }
         }
+
+        /// Only a banner with Undo on it waits for VoiceOver. What Undo did is said aloud, and goes on time.
+        var offersUndo: Bool {
+            if case .recorded = self { true } else { false }
+        }
     }
 
     private(set) var banner: Banner?
 
-    @ObservationIgnored private let visibleFor: Duration
+    @ObservationIgnored private let timeout: UndoTimeout
     @ObservationIgnored private var hideTask: Task<Void, Never>?
 
-    init(visibleFor: Duration = SettleTiming.banner) {
-        self.visibleFor = visibleFor
+    init(
+        visibleFor: Duration = SettleTiming.banner,
+        voiceOverIsRunning: @escaping UndoTimeout.VoiceOverCheck = UndoTimeout.systemVoiceOver,
+        voiceOverChanges: @escaping UndoTimeout.VoiceOverChanges = UndoTimeout.systemVoiceOverChanges
+    ) {
+        timeout = UndoTimeout(visibleFor: visibleFor, voiceOverIsRunning: voiceOverIsRunning, voiceOverChanges: voiceOverChanges)
     }
 
     func show(_ receipt: SettleReceipt) {
@@ -52,11 +62,7 @@ final class SettleUndoCenter {
         hideTask?.cancel()
         self.banner = banner
         AccessibilityNotification.Announcement(banner.message).post()
-        hideTask = Task { [visibleFor] in
-            try? await Task.sleep(for: visibleFor)
-            guard !Task.isCancelled else { return }
-            self.banner = nil
-        }
+        hideTask = timeout.start(waitsForVoiceOver: banner.offersUndo) { [weak self] in self?.banner = nil }
     }
 }
 
@@ -78,4 +84,62 @@ enum SettleTiming {
     static let confirmation: Duration = slow ? .seconds(3) : .seconds(2)
     /// The undo banner.
     static let banner: Duration = slow ? .seconds(120) : .seconds(8)
+}
+
+/// When an Undo line goes by itself, for Settle Up's banner and the To Split line alike: once its time is
+/// up, unless VoiceOver is on. Then it stays until the next settle or swipe takes its place, Splt goes to
+/// the background, or VoiceOver goes off, which gives it its time again: a timer would take it away before
+/// VoiceOver gets to it.
+struct UndoTimeout {
+    typealias VoiceOverCheck = @MainActor @Sendable () -> Bool
+    /// A new stream of VoiceOver going on or off, for each line that waits.
+    typealias VoiceOverChanges = @MainActor @Sendable () -> AsyncStream<Void>
+
+    static let systemVoiceOver: VoiceOverCheck = { UIAccessibility.isVoiceOverRunning }
+
+    static let systemVoiceOverChanges: VoiceOverChanges = {
+        AsyncStream { continuation in
+            let observer = Observer(NotificationCenter.default.addObserver(
+                forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: nil
+            ) { _ in continuation.yield() })
+            continuation.onTermination = { _ in observer.remove() }
+        }
+    }
+
+    var visibleFor: Duration
+    /// Asked when the time is up, so VoiceOver turned on in the meantime counts too.
+    var voiceOverIsRunning: VoiceOverCheck
+    var voiceOverChanges: VoiceOverChanges = UndoTimeout.systemVoiceOverChanges
+
+    /// Runs `hide` once the time is up, unless it `waitsForVoiceOver` and VoiceOver is on by then. Cancel
+    /// the task to keep the line.
+    @MainActor
+    func start(waitsForVoiceOver: Bool = true, hiding hide: @escaping @MainActor @Sendable () -> Void) -> Task<Void, Never> {
+        Task { [visibleFor, voiceOverIsRunning, voiceOverChanges] in
+            // listening from the start, so VoiceOver going off during the wait isn't missed
+            let changes = voiceOverChanges()
+            try? await Task.sleep(for: visibleFor)
+            guard !Task.isCancelled else { return }
+            guard waitsForVoiceOver, voiceOverIsRunning() else {
+                hide()
+                return
+            }
+            // once VoiceOver goes off, the line gets its time again, then goes unless it came back on
+            for await _ in changes where !voiceOverIsRunning() {
+                try? await Task.sleep(for: visibleFor)
+                guard !Task.isCancelled else { return }
+                if !voiceOverIsRunning() {
+                    hide()
+                    return
+                }
+            }
+        }
+    }
+
+    /// Removes a notification observer when the stream it feeds ends.
+    private final class Observer: @unchecked Sendable {
+        private let token: any NSObjectProtocol
+        init(_ token: any NSObjectProtocol) { self.token = token }
+        func remove() { NotificationCenter.default.removeObserver(token) }
+    }
 }

@@ -17,6 +17,9 @@ protocol GroupSharing: Sendable {
     func isSharedByMe(groupID: GroupID) async -> Bool
     /// The groups other people shared with you. You leave those; a group of your own you delete.
     func groupsSharedWithMe() async -> Set<GroupID>
+    /// The groups you shared with others, as last known on this device. Unlike `isSharedByMe` it never
+    /// asks the network, so the groups list can ask about all of its groups at once.
+    func groupsSharedByMe() async -> Set<GroupID>
 }
 
 /// Used until sync provides sharing: the link is the app's own address for the group, which only
@@ -33,6 +36,8 @@ struct LocalGroupSharing: GroupSharing {
     func isSharedByMe(groupID: GroupID) async -> Bool { false }
 
     func groupsSharedWithMe() async -> Set<GroupID> { [] }
+
+    func groupsSharedByMe() async -> Set<GroupID> { [] }
 }
 
 extension EnvironmentValues {

@@ -51,13 +51,14 @@ private struct ExpenseDetailScreen: View {
         .toolbar { toolbar }
         .confirmationDialog("Delete Expense?", isPresented: $confirmsDelete, titleVisibility: .visible) {
             Button("Delete Expense", role: .destructive) {
-                model.delete()
+                // a delete that failed shows its alert, with no haptic or announcement saying it worked
+                guard model.delete() else { return }
                 deleteCount += 1
                 AccessibilityNotification.Announcement(String(localized: "Expense deleted")).post()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("It leaves everyone's balances. You can undo this right after.")
+            Text("It leaves everyone's balances. You can restore it from Activity.")
         }
         .alert("Couldn't Finish", isPresented: Binding(
             get: { model.actionError != nil }, set: { if !$0 { model.dismissError() } }

@@ -10,13 +10,21 @@ struct EmptyStateView: View {
     /// A quieter second choice under the main button, such as importing instead of starting fresh.
     var secondaryTitle: LocalizedStringKey?
     var secondaryAction: (() -> Void)?
+    /// A spinner in place of the symbol, for something on its way, such as groups coming from iCloud.
+    var showsProgress = false
+    /// One quiet line under the buttons, for something worth knowing that needs nothing done.
+    var note: String?
 
     var body: some View {
         ContentUnavailableView {
             Label {
                 Text(title).font(Typeface.heading)
             } icon: {
-                Image(systemName: systemImage).foregroundStyle(Ink.tertiary)
+                if showsProgress {
+                    ProgressView()
+                } else {
+                    Image(systemName: systemImage).foregroundStyle(Ink.tertiary)
+                }
             }
         } description: {
             Text(description).foregroundStyle(Ink.secondary)
@@ -34,6 +42,15 @@ struct EmptyStateView: View {
                     .buttonStyle(QuietButtonStyle())
                     .frame(minWidth: 240)
                     .padding(.horizontal, Depth.pageMargin)
+            }
+            if let note {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(Ink.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Depth.pageMargin)
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("emptyState.note")
             }
         }
         // this view doesn't scroll, so larger text would push the button under the tab bar

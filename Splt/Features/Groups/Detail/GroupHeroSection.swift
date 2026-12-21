@@ -2,7 +2,8 @@ import SpltCore
 import SwiftUI
 
 /// The top of a group's Expenses, straight on paper: its dates and people, beside a small cover photo
-/// if it has one, your balance in big numerals, a strip of its members and the Settle Up button when there is something to settle.
+/// if it has one, your balance in big numerals, a strip of its members, how many of them have joined
+/// while some haven't, and the Settle Up button when there is something to settle.
 struct GroupHeroSection: View {
     let group: SplitGroup
     let members: [Person]
@@ -10,6 +11,10 @@ struct GroupHeroSection: View {
     let canSettle: Bool
     /// What each person paid in the group's main currency, which sizes the strip.
     var paid: [GroupTotals.PersonAmount] = []
+    /// How many members have the group. Nil hides the line.
+    var joined: JoinedSummary?
+    /// Opens the member list, from the joined line.
+    var onShowMembers: () -> Void = {}
     let onSettleUp: () -> Void
 
     @Environment(\.locale) private var locale
@@ -31,6 +36,9 @@ struct GroupHeroSection: View {
                                 .accessibilityElement()
                                 .accessibilityLabel(strip.spoken(names: names))
                         }
+                }
+                if let joined {
+                    joinedLine(joined)
                 }
                 if canSettle {
                     Button(action: onSettleUp) {
@@ -75,6 +83,32 @@ struct GroupHeroSection: View {
         .fullScreenCover(isPresented: $showsCover) {
             if let cover { CoverPhotoViewer(fileName: cover) }
         }
+    }
+
+    /// "2 of 5 joined", quiet under the strip of members. A tap opens the member list in Group Settings.
+    private func joinedLine(_ summary: JoinedSummary) -> some View {
+        Button(action: onShowMembers) {
+            HStack(spacing: 4) {
+                Text(
+                    "\(summary.joined) of \(summary.total) joined",
+                    comment: "Members who have joined this group, out of all members. Example: 2 of 5 joined."
+                )
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Ink.tertiary)
+            }
+            .font(.subheadline)
+            .foregroundStyle(Ink.secondary)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(
+            "\(summary.joined) of \(summary.total) people joined this group",
+            comment: "VoiceOver label for the summary line. First number joined, second number all members."
+        ))
+        .accessibilityHint("Shows who hasn't joined")
+        .accessibilityIdentifier("group.joined")
     }
 
     /// The cover, once its photo is on this device. Until then the header is the one without a photo.

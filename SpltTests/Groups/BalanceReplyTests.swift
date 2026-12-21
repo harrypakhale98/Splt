@@ -365,8 +365,8 @@ struct ReplyReviewModelTests {
 
     // MARK: Item picks
 
-    /// A receipt I added: the salad is mine, the pizza Sam's and mine, the wine Priya's.
-    private func receipt(_ fixture: Fixture) throws -> Expense {
+    /// A receipt I added, or `creator` did: the salad is mine, the pizza Sam's and mine, the wine Priya's.
+    private func receipt(_ fixture: Fixture, by creator: Person? = nil) throws -> Expense {
         let items = [
             SplitItem(name: "Salad", amount: usdAmount(1000), assignees: [fixture.me.id]),
             SplitItem(name: "Pizza", amount: usdAmount(2000), assignees: [fixture.me.id, fixture.sam.id]),
@@ -376,8 +376,20 @@ struct ReplyReviewModelTests {
             groupID: fixture.group.id, title: "Dinner", total: usdAmount(3500), date: fixture.clock.start,
             paidBy: fixture.me.id, split: .itemized(ItemizedSplit(items: items))
         )
-        try fixture.services.expenses.add(expense)
+        if let creator {
+            // as it arrives from the phone of the person who added it
+            try SwiftDataExpenseRepository(fixture.services.environment).insertBatch([expense], createdBy: creator.id)
+            try fixture.services.environment.save()
+        } else {
+            try fixture.services.expenses.add(expense)
+        }
         return expense
+    }
+
+    private func assignees(of expense: Expense, in fixture: Fixture) throws -> [Set<PersonID>] {
+        let stored = try #require(try fixture.services.expenses.expense(id: expense.id))
+        guard case .itemized(let split) = stored.split else { return [] }
+        return split.items.map(\.assignees)
     }
 
     /// Sam as a friend without the app, who picks on a balance link. Anyone on Splt picks in the app.
@@ -387,10 +399,10 @@ struct ReplyReviewModelTests {
         try fixture.services.people.update(sam)
     }
 
-    private func pickSetUp() throws -> (Fixture, BalanceReplyStore, String, Expense) {
+    private func pickSetUp(addedByPriya: Bool = false) throws -> (Fixture, BalanceReplyStore, String, Expense) {
         let fixture = try Fixture()
         try makeSamAPlaceholder(fixture)
-        let expense = try receipt(fixture)
+        let expense = try receipt(fixture, by: addedByPriya ? fixture.priya : nil)
         let defaults = UserDefaults(suiteName: "splt.tests.picks.\(UUID().uuidString)")!
         let store = BalanceReplyStore(defaults: defaults, now: { fixture.clock.start })
         let token = store.token(
@@ -479,19 +491,323 @@ struct ReplyReviewModelTests {
             return
         }
         #expect(model.add() == fixture.group.id)
-        #expect(try fixture.services.claims.claims(on: expense.id).count == 1)
+        // Sam is on Splt, so a claim saved here in Sam's name would be refused by every other phone.
+        // I added the expense, so the picks go straight into its split, which every phone takes.
+        #expect(try fixture.services.claims.claims(on: expense.id).isEmpty)
+        #expect(try assignees(of: expense, in: fixture) == [[fixture.me.id, fixture.sam.id], [fixture.me.id, fixture.sam.id], [fixture.priya.id]])
     }
 
-    @Test func refusesPicksSentAsSomeoneOnSplt() throws {
+    @Test func takesPicksFromSomeoneOnSpltWhoHasNotJoinedThisGroup() throws {
+        let (fixture, store, token, expense) = try pickSetUp()
+        // Sam uses Splt, but has not accepted this group's share, so can't open it in the app
+        var sam = fixture.sam
+        sam.kind = .friend
+        sam.claimedByCloudUserID = "_cloudUserSam"
+        try fixture.services.people.update(sam)
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        // only a phone that knows Sam has not joined: the group is yours, and the share does not have Sam
+        let states: [GroupShareState] = [
+            .notShared,
+            .shared(accepted: AcceptedParticipants(["_me"]), isOwner: true),
+        ]
+        for state in states {
+            fixture.services.memberStatus.publish([fixture.group.id: state], unlisted: .unknown)
+            let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store, now: fixture.clock.start)
+            guard case .ready = model.state else {
+                Issue.record("Expected picks to review with \(state), got \(model.state)")
+                continue
+            }
+        }
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store, now: fixture.clock.start)
+        #expect(model.add() == fixture.group.id)
+        // no claim in Sam's name, which other phones would refuse: the split I own carries the picks
+        #expect(try fixture.services.claims.claims(on: expense.id).isEmpty)
+        #expect(try assignees(of: expense, in: fixture) == [[fixture.me.id, fixture.sam.id], [fixture.me.id, fixture.sam.id], [fixture.priya.id]])
+        #expect(model.state == .alreadyAdded(groupName: "Flat", group: fixture.group.id))
+    }
+
+    /// Where this phone cannot tell who has the group, someone on iCloud may well have it, and picks
+    /// there as themselves. A reply in their name could be made up by anyone who has the link, so it is
+    /// turned down as it was before phones could tell who had joined, on an expense you added too.
+    @Test(arguments: [PersonKind.friend, .placeholder])
+    func refusesPicksSentAsSomeoneOnICloudWhenThisPhoneCannotTellWhoJoined(kind: PersonKind) throws {
+        let (fixture, store, token, expense) = try pickSetUp()
+        var sam = fixture.sam
+        sam.kind = kind
+        sam.claimedByCloudUserID = "_cloudUserSam"
+        try fixture.services.people.update(sam)
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        let before = try assignees(of: expense, in: fixture)
+        let changes = try fixture.services.makeChangeTracker().pendingChanges().count
+        let states: [GroupShareState?] = [
+            // nothing published, as with iCloud off or before the share was read
+            nil,
+            .unknown,
+            // a group you joined: its owner's phone knows, yours may not see everyone
+            .shared(accepted: AcceptedParticipants(["_owner", "_me"]), isOwner: false),
+        ]
+        for state in states {
+            if let state {
+                fixture.services.memberStatus.publish([fixture.group.id: state], unlisted: .unknown)
+            } else {
+                fixture.services.memberStatus.clear()
+            }
+            let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store, now: fixture.clock.start)
+            #expect(model.state == .problem(.picksInApp(name: "Sam", isYou: false)))
+            #expect(model.add() == nil)
+            #expect(try fixture.services.claims.claims(on: expense.id).isEmpty)
+            #expect(try assignees(of: expense, in: fixture) == before)
+            #expect(try fixture.services.makeChangeTracker().pendingChanges().count == changes)
+        }
+        #expect(!store.wasAdded(BalanceReply.id(ofFragment: packed), token: token))
+    }
+
+    /// A friend whose id was made from their iCloud user, though their record here names none, such as
+    /// one added from their invite. Their id says they are on iCloud whatever the record says, so where
+    /// this phone cannot tell who joined, picks in their name are turned down like anyone's on iCloud.
+    @Test func refusesPicksSentAsSomeoneWithAnICloudIDWhenThisPhoneCannotTellWhoJoined() throws {
+        let (fixture, store, _, expense) = try pickSetUp()
+        let dev = Person(id: CloudIdentity.personID(forUserRecordName: "_dev"), name: "Dev", kind: .friend)
+        try fixture.services.people.add(dev)
+        try fixture.services.groups.addMember(dev.id, to: fixture.group.id)
+        let token = store.token(
+            for: fixture.group.id, people: [fixture.me.id, dev.id], listed: BalanceSnapshot.listedExpenses([expense])
+        )
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store, now: fixture.clock.start)
+        #expect(model.state == .problem(.picksInApp(name: "Dev", isYou: false)))
+        #expect(model.add() == nil)
+        #expect(try fixture.services.claims.claims(on: expense.id).isEmpty)
+
+        // on the owner's phone, which knows Dev has not joined, the same reply is not turned down for that
+        fixture.services.memberStatus.publish([fixture.group.id: .notShared], unlisted: .unknown)
+        let owned = ReplyReviewModel(fragment: packed, services: fixture.services, store: store, now: fixture.clock.start)
+        #expect(owned.state != .problem(.picksInApp(name: "Dev", isYou: false)))
+    }
+
+    // MARK: Reading the share again
+
+    /// The share as a read from iCloud finds it, for the review to ask.
+    private struct ShareReader: GroupSharing {
+        var onRead: @MainActor @Sendable (GroupID) -> Void = { _ in }
+        func inviteURL(for groupID: GroupID, groupName: String) async throws -> URL { throw CancellationError() }
+        func isInviteOnly(groupID: GroupID) async throws -> Bool { false }
+        func leave(groupID: GroupID) async throws {}
+        func isSharedByMe(groupID: GroupID) async -> Bool {
+            await onRead(groupID)
+            return true
+        }
+        func groupsSharedWithMe() async -> Set<GroupID> { [] }
+        func groupsSharedByMe() async -> Set<GroupID> { [] }
+    }
+
+    private func owned(_ accepted: Set<String>) -> GroupShareState {
+        .shared(accepted: AcceptedParticipants(accepted), isOwner: true)
+    }
+
+    /// Sam on Splt, whom this phone last saw as not having joined, with picks waiting to be checked.
+    private func picksResting() throws -> (fixture: Fixture, model: ReplyReviewModel, expense: Expense) {
+        let (fixture, store, token, expense) = try pickSetUp()
+        var sam = fixture.sam
+        sam.kind = .friend
+        sam.claimedByCloudUserID = "_cloudUserSam"
+        try fixture.services.people.update(sam)
+        fixture.services.memberStatus.publish([fixture.group.id: owned(["_me"])], unlisted: .unknown)
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store, now: fixture.clock.start)
+        guard case .ready = model.state else {
+            Issue.record("Expected picks to review, got \(model.state)")
+            throw CancellationError()
+        }
+        return (fixture, model, expense)
+    }
+
+    /// What this phone knows of who joined is from the last time it read the share. Sam may have joined
+    /// since, and then picks in the app, so the review reads the share again before the picks are added.
+    @Test func picksForSomeoneWhoJoinedSinceThisPhoneLastLookedAreTurnedDown() async throws {
+        let (fixture, model, expense) = try picksResting()
+        let group = fixture.group.id
+        let status = fixture.services.memberStatus
+        let before = try assignees(of: expense, in: fixture)
+        #expect(model.groupToReadAgain == group)
+
+        let joined = owned(["_me", "_cloudUserSam"])
+        let reads = Recorder<GroupID>()
+        await model.readShareAgain(using: ShareReader { id in
+            reads.append(id)
+            status.publish([group: joined], unlisted: .unknown)
+        })
+
+        #expect(reads.values == [group])
+        #expect(model.state == .problem(.picksInApp(name: "Sam", isYou: false)))
+        #expect(model.groupToReadAgain == nil)
+        #expect(model.add() == nil)
+        #expect(try fixture.services.claims.claims(on: expense.id).isEmpty)
+        #expect(try assignees(of: expense, in: fixture) == before)
+    }
+
+    /// Offline, or when iCloud does not answer, the read finds nothing new. The review stays as it was,
+    /// for you to check and add.
+    @Test func aReadThatFindsNothingNewLeavesTheReviewAsItWas() async throws {
+        let (fixture, model, expense) = try picksResting()
+        let reads = Recorder<GroupID>()
+        await model.readShareAgain(using: ShareReader { reads.append($0) })
+        #expect(reads.values == [fixture.group.id])
+        guard case .ready = model.state else {
+            Issue.record("Expected the picks to still be there, got \(model.state)")
+            return
+        }
+        // and without iCloud at all
+        await model.readShareAgain(using: LocalGroupSharing())
+        #expect(model.add() == fixture.group.id)
+        #expect(try assignees(of: expense, in: fixture)[0] == [fixture.me.id, fixture.sam.id])
+    }
+
+    /// Saving looks at who has joined once more, so tapping Add before the read is back is safe either way.
+    @Test func addingWhileTheShareIsBeingReadKeepsWhatWasAdded() async throws {
+        let (fixture, model, expense) = try picksResting()
+        let group = fixture.group.id
+        let status = fixture.services.memberStatus
+        let joined = owned(["_me", "_cloudUserSam"])
+        // Add is tapped first, then the read comes back saying Sam joined
+        await model.readShareAgain(using: ShareReader { _ in
+            #expect(model.add() == group)
+            status.publish([group: joined], unlisted: .unknown)
+        })
+        #expect(model.state == .alreadyAdded(groupName: "Flat", group: group))
+        #expect(try assignees(of: expense, in: fixture)[0] == [fixture.me.id, fixture.sam.id])
+
+        // the other way round: the read comes back first, and Add is turned down at the save
+        let (other, late, receipt) = try picksResting()
+        let before = try assignees(of: receipt, in: other)
+        other.services.memberStatus.publish([other.group.id: joined], unlisted: .unknown)
+        #expect(late.add() == nil)
+        #expect(late.errorMessage != nil)
+        #expect(try assignees(of: receipt, in: other) == before)
+    }
+
+    /// Only picks that rest on "has not joined" need the share read again.
+    @Test func theShareIsNotReadAgainForAnythingElse() async throws {
+        let reads = Recorder<GroupID>()
+        let reader = ShareReader { reads.append($0) }
+        // a friend without the app
+        let (fixture, store, token, _) = try pickSetUp()
+        fixture.services.memberStatus.publish([fixture.group.id: owned(["_me"])], unlisted: .unknown)
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        let byName = ReplyReviewModel(fragment: packed, services: fixture.services, store: store, now: fixture.clock.start)
+        #expect(byName.groupToReadAgain == nil)
+        await byName.readShareAgain(using: reader)
+        // an expense someone sent back
+        let (flat, replies, code) = try setUp()
+        flat.services.memberStatus.publish([flat.group.id: owned(["_me"])], unlisted: .unknown)
+        let expense = ReplyReviewModel(
+            fragment: try fragment(BalanceReplyFormatTests.expense(), token: code), services: flat.services, store: replies
+        )
+        #expect(expense.groupToReadAgain == nil)
+        await expense.readShareAgain(using: reader)
+        // and picks for someone this phone has since learned did join
+        let (resting, model, _) = try picksResting()
+        resting.services.memberStatus.publish([resting.group.id: owned(["_me", "_cloudUserSam"])], unlisted: .unknown)
+        #expect(model.groupToReadAgain == nil)
+        await model.readShareAgain(using: reader)
+        #expect(reads.values.isEmpty)
+    }
+
+    /// Someone on Splt who hasn't joined the group, on an expense another member added. Every other phone
+    /// would refuse a claim saved here for them, and only the adder's phone changes the split, so nothing is
+    /// saved and the review says who can add it.
+    @Test func refusesPicksFromSomeoneOnSpltOnAnExpenseSomeoneElseAdded() throws {
+        let (fixture, store, token, expense) = try pickSetUp(addedByPriya: true)
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        let before = try assignees(of: expense, in: fixture)
+        let sure: [GroupShareState] = [.shared(accepted: AcceptedParticipants(["_me"]), isOwner: true), .notShared]
+        let unsure: [GroupShareState] = [.shared(accepted: AcceptedParticipants(["_owner", "_me"]), isOwner: false), .unknown]
+        for cloudUser in [nil, "_cloudUserSam"] {
+            var sam = fixture.sam
+            sam.kind = .friend
+            sam.claimedByCloudUserID = cloudUser
+            try fixture.services.people.update(sam)
+            let changes = try fixture.services.makeChangeTracker().pendingChanges().count
+            for state in sure + unsure {
+                fixture.services.memberStatus.publish([fixture.group.id: state], unlisted: .unknown)
+                let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store, now: fixture.clock.start)
+                // someone on iCloud who may have joined is told to pick in the app, before anything about the adder
+                let mayHaveJoined = cloudUser != nil && unsure.contains(state)
+                #expect(model.state == .problem(
+                    mayHaveJoined ? .picksInApp(name: "Sam", isYou: false) : .picksNeedAdder(name: "Sam", adder: "Priya")
+                ))
+                #expect(model.add() == nil)
+                #expect(try fixture.services.claims.claims(on: expense.id).isEmpty)
+                #expect(try assignees(of: expense, in: fixture) == before)
+                // nothing new is waiting to be sent to other phones
+                #expect(try fixture.services.makeChangeTracker().pendingChanges().count == changes)
+            }
+        }
+        #expect(!store.wasAdded(BalanceReply.id(ofFragment: packed), token: token))
+    }
+
+    @Test func refusesPicksFromSomeoneOnSpltWhenNobodyIsNamedAsTheAdder() throws {
+        let fixture = try Fixture()
+        let items = [SplitItem(name: "Soup", amount: usdAmount(1000), assignees: [fixture.me.id, fixture.sam.id])]
+        let expense = Expense(
+            groupID: fixture.group.id, title: "Lunch", total: usdAmount(1000), date: fixture.clock.start,
+            paidBy: fixture.me.id, split: .itemized(ItemizedSplit(items: items))
+        )
+        try SwiftDataExpenseRepository(fixture.services.environment).insertBatch([expense], createdBy: nil)
+        try fixture.services.environment.save()
+        let store = BalanceReplyStore(defaults: UserDefaults(suiteName: "splt.tests.picks.\(UUID().uuidString)")!)
+        let token = store.token(
+            for: fixture.group.id, people: [fixture.me.id, fixture.sam.id], listed: BalanceSnapshot.listedExpenses([expense])
+        )
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
+        #expect(model.state == .problem(.picksNeedAdder(name: "Sam", adder: nil)))
+        #expect(model.add() == nil)
+        #expect(try fixture.services.claims.claims(on: expense.id).isEmpty)
+    }
+
+    /// A friend without the app has no other way to pick, and every phone takes their claim from any member,
+    /// so it is saved for the adder's phone to fold in.
+    @Test func keepsPicksFromAFriendWithoutTheAppOnAnExpenseSomeoneElseAdded() throws {
+        let (fixture, store, token, expense) = try pickSetUp(addedByPriya: true)
+        let before = try assignees(of: expense, in: fixture)
+        let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store, now: fixture.clock.start)
+        guard case .ready(let proposal) = model.state, case .picks(_, _, _, let creator) = proposal.item else {
+            Issue.record("Expected picks to review, got \(model.state)")
+            return
+        }
+        #expect(creator == "Priya")
+        #expect(model.add() == fixture.group.id)
+        let claim = try #require(try fixture.services.claims.claims(on: expense.id).first)
+        #expect(claim.personID == fixture.sam.id)
+        // Priya's phone updates the split, not this one
+        #expect(try assignees(of: expense, in: fixture) == before)
+    }
+
+    @Test func refusesPicksSentAsSomeoneWhoHasJoinedTheGroup() throws {
         let (fixture, store, token, expense) = try pickSetUp()
         // Sam has joined with iCloud, so Sam picks in the app
         var sam = fixture.sam
+        sam.kind = .friend
         sam.claimedByCloudUserID = "_cloudUserSam"
         try fixture.services.people.update(sam)
+        fixture.services.memberStatus.publish(
+            [fixture.group.id: .shared(accepted: AcceptedParticipants(["_me", "_cloudUserSam"]), isOwner: true)], unlisted: .unknown
+        )
         let packed = try fragment(BalanceReplyFormatTests.picks(author: 1, items: [0]), token: token)
         let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
         #expect(model.state == .problem(.picksInApp(name: "Sam", isYou: false)))
         #expect(model.add() == nil)
+        #expect(try fixture.services.claims.claims(on: expense.id).isEmpty)
+
+        // the same on a phone that joined the group and sees Sam among those who accepted
+        fixture.services.memberStatus.publish(
+            [fixture.group.id: .shared(accepted: AcceptedParticipants(["_owner", "_me", "_cloudUserSam"]), isOwner: false)],
+            unlisted: .unknown
+        )
+        let joined = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
+        #expect(joined.state == .problem(.picksInApp(name: "Sam", isYou: false)))
         #expect(try fixture.services.claims.claims(on: expense.id).isEmpty)
     }
 

@@ -1,0 +1,335 @@
+import Foundation
+import SpltCore
+import Testing
+@testable import Splt
+
+@MainActor
+@Suite("To Split swipes and links")
+struct InboxUndoTests {
+    private struct Setup {
+        let services: DataServices
+        let flat: SplitGroup
+        let file: PaymentInboxFile
+        let inbox: PaymentInbox
+        let controller: InboxController
+    }
+
+    /// One group to split into, or none, and an inbox in its own file.
+    private func setup(withGroup: Bool = true, undoVisibleFor: Duration = .seconds(60), voiceOver: Bool = false) throws -> Setup {
+        let services = try DataServices.inMemory()
+        let me = try services.people.ensureMe(name: "Me")
+        let sam = Person(name: "Sam")
+        try services.people.add(sam)
+        let flat = SplitGroup(name: "Flat", currencyCode: "USD", memberIDs: [me.id, sam.id])
+        if withGroup { try services.groups.create(flat) }
+        let file = PaymentInboxFile(url: FileManager.default.temporaryDirectory.appending(path: "PaymentInbox-\(UUID().uuidString).json"))
+        let inbox = PaymentInbox(file: file)
+        inbox.runsEffects = false
+        let controller = InboxController(services: services, inbox: inbox, undoVisibleFor: undoVisibleFor, voiceOverIsRunning: { voiceOver })
+        return Setup(services: services, flat: flat, file: file, inbox: inbox, controller: controller)
+    }
+
+    /// Splits a payment with the swipe and returns the expense it made.
+    private func swipeSplit(_ payment: PendingPayment, in setup: Setup) throws -> Expense {
+        setup.controller.quickSplit(try row(payment, in: setup))
+        let id = try #require(setup.inbox.payment(id: payment.id)?.expenseID)
+        return try #require(try setup.services.expenses.expense(id: ExpenseID(rawValue: id)))
+    }
+
+    private func capture(_ merchant: String, cents: Int64, in setup: Setup, hoursAgo: Double = 0) throws -> PendingPayment {
+        let date = Date().addingTimeInterval(-hoursAgo * 3_600)
+        return try #require(setup.file.update {
+            $0.capture(merchant: merchant, amount: Money(minorUnits: cents, currencyCode: "USD"), date: date, source: .wallet, now: date).payment
+        })
+    }
+
+    private func row(_ payment: PendingPayment, in setup: Setup) throws -> InboxReview.Row {
+        setup.inbox.reload()
+        setup.controller.update()
+        return try #require(setup.controller.review?.row(for: payment.id))
+    }
+
+    @Test func undoingASplitDeletesTheExpenseAndPutsThePaymentBack() throws {
+        let setup = try setup()
+        let payment = try capture("Trader Joe's", cents: 6_000, in: setup)
+        setup.controller.quickSplit(try row(payment, in: setup))
+        #expect(setup.inbox.payment(id: payment.id)?.status == .split)
+        #expect(try setup.services.expenses.expenses(in: setup.flat.id).count == 1)
+        #expect(setup.controller.undoNotice?.message == "Split with Flat.")
+
+        setup.controller.undo()
+        #expect(setup.controller.undoNotice == nil)
+        #expect(setup.inbox.payment(id: payment.id)?.status == .pending)
+        // kept, so a restore of the expense from Activity counts the payment as split again
+        let expenseID = try #require(setup.inbox.payment(id: payment.id)?.expenseID)
+        // deleted as any expense is, so it stays in history
+        #expect(try setup.services.expenses.expenses(in: setup.flat.id, includeDeleted: false).isEmpty)
+        #expect(try setup.services.expenses.expenses(in: setup.flat.id, includeDeleted: true).map(\.id.rawValue) == [expenseID])
+        // and the split taught Splt nothing about the merchant
+        #expect(setup.inbox.state.memory(for: payment) == nil)
+        #expect(setup.controller.review?.row(for: payment.id) != nil)
+    }
+
+    @Test func undoingMinePutsThePaymentBack() throws {
+        let setup = try setup()
+        let payment = try capture("Blue Bottle", cents: 640, in: setup)
+        setup.controller.dismiss(try row(payment, in: setup))
+        #expect(setup.inbox.payment(id: payment.id)?.status == .dismissed)
+        #expect(setup.controller.undoNotice?.message == "Kept as yours.")
+
+        setup.controller.undo()
+        #expect(setup.inbox.payment(id: payment.id)?.status == .pending)
+        #expect(setup.inbox.state.memory(for: payment) == nil)
+        #expect(setup.controller.undoNotice == nil)
+    }
+
+    @Test func undoingAMineThatMutedAlsoUnmutes() throws {
+        let setup = try setup()
+        let earlier = try capture("Blue Bottle", cents: 640, in: setup, hoursAgo: 30)
+        let payment = try capture("Blue Bottle", cents: 710, in: setup)
+        setup.controller.dismiss(try row(earlier, in: setup))
+        setup.controller.dismiss(try row(payment, in: setup))
+        #expect(setup.inbox.state.memory(for: payment)?.isMuted == true)
+        #expect(setup.controller.undoNotice?.message == "Splt won't ask about Blue Bottle again.")
+
+        setup.controller.undo()
+        #expect(setup.inbox.payment(id: payment.id)?.status == .pending)
+        #expect(setup.inbox.payment(id: earlier.id)?.status == .dismissed)
+        let memory = try #require(setup.inbox.state.memory(for: payment))
+        #expect(!memory.isMuted)
+        // as Undo on a mute always did, so the next Mine doesn't mute at once
+        #expect(memory.dismissCount == 0)
+    }
+
+    @Test func undoLeavesAPaymentThatWasSplitSinceAlone() throws {
+        let setup = try setup()
+        let payment = try capture("Blue Bottle", cents: 640, in: setup)
+        setup.controller.dismiss(try row(payment, in: setup))
+        // put back from the share sheet and split from its notification before Undo was tapped
+        setup.file.update {
+            $0.capture(merchant: "Blue Bottle", amount: payment.amount, date: payment.date.addingTimeInterval(60), source: .screenshot, now: Date())
+        }
+        let expense = try #require(try setup.inbox.split(payment, into: setup.flat, services: setup.services))
+
+        setup.controller.undo()
+        #expect(setup.inbox.payment(id: payment.id)?.status == .split)
+        #expect(try setup.services.expenses.expense(id: expense.id) != nil)
+        #expect(try setup.services.expenses.expenses(in: setup.flat.id).count == 1)
+    }
+
+    @Test func aLinkedPaymentTheListHasNotReadYetOpensBeforeTheLinkIsCleared() throws {
+        let setup = try setup()
+        setup.controller.update()
+        // the share sheet saves a payment while Splt is in the background, then the widget links to it
+        let shared = try #require(setup.file.update {
+            $0.capture(merchant: "Taqueria", amount: Money(minorUnits: 6_480, currencyCode: "USD"), date: Date(), source: .screenshot, now: Date()).payment
+        })
+        let router = Router()
+        router.open(.payment(shared.id))
+        #expect(router.pendingPayment == shared.id)
+        #expect(setup.controller.review?.row(for: shared.id) == nil)
+
+        setup.controller.openLinkedPayment(router: router)
+        #expect(setup.controller.editing?.payment.id == shared.id)
+        #expect(router.pendingPayment == nil)
+        #expect(router.sheet == nil)
+    }
+
+    @Test func theUndoLineLastsAsLongAsSettleUpsAndTakesTheSectionWithIt() async throws {
+        let setup = try setup(undoVisibleFor: .milliseconds(100))
+        let payment = try capture("Blue Bottle", cents: 640, in: setup)
+        setup.controller.dismiss(try row(payment, in: setup))
+        #expect(setup.controller.undoNotice != nil)
+        #expect(InboxSection.hasContent(setup.controller.review, controller: setup.controller, manualAdds: 0, offerDismissed: true))
+
+        // waits for the line's own timer, however busy the machine is
+        let expiry = try #require(setup.controller.undoExpiry)
+        await expiry.value
+        #expect(setup.controller.undoNotice == nil)
+        // nothing else waits, so the To Split header goes too
+        #expect(!InboxSection.hasContent(setup.controller.review, controller: setup.controller, manualAdds: 0, offerDismissed: true))
+        setup.controller.undo()
+        #expect(setup.inbox.payment(id: payment.id)?.status == .dismissed)
+    }
+
+    @Test func withVoiceOverOnTheUndoLineWaitsForTheNextSwipeOrTheBackground() async throws {
+        let setup = try setup(undoVisibleFor: .milliseconds(50), voiceOver: true)
+        let first = try capture("Blue Bottle", cents: 640, in: setup)
+        let second = try capture("Taqueria", cents: 6_480, in: setup)
+        setup.controller.dismiss(try row(first, in: setup))
+        // its time is up, but VoiceOver may not have reached it yet. The timer now waits for VoiceOver to go
+        // off, so this waits well past the time rather than on the timer.
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(setup.controller.undoNotice?.payment.id == first.id)
+
+        // the next swipe takes its place
+        setup.controller.dismiss(try row(second, in: setup))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(setup.controller.undoNotice?.payment.id == second.id)
+
+        // and leaving Splt ends it
+        setup.controller.dropUndo()
+        #expect(setup.controller.undoNotice == nil)
+    }
+
+    @Test func aChangeToTheInboxFromElsewhereEndsUndo() throws {
+        let setup = try setup()
+        let payment = try capture("Blue Bottle", cents: 640, in: setup)
+        setup.controller.dismiss(try row(payment, in: setup))
+        // the swipe's own change keeps it
+        setup.controller.update()
+        #expect(setup.controller.undoNotice != nil)
+
+        // the share sheet saves another payment
+        _ = try capture("Taqueria", cents: 6_480, in: setup)
+        setup.inbox.reload()
+        setup.controller.update()
+        #expect(setup.controller.undoNotice == nil)
+    }
+
+    @Test func theAppFillingInACategoryKeepsUndo() async throws {
+        let setup = try setup()
+        setup.inbox.categories = FixedSuggester()
+        let coffee = try capture("Blue Bottle", cents: 640, in: setup)
+        let taco = try capture("Taqueria", cents: 6_480, in: setup)
+        #expect(setup.inbox.payment(id: taco.id)?.category == nil)
+        setup.controller.dismiss(try row(coffee, in: setup))
+
+        // the app's own pass that works out categories for payments saved without one
+        setup.inbox.fillMissingCategories()
+        let deadline = ContinuousClock.now + .seconds(10)
+        while setup.inbox.payment(id: taco.id)?.category == nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(setup.inbox.payment(id: taco.id)?.category == .gifts)
+        setup.controller.update()
+        #expect(setup.controller.undoNotice != nil)
+
+        setup.controller.undo()
+        #expect(setup.inbox.payment(id: coffee.id)?.status == .pending)
+    }
+
+    @Test func splitUndoMineUndoThenARestoreIsNeverSplitTwice() throws {
+        let setup = try setup()
+        let payment = try capture("Trader Joe's", cents: 6_000, in: setup)
+        let expense = try swipeSplit(payment, in: setup)
+        setup.controller.undo()
+        setup.controller.dismiss(try row(payment, in: setup))
+        #expect(setup.inbox.payment(id: payment.id)?.status == .dismissed)
+        // Mine keeps the taken-back expense's id, and its Undo still works
+        #expect(setup.inbox.payment(id: payment.id)?.expenseID == expense.id.rawValue)
+        setup.controller.undo()
+        #expect(setup.inbox.payment(id: payment.id)?.status == .pending)
+        #expect(setup.inbox.payment(id: payment.id)?.expenseID == expense.id.rawValue)
+
+        // restored from Activity
+        try setup.services.expenses.restore(id: expense.id)
+        #expect(try setup.inbox.split(payment, into: setup.flat, services: setup.services) == nil)
+        #expect(setup.inbox.payment(id: payment.id)?.status == .split)
+        #expect(try setup.services.expenses.expenses(in: setup.flat.id).map(\.id) == [expense.id])
+    }
+
+    @Test func undoLeavesAnExpenseChangedSinceAndSaysSo() throws {
+        let setup = try setup()
+        let payment = try capture("Trader Joe's", cents: 6_000, in: setup)
+        var expense = try swipeSplit(payment, in: setup)
+        // edited on another iPhone before Undo was tapped
+        expense.title = "Groceries"
+        try setup.services.expenses.update(expense, extras: nil)
+
+        setup.controller.undo()
+        #expect(setup.inbox.payment(id: payment.id)?.status == .split)
+        #expect(try setup.services.expenses.expense(id: expense.id)?.isDeleted == false)
+        #expect(setup.controller.errorTitle == "Couldn't Undo")
+        #expect(setup.controller.errorMessage
+            == "The expense for Trader Joe's changed after it was added, so Splt kept it. You can still delete it yourself.")
+    }
+
+    @Test func undoOfAnExpenseAlreadyDeletedPutsThePaymentBack() throws {
+        let setup = try setup()
+        let payment = try capture("Trader Joe's", cents: 6_000, in: setup)
+        let expense = try swipeSplit(payment, in: setup)
+        try setup.services.expenses.delete(id: expense.id)
+
+        setup.controller.undo()
+        #expect(setup.inbox.payment(id: payment.id)?.status == .pending)
+        #expect(setup.controller.errorMessage == nil)
+    }
+
+    @Test func anUndoWhoseDeleteFailsLeavesTheSplitAsItWas() throws {
+        let setup = try setup()
+        let payment = try capture("Trader Joe's", cents: 6_000, in: setup)
+        let expense = try swipeSplit(payment, in: setup)
+        let learned = setup.inbox.state.memory(for: payment)
+        setup.controller.deletesExpense = { _ in throw CocoaError(.fileWriteUnknown) }
+
+        setup.controller.undo()
+        #expect(setup.inbox.payment(id: payment.id)?.status == .split)
+        #expect(setup.inbox.payment(id: payment.id)?.expenseID == expense.id.rawValue)
+        #expect(setup.inbox.state.memory(for: payment) == learned)
+        #expect(try setup.services.expenses.expenses(in: setup.flat.id).map(\.id) == [expense.id])
+        #expect(setup.controller.errorTitle == "Couldn't Undo")
+        #expect(setup.controller.errorMessage == "Splt couldn't undo the split for Trader Joe's. You can delete the expense yourself.")
+    }
+
+    @Test func aPaymentWhoseExpenseIsRestoredAfterUndoIsNeverSplitTwice() throws {
+        let setup = try setup()
+        let payment = try capture("Trader Joe's", cents: 6_000, in: setup)
+        let expense = try swipeSplit(payment, in: setup)
+        setup.controller.undo()
+        #expect(setup.inbox.payment(id: payment.id)?.status == .pending)
+        let waiting = try row(payment, in: setup)
+
+        // restored from Activity
+        try setup.services.expenses.restore(id: expense.id)
+        #expect(try setup.inbox.split(payment, into: setup.flat, services: setup.services) == nil)
+        #expect(setup.inbox.payment(id: payment.id)?.status == .split)
+        #expect(setup.controller.open(waiting))
+        #expect(setup.controller.editing == nil)
+        #expect(try setup.services.expenses.expenses(in: setup.flat.id).map(\.id) == [expense.id])
+    }
+
+    @Test func aRestoredExpenseIsFoundWhenTheInboxCatchesUp() throws {
+        let setup = try setup()
+        let payment = try capture("Trader Joe's", cents: 6_000, in: setup)
+        let expense = try swipeSplit(payment, in: setup)
+        setup.controller.undo()
+        try setup.services.expenses.restore(id: expense.id)
+
+        #expect(setup.inbox.settleRestored(services: setup.services))
+        #expect(setup.inbox.payment(id: payment.id)?.status == .split)
+        #expect(setup.inbox.payment(id: payment.id)?.expenseID == expense.id.rawValue)
+    }
+
+    @Test func aLinkedPaymentWithNoGroupToGoToAsksForOne() throws {
+        let setup = try setup(withGroup: false)
+        let payment = try capture("Taqueria", cents: 6_480, in: setup)
+        let router = Router()
+        router.open(.payment(payment.id))
+
+        setup.controller.openLinkedPayment(router: router)
+        #expect(setup.controller.editing == nil)
+        #expect(router.sheet == .newGroup)
+        #expect(router.pendingPayment == nil)
+    }
+
+    @Test func aLinkToAPaymentNoLongerWaitingIsCleared() throws {
+        let setup = try setup()
+        let payment = try capture("Taqueria", cents: 6_480, in: setup)
+        setup.inbox.dismiss(payment.id)
+        setup.controller.update()
+        let router = Router()
+        router.open(.payment(payment.id))
+
+        setup.controller.openLinkedPayment(router: router)
+        #expect(setup.controller.editing == nil)
+        #expect(router.pendingPayment == nil)
+    }
+}
+
+/// Finds the same category for every payment, at once.
+private struct FixedSuggester: CategorySuggesting {
+    func suggest(title: String, merchant: String?) async -> CategorySuggestion? {
+        CategorySuggestion(category: .gifts, source: .keyword)
+    }
+}

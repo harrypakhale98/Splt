@@ -313,6 +313,7 @@ struct GroupSettingsViewModelTests {
         func leave(groupID: GroupID) async throws { Issue.record("An owner must not reach leave") }
         func isSharedByMe(groupID: GroupID) async -> Bool { true }
         func groupsSharedWithMe() async -> Set<GroupID> { [] }
+        func groupsSharedByMe() async -> Set<GroupID> { [] }
     }
 
     @Test func aGroupOfYourOwnIsDeletedNotLeft() async throws {

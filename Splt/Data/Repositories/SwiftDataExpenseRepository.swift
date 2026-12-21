@@ -14,6 +14,13 @@ final class SwiftDataExpenseRepository: ExpenseRepository {
         try env.expenses(inGroup: group, includeDeleted: includeDeleted)
     }
 
+    func expenses(ids: Set<ExpenseID>) throws -> [Expense] {
+        guard !ids.isEmpty else { return [] }
+        let raw = ids.map(\.rawValue)
+        let descriptor = FetchDescriptor<ExpenseRecord>(predicate: #Predicate { raw.contains($0.id) })
+        return try env.context.fetch(descriptor).compactMap { try? Expense($0) }
+    }
+
     func storedCount(in group: GroupID) throws -> Int {
         let gid: UUID? = group.rawValue
         return try env.context.fetchCount(FetchDescriptor<ExpenseRecord>(

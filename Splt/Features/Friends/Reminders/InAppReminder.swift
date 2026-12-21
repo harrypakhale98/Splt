@@ -31,14 +31,22 @@ struct InAppReminder {
 
     /// Groups in each of which the friend owes you and would receive a reminder.
     ///
-    /// - Parameter synced: the groups shared through iCloud, by you or with you.
-    static func targets(friend: Person, balance: FriendBalance, groups: [GroupID: SplitGroup], synced: Set<GroupID>) -> [Target] {
+    /// - Parameters:
+    ///   - synced: the groups shared through iCloud, by you or with you.
+    ///   - status: whether the friend has each group on their own phone, as far as this phone can tell.
+    static func targets(
+        friend: Person, balance: FriendBalance, groups: [GroupID: SplitGroup], synced: Set<GroupID>,
+        status: (GroupID) -> MemberStatus = { _ in .unknown }
+    ) -> [Target] {
         // someone added by name, who never joined, has no device to reach
         guard !friend.isPlaceholder, !friend.isMe, friend.claimedByCloudUserID != nil else { return [] }
         return balance.byGroup.compactMap { entry in
             let owed = entry.amounts.filter(\.isPositive)
             guard !owed.isEmpty, synced.contains(entry.groupID),
                   let group = groups[entry.groupID], group.memberIDs.contains(friend.id) else { return nil }
+            // On Splt is not enough: a reminder is a row in this group, and a friend who has not joined it
+            // never gets the row. Where this phone cannot tell, it is sent as before.
+            guard status(entry.groupID) != .notJoinedYet else { return nil }
             return Target(groupID: entry.groupID, amounts: owed)
         }
         .sorted { $0.groupID < $1.groupID }
@@ -62,7 +70,10 @@ struct InAppReminder {
             ((try? services.groups.groups(includeArchived: true)) ?? []).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        let all = Self.targets(friend: friend, balance: balance, groups: groups, synced: synced)
+        let members = services.memberStatus
+        let all = Self.targets(friend: friend, balance: balance, groups: groups, synced: synced) {
+            members.status(of: friend, in: $0)
+        }
         guard !all.isEmpty else { return .unavailable }
         let open = openTargets(all, friend: friend.id)
         return open.isEmpty ? .sentToday : .ready(open)

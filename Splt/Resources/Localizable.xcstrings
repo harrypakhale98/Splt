@@ -90,6 +90,9 @@
     "%@ balances" : {
 
     },
+    "%@ can join the group and pick in Splt, or you can edit the expense to change their items." : {
+      "comment" : "Under \"These Picks Can't Be Added\". %@ is the person whose picks these are. They use Splt but haven't joined the group yet. \"You\" is the person reviewing the reply from a balance link."
+    },
     "%@ can scan this with the iPhone camera to open the invite." : {
 
     },
@@ -628,8 +631,8 @@
     "%@ undid a payment" : {
 
     },
-    "%@ uses Splt, so they pick their own items in the app. Picks from a link are for friends without it." : {
-
+    "%@ uses Splt, so they pick their own items in the app. Picks from a link are for friends who can't open the group in Splt." : {
+      "comment" : "Under \"Pick in Splt\", when item picks from a balance link name someone who uses Splt. %@ is that person's name. Picks are the items a person chose on a shared bill."
     },
     "%@ was deleted on another device, but your change brought it back." : {
       "comment" : "Notice on an expense: an offline edit brought back an expense deleted elsewhere. %@ is the expense title."
@@ -753,6 +756,9 @@
     "%lld" : {
 
     },
+    "%lld expenses came from a newer version of Splt and aren't included. Update Splt to include them." : {
+      "comment" : "Under Share for a group export. %lld is the number of expenses, always 2 or more. Expenses saved by a newer version of Splt can't be read, so the file leaves them out."
+    },
     "%lld expenses can't be counted. Open them to check them." : {
       "comment" : "Note on a group's balances when expenses can't be counted.",
       "localizations" : {
@@ -807,6 +813,28 @@
     },
     "%lld new updates in your groups." : {
 
+    },
+    "%lld of %lld joined" : {
+      "comment" : "Members who have joined this group, out of all members. Example: 2 of 5 joined.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld joined"
+          }
+        }
+      }
+    },
+    "%lld of %lld people joined this group" : {
+      "comment" : "VoiceOver label for the summary line. First number joined, second number all members.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld people joined this group"
+          }
+        }
+      }
     },
     "%lld people owe you" : {
 
@@ -890,6 +918,9 @@
     },
     "A backup is a file you keep. Splt never uploads it anywhere." : {
 
+    },
+    "A link only opens the group on a device that already has it." : {
+      "comment" : "Invite section footer, after the reason Invite with iCloud is missing."
     },
     "A new expense is added automatically %@, starting after this one." : {
 
@@ -1187,7 +1218,7 @@
     "Anyone" : {
 
     },
-    "Anyone not on Splt yet can scan this with the iPhone camera, then pick their name." : {
+    "Anyone who hasn't joined can scan this with the iPhone camera to join." : {
 
     },
     "Anyone with this link can join and add expenses. Only the person who shared this group can stop that." : {
@@ -1214,8 +1245,14 @@
     "Archive Group" : {
 
     },
+    "Archive Group?" : {
+      "comment" : "Title of the question before archiving a group other people have."
+    },
     "Archived" : {
 
+    },
+    "Archives the group for everyone in it." : {
+      "comment" : "Message of the question before archiving a shared group. Archiving puts it away for every member, not only on this phone."
     },
     "Assign %@" : {
 
@@ -1502,6 +1539,9 @@
     "Copy Message" : {
 
     },
+    "Copy a bank text. In a new expense, tap the wand next to the title and choose Paste." : {
+      "comment" : "Payment capture setup, one step of how to add a payment by hand. The wand is the Fill In button next to the expense title. Paste is the system Paste button."
+    },
     "Couldn't Add" : {
 
     },
@@ -1546,6 +1586,9 @@
     },
     "Couldn't Split" : {
 
+    },
+    "Couldn't Undo" : {
+      "comment" : "Alert title when Undo on a To Split swipe fails."
     },
     "Couldn't make the backup. Check that your iPhone has free space, then try again." : {
 
@@ -1691,6 +1734,9 @@
     },
     "Dictation could not start. You can type instead." : {
 
+    },
+    "Dictation stopped before it could listen. You can try again." : {
+      "comment" : "Under the expense title when the person stopped dictation before the microphone turned on. Nothing was heard."
     },
     "Did not pay" : {
 
@@ -2068,6 +2114,9 @@
     "Getting exchange rates for %@" : {
 
     },
+    "Getting ready to listen…" : {
+      "comment" : "Dictation is starting and the microphone isn't on yet. Shown under the title and read by VoiceOver on the stop button."
+    },
     "Gift" : {
 
     },
@@ -2149,6 +2198,12 @@
         }
       }
     },
+    "Hasn't joined yet" : {
+      "comment" : "Member status: this person uses Splt but hasn't accepted this group yet."
+    },
+    "Haven't joined yet" : {
+      "comment" : "Header of the list of members who haven't joined this group yet, on the invite sheet."
+    },
     "Health" : {
 
     },
@@ -2181,7 +2236,7 @@
         }
       }
     },
-    "Hi everyone, I've added you to %@ on Splt. Open the link, pick your name, and you're in." : {
+    "Hi everyone, I've added you to %@ on Splt. Open the link to join. If it asks, pick your name." : {
 
     },
     "Hidden" : {
@@ -2290,10 +2345,13 @@
 
     },
     "Invite %@" : {
-
+      "comment" : "Button that invites one person to a group. %@ is their first name."
     },
     "Invite Everyone" : {
 
+    },
+    "Invite Your Group" : {
+      "comment" : "Title of the step right after creating a group, for inviting its members."
     },
     "Invite with iCloud" : {
 
@@ -2304,8 +2362,8 @@
     "It couldn't be saved. Try again." : {
 
     },
-    "It leaves everyone's balances. You can undo this right after." : {
-
+    "It leaves everyone's balances. You can restore it from Activity." : {
+      "comment" : "Message of the question before deleting an expense."
     },
     "It may have been cut short when it was copied. Ask for it to be sent again." : {
 
@@ -2351,6 +2409,9 @@
     },
     "Keep Editing" : {
 
+    },
+    "Kept as yours." : {
+      "comment" : "To Split, the line under the list after a swipe marked a payment Mine. The payment is the person's own and isn't split. An Undo button sits beside it."
     },
     "Kept the people you chose." : {
 
@@ -2721,7 +2782,7 @@
 
     },
     "Not on Splt yet" : {
-
+      "comment" : "Under a name added by hand: this person doesn't have Splt yet. Shown in the member list, Search, Siri, Shortcuts and Spotlight."
     },
     "Not settled up" : {
 
@@ -2789,6 +2850,9 @@
     "One %@ unit" : {
 
     },
+    "One expense came from a newer version of Splt and isn't included. Update Splt to include it." : {
+      "comment" : "Under Share for a group export. An expense saved by a newer version of Splt can't be read, so the file leaves it out."
+    },
     "One expense can't be counted. Open it to check it." : {
       "comment" : "Note on a group's balances when one expense can't be counted."
     },
@@ -2833,6 +2897,9 @@
     },
     "Open %@ Website" : {
 
+    },
+    "Open Account" : {
+      "comment" : "Button in the alert that reminders need notifications. Opens the Account screen, where notifications are turned on."
     },
     "Open Group" : {
 
@@ -3002,9 +3069,6 @@
     "Passcode" : {
 
     },
-    "Paste a bank text into Describe It when you add an expense." : {
-
-    },
     "Paste the link you were sent." : {
 
     },
@@ -3051,9 +3115,6 @@
 
     },
     "People Added" : {
-
-    },
-    "People without the app are added by name and can join later." : {
 
     },
     "People you add to a group show up here next time." : {
@@ -3142,6 +3203,9 @@
           }
         }
       }
+    },
+    "Puts back what you had before the scan" : {
+      "comment" : "VoiceOver hint for Undo after a receipt scan replaced the amount."
     },
     "Puts back what you typed and how it was split" : {
 
@@ -3293,6 +3357,9 @@
     },
     "Restore Before iCloud Is Done?" : {
 
+    },
+    "Restore Expense" : {
+      "comment" : "Swipe action on a deleted expense in Activity. Brings the expense back."
     },
     "Restore Group" : {
 
@@ -3456,7 +3523,7 @@
 
     },
     "Send Invite writes to %@." : {
-
+      "comment" : "Invite sheet footer. %@ is the phone number or email the invite is sent to."
     },
     "Send Reminder" : {
 
@@ -3464,7 +3531,7 @@
     "Send comment" : {
 
     },
-    "Send it to the group chat. Each person picks their own name, so they keep everything already added for them." : {
+    "Send it to the group chat. People added by name pick that name when they join, so they keep everything already added for them." : {
 
     },
     "Sending and receiving changes." : {
@@ -3643,6 +3710,12 @@
     "Shows these expenses" : {
 
     },
+    "Shows who hasn't joined" : {
+      "comment" : "VoiceOver hint on the \"2 of 5 joined\" line. Opens the member list."
+    },
+    "Sign in to iCloud in the Settings app to invite people." : {
+      "comment" : "Invite section footer when no iCloud account is signed in. Followed by \"A link only opens the group on a device that already has it.\""
+    },
     "Sign in to iCloud in the Settings app to share groups with friends." : {
 
     },
@@ -3751,6 +3824,9 @@
     "Split with %@" : {
 
     },
+    "Split with %@." : {
+      "comment" : "To Split, the line under the list after a swipe split a payment. %@ is a group name or a friend's name. Past tense: the payment has been split. An Undo button sits beside it."
+    },
     "Splt" : {
 
     },
@@ -3771,6 +3847,9 @@
     },
     "Splt can't find that group." : {
 
+    },
+    "Splt can't reach iCloud right now, so your groups may not all be here yet." : {
+      "comment" : "A quiet line under No Groups Yet when iCloud sync needs attention before this iPhone has ever read your groups from it."
     },
     "Splt couldn't add %@. Please try again." : {
 
@@ -3793,11 +3872,11 @@
     "Splt couldn't save the restored data. Nothing was changed. Try again." : {
 
     },
-    "Splt friend" : {
-
+    "Splt couldn't undo the split for %@. You can delete the expense yourself." : {
+      "comment" : "Alert message under \"Couldn't Undo\". %@ is the shop or merchant name from a payment."
     },
-    "Splt friend, not on Splt yet" : {
-
+    "Splt friend" : {
+      "comment" : "Subtitle for a friend who uses Splt, in Siri, Shortcuts and Spotlight."
     },
     "Splt group" : {
 
@@ -3818,7 +3897,7 @@
 
     },
     "Splt won't ask about %@ again." : {
-
+      "comment" : "To Split, the line after marking a payment Mine also muted its shop. %@ is the shop or merchant name. An Undo button sits beside it."
     },
     "Sports" : {
 
@@ -3997,6 +4076,9 @@
     "The amount doesn't divide between these people. Ask for it to be sent again." : {
 
     },
+    "The amount is now %@, from the receipt." : {
+      "comment" : "Under the expense title after a receipt scan replaced an amount the person typed. %@ is the new amount with its currency. An Undo button sits beside it."
+    },
     "The amount must be more than zero." : {
 
     },
@@ -4021,6 +4103,9 @@
     "The currency is now %@, from the receipt." : {
       "comment" : "Added to the scan notice when a receipt changes the currency. %@ is the currency code."
     },
+    "The date is now %@, from the pasted text." : {
+      "comment" : "Added after \"Filled in from the pasted text.\" when a pasted bank text moved the expense's day. %@ is the date."
+    },
     "The date is now %@, from the receipt." : {
 
     },
@@ -4029,6 +4114,9 @@
     },
     "The expense could not be saved. Try again." : {
 
+    },
+    "The expense for %@ changed after it was added, so Splt kept it. You can still delete it yourself." : {
+      "comment" : "Alert message under \"Couldn't Undo\". %@ is the shop or merchant name from a payment. The expense was edited or moved after the swipe, so Undo did not delete it."
     },
     "The file has no expenses or payments that Splt can import." : {
 
@@ -4043,7 +4131,10 @@
 
     },
     "The link is made for %@, so joining keeps everything already added for %@." : {
-
+      "comment" : "Invite sheet footer for someone added by name. First %@ is their first name, second their full name."
+    },
+    "The link is made for %@." : {
+      "comment" : "Invite sheet footer for one person who is already on Splt. %@ is their first name."
     },
     "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts, and can send you an expense, a payment or their item picks as a link, which you check on this iPhone before it's added." : {
 
@@ -4080,6 +4171,9 @@
     },
     "The split is %@ over the total." : {
 
+    },
+    "These Picks Can't Be Added" : {
+      "comment" : "Title on the balance reply review when a friend's item picks from a link can't be saved. Picks are the items a person chose on a shared bill. Shown with one of two descriptions that say why."
     },
     "These amounts don't fit a few whole shares, so the split stays as it is." : {
       "comment" : "Shown when switching to shares would change what someone pays."
@@ -4131,6 +4225,9 @@
     },
     "This expense does not add up. Check the amounts and try again." : {
 
+    },
+    "This expense doesn't say who added it, so picks for %@ can't be added from a link. Edit the expense to change their items." : {
+      "comment" : "Under \"These Picks Can't Be Added\". %@ is the person whose picks these are."
     },
     "This expense in %@ was edited or deleted after the link was made. Share a new link so they can pick again." : {
 
@@ -4297,9 +4394,6 @@
     "Turn on iCloud to invite people. This link only opens the group on a device that already has it." : {
 
     },
-    "Turn on iCloud to invite people; a link only opens the group on a device that already has it." : {
-
-    },
     "Turn on the lock for Splt" : {
 
     },
@@ -4396,6 +4490,9 @@
     "View Receipt" : {
 
     },
+    "View balance in ${group}" : {
+      "comment" : "Shortcuts and Siri summary of View Balance when a group is chosen. ${group} is the group's name. Matches \"View balance with ${friend}\"."
+    },
     "View balance with ${friend}" : {
 
     },
@@ -4406,7 +4503,7 @@
 
     },
     "Waiting for iCloud" : {
-
+      "comment" : "Groups tab title while iCloud downloads groups on a new or reinstalled iPhone."
     },
     "Waiting for your first tap. Pay with Apple Pay anywhere to try it." : {
 
@@ -4528,6 +4625,12 @@
     "You blocked this person, so there's no reminder." : {
 
     },
+    "You can also invite from Group Settings." : {
+      "comment" : "Footer on the invite step after creating a group."
+    },
+    "You can invite people after you create the group." : {
+      "comment" : "Footer under Members on the New Group form."
+    },
     "You can only leave a group someone else shared with you. Delete this group instead." : {
 
     },
@@ -4631,6 +4734,12 @@
     },
     "You're even: friends owe you %@, and you owe %@." : {
 
+    },
+    "You're offline, so Splt can't check iCloud for your groups yet." : {
+      "comment" : "A quiet line under No Groups Yet when this iPhone is offline before it has ever read your groups from iCloud."
+    },
+    "You're offline. Invite with iCloud comes back when you're online." : {
+      "comment" : "Invite section footer while the phone is offline. Invite with iCloud is the button name."
     },
     "You're owed" : {
 
@@ -4877,14 +4986,23 @@
     "iCloud is restricted on this device, so groups stay on this device." : {
 
     },
+    "iCloud is restricted on this device, so people can't be invited with it." : {
+      "comment" : "Invite section footer when iCloud is restricted, for example by Screen Time."
+    },
     "iCloud is restricted on this device, so shared groups cannot be joined here." : {
 
+    },
+    "iCloud is still bringing your groups to this iPhone." : {
+      "comment" : "Groups tab on a new or reinstalled phone while iCloud downloads the groups, under the title Waiting for iCloud."
     },
     "iCloud is still bringing your groups to this iPhone. Restoring before it's done can add a second copy of a group that is on its way, so wait here until this goes away." : {
 
     },
     "iCloud sync is not available in this build." : {
 
+    },
+    "iCloud sync needs attention, so people can't be invited with it now. Account says what to do." : {
+      "comment" : "Invite section footer when sync has an error. Account is the screen that explains the error."
     },
     "is owed %@" : {
 

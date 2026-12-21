@@ -22,9 +22,13 @@ final class SyncStoreAdapter {
         self.metadata = store.loadMetadata()
     }
 
+    /// Called after the metadata changed, so what the screens are shown of it can follow.
+    var onMetadataChange: (@MainActor () -> Void)?
+
     func replaceMetadata(_ new: SyncMetadata) {
         metadata = new
         store.saveMetadata(new)
+        onMetadataChange?()
     }
 
     func updateMetadata(_ change: (inout SyncMetadata) -> Void) {
@@ -33,6 +37,7 @@ final class SyncStoreAdapter {
         guard copy != metadata else { return }
         metadata = copy
         store.saveMetadata(copy)
+        onMetadataChange?()
     }
 
     // MARK: Outgoing

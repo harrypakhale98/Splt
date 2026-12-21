@@ -8,6 +8,7 @@ struct ReplyReviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Router.self) private var router
     @Environment(\.locale) private var locale
+    @Environment(\.groupSharing) private var sharing
     @State private var model: ReplyReviewModel
 
     init(fragment: String, services: DataServices) {
@@ -31,6 +32,8 @@ struct ReplyReviewSheet: View {
                     Text(model.errorMessage ?? "")
                 }
         }
+        // picks for someone who had not joined when this phone last looked: look again before they are added
+        .task { await model.readShareAgain(using: sharing) }
         // the split is what needs checking, so the sheet opens tall enough to show it
         .presentationDetents([.large])
         .accessibilityIdentifier("reply.sheet")
@@ -305,7 +308,17 @@ struct ReplyReviewSheet: View {
         case .picksInApp(let name, isYou: false):
             EmptyStateView(
                 title: "Pick in Splt", systemImage: "checklist",
-                description: "\(name) uses Splt, so they pick their own items in the app. Picks from a link are for friends without it."
+                description: "\(name) uses Splt, so they pick their own items in the app. Picks from a link are for friends who can't open the group in Splt."
+            )
+        case .picksNeedAdder(let name, .some):
+            EmptyStateView(
+                title: "These Picks Can't Be Added", systemImage: "person.crop.circle.badge.questionmark",
+                description: "\(name) can join the group and pick in Splt, or you can edit the expense to change their items."
+            )
+        case .picksNeedAdder(let name, nil):
+            EmptyStateView(
+                title: "These Picks Can't Be Added", systemImage: "person.crop.circle.badge.questionmark",
+                description: "This expense doesn't say who added it, so picks for \(name) can't be added from a link. Edit the expense to change their items."
             )
         }
     }

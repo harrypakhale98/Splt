@@ -80,7 +80,7 @@ struct PaymentCaptureSetupView: View {
                 RaisedRows {
                     Label("Share a screenshot of a payment or receipt to Splt.", systemImage: "square.and.arrow.up")
                         .frame(minHeight: 44, alignment: .leading)
-                    Label("Paste a bank text into Describe It when you add an expense.", systemImage: "doc.on.clipboard")
+                    Label("Copy a bank text. In a new expense, tap the wand next to the title and choose Paste.", systemImage: "doc.on.clipboard")
                         .frame(minHeight: 44, alignment: .leading)
                     Label("Say \"Split my last payment in Splt\" to Siri.", systemImage: "mic")
                         .frame(minHeight: 44, alignment: .leading)
