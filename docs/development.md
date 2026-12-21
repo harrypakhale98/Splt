@@ -10,7 +10,7 @@ Read these before changing anything in their area:
 
 ## Build and test
 
-Xcode 27.2, iOS 26 deployment target, Swift 6. Pipe `xcodebuild` through `xcbeautify` to keep the output readable.
+Xcode 27.2 or later, iOS 26 deployment target, Swift 6. Pipe `xcodebuild` through `xcbeautify` to keep the output readable.
 
 ```sh
 # Money, split and balance logic (fast, no simulator)
@@ -29,6 +29,8 @@ node website/b/test/decode-fixture.mjs
 node website/assets/test/demos.mjs
 for t in website/assets/test/*.mjs; do case $t in */motion.mjs) ;; *) node $t ;; esac; done
 ```
+
+CI uses an iPhone 17. If you don't have that simulator, use another iPhone from `xcrun simctl list devices available`.
 
 Prefer `swift test` in SpltKit when a change only touches SpltCore. Builds without the iCloud entitlement use a no-op sync engine, so the simulator runs fully offline.
 
@@ -56,7 +58,7 @@ Prefer `swift test` in SpltKit when a change only touches SpltCore. Builds witho
 - **New strings go in the String Catalog.** CI fails if `Splt/Resources/Localizable.xcstrings` is missing a key the code uses or keeps one it no longer uses.
 - **Commit the website fixtures.** Some `SpltTests` rewrite files in `website/` (balance link and demo fixtures). If they change, commit them, or CI fails.
 - **Keep the CloudKit schema in step.** A field added to `RecordSchema.swift` must also go in `Config/CloudKitSchema.ckdb`; a test fails until it does.
-- **Website colors and motion follow the app.** Changing `Shared/Design/InkAndType.swift`, `Splt/DesignSystem/PersonPalette.swift`, `Splt/DesignSystem/Motion.swift` or `SettleCeremony.swift` also redeploys and rechecks the website.
+- **Website colors and motion follow the app.** Changing `Shared/Design/InkAndType.swift`, `Splt/DesignSystem/PersonPalette.swift`, `Splt/DesignSystem/Motion.swift` or `SettleCeremony.swift` also redeploys and rechecks the website. So does changing anything in `SpltCore`, because the website's calculators copy its money reading, splitting and settling.
 - **No third-party packages.** The app uses Apple frameworks only. Ask before adding a dependency.
 
 ## Style
