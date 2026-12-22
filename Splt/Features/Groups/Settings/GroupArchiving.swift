@@ -1,3 +1,4 @@
+import SpltCore
 import SwiftUI
 
 /// Archiving puts a group away for everyone who has it, because the group itself is shared. So a group
@@ -14,18 +15,34 @@ enum GroupArchiving {
 }
 
 extension View {
-    /// Asks before archiving a group other people have. `item` is the one waiting for an answer.
-    func archiveConfirmation<Item>(for item: Binding<Item?>, archive: @escaping (Item) -> Void) -> some View {
-        confirmationDialog(
-            "Archive Group?",
-            isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } }),
-            titleVisibility: .visible,
-            presenting: item.wrappedValue
-        ) { pending in
-            Button("Archive Group") { archive(pending) }
+    /// Asks before archiving a group other people have. It goes on the row or button that asks, so the
+    /// question comes from there.
+    func archiveConfirmation(isPresented: Binding<Bool>, archive: @escaping () -> Void) -> some View {
+        confirmationDialog("Archive Group?", isPresented: isPresented, titleVisibility: .visible) {
+            Button("Archive Group", action: archive)
             Button("Cancel", role: .cancel) {}
-        } message: { _ in
+        } message: {
             Text("Archives the group for everyone in it.")
         }
+        .dropsQuestionWhenGone(isPresented)
+    }
+
+    /// Takes a question back when the row or button it came from goes, as when a sync removes the group.
+    /// Otherwise it would come up again by itself if the row or button came back.
+    func dropsQuestionWhenGone(_ isPresented: Binding<Bool>) -> some View {
+        onDisappear {
+            if isPresented.wrappedValue { isPresented.wrappedValue = false }
+        }
+    }
+}
+
+extension Binding where Value == GroupID? {
+    /// True only for the row of the group being asked about, and closing one row's question leaves any other alone.
+    @MainActor
+    func isAsking(about id: GroupID) -> Binding<Bool> {
+        Binding<Bool>(
+            get: { wrappedValue == id },
+            set: { if !$0, wrappedValue == id { wrappedValue = nil } }
+        )
     }
 }

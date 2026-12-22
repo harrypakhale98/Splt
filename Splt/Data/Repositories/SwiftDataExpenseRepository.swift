@@ -21,6 +21,13 @@ final class SwiftDataExpenseRepository: ExpenseRepository {
         return try env.context.fetch(descriptor).compactMap { try? Expense($0) }
     }
 
+    func deletedExpenses(ids: Set<ExpenseID>) throws -> [Expense] {
+        guard !ids.isEmpty else { return [] }
+        let raw = ids.map(\.rawValue)
+        let descriptor = FetchDescriptor<ExpenseRecord>(predicate: #Predicate { raw.contains($0.id) && $0.deletedAt != nil })
+        return try env.context.fetch(descriptor).compactMap { try? Expense($0) }
+    }
+
     func storedCount(in group: GroupID) throws -> Int {
         let gid: UUID? = group.rawValue
         return try env.context.fetchCount(FetchDescriptor<ExpenseRecord>(
@@ -195,6 +202,43 @@ final class SwiftDataExpenseRepository: ExpenseRepository {
         let expense = try Expense(record)
         try env.log(.expenseRestored(Self.reference(expense)), groupID: expense.groupID)
         try env.save()
+    }
+
+    func takeBack(id: ExpenseID) throws {
+        guard let record = try env.expenseRecord(id) else { throw DataError.notFound("expense \(id)") }
+        // one deleted some other way has said so in Activity, and that stays
+        guard record.deletedAt == nil else { return }
+        // read first, so a read that fails leaves nothing changed
+        let rows = try storyRows(of: id)
+        env.tracker.softDelete(record)
+        // A row that already reached iCloud is deleted there, which takes it off every phone and out of their
+        // unread counts. One still waiting to be sent is dropped here, and if its upload is on its way, sync
+        // deletes what the server accepted (`SyncStoreAdapter.didSend`).
+        for row in rows {
+            env.tracker.tombstone(row)
+        }
+        try env.save()
+    }
+
+    /// The live activity rows that tell an expense's own story: added, edited, deleted and restored. A comment
+    /// on it is the comment's row, and is not one of them.
+    private func storyRows(of id: ExpenseID) throws -> [ActivityRecord] {
+        let kinds = [ActivityKind.expenseAdded, .expenseEdited, .expenseDeleted, .expenseRestored].map(\.rawValue)
+        let descriptor = FetchDescriptor<ActivityRecord>(
+            predicate: #Predicate { kinds.contains($0.kindRaw) && $0.deletedAt == nil }
+        )
+        // only events that mention the expense are decoded
+        let marker = Data(id.rawValue.uuidString.utf8)
+        return try env.context.fetch(descriptor).filter { record in
+            guard record.eventData.range(of: marker) != nil, let entry = ActivityEntry(record) else { return false }
+            switch entry.event {
+            case .expenseAdded(let reference), .expenseEdited(let reference), .expenseDeleted(let reference),
+                 .expenseRestored(let reference):
+                return reference.id == id
+            default:
+                return false
+            }
+        }
     }
 
     func duplicates(of expense: Expense, withinDays days: Int) throws -> [Expense] {

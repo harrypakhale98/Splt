@@ -170,6 +170,76 @@ struct JoinInviteTests {
         #expect(model.invited == sam)
     }
 
+    // MARK: A name someone has already joined as
+
+    @Test func aNameSomeoneElseJoinedAsIsNotOffered() throws {
+        let (fixture, hana) = try scene()
+        // Ken's record still says "added by name", but an iCloud user has joined as Ken
+        let ken = Person(name: "Ken", kind: .placeholder, claimedByCloudUserID: "_ken")
+        try fixture.services.people.add(ken)
+        try fixture.services.groups.addMember(ken.id, to: fixture.group.id)
+
+        let asked = JoinGroupModel(claim: JoinClaim(group: fixture.group.id, person: nil), services: fixture.services)
+        #expect(asked.others == [hana])
+        // an invite made for Ken is for the person Ken now is, so nobody is offered
+        let forKen = JoinGroupModel(claim: JoinClaim(group: fixture.group.id, person: ken.id), services: fixture.services)
+        #expect(forKen.isEmpty)
+        // and the group's screen is not told to ask
+        let services = fixture.services
+        let runtime = SyncRuntime(liveServices: { services }, leftGroups: isolatedLeftGroups())
+        runtime.noteClaim(.person(ken.id), in: fixture.group.id)
+        #expect(runtime.takeClaim(for: fixture.group.id) == nil)
+        runtime.noteClaim(.person(hana.id), in: fixture.group.id)
+        #expect(runtime.takeClaim(for: fixture.group.id) == .person(hana.id))
+
+        // even asked directly, the merge is refused and Ken keeps what was added for him
+        forKen.join(as: ken)
+        #expect(!forKen.didJoin)
+        #expect(forKen.errorMessage == "Only people who haven't joined Splt can be merged.")
+        #expect(try fixture.services.people.person(id: ken.id) != nil)
+    }
+
+    @Test func aNameYouJoinedAsYourselfIsStillOffered() throws {
+        // on a second device, or after a reinstall: the name carries your own iCloud user
+        let (fixture, _) = try scene()
+        var me = fixture.me
+        me.claimedByCloudUserID = "_me"
+        try fixture.services.people.update(me)
+        let mine = Person(name: "Me, as typed", kind: .placeholder, claimedByCloudUserID: "_me")
+        try fixture.services.people.add(mine)
+        try fixture.services.groups.addMember(mine.id, to: fixture.group.id)
+
+        let model = JoinGroupModel(
+            claim: JoinClaim(group: fixture.group.id, person: mine.id), services: fixture.services,
+            profile: AccountProfile(defaults: freshDefaults(), deviceName: "iPhone")
+        )
+        #expect(model.invited == mine)
+        let services = fixture.services
+        let runtime = SyncRuntime(liveServices: { services }, leftGroups: isolatedLeftGroups())
+        runtime.noteClaim(.person(mine.id), in: fixture.group.id)
+        #expect(runtime.takeClaim(for: fixture.group.id) == .person(mine.id))
+
+        model.join(as: mine)
+        defer { ClaimedPlaceholders().forget(mine.id.rawValue) }
+        #expect(model.didJoin)
+        #expect(try fixture.services.people.person(id: mine.id) == nil)
+    }
+
+    @Test func aDirectGroupIsCalledAfterWhoAddedYouEvenWhenTheirRecordSaysAddedByName() throws {
+        let fixture = try Fixture()
+        // the friend who added you joined as a name once, and their record still has that kind
+        let hardik = Person(name: "Hardik", kind: .placeholder, claimedByCloudUserID: "_hardik")
+        let sam = Person(name: "Sam Lee", kind: .placeholder)
+        try fixture.services.people.add(hardik)
+        try fixture.services.people.add(sam)
+        let direct = SplitGroup(name: "Sam Lee", currencyCode: "USD", kind: .friend, memberIDs: [hardik.id, sam.id])
+        try fixture.services.groups.create(direct)
+        let model = JoinGroupModel(claim: JoinClaim(group: direct.id, person: sam.id), services: fixture.services)
+        #expect(model.groupName == "Hardik")
+        #expect(model.invited == sam)
+        #expect(model.others.isEmpty)
+    }
+
     @Test func describesTheBalanceInOneLine() {
         let hana = PersonID(), maya = PersonID(), jonas = PersonID()
         let names = [maya: "Maya", jonas: "Jonas"]

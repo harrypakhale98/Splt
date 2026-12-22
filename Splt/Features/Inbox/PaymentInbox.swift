@@ -117,8 +117,10 @@ final class PaymentInbox {
         return reopened
     }
 
-    /// A payment put back by Undo keeps the id of the expense taken back. Once that expense is live again,
-    /// restored from Activity or on another device, the payment counts as split, so it is never split twice.
+    /// A payment put back by Undo keeps the id of the expense taken back. Undo leaves no row in Activity to
+    /// restore it from, but the expense can still come back: an edit another member made after the Undo wins
+    /// over the delete, and someone with the expense still open, or with a row of their own about it, can
+    /// restore it. Once it is live again the payment counts as split, so it is never split twice.
     /// Returns true when any payment changed.
     @discardableResult
     func settleRestored(services: DataServices) -> Bool {
@@ -198,7 +200,7 @@ final class PaymentInbox {
         pendingStoreChange = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled, let self else { return }
-            // an expense restored from Activity may be one an Undo took back
+            // an expense that came back, by a later edit or a restore, may be one an Undo took back
             if let services = self.services { self.settleRestored(services: services) }
             self.afterChange()
         }

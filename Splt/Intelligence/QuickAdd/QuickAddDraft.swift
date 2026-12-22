@@ -57,12 +57,18 @@ struct QuickAddDraft: Equatable, Sendable {
     var title: String = ""
     /// Minor units in `currencyHint`, or in the default currency when no currency was written.
     var amount: Money?
+    /// True when `amount` is a price for each person times the writer and everyone named, the payer too, as in
+    /// "20 each, Sam paid". It is only right with exactly those people in. A price times a count of things, as in
+    /// "4 tickets 25 each", says nothing about people.
+    var amountCountsPeople = false
     /// An ISO code, only when the note mentioned a currency.
     var currencyHint: String?
     /// Other people on the expense, spelled as in the candidate list when they match one.
     var participantNames: [String] = []
     var payer: QuickAddPayer?
     var splitHint: QuickAddSplitHint?
+    /// True when the equal split was written as "50/50", which is between two people.
+    var splitsInHalf = false
     var category: ExpenseCategoryHint?
     /// The day the note names, such as "yesterday" or "on Dec 3". Never later than the day it was written.
     var date: Date?

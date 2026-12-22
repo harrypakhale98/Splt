@@ -78,6 +78,22 @@ struct WidgetIntentTests {
         #expect(!NotSharedIntent.othersWaitToday(pending: [], snapshot: ToSplitSnapshot(), now: now, calendar: calendar))
     }
 
+    @Test func mineKeepsTheSummaryOnlyForThePaymentsItLists() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ day: Int, _ hour: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour))!
+        }
+        func paid(_ date: Date) -> PendingPayment {
+            PendingPayment(id: UUID(), merchant: "Nobu", amount: Money(minorUnits: 4_200, currencyCode: "USD"), date: date, source: .wallet)
+        }
+        let afternoon = paid(at(1, 14)), late = paid(at(1, 22))
+        // the next morning, tonight's summary still lists last night's payment, so it stays for that one
+        #expect(NotSharedIntent.othersWaitToday(pending: [late], snapshot: ToSplitSnapshot(), now: at(2, 10), calendar: calendar))
+        // late the same evening, the afternoon's was in the summary that has fired, so it doesn't keep the next one
+        #expect(!NotSharedIntent.othersWaitToday(pending: [afternoon], snapshot: ToSplitSnapshot(), now: at(1, 23), calendar: calendar))
+    }
+
     @Test func mineOnAPaymentThatIsGoneDoesNothing() {
         let file = PaymentInboxFile(url: FileManager.default.temporaryDirectory.appending(path: "Mine-\(UUID().uuidString).json"))
         defer { try? FileManager.default.removeItem(at: file.url) }

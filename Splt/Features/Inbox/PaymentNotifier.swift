@@ -13,7 +13,6 @@ enum PaymentNotifier {
     static let wrapUpPrefix = "splt.trip.wrapup."
     /// Long enough that the nudge doesn't arrive at the till.
     static let pause: TimeInterval = 90 * 60
-    static let digestHour = 21
 
     enum Action {
         nonisolated static let split = "splt.payment.split"
@@ -131,26 +130,30 @@ enum PaymentNotifier {
         center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
-    /// One list at nine in the evening of what came in today, replaced whenever the inbox changes.
-    static func refreshDigest(_ review: InboxReview, calendar: Calendar = .current) async {
+    /// One list at nine in the evening of what came in since nine the evening before, replaced whenever the
+    /// inbox changes.
+    static func refreshDigest(
+        _ review: InboxReview, calendar: Calendar = .current, store: UserDefaults = .standard,
+        center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
+    ) async {
         center.removePendingNotificationRequests(withIdentifiers: [digestID])
-        let today = review.toSplit.filter { calendar.isDate($0.payment.date, inSameDayAs: review.now) }
-        guard isOn(.standard), !today.isEmpty,
-              let fire = calendar.date(bySettingHour: digestHour, minute: 0, second: 0, of: review.now),
-              fire > review.now else { return }
+        guard isOn(store), let day = PendingPayment.digestDay(at: review.now, calendar: calendar) else { return }
+        // by when it came in, not when it was paid, so one that comes in late is still in a summary, and only one
+        let listed = review.toSplit.filter { day.contains($0.payment.arrivedAt) }
+        guard !listed.isEmpty else { return }
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "To Split Today")
-        if NotificationPrivacy.isHidingDetails() {
+        content.title = String(localized: "To Split")
+        if NotificationPrivacy.isHidingDetails(store: store) {
             content.body = String(localized: "Payments are waiting in To Split.")
         } else {
-            let named = today.prefix(3).map { "\($0.payment.merchant) \(MoneyFormatting.magnitudeString($0.payment.amount))" }
-            let rest = today.count - named.count
+            let named = listed.prefix(3).map { "\($0.payment.merchant) \(MoneyFormatting.magnitudeString($0.payment.amount))" }
+            let rest = listed.count - named.count
             content.body = rest > 0
                 ? String(localized: "\(named.joined(separator: ", ")) and \(rest) more")
                 : named.joined(separator: ", ")
         }
         content.userInfo = [SystemReminderCenter.linkKey: DeepLink.activity.url.absoluteString]
-        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: day.upperBound)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: digestID, content: content, trigger: trigger))
     }

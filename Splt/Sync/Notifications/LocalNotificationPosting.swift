@@ -14,6 +14,8 @@ protocol LocalNotificationPosting {
     func isAuthorized() async -> Bool
     func requestAuthorization() async -> Bool
     func post(_ content: LocalNotificationContent) async
+    /// Takes notifications already shown out of Notification Center. Ones never shown are passed over.
+    func withdraw(identifiers: [String])
 }
 
 struct SystemNotificationPoster: LocalNotificationPosting {
@@ -34,5 +36,9 @@ struct SystemNotificationPoster: LocalNotificationPosting {
         message.sound = .default
         let request = UNNotificationRequest(identifier: content.identifier, content: message, trigger: nil)
         try? await UNUserNotificationCenter.current().add(request)
+    }
+
+    func withdraw(identifiers: [String]) {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 }

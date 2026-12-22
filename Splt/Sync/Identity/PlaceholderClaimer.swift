@@ -3,6 +3,7 @@ import SpltCore
 import SwiftData
 
 enum ClaimError: Error, Equatable {
+    /// Not a name added by hand, or one a different iCloud user has already joined as.
     case notAPlaceholder
     case unknownPerson
     /// Both people appear in the same expense or payment, so their shares cannot be merged automatically.
@@ -26,6 +27,9 @@ struct PlaceholderClaimer {
         guard let new = try PersonRecord.find(recordName: participant.description, in: context), new.deletedAt == nil else {
             throw ClaimError.unknownPerson
         }
+        // Someone has joined as this name already, so it is a person on Splt now, whatever its kind still says.
+        // Only that same iCloud user takes it over: from a second device, after a reinstall or on joining again.
+        guard Person(old).canBeTakenOver(by: Person(new)) else { throw ClaimError.notAPlaceholder }
         switch try ReferenceRewriter(tracker: tracker).rewrite(from: placeholder.rawValue, to: participant.rawValue) {
         case .blocked(let records):
             throw ClaimError.bothInSameRecord(records)

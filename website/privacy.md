@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
 description: Splt does not collect your data. There is no Splt server, no account and no analytics. Your groups stay on your device and in your own iCloud.
-updated: 2026-12-21
+updated: 2026-12-22
 permalink: /privacy
 ---
 # Privacy Policy
@@ -64,7 +64,7 @@ Splt looks up exchange rates from Frankfurter (api.frankfurter.dev), a free serv
 - **Face ID.** The lock is off until you turn on Require Face ID in Account. iOS checks your face or passcode and tells Splt only whether it matched. Splt never sees or stores your face data.
 - **Smart entry and suggestions.** These use Apple's on-device language model when it is available.
 - **Translation.** Comments are translated with Apple's system translation.
-- **Notifications.** Reminders are local notifications that Splt schedules on your device. A notice about a friend's change is built on your device after iCloud wakes the app. Splt has no push server.
+- **Notifications.** A reminder you set for yourself is a local notification that Splt schedules on your device. A reminder you send a friend with Remind in Splt is saved, with the amounts they owe you, in the groups you share where they owe you, and syncs through iCloud to everyone in those groups, but Splt shows it only to you and that friend. A notice about a friend's change is built on your device after iCloud wakes the app. Splt has no push server.
 - **Your Balance widget.** So the widget can show them whenever you add it, Splt keeps your overall balance and the names and balances of the three friends you have the most money with in storage on your iPhone shared only with Splt's own widgets, and updates it as your balances change. It never leaves the device. iOS hides the amounts and names while the iPhone is locked. While the Face ID lock is on, Splt saves none of it and the widget asks you to open Splt.
 - **Spotlight and Siri.** Group and friend names, and who is in each group, go into the search index on your device so Spotlight and Siri can find them. Adding an expense or hearing a balance through Siri needs an unlocked iPhone.
 - **Pay with.** When you tap a payment app in Settle Up, Splt opens that app or its website, with the amount and a short note where that app accepts them. Splt never handles the payment, and what the other app does with it is up to that app.

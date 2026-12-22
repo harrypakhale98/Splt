@@ -15,6 +15,9 @@ protocol ExpenseRepository {
     func expense(id: ExpenseID) throws -> Expense?
     /// The expenses with these ids, deleted ones too, in one query. Ones this version can't read are left out.
     func expenses(ids: Set<ExpenseID>) throws -> [Expense]
+    /// The deleted expenses among these ids, in one query that reads no live ones. Ones this version can't read
+    /// are left out.
+    func deletedExpenses(ids: Set<ExpenseID>) throws -> [Expense]
     func details(id: ExpenseID) throws -> ExpenseDetails?
 
     /// Validates the expense, stores it and writes an activity entry.
@@ -30,6 +33,10 @@ protocol ExpenseRepository {
     func delete(id: ExpenseID) throws
     /// Undoes `delete`.
     func restore(id: ExpenseID) throws
+    /// Takes back an expense added by mistake a moment ago, as Undo in To Split does. It is soft deleted like
+    /// any other, but it leaves no trace in Activity: the rows that told of it are deleted for everyone, and no
+    /// row says it was deleted. Does nothing to an expense that is deleted already.
+    func takeBack(id: ExpenseID) throws
 
     /// Live expenses in the same group with the same amount and a similar title within a few days of `expense`.
     /// Use it to warn before saving something that looks like a duplicate.

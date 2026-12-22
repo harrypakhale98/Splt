@@ -25,6 +25,16 @@ enum ReminderMessage {
         return String(localized: "\(first) may still owe you \(owed). Send \(first) a reminder.")
     }
 
+    /// When a reminder fires: "Fri, Dec 25 at 10:00 AM", with the year when it isn't this year.
+    static func fireTime(
+        _ date: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        var style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .weekday(.abbreviated).month(.abbreviated).day().hour().minute()
+        if !calendar.isDate(date, equalTo: now, toGranularity: .year) { style = style.year() }
+        return date.formatted(style)
+    }
+
     static func firstName(_ name: String) -> String {
         name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? name
     }

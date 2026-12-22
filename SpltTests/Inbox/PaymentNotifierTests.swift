@@ -266,6 +266,178 @@ struct PaymentNotifierTests {
         #expect(PaymentNotifier.fireDate(after: at(1, 23, 30), delay: 5, calendar: calendar) == at(1, 23, 30).addingTimeInterval(5))
     }
 
+    // MARK: The evening summary
+
+    /// In New York, where the clocks change on 8 March and 1 November 2026.
+    private var newYork: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        return calendar
+    }
+
+    private func at(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        newYork.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
+    }
+
+    /// An inbox whose evening summary is refreshed at a chosen time, with Notifications on.
+    @MainActor
+    private final class SummaryInbox {
+        var state = PaymentInboxState()
+        let store = isolatedDefaults()
+        let center = FakePaymentCenter()
+        private let services: DataServices
+        private let calendar: Calendar
+
+        init(services: DataServices, calendar: Calendar) {
+            self.services = services
+            self.calendar = calendar
+            store.set(true, forKey: Preferences.Key.notificationsEnabled)
+        }
+
+        @discardableResult
+        func add(_ merchant: String, paid: Date, caught: Date? = nil, source: PendingPayment.Source = .wallet) -> UUID {
+            state.capture(
+                merchant: merchant, amount: Money(minorUnits: 9_000, currencyCode: "USD"), date: paid, source: source, now: caught ?? paid
+            ).payment.id
+        }
+
+        func refresh(at now: Date) async {
+            let review = InboxReview(state: state, services: services, now: now, calendar: calendar, defaults: store)
+            await PaymentNotifier.refreshDigest(review, calendar: calendar, store: store, center: center)
+        }
+
+        var body: String? { center.pending[PaymentNotifier.digestID]?.content.body }
+
+        /// The month, day and hour the summary waits for.
+        var fires: [Int?]? {
+            (center.pending[PaymentNotifier.digestID]?.trigger as? UNCalendarNotificationTrigger).map {
+                [$0.dateComponents.month, $0.dateComponents.day, $0.dateComponents.hour, $0.dateComponents.minute]
+            }
+        }
+    }
+
+    @Test func aPaymentAfterNineIsInTheNextEveningsSummary() async throws {
+        let inbox = SummaryInbox(services: try fixture().services, calendar: newYork)
+        inbox.add("Taxi", paid: at(6, 1, 14))
+        await inbox.refresh(at: at(6, 1, 14))
+        #expect(inbox.fires == [6, 1, 21, 0])
+        #expect(inbox.body?.contains("Taxi") == true)
+
+        // paid at 10 pm: the summary that has fired listed the taxi, so the next one is only about the bar
+        inbox.add("Bar", paid: at(6, 1, 22))
+        await inbox.refresh(at: at(6, 1, 22))
+        #expect(inbox.fires == [6, 2, 21, 0])
+        #expect(inbox.body?.contains("Bar") == true)
+        #expect(inbox.body?.contains("Taxi") == false)
+
+        // the next day's refresh replaces it, and keeps last night's payment beside the new one
+        inbox.add("Lunch", paid: at(6, 2, 13))
+        await inbox.refresh(at: at(6, 2, 13))
+        #expect(inbox.center.pending.count == 1)
+        #expect(inbox.fires == [6, 2, 21, 0])
+        #expect(inbox.body?.contains("Bar") == true)
+        #expect(inbox.body?.contains("Lunch") == true)
+        #expect(inbox.body?.contains("Taxi") == false)
+
+        // both have been listed once that one fires
+        await inbox.refresh(at: at(6, 2, 21, 30))
+        #expect(inbox.center.pending.isEmpty)
+    }
+
+    @Test func aPaymentAtNineExactlyIsInOneSummary() async throws {
+        let inbox = SummaryInbox(services: try fixture().services, calendar: newYork)
+        inbox.add("Before", paid: at(6, 1, 20, 59))
+        await inbox.refresh(at: at(6, 1, 20, 59))
+        #expect(inbox.fires == [6, 1, 21, 0])
+        #expect(inbox.body?.contains("Before") == true)
+
+        inbox.add("Nine", paid: at(6, 1, 21))
+        for now in [at(6, 1, 21), at(6, 2, 20, 59)] {
+            await inbox.refresh(at: now)
+            #expect(inbox.fires == [6, 2, 21, 0])
+            #expect(inbox.body?.contains("Nine") == true)
+            #expect(inbox.body?.contains("Before") == false)
+        }
+        await inbox.refresh(at: at(6, 2, 21))
+        #expect(inbox.center.pending.isEmpty)
+    }
+
+    @Test func aClockChangeLeavesNoPaymentOutOfTheSummaryOrInTwo() async throws {
+        // the clocks go forward at 2 am on 8 March, so nine to nine is 23 hours
+        let spring = SummaryInbox(services: try fixture().services, calendar: newYork)
+        spring.add("Listed", paid: at(3, 7, 20, 30))
+        spring.add("Late", paid: at(3, 7, 21, 30))
+        for now in [at(3, 7, 21, 30), at(3, 8, 10)] {
+            await spring.refresh(at: now)
+            #expect(spring.fires == [3, 8, 21, 0])
+            #expect(spring.body?.contains("Late") == true)
+            #expect(spring.body?.contains("Listed") == false)
+        }
+
+        // they go back at 2 am on 1 November, so nine to nine is 25 hours
+        let autumn = SummaryInbox(services: try fixture().services, calendar: newYork)
+        autumn.add("Listed", paid: at(10, 31, 20, 30))
+        autumn.add("Late", paid: at(10, 31, 21, 30))
+        for now in [at(10, 31, 21, 30), at(11, 1, 10)] {
+            await autumn.refresh(at: now)
+            #expect(autumn.fires == [11, 1, 21, 0])
+            #expect(autumn.body?.contains("Late") == true)
+            #expect(autumn.body?.contains("Listed") == false)
+        }
+    }
+
+    @Test func aPaymentThatComesInLateIsInTheNextSummary() async throws {
+        let inbox = SummaryInbox(services: try fixture().services, calendar: newYork)
+        // a bank text about a payment just before nine that arrives after it, and one from last week shared by hand
+        inbox.add("Texted", paid: at(6, 10, 20, 55), caught: at(6, 10, 21, 5), source: .text)
+        inbox.add("Shared", paid: at(6, 4, 12), caught: at(6, 10, 22), source: .screenshot)
+        await inbox.refresh(at: at(6, 10, 22))
+        #expect(inbox.fires == [6, 11, 21, 0])
+        #expect(inbox.body?.contains("Texted") == true)
+        #expect(inbox.body?.contains("Shared") == true)
+        // and in no other
+        await inbox.refresh(at: at(6, 11, 21))
+        #expect(inbox.center.pending.isEmpty)
+    }
+
+    @Test func theSummaryForALatePaymentHidesDetailsWithTheLockOn() async throws {
+        let inbox = SummaryInbox(services: try fixture().services, calendar: newYork)
+        inbox.store.set(true, forKey: Preferences.Key.biometricLockEnabled)
+        inbox.add("Bar", paid: at(6, 1, 22))
+        await inbox.refresh(at: at(6, 1, 22))
+        #expect(inbox.fires == [6, 2, 21, 0])
+        #expect(inbox.body == String(localized: "Payments are waiting in To Split."))
+        let content = try #require(inbox.center.pending[PaymentNotifier.digestID]?.content)
+        let said = [content.title, content.subtitle, content.body, "\(content.userInfo)"].joined(separator: " ")
+        #expect(!said.contains("Bar"))
+        #expect(!said.contains("90"))
+    }
+
+    @Test func theSummaryLeavesOutWhatWasSplitOrKeptAndFollowsTheSwitch() async throws {
+        let inbox = SummaryInbox(services: try fixture().services, calendar: newYork)
+        let kept = inbox.add("Kept", paid: at(6, 1, 22))
+        let split = inbox.add("Split", paid: at(6, 1, 22, 5))
+        let waiting = inbox.add("Waiting", paid: at(6, 1, 22, 10))
+        inbox.state.resolve(id: kept, as: .dismissed, now: at(6, 1, 22, 15))
+        inbox.state.resolve(id: split, as: .split, now: at(6, 1, 22, 15))
+        await inbox.refresh(at: at(6, 1, 22, 15))
+        #expect(inbox.body?.contains("Waiting") == true)
+        #expect(inbox.body?.contains("Kept") == false)
+        #expect(inbox.body?.contains("Split") == false)
+
+        inbox.store.set(false, forKey: Preferences.Key.notificationsEnabled)
+        await inbox.refresh(at: at(6, 1, 22, 20))
+        #expect(inbox.center.pending.isEmpty)
+        inbox.store.set(true, forKey: Preferences.Key.notificationsEnabled)
+        await inbox.refresh(at: at(6, 1, 22, 25))
+        #expect(inbox.body?.contains("Waiting") == true)
+
+        // the last one waiting is kept, so there is nothing left to say
+        inbox.state.resolve(id: waiting, as: .dismissed, now: at(6, 1, 22, 30))
+        await inbox.refresh(at: at(6, 1, 22, 30))
+        #expect(inbox.center.pending.isEmpty)
+    }
+
     @Test func aWrapUpReminderWithNoTripLeftToWrapUpIsTakenBack() async throws {
         let fixture = try fixture()
         let center = FakePaymentCenter()

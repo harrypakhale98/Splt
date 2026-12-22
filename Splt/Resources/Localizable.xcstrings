@@ -1383,6 +1383,9 @@
     "Cancel" : {
 
     },
+    "Cancel Reminder" : {
+      "comment" : "Button in the Remind sheet, last in the list under the header \"Reminder set for\" and a date, after the choices of when. It cancels the reminder the person set for themselves about a friend. It doesn't close the sheet."
+    },
     "Car" : {
 
     },
@@ -2011,6 +2014,9 @@
     "Filled in from your description." : {
 
     },
+    "Filled in. Kept the payer you chose." : {
+      "comment" : "Expense form, under the title, after Splt filled in the form from what the person typed. It left who paid alone, because the person had picked that by hand. An Undo button sits beside it."
+    },
     "Filled in. Kept the people you chose." : {
 
     },
@@ -2412,6 +2418,9 @@
     },
     "Kept as yours." : {
       "comment" : "To Split, the line under the list after a swipe marked a payment Mine. The payment is the person's own and isn't split. An Undo button sits beside it."
+    },
+    "Kept the payer you chose." : {
+      "comment" : "Expense form, under the title, after the person typed who paid. Nothing was filled in, because they had already picked who paid by hand."
     },
     "Kept the people you chose." : {
 
@@ -3310,6 +3319,9 @@
     "Reminder about %@" : {
 
     },
+    "Reminder canceled" : {
+      "comment" : "VoiceOver announcement after Cancel Reminder in the Remind sheet. The reminder was one the person set for themselves."
+    },
     "Reminder sent" : {
 
     },
@@ -3890,8 +3902,8 @@
     "Splt is locked. Unlock it to continue." : {
 
     },
-    "Splt sends one list in the evening, and a nudge a while after a big or shared-looking payment. Never at the till." : {
-
+    "Splt sends one list in the evening, and a nudge a while after a big or shared-looking payment. On a trip, the nudge comes right away." : {
+      "comment" : "Catch Payments setup, under Turn On Notifications. A nudge is a notification that asks whether to split one payment. A trip is a group with dates."
     },
     "Splt skips one-time codes, offers and refunds, and never keeps the text, only the shop and the amount." : {
 
@@ -4314,10 +4326,7 @@
 
     },
     "To Split" : {
-
-    },
-    "To Split Today" : {
-
+      "comment" : "The name of the list of payments still waiting to be split or marked Mine. Also the widget's name and the title of the evening notification that lists them."
     },
     "To settle" : {
 

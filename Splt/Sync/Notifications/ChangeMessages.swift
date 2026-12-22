@@ -38,13 +38,14 @@ enum ChangeMessages {
 
     // MARK: Expenses that never really existed
 
-    /// The expenses this batch both adds and leaves deleted, such as one made from To Split and undone
+    /// The expenses this batch both adds and leaves deleted, such as one added by mistake and deleted
     /// straight away. This phone never had them, so nothing about them is worth a message: not the add,
     /// not the delete, and not an edit or a comment in between. Only a batch that holds the add counts.
     /// A delete that arrives later is about an expense this phone did show, and is told as before, and
     /// so is one that was restored after its last delete, which is still there. An expense `me` added,
     /// on another of their devices, is one they did have: when someone deletes it before this phone has
-    /// fetched it, the delete is still news to them.
+    /// fetched it, the delete is still news to them. (Undo in To Split writes no "deleted" row at all and
+    /// deletes the "added" one, so it never comes through here: `ExpenseRepository.takeBack`.)
     static func expensesThatCameAndWent(in activities: [SyncPayload], me: PersonID? = nil) -> Set<ExpenseID> {
         var added = Set<ExpenseID>()
         var deleted: [ExpenseID: Date] = [:]
@@ -102,9 +103,14 @@ enum ChangeMessages {
         let groupName = payload.fields.uuid("groupID").flatMap { names.group(GroupID(rawValue: $0)) }
         guard let body = sentence(for: event, actor: actorName, actorID: actor, group: groupName, names: names) else { return nil }
         return Item(
-            content: LocalNotificationContent(identifier: "splt.activity.\(payload.recordName)", title: "Splt", body: body),
+            content: LocalNotificationContent(identifier: identifier(forRecordName: payload.recordName), title: "Splt", body: body),
             date: created
         )
+    }
+
+    /// The notification that tells of one activity row, so it can be taken back if the row is.
+    static func identifier(forRecordName recordName: String) -> String {
+        "splt.activity.\(recordName)"
     }
 
     private static func sentence(

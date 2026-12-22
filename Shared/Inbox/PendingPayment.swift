@@ -287,7 +287,8 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         return true
     }
 
-    /// Marks waiting payments split again whose taken-back expense is live once more, say restored from Activity.
+    /// Marks waiting payments split again whose taken-back expense is live once more: someone edited it after
+    /// the Undo, which wins over the delete, or restored it.
     /// `isLive` says whether an expense is in the store and not deleted. Returns true when any changed.
     @discardableResult
     mutating func settleRestored(isLive: (UUID) -> Bool, now: Date) -> Bool {

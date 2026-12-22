@@ -213,7 +213,8 @@ private struct FriendDetailContent: View {
                 showsRename = true
             }
         }
-        if friend.isPlaceholder {
+        // only for a name nobody has joined as: someone who joined as a name is on Splt, like any other friend
+        if friend.isWithoutTheApp {
             let groups = invitableGroups(for: friend)
             if groups.count == 1, let group = groups.first {
                 ToolbarItem(placement: .secondaryAction) {

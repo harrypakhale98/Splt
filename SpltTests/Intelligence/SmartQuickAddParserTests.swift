@@ -227,6 +227,24 @@ struct SmartQuickAddParserTests {
         reading.amount = "12.50"
         let draft = await parser(StubReader(reading: reading)).parse("tickets 12.50 each with Sam and Priya", context: context)
         #expect(draft.amount?.minorUnits == 3750)
+        #expect(draft.amountCountsPeople)
+    }
+
+    @Test func anAmountTheModelPicksDoesNotCountPeople() {
+        var rules = QuickAddDraft()
+        rules.amount = Money(minorUnits: 4000, currencyCode: "USD")
+        rules.amountCountsPeople = true
+        rules.splitHint = .equal
+        rules.splitsInHalf = true
+        var model = QuickAddDraft()
+        model.amount = rules.amount
+        #expect(SmartQuickAddParser.merge(rules: rules, model: model).amountCountsPeople)
+
+        model.amount = Money(minorUnits: 2500, currencyCode: "USD")
+        let merged = SmartQuickAddParser.merge(rules: rules, model: model)
+        #expect(!merged.amountCountsPeople)
+        // the split stays as the rules read it, whatever the amount
+        #expect(merged.splitsInHalf)
     }
 
     @Test func aModelCannotChangeTheTotalADebtSplitWasWorkedOutFrom() async {

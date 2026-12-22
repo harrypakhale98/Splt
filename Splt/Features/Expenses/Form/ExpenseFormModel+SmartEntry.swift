@@ -33,6 +33,7 @@ extension ExpenseFormModel {
         if keepingAmount {
             draft.amount = nil
             draft.currencyHint = nil
+            draft.amountCountsPeople = false
         }
         // the form fills in with the motion its Undo puts it back with
         Motion.perform(Motion.snappy) { apply(quickAdd: draft) }
@@ -48,6 +49,8 @@ extension ExpenseFormModel {
             // a payment typed into the title is the person's own description, not pasted text
             let typed = expected != nil
             Motion.perform(Motion.snappy) {
+                beginFill()
+                defer { endFill() }
                 apply(ExpenseDraft(title: payment.merchant ?? "", total: payment.amount))
                 // the day the text gives, unless the person picked one already
                 var filled: [String] = []
@@ -173,6 +176,8 @@ extension ExpenseFormModel {
             return
         }
         let before = FillState(self)
+        beginFill()
+        defer { endFill() }
         var filled: [String] = []
         if let amount = draft.amount {
             currencyCode = amount.currencyCode
@@ -200,7 +205,8 @@ extension ExpenseFormModel {
             }
         }
 
-        // who is in, who paid and how it splits stay as the person set them; a fill only sets what the form chose
+        // Who paid is one field, and who is in with how it splits is another. Each stays as the person set it; a
+        // fill only sets what the form chose.
         let keepsPeople = autoPeople != PeopleChoice(self)
         let resolver = NameResolver(candidates: members.map(\.name))
         func member(_ name: String) -> Person? {
@@ -211,13 +217,33 @@ extension ExpenseFormModel {
         for name in draft.participantNames {
             if let person = member(name) { named.append(person) } else { unmatched.append(name) }
         }
-        let describesPeople = !named.isEmpty || draft.payer != nil || draft.splitHint != nil
+        let describesPeople = !named.isEmpty || draft.splitHint != nil
+        let notePayer: PersonID? = switch draft.payer {
+        case .me: me?.id
+        case .person(let name): member(name)?.id
+        case nil: nil
+        }
+        // The payer the person picked stays. When the note names the same one, nothing in it was overruled.
+        let agreesOnPayer = !payer.isMultiple && notePayer != nil && payer.single == notePayer
+        let overrulesPayer = payerPickedByHand && draft.payer != nil && !agreesOnPayer
+        // A note lists its own payer among its people. When that payer was overruled, a note that names nobody else
+        // says nothing about who is in, so that stays too. It does say it when it writes a share for someone, when
+        // its amount was worked out from its people, or when it splits 50/50, which is only right between two.
+        let namesShares = switch draft.splitHint {
+        case .adjustments, .exactAmounts: true
+        case .equal, nil: false
+        }
+        let countsItsPeople = namesShares || draft.amountCountsPeople || draft.splitsInHalf
+        let namesOnlyItsPayer = notePayer != nil && unmatched.isEmpty && named.allSatisfy { $0.id == notePayer }
+        let saysWhoIsIn = !named.isEmpty && !(overrulesPayer && namesOnlyItsPayer && !countsItsPeople)
+        if !keepsPeople, saysWhoIsIn {
+            participants = Set(named.map(\.id) + [me?.id].compactMap { $0 })
+            filled.append(String(localized: "people"))
+        }
+        if !overrulesPayer {
+            applyPayer(draft.payer, joinsSplit: !keepsPeople, member: member, unmatched: &unmatched, filled: &filled)
+        }
         if !keepsPeople {
-            if !named.isEmpty {
-                participants = Set(named.map(\.id) + [me?.id].compactMap { $0 })
-                filled.append(String(localized: "people"))
-            }
-            applyPayer(draft.payer, member: member, unmatched: &unmatched, filled: &filled)
             applySplitHint(draft.splitHint, member: member, unmatched: &unmatched, filled: &filled)
             autoPeople = PeopleChoice(self)
         }
@@ -232,6 +258,10 @@ extension ExpenseFormModel {
             filledNotice = filled.isEmpty
                 ? String(localized: "Kept the people you chose.")
                 : String(localized: "Filled in. Kept the people you chose.")
+        } else if overrulesPayer {
+            filledNotice = filled.isEmpty
+                ? String(localized: "Kept the payer you chose.")
+                : String(localized: "Filled in. Kept the payer you chose.")
         } else {
             filledNotice = filled.isEmpty ? nil : String(localized: "Filled in from your description.")
         }
@@ -278,19 +308,24 @@ extension ExpenseFormModel {
         ambiguousNames = []
     }
 
+    /// Sets who paid, or leaves the payer when the person already picked the same one. `joinsSplit` puts them in
+    /// the split too; when the person chose who is in, a payer who isn't has paid without sharing.
     private func applyPayer(
-        _ payerHint: QuickAddPayer?, member: (String) -> Person?, unmatched: inout [String], filled: inout [String]
+        _ payerHint: QuickAddPayer?, joinsSplit: Bool, member: (String) -> Person?, unmatched: inout [String], filled: inout [String]
     ) {
+        func setPayer(_ id: PersonID?) {
+            guard !payerPickedByHand else { return }
+            payer = PayerState()
+            payer.single = id
+        }
         switch payerHint {
         case .me:
-            payer = PayerState()
-            payer.single = me?.id
+            setPayer(me?.id)
             filled.append(String(localized: "payer"))
         case .person(let name):
             if let person = member(name) {
-                payer = PayerState()
-                payer.single = person.id
-                participants.insert(person.id)
+                setPayer(person.id)
+                if joinsSplit { participants.insert(person.id) }
                 filled.append(String(localized: "payer"))
             } else if !unmatched.contains(name) {
                 unmatched.append(name)
@@ -508,6 +543,8 @@ extension ExpenseFormModel {
         }
         // the form as it was, so a scan that replaces a typed amount can say so and Undo can go back to it
         let before = FillState(self)
+        beginFill()
+        defer { endFill() }
         let typed = total
         if let merchant = parsed.merchant, title.trimmingCharacters(in: .whitespaces).isEmpty { title = merchant }
         var changedDay: Date?
@@ -559,15 +596,13 @@ extension ExpenseFormModel {
     }
 }
 
-/// Who is in the split, who paid and how it divides: the parts of the form a description can fill.
+/// Who is in the split and how it divides, which go together: the split's fields are per person.
 struct PeopleChoice: Equatable {
     var participants: Set<PersonID>
-    var payer: PayerState
     var split: SplitEditorState
 
     @MainActor init(_ model: ExpenseFormModel) {
         participants = model.participants
-        payer = model.payer
         split = model.split
     }
 }
@@ -597,9 +632,11 @@ struct FillState: Equatable {
     var date: Date
     var participants: Set<PersonID>
     var payer: PayerState
+    var payerPickedByHand: Bool
     var split: SplitEditorState
     var selectedItemID: ItemDraft.ID?
     var autoPeople: PeopleChoice?
+    var filledFields: Set<FilledField>
     var scanNotice: String?
 
     @MainActor init(_ model: ExpenseFormModel) {
@@ -612,9 +649,11 @@ struct FillState: Equatable {
         date = model.date
         participants = model.participants
         payer = model.payer
+        payerPickedByHand = model.payerPickedByHand
         split = model.split
         selectedItemID = model.selectedItemID
         autoPeople = model.autoPeople
+        filledFields = model.filledFields
         scanNotice = model.scanNotice
     }
 }
@@ -634,6 +673,7 @@ struct FillUndo {
             model.amountText = before.amount.text
             model.isRefund = before.amount.isRefund
             model.currencyCode = before.amount.currencyCode
+            putBackSparkle(.currency, in: model)
         }
         if now.title == after.title { model.title = before.title }
         // a category found for the filled title since goes back too; one the person picked stays
@@ -644,18 +684,35 @@ struct FillUndo {
             model.suggestedCategory = before.category.suggested
             model.categoryTitle = before.category.title
         }
-        if now.date == after.date { model.date = before.date }
+        if now.date == after.date {
+            model.date = before.date
+            putBackSparkle(.date, in: model)
+        }
         if now.participants == after.participants { model.participants = before.participants }
-        if now.payer == after.payer { model.payer = before.payer }
+        // choosing the filled payer again by hand keeps them
+        if now.payer == after.payer, now.payerPickedByHand == after.payerPickedByHand {
+            model.payer = before.payer
+            model.payerPickedByHand = before.payerPickedByHand
+            putBackSparkle(.payer, in: model)
+        }
         if now.split == after.split {
             model.split = before.split
             model.selectedItemID = before.selectedItemID
         }
-        // who is in, who paid and the split count as the form's own choice again only when all three went back
-        if now.participants == after.participants, now.payer == after.payer, now.split == after.split {
+        // who is in and the split count as the form's own choice again only when both went back
+        if now.participants == after.participants, now.split == after.split {
             model.autoPeople = before.autoPeople
         }
         if now.scanNotice == after.scanNotice { model.scanNotice = before.scanNotice }
+    }
+
+    /// A field put back shows the sparkle only if it did before the fill, as when an earlier fill had set it.
+    @MainActor private func putBackSparkle(_ field: FilledField, in model: ExpenseFormModel) {
+        if before.filledFields.contains(field) {
+            model.filledFields.insert(field)
+        } else {
+            model.filledFields.remove(field)
+        }
     }
 }
 
@@ -664,12 +721,14 @@ struct FillMark: Equatable {
     var amountText: String
     var currencyCode: String
     var title: String
+    var payer: PayerState
     var people: PeopleChoice
 
     @MainActor init(_ model: ExpenseFormModel) {
         amountText = model.amountText
         currencyCode = model.currencyCode
         title = model.title
+        payer = model.payer
         people = PeopleChoice(model)
     }
 }

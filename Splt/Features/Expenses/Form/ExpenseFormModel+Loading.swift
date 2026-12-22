@@ -14,7 +14,10 @@ extension ExpenseFormModel {
                 applyDefaults()
                 applyDefaultSplit(of: group)
                 if let prefill {
+                    // a copied expense holds what a person chose, so nothing in it counts as filled in
+                    if !prefill.isChosen { beginFill() }
                     apply(prefill)
+                    endFill()
                     // a payment or shared text brings a title but often no category: find one for it
                     if prefill.category == nil { detectCategory(quietly: true, delay: .zero) }
                 }
@@ -105,7 +108,7 @@ extension ExpenseFormModel {
             categoryTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
             // Found by the app, not chosen: it shows the sparkle, and a new title may change it. General is no
             // finding, so it shows none, and a new title may change it all the same.
-            if !draft.categoryIsChosen, category != .general { autoCategory = category }
+            if !draft.isChosen, category != .general { autoCategory = category }
         }
         if !draft.note.isEmpty { note = draft.note }
         if let repeats = draft.repeats { repeatChoice.frequency = repeats }
@@ -144,12 +147,14 @@ extension ExpenseFormModel {
         // A currency picked by hand or read from a receipt stays. One the form only started with follows the new group.
         let startedWith = group.map(startingCurrency(for:))
         let chosenCurrency = currencyCode != startedWith ? currencyCode : nil
+        let currencyWasFilled = filledFields.contains(.currency)
         do {
             try configure(group: next, extra: [])
         } catch {
             return
         }
         currencyCode = chosenCurrency ?? startingCurrency(for: next)
+        if chosenCurrency != nil, currencyWasFilled { filledFields.insert(.currency) }
         participants = Set(members.map(\.id))
         payer = PayerState()
         payer.single = members.contains { $0.id == me?.id } ? me?.id : members.first?.id
@@ -159,6 +164,7 @@ extension ExpenseFormModel {
         applyDefaultSplit(of: next)
         // the form chose these, not the person, so a description may still fill them
         autoPeople = PeopleChoice(self)
+        payerPickedByHand = false
         // a match found in the old group does not apply here, so the warning clears until the next check
         possibleDuplicates = []
     }

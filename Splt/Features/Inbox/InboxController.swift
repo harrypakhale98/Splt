@@ -21,7 +21,7 @@ final class InboxController {
     /// The alert's title when something fails. Nil for "Couldn't Split".
     var errorTitle: String?
     var errorMessage: String?
-    /// Deletes an expense, as the app does elsewhere. Tests stand in for it.
+    /// Takes back the expense a swipe made, leaving nothing about it in Activity. Tests stand in for it.
     @ObservationIgnored var deletesExpense: (ExpenseID) throws -> Void
 
     @ObservationIgnored private let undoTimeout: UndoTimeout
@@ -35,7 +35,7 @@ final class InboxController {
         self.services = services
         self.inbox = inbox
         undoTimeout = UndoTimeout(visibleFor: undoVisibleFor, voiceOverIsRunning: voiceOverIsRunning)
-        deletesExpense = { id in try services.expenses.delete(id: id) }
+        deletesExpense = { id in try services.expenses.takeBack(id: id) }
         inbox.services = services
     }
 
@@ -147,7 +147,8 @@ final class InboxController {
     }
 
     /// Takes back the last swipe: the payment waits again, and what the swipe taught Splt about its merchant
-    /// goes. A split also takes back the expense it made, deleted as any expense is, so it stays in history.
+    /// goes. A split also takes back the expense it made. It is soft deleted as any expense is, but Activity
+    /// keeps nothing about it, here or on anyone else's phone: it was never meant to be there.
     func undo() {
         guard let notice = undoNotice else { return }
         dropUndo()

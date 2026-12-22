@@ -58,7 +58,7 @@ private struct GroupSettingsForm: View {
     @State private var showsContacts = false
     @State private var showsDeleteConfirmation = false
     /// A shared group waiting for the person to say archiving it for everyone is what they want.
-    @State private var pendingArchive: GroupID?
+    @State private var showsArchiveConfirmation = false
     @State private var showsLeaveConfirmation = false
     @State private var newMemberName = ""
     @State private var showsPhotoPicker = false
@@ -130,29 +130,6 @@ private struct GroupSettingsForm: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
-        .archiveConfirmation(for: $pendingArchive) { _ in model.toggleArchived() }
-        .confirmationDialog("Delete Group?", isPresented: $showsDeleteConfirmation, titleVisibility: .visible) {
-            Button("Delete Group", role: .destructive) {
-                if model.delete() {
-                    dismiss()
-                    onGroupRemoved()
-                }
-            }
-        } message: {
-            Text("Every expense and payment in this group is removed for everyone. This can't be undone.")
-        }
-        .confirmationDialog("Leave Group?", isPresented: $showsLeaveConfirmation, titleVisibility: .visible) {
-            Button("Leave Group", role: .destructive) {
-                Task {
-                    if await model.leave(using: sharing) {
-                        dismiss()
-                        onGroupRemoved()
-                    }
-                }
-            }
-        } message: {
-            Text("You stop seeing this group. The others keep it.")
-        }
     }
 
     private var form: some View {
@@ -223,11 +200,12 @@ private struct GroupSettingsForm: View {
                         Button("Archive Group", systemImage: "archivebox") {
                             // a group other people have asks first; one that is only yours goes straight away
                             if model.asksBeforeArchiving {
-                                pendingArchive = model.groupID
+                                showsArchiveConfirmation = true
                             } else {
                                 model.toggleArchived()
                             }
                         }
+                        .archiveConfirmation(isPresented: $showsArchiveConfirmation) { model.toggleArchived() }
                     }
                     // you leave a group you joined and delete one of your own, never the other way round
                     if model.canLeave {
@@ -238,11 +216,23 @@ private struct GroupSettingsForm: View {
                                 showsLeaveConfirmation = true
                             }
                         }
+                        .confirmationDialog("Leave Group?", isPresented: $showsLeaveConfirmation, titleVisibility: .visible) {
+                            Button("Leave Group", role: .destructive, action: leave)
+                        } message: {
+                            Text("You stop seeing this group. The others keep it.")
+                        }
+                        .dropsQuestionWhenGone($showsLeaveConfirmation)
                     }
                     if model.canDelete {
                         Button("Delete Group", systemImage: "trash", role: .destructive) {
                             showsDeleteConfirmation = true
                         }
+                        .confirmationDialog("Delete Group?", isPresented: $showsDeleteConfirmation, titleVisibility: .visible) {
+                            Button("Delete Group", role: .destructive, action: delete)
+                        } message: {
+                            Text("Every expense and payment in this group is removed for everyone. This can't be undone.")
+                        }
+                        .dropsQuestionWhenGone($showsDeleteConfirmation)
                     }
                 }
             }
@@ -467,6 +457,22 @@ private struct GroupSettingsForm: View {
     private func addTypedMember() {
         model.addTypedMember(newMemberName)
         newMemberName = ""
+    }
+
+    private func delete() {
+        if model.delete() {
+            dismiss()
+            onGroupRemoved()
+        }
+    }
+
+    private func leave() {
+        Task {
+            if await model.leave(using: sharing) {
+                dismiss()
+                onGroupRemoved()
+            }
+        }
     }
 
     private func save() {

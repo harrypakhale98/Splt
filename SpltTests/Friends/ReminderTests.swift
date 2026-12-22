@@ -13,6 +13,9 @@ private final class FakeReminderCenter: ReminderCenter {
     var removed: [String] = []
     var removedPrefixes: [String] = []
     var asked = 0
+    /// Holds up each add or read, after a read has taken its answer, as the system can.
+    var addLatch: Latch?
+    var pendingLatch: Latch?
 
     init(authorized: Bool = true, grants: Bool = true) {
         self.authorized = authorized
@@ -28,6 +31,7 @@ private final class FakeReminderCenter: ReminderCenter {
     }
 
     func add(_ request: ReminderRequest) async throws {
+        await addLatch?.pass()
         added.append(request)
         waiting[request.identifier] = request
     }
@@ -40,7 +44,29 @@ private final class FakeReminderCenter: ReminderCenter {
     func removeAll(withPrefix prefix: String) async { removedPrefixes.append(prefix) }
 
     func pending(withPrefix prefix: String) async -> [ReminderRequest] {
-        waiting.values.filter { $0.identifier.hasPrefix(prefix) }.sorted { $0.identifier < $1.identifier }
+        let answer = waiting.values.filter { $0.identifier.hasPrefix(prefix) }.sorted { $0.identifier < $1.identifier }
+        await pendingLatch?.pass()
+        return answer
+    }
+}
+
+/// Stops whoever passes until it is opened.
+@MainActor
+private final class Latch {
+    private(set) var isReached = false
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func pass() async {
+        isReached = true
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        waiters.forEach { $0.resume() }
+        waiters = []
     }
 }
 
@@ -56,12 +82,14 @@ struct ReminderTests {
     private let english = Locale(identifier: "en_US")
     private let noon = Date(timeIntervalSince1970: 1_750_000_000)
 
-    private func scheduler(_ center: FakeReminderCenter, enabled: Bool = true, blocked: PersonID? = nil) -> ReminderScheduler {
+    private func scheduler(
+        _ center: FakeReminderCenter, enabled: Bool = true, blocked: PersonID? = nil, gate: ReminderGate = ReminderGate()
+    ) -> ReminderScheduler {
         let visibility = FriendVisibilityStore(defaults: isolatedDefaults())
         if let blocked { visibility.set(.blocked, for: blocked) }
         return ReminderScheduler(
             center: center, notificationsEnabled: { enabled }, visibility: visibility,
-            now: { noon }, calendar: calendar
+            now: { noon }, calendar: calendar, gate: gate
         )
     }
 
@@ -195,11 +223,12 @@ struct ReminderTests {
 
     private func sweeper(
         _ center: FakeReminderCenter, enabled: Bool = true, hiding: @escaping @MainActor () -> Bool = { false },
-        visibility: FriendVisibilityStore = FriendVisibilityStore(defaults: isolatedDefaults()), observesApp: Bool = false
+        visibility: FriendVisibilityStore = FriendVisibilityStore(defaults: isolatedDefaults()),
+        gate: ReminderGate = ReminderGate(), observesApp: Bool = false
     ) -> ReminderSweeper {
         ReminderSweeper(
             center: center, notificationsEnabled: { enabled }, isHidingDetails: hiding,
-            visibility: visibility, observesApp: observesApp
+            visibility: visibility, gate: gate, observesApp: observesApp
         )
     }
 
@@ -297,6 +326,198 @@ struct ReminderTests {
         let wrapUp = PaymentNotifier.wrapUpPrefix + UUID().uuidString
         let ids = [payment, wrapUp, PaymentNotifier.digestID, ReminderScheduler.identifier(for: PersonID()), "splt.activity.A1"]
         #expect(PaymentNotifier.scheduledByThis(among: ids) == [payment, wrapUp, PaymentNotifier.digestID])
+    }
+
+    // MARK: The reminder already set, in the Remind sheet
+
+    @Test func theSheetShowsNoReminderWhenNoneIsSet() async {
+        let model = FriendReminderModel(friend: Person(name: "Sam"), scheduler: scheduler(FakeReminderCenter()))
+        await model.refresh()
+        #expect(model.fireDate == nil)
+        #expect(model.outcome == nil)
+    }
+
+    @Test func theSheetShowsTheReminderSetEarlierAndCancelsIt() async {
+        let center = FakeReminderCenter()
+        let sam = Person(name: "Sam")
+        let request = waitingReminder(for: sam.id)
+        center.waiting[request.identifier] = request
+        let model = FriendReminderModel(friend: sam, scheduler: scheduler(center))
+        await model.refresh()
+        #expect(model.fireDate == request.fireDate)
+
+        #expect(await model.cancel())
+        #expect(model.fireDate == nil)
+        #expect(center.waiting.isEmpty)
+        await model.refresh()
+        #expect(model.fireDate == nil)
+    }
+
+    @Test func settingAnotherReminderReplacesTheOneShown() async {
+        let center = FakeReminderCenter()
+        let sam = Person(name: "Sam")
+        let model = FriendReminderModel(friend: sam, scheduler: scheduler(center))
+        let first = await model.schedule(owed: [usdAmount(500)], after: .tomorrow)
+        #expect(first == .scheduled(ReminderDelay.tomorrow.fireDate(from: noon, calendar: calendar)))
+        _ = await model.schedule(owed: [usdAmount(500)], after: .inAWeek)
+        let week = ReminderDelay.inAWeek.fireDate(from: noon, calendar: calendar)
+        #expect(model.fireDate == week)
+        #expect(center.waiting.values.map(\.fireDate) == [week])
+        #expect(await model.cancel())
+        #expect(center.waiting.isEmpty)
+    }
+
+    @Test func theSheetIgnoresAnotherFriendsReminder() async {
+        let center = FakeReminderCenter()
+        let sam = Person(name: "Sam")
+        let priya = waitingReminder(for: PersonID())
+        // starts with Sam's identifier without being it
+        var longer = waitingReminder(for: sam.id)
+        longer.identifier += ".extra"
+        center.waiting = [priya.identifier: priya, longer.identifier: longer]
+        let model = FriendReminderModel(friend: sam, scheduler: scheduler(center))
+        await model.refresh()
+        #expect(model.fireDate == nil)
+        #expect(await model.cancel())
+        #expect(Set(center.waiting.keys) == [priya.identifier, longer.identifier])
+    }
+
+    @Test func aReminderThatFiredLeavesTheSheet() async {
+        let center = FakeReminderCenter()
+        let sam = Person(name: "Sam")
+        let model = FriendReminderModel(friend: sam, scheduler: scheduler(center))
+        _ = await model.schedule(owed: [usdAmount(500)], after: .tomorrow)
+        #expect(model.fireDate != nil)
+        center.waiting = [:]
+        await model.refresh()
+        #expect(model.fireDate == nil)
+
+        // due already, though the system still lists it
+        var due = waitingReminder(for: sam.id)
+        due.fireDate = noon
+        center.waiting[due.identifier] = due
+        await model.refresh()
+        #expect(model.fireDate == nil)
+    }
+
+    @Test func noReminderShowsWhenItCouldNotArrive() async {
+        let sam = Person(name: "Sam")
+        let request = waitingReminder(for: sam.id)
+        let center = FakeReminderCenter()
+        center.waiting[request.identifier] = request
+        #expect(await scheduler(center).pendingDate(for: sam.id) == request.fireDate)
+        #expect(await scheduler(center, enabled: false).pendingDate(for: sam.id) == nil)
+        #expect(await scheduler(center, blocked: sam.id).pendingDate(for: sam.id) == nil)
+        center.authorized = false
+        #expect(await scheduler(center).pendingDate(for: sam.id) == nil)
+        #expect(center.asked == 0)
+    }
+
+    @Test func aReminderThatCouldNotBeSetKeepsTheEarlierOne() async {
+        let sam = Person(name: "Sam")
+        let request = waitingReminder(for: sam.id)
+        let center = FakeReminderCenter()
+        center.waiting[request.identifier] = request
+        let model = FriendReminderModel(friend: sam, scheduler: scheduler(center))
+        #expect(await model.schedule(owed: [], after: .tomorrow) == .nothingOwed)
+        #expect(model.fireDate == request.fireDate)
+    }
+
+    @Test func theFooterStopsSayingNotificationsAreOffOnceTheyAreOn() async {
+        let center = FakeReminderCenter(authorized: false, grants: false)
+        let model = FriendReminderModel(friend: Person(name: "Sam"), scheduler: scheduler(center))
+        _ = await model.schedule(owed: [usdAmount(500)], after: .tomorrow)
+        #expect(model.outcome == .notAllowed)
+        await model.refresh()
+        #expect(model.outcome == .notAllowed)
+        center.authorized = true
+        await model.refresh()
+        #expect(model.outcome == nil)
+    }
+
+    @Test func aReadBegunBeforeCancellingDoesNotBringTheDateBack() async {
+        let center = FakeReminderCenter()
+        let sam = Person(name: "Sam")
+        let request = waitingReminder(for: sam.id)
+        center.waiting[request.identifier] = request
+        let model = FriendReminderModel(friend: sam, scheduler: scheduler(center))
+        await model.refresh()
+        #expect(model.fireDate == request.fireDate)
+
+        let latch = Latch()
+        center.pendingLatch = latch
+        let read = Task { await model.refresh() }
+        #expect(await eventually { latch.isReached })
+        let cancel = Task { await model.cancel() }
+        await letOthersRun()
+        latch.open()
+        #expect(await cancel.value)
+        await read.value
+        #expect(model.fireDate == nil)
+        #expect(center.waiting.isEmpty)
+    }
+
+    @Test func aSweepUnderWayDoesNotPutBackACancelledReminder() async throws {
+        let fixture = try Fixture()
+        try fixture.addExpense("Dinner", cents: 3000, splitBetween: [fixture.me.id, fixture.sam.id])
+        let request = waitingReminder(for: fixture.sam.id)
+        let center = FakeReminderCenter()
+        center.waiting[request.identifier] = request
+        let latch = Latch()
+        center.addLatch = latch
+        let gate = ReminderGate()
+        let reminders = sweeper(center, gate: gate)
+        _ = FriendsStore(people: fixture.services.people, reminders: reminders)
+        // the sweep has read Sam's reminder and is about to write it back
+        #expect(await eventually { latch.isReached })
+        let cancel = Task { await scheduler(center, gate: gate).cancel(for: fixture.sam.id) }
+        await letOthersRun()
+        latch.open()
+        await cancel.value
+        await reminders.settle()
+        #expect(center.waiting.isEmpty)
+    }
+
+    @Test func aSweepUnderWayDoesNotPutAnOldDateOverANewOne() async throws {
+        let fixture = try Fixture()
+        try fixture.addExpense("Dinner", cents: 3000, splitBetween: [fixture.me.id, fixture.sam.id])
+        let request = waitingReminder(for: fixture.sam.id)
+        let center = FakeReminderCenter()
+        center.waiting[request.identifier] = request
+        let latch = Latch()
+        // held after the sweep has read the old date
+        center.pendingLatch = latch
+        let gate = ReminderGate()
+        let reminders = sweeper(center, gate: gate)
+        _ = FriendsStore(people: fixture.services.people, reminders: reminders)
+        #expect(await eventually { latch.isReached })
+        let set = Task {
+            await scheduler(center, gate: gate).schedule(for: fixture.sam, owed: [usdAmount(1500)], after: .inAWeek)
+        }
+        await letOthersRun()
+        latch.open()
+        let week = ReminderDelay.inAWeek.fireDate(from: noon, calendar: calendar)
+        #expect(await set.value == .scheduled(week))
+        await reminders.settle()
+        #expect(center.waiting[request.identifier]?.fireDate == week)
+    }
+
+    /// Gives a task just started the chance to get as far as it can.
+    private func letOthersRun() async {
+        for _ in 0..<50 { await Task.yield() }
+    }
+
+    @Test func theFireTimeNamesTheDayAndLeavesOutThisYear() throws {
+        let friday = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 10)))
+        let earlier = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 22)))
+        let lastYear = try #require(calendar.date(from: DateComponents(year: 2025, month: 12, day: 30)))
+        // the space before AM is a narrow one
+        func text(now: Date) -> String {
+            ReminderMessage.fireTime(friday, now: now, calendar: calendar, locale: english)
+                .replacingOccurrences(of: "\u{202F}", with: " ")
+        }
+        #expect(text(now: earlier) == "Fri, Dec 25 at 10:00 AM")
+        #expect(text(now: lastYear) == "Fri, Dec 25, 2026 at 10:00 AM")
     }
 
     @Test func reminderIdentifiersNameTheirFriend() {

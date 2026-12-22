@@ -1,5 +1,6 @@
 import Foundation
 import SpltCore
+import SwiftData
 import Testing
 @testable import Splt
 
@@ -213,6 +214,113 @@ struct ExpenseRepositoryTests {
         var elsewhere = fixture.expense("Dinner", cents: 4200)
         elsewhere.groupID = GroupID()
         #expect(try fixture.services.expenses.duplicates(of: elsewhere).isEmpty)
+    }
+
+    // MARK: Taking back an expense added by mistake
+
+    /// The live rows of the group that are about one expense.
+    private func rows(about expense: ExpenseID, in fixture: Fixture) throws -> [ActivityKind] {
+        try fixture.services.activity.entries(in: fixture.group.id, limit: 100).compactMap { entry in
+            switch entry.event {
+            case .expenseAdded(let reference), .expenseEdited(let reference), .expenseDeleted(let reference),
+                 .expenseRestored(let reference):
+                reference.id == expense ? entry.event.kind : nil
+            default: nil
+            }
+        }
+    }
+
+    @Test func takingBackIsASoftDeleteThatLeavesNothingInActivity() throws {
+        let fixture = try Fixture()
+        let kept = try fixture.addExpense("Taxi", cents: 900)
+        let expense = try fixture.addExpense("Trader Joe's", cents: 3000)
+        #expect(try rows(about: expense.id, in: fixture) == [.expenseAdded])
+
+        try fixture.services.expenses.takeBack(id: expense.id)
+        // soft deleted, as the rule is: out of the balances, still in the store
+        let all = try fixture.services.expenses.expenses(in: fixture.group.id, includeDeleted: true)
+        #expect(all.first { $0.id == expense.id }?.isDeleted == true)
+        #expect(try fixture.services.expenses.expenses(in: fixture.group.id).map(\.id) == [kept.id])
+        #expect(try fixture.services.groups.balances(for: fixture.group.id).net(for: fixture.me.id) == [usdAmount(600)])
+        // neither the "added" row nor a "deleted" one
+        #expect(try rows(about: expense.id, in: fixture).isEmpty)
+        // and nothing else was touched
+        #expect(try rows(about: kept.id, in: fixture) == [.expenseAdded])
+    }
+
+    @Test func takingBackAlsoRemovesTheRowsOfChangesThatCameToNothing() throws {
+        let fixture = try Fixture()
+        let expense = try fixture.addExpense("Trader Joe's")
+        try fixture.services.expenses.delete(id: expense.id)
+        try fixture.services.expenses.restore(id: expense.id)
+        #expect(try rows(about: expense.id, in: fixture).count == 3)
+
+        try fixture.services.expenses.takeBack(id: expense.id)
+        #expect(try rows(about: expense.id, in: fixture).isEmpty)
+    }
+
+    @Test func takingBackAnExpenseDeletedAnotherWayKeepsWhatActivitySays() throws {
+        let fixture = try Fixture()
+        let expense = try fixture.addExpense("Trader Joe's")
+        try fixture.services.expenses.delete(id: expense.id)
+
+        try fixture.services.expenses.takeBack(id: expense.id)
+        #expect(Set(try rows(about: expense.id, in: fixture)) == [.expenseDeleted, .expenseAdded])
+        #expect(try fixture.services.expenses.expense(id: expense.id)?.isDeleted == true)
+        #expect(throws: DataError.self) { try fixture.services.expenses.takeBack(id: ExpenseID()) }
+    }
+
+    @Test func aRowThatReachedICloudIsDeletedThereAndOneThatDidNotIsDropped() throws {
+        let fixture = try Fixture()
+        let context = fixture.services.container.mainContext
+        let tracker = fixture.services.makeChangeTracker()
+        func addedRow(of expense: Expense) throws -> ActivityRecord {
+            let marker = Data(expense.id.rawValue.uuidString.utf8)
+            return try #require(try context.fetch(FetchDescriptor<ActivityRecord>()).first {
+                $0.kindRaw == ActivityKind.expenseAdded.rawValue && $0.eventData.range(of: marker) != nil
+            })
+        }
+        let sent = try fixture.addExpense("Sent")
+        let sentRow = try addedRow(of: sent)
+        try tracker.markSynced(
+            recordType: .activity, recordName: sentRow.recordName, sentModifiedAt: .distantFuture, systemFields: Data([1])
+        )
+        let unsent = try fixture.addExpense("Unsent")
+        let unsentName = try addedRow(of: unsent).recordName
+
+        try fixture.services.expenses.takeBack(id: sent.id)
+        try fixture.services.expenses.takeBack(id: unsent.id)
+        // the delete is what takes the row off the other phones
+        #expect(sentRow.deletedAt != nil)
+        #expect(sentRow.pendingOperation == .delete)
+        #expect(try ActivityRecord.find(recordName: unsentName, in: context) == nil)
+        // both expenses go up as saves, deleted, so every phone drops them from its balances
+        let pending = try tracker.pendingChanges()
+        for expense in [sent, unsent] {
+            #expect(pending.contains { $0.recordName == expense.id.description && $0.operation == .save })
+        }
+    }
+
+    // MARK: Reading only what is deleted
+
+    @Test func theDeletedOnlyQueryLeavesLiveExpensesUnread() throws {
+        let fixture = try Fixture()
+        let live = try fixture.addExpense("Live")
+        let deleted = try fixture.addExpense("Deleted")
+        let restored = try fixture.addExpense("Restored")
+        try fixture.services.expenses.delete(id: deleted.id)
+        try fixture.services.expenses.delete(id: restored.id)
+        try fixture.services.expenses.restore(id: restored.id)
+        let other = try fixture.addExpense("Deleted, not asked for")
+        try fixture.services.expenses.delete(id: other.id)
+
+        let asked: Set<ExpenseID> = [live.id, deleted.id, restored.id, ExpenseID()]
+        let found = try fixture.services.expenses.deletedExpenses(ids: asked)
+        #expect(found.map(\.id) == [deleted.id])
+        #expect(found.first?.isDeleted == true)
+        #expect(try fixture.services.expenses.deletedExpenses(ids: []).isEmpty)
+        // the query that reads everything still does
+        #expect(Set(try fixture.services.expenses.expenses(ids: asked).map(\.id)) == [live.id, deleted.id, restored.id])
     }
 
     @Test func sharedExpensesAreTheOnesYouAndAFriendBothTakePartIn() throws {

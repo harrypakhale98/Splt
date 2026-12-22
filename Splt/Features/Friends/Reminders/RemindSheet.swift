@@ -7,19 +7,27 @@ struct RemindSheet: View {
     let friend: Person
     /// What the friend owes you, one amount per currency.
     let owed: [Money]
-    var groupNames: [String] = []
-    var scheduler = ReminderScheduler()
+    let groupNames: [String]
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(Router.self) private var router
     @Environment(\.dataServices) private var services
     @Environment(\.groupSharing) private var sharing
     @State private var inApp: InAppReminder.State = .unavailable
     @State private var inAppFailed = false
-    @State private var outcome: ReminderScheduler.Outcome?
+    /// The reminder already set for this friend, if any, and how setting one went.
+    @State private var reminder: FriendReminderModel
     @State private var opensAccount = false
     @State private var showsSettingsPrompt = false
+
+    init(friend: Person, owed: [Money], groupNames: [String] = []) {
+        self.friend = friend
+        self.owed = owed
+        self.groupNames = groupNames
+        _reminder = State(initialValue: FriendReminderModel(friend: friend))
+    }
 
     private var message: String {
         let text = ReminderMessage.shareText(friendName: friend.name, amounts: owed, groupNames: groupNames, locale: locale)
@@ -55,9 +63,13 @@ struct RemindSheet: View {
                         ForEach(ReminderDelay.allCases) { delay in
                             Button(delay.title) { schedule(delay) }
                         }
+                        // last, so the choices stay put and a second tap on one can't land here
+                        if reminder.fireDate != nil {
+                            Button("Cancel Reminder", action: cancelReminder)
+                        }
                     }
                 } header: {
-                    SectionHeader("Remind me")
+                    reminderHeader
                         .padding(.horizontal, Depth.pageMargin + 4)
                 } footer: {
                     footer
@@ -78,6 +90,13 @@ struct RemindSheet: View {
                 if opensAccount { router.openAccount() }
             }
             .task { await loadInApp() }
+            // also when the app comes back, as the reminder may have fired or notifications been turned off
+            .task(id: scenePhase) {
+                if scenePhase == .active { await reminder.refresh() }
+            }
+            // a reminder goes when the friend has paid you back
+            .task(id: balance) { await reminder.refresh() }
+            .task(id: reminder.fireDate) { await refreshWhenDue() }
             .alert("Couldn't Send", isPresented: $inAppFailed) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -95,6 +114,20 @@ struct RemindSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// What the friend owes you now. `owed` stays as it was when the Friends list opened the sheet.
+    private var balance: [Money]? {
+        services?.friendsStore.summaries.first { $0.id == friend.id }?.balance
+    }
+
+    @ViewBuilder
+    private var reminderHeader: some View {
+        if let date = reminder.fireDate {
+            SectionHeader("Reminder set for \(ReminderMessage.fireTime(date, locale: locale))")
+        } else {
+            SectionHeader("Remind me")
+        }
     }
 
     @ViewBuilder
@@ -136,9 +169,7 @@ struct RemindSheet: View {
 
     @ViewBuilder
     private var footer: some View {
-        switch outcome {
-        case .scheduled(let date):
-            Text("Reminder set for \(date.formatted(date: .abbreviated, time: .shortened))")
+        switch reminder.outcome {
         case .notAllowed:
             Text("Notifications are turned off in the Settings app.")
         case .blocked:
@@ -148,15 +179,29 @@ struct RemindSheet: View {
         }
     }
 
+    /// Reads the reminder again once it is due, so one that fires while the sheet is open doesn't stay.
+    private func refreshWhenDue() async {
+        guard let due = reminder.fireDate else { return }
+        try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow) + 1))
+        guard !Task.isCancelled else { return }
+        await reminder.refresh()
+    }
+
     private func schedule(_ delay: ReminderDelay) {
         Task {
-            let result = await scheduler.schedule(for: friend, owed: owed, after: delay)
-            outcome = result
+            let result = await reminder.schedule(owed: owed, after: delay)
             if case .scheduled(let date) = result {
-                let time = date.formatted(date: .abbreviated, time: .shortened)
+                let time = ReminderMessage.fireTime(date, locale: locale)
                 AccessibilityNotification.Announcement(String(localized: "Reminder set for \(time)")).post()
             }
             if result == .turnedOffInSettings { showsSettingsPrompt = true }
+        }
+    }
+
+    private func cancelReminder() {
+        Task {
+            guard await reminder.cancel() else { return }
+            AccessibilityNotification.Announcement(String(localized: "Reminder canceled")).post()
         }
     }
 }

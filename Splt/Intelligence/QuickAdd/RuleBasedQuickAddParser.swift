@@ -51,6 +51,7 @@ struct RuleBasedQuickAddParser: QuickAddParsing {
         let code = draft.currencyHint ?? context.defaultCurrencyCode.uppercased()
         if let amount {
             draft.amount = Money(minorUnits: amount.minorUnits, currencyCode: amount.explicitCode ?? code)
+            draft.amountCountsPeople = pass.amountCountsPeople
         }
         draft.title = pass.title()
         draft.participantNames = pass.participants
@@ -65,6 +66,7 @@ struct RuleBasedQuickAddParser: QuickAddParsing {
             draft.splitHint = nil
             draft.doubts.append(.debt)
         }
+        draft.splitsInHalf = draft.splitHint == .equal && pass.splitsInHalf
         return (draft, pass.unlikelyAmounts)
     }
 
@@ -187,6 +189,10 @@ private struct Pass {
     var pronounPaid = false
     /// A price per item or a percentage that could not be worked out into a total.
     var amountUnsure = false
+    /// The price was for each person, and was multiplied by the writer and everyone named.
+    var amountCountsPeople = false
+    /// "50/50" was written.
+    var splitsInHalf = false
     /// Numbers that read as a table, a time, a day, a count or a year rather than the price.
     var unlikelyAmounts: Set<Int64> = []
     let year: Int
@@ -344,6 +350,7 @@ private struct Pass {
     mutating func takeEqualSplit() -> Bool {
         var found = false
         while let match = Self.equalPattern.firstMatch(in: text) {
+            if match.group(0, in: text)?.hasPrefix("50") == true { splitsInHalf = true }
             blank(match.range)
             found = true
         }
@@ -620,6 +627,8 @@ private struct Pass {
         #"(?<![\d.,])(?<n>\d{1,2})\s+(?<item>\p{L}[\p{L}'’-]*)\s+(?:(?:at|@|for)\s+)?(?<a>PRICE)\s*(?:each|apiece|a\s+piece|ea)(?![\p{L}])"#
             .replacingOccurrences(of: "PRICE", with: price)
     )
+    /// Counted in `countEachPattern`, these are the people sharing the cost, not things that were bought.
+    private static let peopleWords: Set<String> = ["people", "persons", "ppl", "pax"]
     /// "3.50 x 6", "6 x 3.50".
     private static let timesPatterns: [TextPattern] = [
         TextPattern(#"(?<![\d.,])(?<a>PRICE)\s*[x×*]\s*(?<n>\d{1,2})(?![\d.,]|\s*%)"#.replacingOccurrences(of: "PRICE", with: price)),
@@ -665,7 +674,12 @@ private struct Pass {
         if let match = Self.countEachPattern.firstMatch(in: text), let count = match.group(named: "n", in: text).flatMap({ Int64($0) }),
            let each = money(match.group(named: "a", in: text)) {
             let (total, overflow) = each.minor.multipliedReportingOverflow(by: count)
-            if !overflow { return found(total, each.code, replacing: match.range, with: match.group(named: "item", in: text) ?? "") }
+            if !overflow {
+                let item = match.group(named: "item", in: text) ?? ""
+                // "2 people 20 each, Sam paid" is the writer and Sam; "3 people" has someone the note doesn't name
+                amountCountsPeople = Self.peopleWords.contains(item.lowercased()) && count == Int64(participants.count + 1)
+                return found(total, each.code, replacing: match.range, with: item)
+            }
         }
         for pattern in Self.timesPatterns {
             guard let match = pattern.firstMatch(in: text), let count = match.group(named: "n", in: text).flatMap({ Int64($0) }),
@@ -787,6 +801,7 @@ private struct Pass {
             let (total, overflow) = found.minorUnits.multipliedReportingOverflow(by: Int64(participants.count + 1))
             guard !overflow, total <= MoneyParser.maximumMinorUnits else { return nil }
             found.minorUnits = total
+            amountCountsPeople = true
         }
         blank(priceRange)
         return found

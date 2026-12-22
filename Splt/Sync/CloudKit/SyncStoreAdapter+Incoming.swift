@@ -12,6 +12,15 @@ struct ApplyReport {
     var inserted: [SyncPayload] = []
     var shares: [CKShare] = []
     var touchedZones: Set<String> = []
+    /// Activity rows that were showing here and that the server has now deleted, such as the "added" row of
+    /// an expense taken back in To Split, or a reminder that ran out.
+    var removedActivity: [RemovedActivity] = []
+}
+
+/// An activity row another device deleted for everyone.
+struct RemovedActivity: Equatable, Sendable {
+    var recordName: String
+    var kind: ActivityKind?
 }
 
 enum ZoneDeletionReason: Equatable, Sendable {
@@ -105,7 +114,9 @@ extension SyncStoreAdapter {
         }
 
         for deletion in deletions where !isImpostor(deletion.id.zoneID) {
-            try applyDeletion(id: deletion.id, recordType: deletion.recordType)
+            if let removed = try applyDeletion(id: deletion.id, recordType: deletion.recordType) {
+                report.removedActivity.append(removed)
+            }
         }
         if !attachmentSlots.isEmpty {
             updateMetadata { metadata in
@@ -237,12 +248,16 @@ extension SyncStoreAdapter {
 
     // MARK: Deletions
 
-    private func applyDeletion(id: CKRecord.ID, recordType: String) throws {
-        guard let type = SyncRecordType(rawValue: recordType) else { return }
+    /// Returns the activity row this took out of the feed, if it was one.
+    private func applyDeletion(id: CKRecord.ID, recordType: String) throws -> RemovedActivity? {
+        guard let type = SyncRecordType(rawValue: recordType) else { return nil }
         guard type == .person else {
-            guard try type.modelType.find(recordName: id.recordName, in: tracker.context)?.zoneName == id.zoneID.zoneName else { return }
+            guard let local = try type.modelType.find(recordName: id.recordName, in: tracker.context),
+                  local.zoneName == id.zoneID.zoneName else { return nil }
+            let wasLive = local.deletedAt == nil
             try applyServerDeletion(type: type, recordName: id.recordName)
-            return
+            guard let row = local as? ActivityRecord, wasLive, row.deletedAt != nil else { return nil }
+            return RemovedActivity(recordName: row.recordName, kind: ActivityKind(rawValue: row.kindRaw))
         }
         let zone = id.zoneID.zoneName
         updateMetadata {
@@ -252,7 +267,7 @@ extension SyncStoreAdapter {
         // someone else removing their copy from a shared group does not remove the person from this device
         guard id.zoneID.scope == .privateDatabase, metadata.zonesHoldingCopy(of: id.recordName).isEmpty,
               let local = try PersonRecord.find(recordName: id.recordName, in: tracker.context),
-              local.kind != .me else { return }
+              local.kind != .me else { return nil }
         // Anyone in a group you share can delete a record in it, and a delete does not say who made it.
         // This app only deletes a person once no group has them any more, so one still in a group stays,
         // and their copy is uploaded again with the next send.
@@ -260,9 +275,10 @@ extension SyncStoreAdapter {
             if metadata.isKnown(zoneName: zone), !metadata.isDetached(zoneName: zone) {
                 updateMetadata { $0.personQueue.insert(PersonCopyKey(zoneName: zone, recordName: id.recordName)) }
             }
-            return
+            return nil
         }
         try applyServerDeletion(type: .person, recordName: id.recordName)
+        return nil
     }
 
     private func isMemberOfAGroup(_ person: UUID) throws -> Bool {

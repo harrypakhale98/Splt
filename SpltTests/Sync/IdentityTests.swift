@@ -240,6 +240,80 @@ struct PlaceholderClaimTests {
         }
     }
 
+    // MARK: A name someone has already joined as
+
+    /// Marks Hana as a name the iCloud user has joined as, the way a record from the group says it.
+    private func markHana(_ setup: Setup, joinedBy user: String) throws {
+        var hana = setup.hana
+        hana.claimedByCloudUserID = user
+        try setup.populated.device.services.people.update(hana)
+    }
+
+    @Test func aNameSomeoneElseJoinedAsCannotBeTakenOver() throws {
+        let setup = try setup()
+        let services = setup.populated.device.services
+        try markHana(setup, joinedBy: "_hana")
+        let dinner = Expense(
+            groupID: setup.populated.group.id, title: "Dinner", total: usdAmount(3000),
+            date: setup.populated.device.clock.start, paidBy: setup.hana.id,
+            split: .equal(participants: [setup.populated.me.id, setup.hana.id])
+        )
+        try services.expenses.add(dinner)
+
+        #expect(throws: ClaimError.notAPlaceholder) {
+            try PlaceholderClaimer(tracker: setup.populated.device.tracker).claim(placeholder: setup.hana.id, by: setup.casey.id)
+        }
+        // nothing moved: Hana is still Hana, with what was added for her
+        #expect(try services.people.person(id: setup.hana.id)?.claimedByCloudUserID == "_hana")
+        #expect(try services.expenses.expense(id: dinner.id)?.payers.keys.contains(setup.hana.id) == true)
+        #expect(ClaimedPlaceholders().person(for: setup.hana.id.rawValue) == nil)
+        // and the screens say why in words they already have
+        do {
+            try LivePlaceholderMerger(services: services).merge(setup.hana.id, into: setup.casey.id)
+            Issue.record("the merge should have been refused")
+        } catch let error as MergeError {
+            #expect(error == .notAPlaceholder)
+            #expect(error.message == "Only people who haven't joined Splt can be merged.")
+        }
+    }
+
+    @Test func theSameICloudUserStillTakesOverTheNameTheyJoinedAs() throws {
+        // a second device, a reinstall or joining again: the name is theirs already
+        let setup = try setup()
+        defer { ClaimedPlaceholders().forget(setup.hana.id.rawValue) }
+        try markHana(setup, joinedBy: "_casey")
+        try PlaceholderClaimer(tracker: setup.populated.device.tracker).claim(placeholder: setup.hana.id, by: setup.casey.id)
+        #expect(try setup.populated.device.services.people.person(id: setup.hana.id) == nil)
+        let group = try #require(try setup.populated.device.services.groups.group(id: setup.populated.group.id))
+        #expect(group.memberIDs.contains(setup.casey.id))
+        #expect(!group.memberIDs.contains(setup.hana.id))
+    }
+
+    @Test func whoMayTakeANameOverIsOneRule() {
+        let casey = CloudIdentity.personID(forUserRecordName: "_casey")
+        let name = Person(name: "Hana", kind: .placeholder)
+        let joinedByCasey = Person(name: "Hana", kind: .placeholder, claimedByCloudUserID: "_casey")
+        let onRecord = Person(id: PersonID(), name: "Casey", claimedByCloudUserID: "_casey")
+        // the id alone says who they are, before their record names the iCloud user
+        let byID = Person(id: casey, name: "Casey")
+        let someoneElse = Person(id: CloudIdentity.personID(forUserRecordName: "_mallory"), name: "Mallory", claimedByCloudUserID: "_mallory")
+        let unknown = Person(name: "Sam")
+
+        // a name nobody joined as is anyone's to take
+        for claimant in [onRecord, byID, someoneElse, unknown] {
+            #expect(name.canBeTakenOver(by: claimant))
+        }
+        #expect(name.canBeTakenOver(by: nil))
+        #expect(joinedByCasey.canBeTakenOver(by: onRecord))
+        #expect(joinedByCasey.canBeTakenOver(by: byID))
+        #expect(!joinedByCasey.canBeTakenOver(by: someoneElse))
+        #expect(!joinedByCasey.canBeTakenOver(by: unknown))
+        #expect(!joinedByCasey.canBeTakenOver(by: nil))
+        // someone on Splt is never taken over, whoever asks
+        #expect(!onRecord.canBeTakenOver(by: byID))
+        #expect(!unknown.canBeTakenOver(by: onRecord))
+    }
+
     @Test func aPlaceholderAndClaimerInTheSameExpenseCannotBeMergedAutomatically() throws {
         let setup = try setup()
         let services = setup.populated.device.services

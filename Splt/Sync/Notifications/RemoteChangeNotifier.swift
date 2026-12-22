@@ -33,17 +33,25 @@ final class RemoteChangeNotifier {
     }
 
     func notify(for report: ApplyReport, services: DataServices?) {
+        // An expense taken back in To Split takes its rows off every phone and writes no "deleted" row, so
+        // nothing later explains a message already shown about it. That message goes with the row.
+        let takenBack = report.removedActivity.filter { $0.kind.map(Self.expenseStory.contains) ?? false }
+        if !takenBack.isEmpty {
+            poster.withdraw(identifiers: takenBack.map { ChangeMessages.identifier(forRecordName: $0.recordName) })
+        }
         guard let services, isEnabled(), isInBackground() else { return }
         // a group you left can keep syncing until leaving its share goes through, but it is no longer yours to hear about
         let activities = report.inserted.filter { payload in
             payload.recordType == .activity
                 && !(payload.fields.uuid("groupID").map { leftGroups.contains(GroupID(rawValue: $0)) } ?? false)
         }
-        guard !activities.isEmpty else { return }
+        // a row that was taken away changes the unread count as much as one that arrived
+        guard !activities.isEmpty || !report.removedActivity.isEmpty else { return }
         // the Activity tab isn't on screen to update the icon, so the number is set here
         let unread = (try? services.activity.unreadCount()) ?? 0
         let iconBadge = iconBadge
         Task { await iconBadge.show(unread: unread) }
+        guard !activities.isEmpty else { return }
         let names = ChangeMessages.Names(
             me: try? services.people.me()?.id,
             person: { (try? services.people.person(id: $0))?.name },
@@ -62,6 +70,9 @@ final class RemoteChangeNotifier {
             }
         }
     }
+
+    /// The rows that tell an expense's own story, which taking it back deletes for everyone.
+    private static let expenseStory: Set<ActivityKind> = [.expenseAdded, .expenseEdited, .expenseDeleted, .expenseRestored]
 
     /// Call when the person turns notifications on in Settings.
     func requestAuthorization() async -> Bool {

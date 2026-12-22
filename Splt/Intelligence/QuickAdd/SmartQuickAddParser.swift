@@ -54,6 +54,8 @@ struct SmartQuickAddParser: QuickAddParsing {
         // so a different amount would leave a split that no longer adds up
         let keepsRulesAmount = rulesSplitIsExact && rules.amount != nil && model.amount != rules.amount
         if model.amount != nil, !keepsRulesAmount {
+            // another amount is not the one the rules worked out from the people
+            if model.amount != rules.amount { merged.amountCountsPeople = false }
             merged.amount = model.amount
             merged.currencyHint = model.currencyHint
             usedModel = true

@@ -14,6 +14,7 @@ final class ReminderSweeper {
     private let notificationsEnabled: @MainActor () -> Bool
     private let isHidingDetails: @MainActor () -> Bool
     private let visibility: FriendVisibilityStore
+    private let gate: ReminderGate
 
     /// What each friend owes you now, positive amounts only.
     private var owed: [PersonID: (name: String, amounts: [Money])] = [:]
@@ -33,12 +34,14 @@ final class ReminderSweeper {
         },
         isHidingDetails: @escaping @MainActor () -> Bool = { NotificationPrivacy.isHidingDetails() },
         visibility: FriendVisibilityStore = FriendVisibilityStore(),
+        gate: ReminderGate = .shared,
         observesApp: Bool = true
     ) {
         self.center = center
         self.notificationsEnabled = notificationsEnabled
         self.isHidingDetails = isHidingDetails
         self.visibility = visibility
+        self.gate = gate
         guard observesApp else { return }
         tokens.append(NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
@@ -94,11 +97,14 @@ final class ReminderSweeper {
     private var owedAmounts: [PersonID: [Money]] { owed.mapValues(\.amounts) }
 
     private func run() async {
-        repeat {
-            sweepsAgain = false
-            await rewritePending()
-        } while sweepsAgain
-        running = nil
+        // through the gate as a whole, so nothing is set or cancelled between the read and the last write
+        await gate.run { [self] in
+            repeat {
+                sweepsAgain = false
+                await rewritePending()
+            } while sweepsAgain
+            running = nil
+        }
     }
 
     private func rewritePending() async {

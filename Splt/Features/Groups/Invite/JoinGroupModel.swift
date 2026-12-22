@@ -31,18 +31,22 @@ final class JoinGroupModel {
         self.profile = profile
         let group = try? services.groups.group(id: claim.group)
         let members = (try? services.people.people(ids: group?.memberIDs ?? [])) ?? []
+        let me = try? services.people.me()
         if let group, group.kind == .friend {
-            // a direct group is named after the friend joining it, so it is called after who added them
-            let me = try? services.people.me()?.id
-            let inviter = members.first { !$0.isPlaceholder && $0.id != me }
+            // a direct group is named after the friend joining it, so it is called after who added them:
+            // someone on Splt, which a name nobody has joined as never is
+            let inviter = members.first { !$0.isWithoutTheApp && $0.id != me?.id }
             groupName = inviter?.name ?? group.name
         } else {
             groupName = group?.name ?? ""
         }
         // An invite made for someone already on Splt is for them as they are. Taking over a name is only
-        // for people added by name, so nobody is offered.
-        let isForSomeoneOnSplt = claim.person.flatMap { try? services.people.person(id: $0) }.map { !$0.isPlaceholder } ?? false
-        let waiting = isForSomeoneOnSplt ? [] : members.filter(\.isPlaceholder)
+        // for people added by name, so nobody is offered. A name someone else has joined as is that person
+        // now, and is never offered either. One you joined as yourself, from another device or before a
+        // reinstall, still is.
+        let isForSomeoneOnSplt = claim.person.flatMap { try? services.people.person(id: $0) }
+            .map { !$0.canBeTakenOver(by: me) } ?? false
+        let waiting = isForSomeoneOnSplt ? [] : members.filter { $0.canBeTakenOver(by: me) }
         invited = claim.person.flatMap { person in waiting.first { $0.id == person } }
         others = waiting.filter { $0.id != invited?.id }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         if let invited {

@@ -163,7 +163,11 @@ final class SyncRuntime {
         guard let claim = claims.removeValue(forKey: group) else { return nil }
         switch claim {
         case .person(let id):
-            if let person = try? liveServices()?.people.person(id: id), !person.isPlaceholder { return nil }
+            // someone on Splt already, which a name another iCloud user joined as is too, whatever its kind says
+            if let services = liveServices(), let person = try? services.people.person(id: id),
+               !person.canBeTakenOver(by: try? services.people.me()) {
+                return nil
+            }
             return claim
         case .askWho:
             return wasListed ? nil : claim

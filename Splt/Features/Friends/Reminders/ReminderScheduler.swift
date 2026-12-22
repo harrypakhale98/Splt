@@ -124,6 +124,7 @@ struct ReminderScheduler {
     var visibility = FriendVisibilityStore()
     var now: @Sendable () -> Date = { Date() }
     var calendar: Calendar = .current
+    var gate = ReminderGate.shared
 
     static let identifierPrefix = "reminder."
 
@@ -150,20 +151,34 @@ struct ReminderScheduler {
             fireDate: fire,
             link: DeepLink.friend(friend.id.rawValue).url
         )
-        do {
-            try await center.add(request)
-            return .scheduled(fire)
-        } catch {
-            return .notAllowed
+        return await gate.run { [center] in
+            do {
+                try await center.add(request)
+                return .scheduled(fire)
+            } catch {
+                return .notAllowed
+            }
         }
     }
 
+    /// When the reminder waiting for this friend fires, or nil when none will: none is set, it has fired,
+    /// notifications are off in Splt or the Settings app, or the friend is blocked.
+    func pendingDate(for friend: PersonID) async -> Date? {
+        guard notificationsEnabled(), visibility.state(of: friend) != .blocked, await center.isAuthorized() else { return nil }
+        let identifier = Self.identifier(for: friend)
+        // after a sweep under way, which may be about to remove it
+        let waiting = await gate.run { [center] in
+            await center.pending(withPrefix: identifier).first { $0.identifier == identifier }
+        }
+        return waiting.map(\.fireDate).flatMap { $0 > now() ? $0 : nil }
+    }
+
     func cancel(for friend: PersonID) async {
-        await center.remove(identifier: Self.identifier(for: friend))
+        await gate.run { [center] in await center.remove(identifier: Self.identifier(for: friend)) }
     }
 
     /// Drops every scheduled reminder, for when Notifications is turned off in Settings.
     func cancelAll() async {
-        await center.removeAll(withPrefix: Self.identifierPrefix)
+        await gate.run { [center] in await center.removeAll(withPrefix: Self.identifierPrefix) }
     }
 }

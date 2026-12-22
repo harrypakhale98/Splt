@@ -429,6 +429,262 @@ struct ExpenseFormSmartEntryTests {
         #expect(model.filledNotice?.contains("Kept the people you chose") == true)
     }
 
+    @Test func aNamedPayerIsSetWhenPeopleWereChosenByHand() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.toggleParticipant(harness.sam)
+        model.title = "Dinner 60, Sam paid"
+        await model.fillFromTitleIfDescribed()
+
+        // Sam paid without sharing, so he isn't put back in, and the other two split the whole bill
+        #expect(model.payer.single == harness.sam)
+        #expect(model.participants == [harness.me, harness.priya])
+        #expect(model.filledNotice?.contains("Kept the people you chose") == true)
+        #expect(model.sharePreview.map(\.amount) == [usd(3000), usd(3000)])
+        let saved = try model.save()
+        #expect(saved.payers == [harness.sam: usd(6000)])
+        #expect(saved.split == .equal(participants: [harness.me, harness.priya]))
+    }
+
+    @Test func aNamedPayerLeavesASplitTypedByHandAlone() throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.amountText = "60"
+        model.selectMethod(.exact)
+        model.split.exact = [harness.me: "10", harness.sam: "20", harness.priya: "30"]
+        let typed = model.split
+        var draft = QuickAddDraft()
+        draft.title = "Dinner"
+        draft.payer = .person("Sam")
+        model.apply(quickAdd: draft)
+
+        #expect(model.payer.single == harness.sam)
+        #expect(model.split == typed)
+        #expect(model.participants == harness.fixture.everyone)
+        #expect(model.issue == nil)
+
+        // Undo takes back who paid and leaves the split typed by hand
+        model.undoFill()
+        #expect(model.payer.single == harness.me)
+        #expect(model.split == typed)
+    }
+
+    @Test func aPayerPickedByHandStays() throws {
+        let harness = try ExpenseFormHarness()
+        var draft = QuickAddDraft()
+        draft.title = "Dinner"
+        draft.amount = usd(6000)
+        draft.participantNames = ["Sam"]
+        draft.payer = .person("Sam")
+
+        let other = harness.newExpense()
+        other.makeSolePayer(harness.priya)
+        other.apply(quickAdd: draft)
+        #expect(other.payer.single == harness.priya)
+        // the note names only the payer it didn't get to set, so it says nothing about who is in
+        #expect(other.participants == harness.fixture.everyone)
+        #expect(other.filledNotice?.contains("Kept the payer you chose") == true)
+        other.undoFill()
+        #expect(other.payer.single == harness.priya)
+        #expect(other.participants == harness.fixture.everyone)
+
+        // choosing yourself, who was there from the start, counts as picked too
+        let same = harness.newExpense()
+        same.makeSolePayer(harness.me)
+        same.apply(quickAdd: draft)
+        #expect(same.payer.single == harness.me)
+        same.undoFill()
+        same.apply(quickAdd: draft)
+        #expect(same.payer.single == harness.me)
+    }
+
+    @Test func aNoteThatNamesOnlyItsPayerLeavesEveryoneInWhenThePickedPayerStays() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.makeSolePayer(harness.priya)
+        model.title = "Dinner 60, Sam paid"
+        await model.fillFromTitleIfDescribed()
+
+        #expect(model.amountText == "60.00")
+        #expect(model.payer.single == harness.priya)
+        #expect(model.participants == harness.fixture.everyone)
+        #expect(model.sharePreview.map(\.amount) == [usd(2000), usd(2000), usd(2000)])
+        #expect(model.filledNotice == String(localized: "Filled in. Kept the payer you chose."))
+
+        model.undoFill()
+        #expect(model.title == "Dinner 60, Sam paid")
+        #expect(model.amountText.isEmpty)
+        #expect(model.payer.single == harness.priya)
+        #expect(model.participants == harness.fixture.everyone)
+        #expect(!model.showsFillNotice)
+    }
+
+    @Test func aNoteThatNamesSomeoneElseStillSetsWhoIsInWhenThePickedPayerStays() async throws {
+        let harness = try ExpenseFormHarness()
+        let alex = Person(name: "Alex")
+        try harness.fixture.services.people.add(alex)
+        let flat = SplitGroup(name: "Flat", currencyCode: "USD", memberIDs: [harness.me, harness.sam, harness.priya, alex.id])
+        try harness.fixture.services.groups.create(flat)
+        let model = harness.newExpense(in: flat.id)
+        let everyone = model.participants
+        model.makeSolePayer(harness.priya)
+        model.title = "Dinner 60 with Alex, Sam paid"
+        await model.fillFromTitleIfDescribed()
+
+        #expect(model.payer.single == harness.priya)
+        #expect(model.participants == [harness.me, harness.sam, alex.id])
+        #expect(model.filledNotice == String(localized: "Filled in. Kept the payer you chose."))
+
+        model.undoFill()
+        #expect(model.payer.single == harness.priya)
+        #expect(model.participants == everyone)
+    }
+
+    @Test func onlySharesInANoteNeedItsPayerInTheSplitWhenThePickedPayerStays() async throws {
+        let harness = try ExpenseFormHarness()
+        // an equal split names nobody, so it is between everyone who was in
+        let equal = harness.newExpense()
+        equal.makeSolePayer(harness.priya)
+        equal.title = "Dinner 60, Sam paid, split equally"
+        await equal.fillFromTitleIfDescribed()
+        #expect(equal.participants == harness.fixture.everyone)
+        #expect(equal.split.method == .equal)
+
+        // what one person owes the other is only right between the two of them
+        let owed = harness.newExpense()
+        owed.makeSolePayer(harness.priya)
+        owed.title = "I owe Sam 15 for dinner 60"
+        await owed.fillFromTitleIfDescribed()
+        #expect(owed.payer.single == harness.priya)
+        #expect(owed.participants == [harness.me, harness.sam])
+        #expect(owed.split.method == .exact)
+    }
+
+    /// A new expense between the three, with `payer` picked by hand, then filled from `title` by the rules parser.
+    private func filled(from title: String, payer: PersonID, typed amount: String = "", in harness: ExpenseFormHarness) async -> ExpenseFormModel {
+        let model = harness.newExpense()
+        model.amountText = amount
+        model.makeSolePayer(payer)
+        model.title = title
+        await model.fillFromTitleIfDescribed()
+        return model
+    }
+
+    /// What each person owes, for an amount and split that work out.
+    private func shares(_ model: ExpenseFormModel) -> [PersonID: Money] {
+        Dictionary(uniqueKeysWithValues: model.sharePreview.map { ($0.person.id, $0.amount) })
+    }
+
+    @Test func aPriceForEachPersonSetsThePeopleItCountedWhenThePickedPayerStays() async throws {
+        let harness = try ExpenseFormHarness()
+        let keptPayer = String(localized: "Filled in. Kept the payer you chose.")
+        // 40 is 20 for me and 20 for Sam, so only the two of us are in
+        for title in ["Dinner 20 each, Sam paid", "Dinner 20 per person, Sam paid", "Dinner for 2 people 20 each, Sam paid"] {
+            let model = await filled(from: title, payer: harness.priya, in: harness)
+            #expect(model.total == usd(4000), "\(title)")
+            #expect(model.payer.single == harness.priya, "\(title)")
+            #expect(shares(model) == [harness.me: usd(2000), harness.sam: usd(2000)], "\(title)")
+            #expect(model.filledNotice == keptPayer, "\(title)")
+        }
+
+        // three people are more than the note names, so everyone stays in, at 20 each
+        let three = await filled(from: "Dinner for 3 people 20 each, Sam paid", payer: harness.priya, in: harness)
+        #expect(three.total == usd(6000))
+        #expect(shares(three) == [harness.me: usd(2000), harness.sam: usd(2000), harness.priya: usd(2000)])
+
+        // an amount typed first stays, and it was not worked out from the two of us
+        let typed = await filled(from: "Dinner 20 each, Sam paid", payer: harness.priya, typed: "60", in: harness)
+        #expect(typed.total == usd(6000))
+        #expect(shares(typed) == [harness.me: usd(2000), harness.sam: usd(2000), harness.priya: usd(2000)])
+        #expect(typed.filledNotice == keptPayer)
+    }
+
+    @Test func aPriceForEachThingLeavesEveryoneInWhenThePickedPayerStays() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = await filled(from: "4 tickets 25 each, Sam paid", payer: harness.priya, in: harness)
+        #expect(model.total == usd(10_000))
+        #expect(model.payer.single == harness.priya)
+        #expect(model.participants == harness.fixture.everyone)
+        // the spare cent goes to one of the three
+        #expect(shares(model).values.map(\.minorUnits).sorted() == [3333, 3333, 3334])
+        #expect(model.filledNotice == String(localized: "Filled in. Kept the payer you chose."))
+    }
+
+    @Test func fiftyFiftyIsBetweenTwoWhenThePickedPayerStays() async throws {
+        let harness = try ExpenseFormHarness()
+        // the amount may be in the note or typed on the number pad first
+        for (title, amount) in [("Dinner 60, Sam paid, 50/50", ""), ("Dinner, Sam paid, 50/50", "60")] {
+            let model = await filled(from: title, payer: harness.priya, typed: amount, in: harness)
+            #expect(model.total == usd(6000), "\(title)")
+            #expect(model.payer.single == harness.priya, "\(title)")
+            #expect(model.split.method == .equal, "\(title)")
+            #expect(shares(model) == [harness.me: usd(3000), harness.sam: usd(3000)], "\(title)")
+            #expect(model.filledNotice == String(localized: "Filled in. Kept the payer you chose."), "\(title)")
+        }
+    }
+
+    @Test func aNoteThatAgreesWithThePickedPayerFillsAsIfNobodyWasPicked() async throws {
+        let harness = try ExpenseFormHarness()
+        for (title, payer) in [("Dinner 60, Sam paid", harness.sam), ("Dinner 20 each, Sam paid", harness.sam), ("Dinner 60 with Sam, I paid", harness.me)] {
+            let untouched = harness.newExpense()
+            untouched.title = title
+            await untouched.fillFromTitleIfDescribed()
+
+            let picked = await filled(from: title, payer: payer, in: harness)
+            #expect(picked.total == untouched.total, "\(title)")
+            #expect(picked.payer.single == payer, "\(title)")
+            #expect(picked.participants == [harness.me, harness.sam], "\(title)")
+            #expect(shares(picked) == shares(untouched), "\(title)")
+            // nothing was overruled, so the line doesn't say so
+            #expect(picked.filledNotice == String(localized: "Filled in from your description."), "\(title)")
+            // the payer is still the person's own pick, so it has no sparkle
+            #expect(!picked.filledFields.contains(.payer), "\(title)")
+            #expect(picked.payerPickedByHand, "\(title)")
+        }
+        let sixty = await filled(from: "Dinner 60, Sam paid", payer: harness.sam, in: harness)
+        #expect(shares(sixty) == [harness.me: usd(3000), harness.sam: usd(3000)])
+    }
+
+    @Test func severalPayersPickedByHandStay() throws {
+        let harness = try ExpenseFormHarness()
+        var draft = QuickAddDraft()
+        draft.title = "Dinner"
+        draft.payer = .person("Sam")
+
+        let even = harness.newExpense()
+        even.amountText = "60"
+        even.toggleAlsoPaid(harness.priya)
+        let divided = even.payer
+        even.apply(quickAdd: draft)
+        #expect(even.payer == divided)
+        #expect(even.issue == nil)
+
+        let typed = harness.newExpense()
+        typed.amountText = "60"
+        typed.setMultiplePayers(true)
+        typed.togglePayer(harness.priya)
+        typed.setPayerAmount("45", for: harness.me)
+        typed.setPayerAmount("15", for: harness.priya)
+        let amounts = typed.payer
+        typed.apply(quickAdd: draft)
+        #expect(typed.payer == amounts)
+        #expect(typed.issue == nil)
+    }
+
+    @Test func aNewGroupLetsANoteSetThePayerAgain() throws {
+        let harness = try ExpenseFormHarness()
+        let other = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [harness.me, harness.sam])
+        try harness.fixture.services.groups.create(other)
+        let model = harness.newExpense()
+        model.makeSolePayer(harness.priya)
+        model.switchGroup(to: other.id)
+        var draft = QuickAddDraft()
+        draft.title = "Dinner"
+        draft.payer = .person("Sam")
+        model.apply(quickAdd: draft)
+        #expect(model.payer.single == harness.sam)
+    }
+
     @Test func aTitleFillsOnlyOnce() async throws {
         let harness = try ExpenseFormHarness()
         let model = harness.newExpense()

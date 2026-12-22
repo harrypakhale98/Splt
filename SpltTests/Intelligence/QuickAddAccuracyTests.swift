@@ -199,6 +199,25 @@ struct QuickAddAccuracyTests {
         #expect(draft.title == "Dinner 20 each")
     }
 
+    @Test func onlyAPriceForEachPersonCountsPeople() {
+        for text in ["dinner 20 each, Sam paid", "dinner 20 per person with Sam", "2 people 20 each, Sam paid", "Sam and Priya owe 20 each for the tickets"] {
+            #expect(parse(text).amountCountsPeople, "\(text)")
+        }
+        for text in [
+            "dinner 60, Sam paid", "4 tickets 25 each, Sam paid", "Sam paid, coffees 3.50 x 6", "hotel 2 nights 150 a night with Sam",
+            "3 people 20 each, Sam paid", "dinner 20 each"
+        ] {
+            #expect(!parse(text).amountCountsPeople, "\(text)")
+        }
+    }
+
+    @Test func onlyFiftyFiftySplitsInHalf() {
+        #expect(parse("dinner 60, Sam paid, 50/50").splitsInHalf)
+        #expect(parse("dinner 60 with Sam, 50-50").splitsInHalf)
+        #expect(!parse("dinner 60, Sam paid, split equally").splitsInHalf)
+        #expect(!parse("dinner 50, Sam paid").splitsInHalf)
+    }
+
     @Test func poundsOfSomethingAreAWeight() {
         let beef = parse("bought 2 pounds of beef for 15 with Sam")
         #expect(beef.amount == usd(1500))

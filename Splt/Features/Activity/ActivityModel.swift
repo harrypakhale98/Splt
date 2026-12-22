@@ -269,8 +269,9 @@ final class ActivityModel {
             guard let id = expenseID(of: entry), seen.insert(id).inserted else { continue }
             newest.append((entry.id, id))
         }
-        let deleted = Set(try services.expenses.expenses(ids: seen).filter { expense in
-            expense.isDeleted && !(expense.groupID.map(leftGroups.contains) ?? false)
+        // only the deleted ones are read: most rows are about an expense that is still there
+        let deleted = Set(try services.expenses.deletedExpenses(ids: seen).filter { expense in
+            !(expense.groupID.map(leftGroups.contains) ?? false)
         }.map(\.id))
         return Set(newest.filter { deleted.contains($0.expense) }.map(\.entry))
     }

@@ -7,6 +7,7 @@ struct PaidByMenu: View {
     var onChange: () -> Void = {}
 
     var body: some View {
+        let isAutomatic = model.filledFields.contains(.payer)
         Menu {
             Section("Paid by") {
                 ForEach(model.members) { person in
@@ -39,6 +40,7 @@ struct PaidByMenu: View {
         } label: {
             HStack(spacing: 4) {
                 Text(title)
+                if isAutomatic { FilledSparkle() }
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2)
                     .accessibilityHidden(true)
@@ -47,8 +49,10 @@ struct PaidByMenu: View {
             .foregroundStyle(Ink.secondary)
             .frame(minHeight: 44)
             .contentShape(.rect)
+            .motion(Motion.quick, value: isAutomatic)
         }
         .accessibilityLabel(title)
+        .accessibilityValue(isAutomatic ? Text("Picked automatically") : Text(""))
         .accessibilityHint("Choose who paid")
         .accessibilityIdentifier("expense-paid-by")
     }

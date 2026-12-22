@@ -70,6 +70,53 @@ struct InboxUndoTests {
         #expect(setup.controller.review?.row(for: payment.id) != nil)
     }
 
+    /// The rows of Activity that are about one expense, on this phone.
+    private func rows(about expense: ExpenseID, in setup: Setup) throws -> [ActivityKind] {
+        try setup.services.activity.entries(limit: 100).compactMap { entry in
+            switch entry.event {
+            case .expenseAdded(let reference), .expenseEdited(let reference), .expenseDeleted(let reference),
+                 .expenseRestored(let reference):
+                reference.id == expense ? entry.event.kind : nil
+            default: nil
+            }
+        }
+    }
+
+    @Test func undoingASplitLeavesNothingInActivity() throws {
+        let setup = try setup()
+        let payment = try capture("Trader Joe's", cents: 6_000, in: setup)
+        let expense = try swipeSplit(payment, in: setup)
+        #expect(try rows(about: expense.id, in: setup) == [.expenseAdded])
+
+        setup.controller.undo()
+        #expect(setup.inbox.payment(id: payment.id)?.status == .pending)
+        #expect(try setup.services.expenses.expense(id: expense.id)?.isDeleted == true)
+        // no "added" row that opens a deleted expense, and no "deleted" row beside it
+        #expect(try rows(about: expense.id, in: setup).isEmpty)
+    }
+
+    @Test func deletingTheSameExpenseAnyOtherWayStillSaysSo() throws {
+        let setup = try setup()
+        let payment = try capture("Trader Joe's", cents: 6_000, in: setup)
+        let expense = try swipeSplit(payment, in: setup)
+        // from its own screen, after the Undo line has gone
+        setup.controller.dropUndo()
+        try setup.services.expenses.delete(id: expense.id)
+        #expect(Set(try rows(about: expense.id, in: setup)) == [.expenseDeleted, .expenseAdded])
+    }
+
+    @Test func undoKeepsTheRowsOfAnExpenseItLeavesAlone() throws {
+        let setup = try setup()
+        let payment = try capture("Trader Joe's", cents: 6_000, in: setup)
+        var expense = try swipeSplit(payment, in: setup)
+        expense.title = "Groceries"
+        try setup.services.expenses.update(expense, extras: nil)
+
+        setup.controller.undo()
+        #expect(try setup.services.expenses.expense(id: expense.id)?.isDeleted == false)
+        #expect(Set(try rows(about: expense.id, in: setup)) == [.expenseEdited, .expenseAdded])
+    }
+
     @Test func undoingMinePutsThePaymentBack() throws {
         let setup = try setup()
         let payment = try capture("Blue Bottle", cents: 640, in: setup)

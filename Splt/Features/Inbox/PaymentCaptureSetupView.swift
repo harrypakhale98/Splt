@@ -58,7 +58,7 @@ struct PaymentCaptureSetupView: View {
                 } header: {
                     SectionHeader("Reminders")
                 } footer: {
-                    footnote("Splt sends one list in the evening, and a nudge a while after a big or shared-looking payment. Never at the till.")
+                    footnote("Splt sends one list in the evening, and a nudge a while after a big or shared-looking payment. On a trip, the nudge comes right away.")
                 }
                 .paperSection()
             }

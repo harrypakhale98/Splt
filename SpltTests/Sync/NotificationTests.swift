@@ -16,6 +16,9 @@ final class FakePoster: LocalNotificationPosting {
         return authorized
     }
     func post(_ content: LocalNotificationContent) async { posted.append(content) }
+
+    private(set) var withdrawn: [String] = []
+    func withdraw(identifiers: [String]) { withdrawn += identifiers }
 }
 
 /// Keeps every number the app put on its icon.
@@ -284,7 +287,8 @@ struct RemoteChangeNotifierTests {
         #expect(poster.posted[0].body == "Sam added Dinner in Flat")
     }
 
-    /// The two activity entries a member's phone receives when someone splits a payment and undoes it.
+    /// The two activity entries a member's phone receives when someone adds an expense and deletes it again
+    /// before this phone has fetched either.
     @Test func staysQuietAboutAnExpenseThatWasUndone() async throws {
         let populated = try PopulatedDevice()
         let services = populated.device.services
@@ -337,6 +341,57 @@ struct RemoteChangeNotifierTests {
         #expect(unread > 0)
         notifier(FakePoster(), badges: badges).notify(for: change, services: services)
         #expect(await eventually { badges.shown == [unread] })
+    }
+
+    /// What a member's phone is told when someone undoes a To Split swipe after its "added" row was shown.
+    @Test func anExpenseTakenBackTakesItsMessageAndItsUnreadCountWithIt() async throws {
+        let populated = try PopulatedDevice()
+        let services = populated.device.services
+        let change = try report(for: populated, actor: populated.sam)
+        let added = try #require(change.inserted.first)
+        for payload in change.inserted { try services.makeChangeTracker().applyRemote(payload) }
+        let before = try services.activity.unreadCount()
+        let poster = FakePoster()
+        let badges = BadgeRecorder()
+        notifier(poster, badges: badges).notify(for: change, services: services)
+        #expect(await eventually { poster.posted.count == 1 && badges.shown == [before] })
+
+        // the row is deleted for everyone, and no "deleted" row follows
+        try services.makeChangeTracker().applyRemoteDeletion(
+            recordType: .activity, recordName: added.recordName, at: added.modifiedAt.addingTimeInterval(1)
+        )
+        #expect(try services.activity.unreadCount() == before - 1)
+        let gone = ApplyReport(removedActivity: [RemovedActivity(recordName: added.recordName, kind: .expenseAdded)])
+        notifier(poster, badges: badges).notify(for: gone, services: services)
+        #expect(poster.withdrawn == [poster.posted[0].identifier])
+        #expect(await eventually { badges.shown == [before, before - 1] })
+        #expect(poster.posted.count == 1)
+    }
+
+    @Test func aMessageIsTakenBackEvenWhileSpltIsOpen() async throws {
+        let populated = try PopulatedDevice()
+        let poster = FakePoster()
+        let badges = BadgeRecorder()
+        let name = UUID().uuidString
+        let gone = ApplyReport(removedActivity: [RemovedActivity(recordName: name, kind: .expenseAdded)])
+        notifier(poster, background: false, badges: badges).notify(for: gone, services: populated.device.services)
+        #expect(poster.withdrawn == ["splt.activity.\(name)"])
+        // the Activity tab is on screen to count for the icon
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(badges.shown.isEmpty)
+    }
+
+    @Test func aReminderThatRanOutKeepsItsMessageAndCorrectsTheIcon() async throws {
+        let populated = try PopulatedDevice()
+        let services = populated.device.services
+        let poster = FakePoster()
+        let badges = BadgeRecorder()
+        let gone = ApplyReport(removedActivity: [RemovedActivity(recordName: UUID().uuidString, kind: .reminderSent)])
+        let unread = try services.activity.unreadCount()
+        notifier(poster, badges: badges).notify(for: gone, services: services)
+        #expect(await eventually { badges.shown == [unread] })
+        #expect(poster.withdrawn.isEmpty)
+        #expect(poster.posted.isEmpty)
     }
 
     @Test func leavesTheIconAloneWhenDisabledOrInTheForeground() async throws {

@@ -655,6 +655,16 @@ await check("an invite on an iPhone or iPad joins in Splt", async () => {
   }
 });
 
+await check("what joining needs is said once, by Get Splt on an invite, and never on a view that needs no app", async () => {
+  const needs = "Joining needs an iPhone with iOS 26 or later, and iCloud.";
+  const one = await page$.decodeFragment(pack(joined));
+  const phone = await drawOn("iPhone", (main) => page$.drawJoin(main, one, noState));
+  assert.equal(phone.text.split(needs).length, 2);
+  const mac = await drawOn("Chrome on a Mac", (main) => page$.drawJoin(main, one, noState));
+  assert.ok(!mac.text.includes("iOS 26"), "nothing to install there");
+  assert.equal(script.split("iOS 26").length, 2, "no other view mentions it");
+});
+
 await check("invite views date their balances like the balance views", async () => {
   const one = await page$.decodeFragment(pack(joined));
   const group = await page$.decodeFragment(pack({ ...valid, k: ["https://www.icloud.com/share/0AbCdEfGh", [[1, joinID]]] }));

@@ -57,12 +57,12 @@ final class ExpenseFormModel {
     /// number pad has no minus key, so this is what keeps a refund one while its amount is retyped.
     var isRefund = false
     var amountText = ""
-    var currencyCode = "USD"
+    var currencyCode = "USD" { didSet { fieldWasSet(.currency) } }
     var title = ""
     var category: ExpenseCategory = .general
-    var date: Date
+    var date: Date { didSet { if date != oldValue { fieldWasSet(.date) } } }
     var note = ""
-    var payer = PayerState()
+    var payer = PayerState() { didSet { fieldWasSet(.payer) } }
     var participants: Set<PersonID> = []
     var split = SplitEditorState()
     var repeatChoice = RepeatChoice()
@@ -84,9 +84,15 @@ final class ExpenseFormModel {
     @ObservationIgnored var lastDescribedTitle: String?
     /// Counts fills that changed the form, so Save can tell one just landed and let the person check it.
     @ObservationIgnored var fillCount = 0
-    /// Who is in, who paid and the split as the form set them itself: on opening, on a group switch or by a
-    /// fill. When they differ from this, the person changed them by hand, and a fill leaves them alone.
+    /// The fields a fill set that nobody has changed since. Their chips show the sparkle. See `endFill()`.
+    var filledFields: Set<FilledField> = []
+    /// The form as the fill running now found it. Nil outside a fill, when a change is the person's own.
+    @ObservationIgnored var fillStart: FillState?
+    /// Who is in and the split as the form set them itself: on opening, on a group switch or by a fill.
+    /// When they differ from this, the person changed them by hand, and a fill leaves them alone.
     @ObservationIgnored var autoPeople: PeopleChoice?
+    /// True once the person chose who paid, even the one already there. A fill then leaves the payer alone.
+    @ObservationIgnored var payerPickedByHand = false
     /// What the last fill changed, for its Undo. Nil when it changed nothing or was undone.
     @ObservationIgnored var fillUndo: FillUndo?
     /// The form as the last fill left it; its notice shows only while the form still matches.
@@ -123,6 +129,7 @@ final class ExpenseFormModel {
         load()
         snapshot = Snapshot(self)
         autoPeople = PeopleChoice(self)
+        payerPickedByHand = false
     }
 
     // MARK: Derived values

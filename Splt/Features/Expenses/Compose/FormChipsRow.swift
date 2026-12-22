@@ -27,13 +27,16 @@ struct FormChipsRow: View {
         FlowLayout(spacing: 20, alignment: .center) {
             chip(.category, model.category.title, model.category.symbolName, isAutomatic: model.category == model.autoCategory)
             if !model.isEditingRecurring {
-                chip(.date, dateText, "calendar")
+                chip(.date, dateText, "calendar", isAutomatic: model.filledFields.contains(.date))
             }
             if model.canAttachReceipt {
                 receiptChip
             }
             if model.currencyCode != model.groupCurrencyCode {
-                chip(.currency, model.currencyCode, "coloncurrencysign.circle")
+                chip(
+                    .currency, model.currencyCode, "coloncurrencysign.circle",
+                    isAutomatic: model.filledFields.contains(.currency)
+                )
             }
             if !model.note.isEmpty {
                 chip(.note, String(localized: "Note added"), "note.text")
@@ -124,12 +127,7 @@ extension FormChipsRow {
     fileprivate func chipLabel(_ title: String, _ symbol: String, isAutomatic: Bool = false) -> some View {
         HStack(spacing: 4) {
             Label(title, systemImage: symbol)
-            if isAutomatic {
-                Image(systemName: "sparkles")
-                    .font(.caption2)
-                    .foregroundStyle(Ink.secondary)
-                    .motionTransition(.opacity)
-            }
+            if isAutomatic { FilledSparkle() }
         }
         .font(.subheadline)
         .foregroundStyle(Ink.text)
@@ -137,6 +135,17 @@ extension FormChipsRow {
         .frame(minHeight: 44)
         .contentShape(.rect)
         .motion(Motion.quick, value: isAutomatic)
+    }
+}
+
+/// The small sparkle beside a value Splt filled in by itself. Its button says "Picked automatically" to VoiceOver.
+struct FilledSparkle: View {
+    var body: some View {
+        Image(systemName: "sparkles")
+            .font(.caption2)
+            .foregroundStyle(Ink.secondary)
+            .accessibilityHidden(true)
+            .motionTransition(.opacity)
     }
 }
 

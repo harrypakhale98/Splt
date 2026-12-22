@@ -60,7 +60,7 @@ struct NotSharedIntent: AppIntent {
         let now = Date()
         guard let id = UUID(uuidString: paymentID), Self.markMine(id, in: .shared, now: now) else { return .result() }
         let nudge = [PendingPayment.notificationID(for: id)]
-        // the evening summary names today's payments. With nothing else from today waiting it has nothing left
+        // the next evening summary names what came in since the last one. With none of those left it has nothing
         // to say, so it goes. Otherwise it stays as a reminder, and the app writes a fresh one when it comes forward.
         let waiting = Self.othersWaitToday(
             pending: PaymentInboxFile.shared.read().pending, snapshot: ToSplitSnapshot.load(from: PaymentInboxFile.sharedDefaults), now: now
@@ -74,11 +74,12 @@ struct NotSharedIntent: AppIntent {
 }
 
 extension NotSharedIntent {
-    /// Whether To Split still shows a payment from today, so the evening summary still has something to say.
+    /// Whether To Split still shows a payment the next evening summary lists, so it still has something to say.
     static func othersWaitToday(
         pending: [PendingPayment], snapshot: ToSplitSnapshot, now: Date, calendar: Calendar = .current
     ) -> Bool {
-        snapshot.toSplit(in: pending, at: now).contains { calendar.isDate($0.date, inSameDayAs: now) }
+        guard let day = PendingPayment.digestDay(at: now, calendar: calendar) else { return false }
+        return snapshot.toSplit(in: pending, at: now).contains { day.contains($0.arrivedAt) }
     }
 
     /// Marks the payment as yours alone, as the list's Mine swipe does, and learns from it. False when it
@@ -97,6 +98,16 @@ extension NotSharedIntent {
 extension PendingPayment {
     /// The nudge about one payment, so whoever resolves it can take the nudge back.
     static func notificationID(for id: UUID) -> String { "splt.payment.\(id.uuidString)" }
-    /// The nine o'clock summary of what came in today. The widget's Mine takes it back, as it may name the payment.
+    /// The nine o'clock summary of what came in since the last one. The widget's Mine takes it back, as it may name the payment.
     static let digestNotificationID = "splt.payments.digest"
+    static let digestHour = 21
+
+    /// The day the next evening summary covers: from the last nine in the evening up to the one it fires at. A
+    /// payment that comes in at nine exactly is in the next evening's. Counted by the calendar, not in hours, so
+    /// it is right on a day the clocks change.
+    static func digestDay(at now: Date, calendar: Calendar = .current) -> Range<Date>? {
+        guard let nine = calendar.date(bySettingHour: digestHour, minute: 0, second: 0, of: now),
+              let other = calendar.date(byAdding: .day, value: nine > now ? -1 : 1, to: nine) else { return nil }
+        return min(nine, other)..<max(nine, other)
+    }
 }

@@ -88,7 +88,7 @@ struct MergeFriendView: View {
                     AvatarView(person: person, size: 28)
                     Text(person.name).foregroundStyle(Ink.text)
                     Spacer()
-                    if person.isPlaceholder {
+                    if person.isWithoutTheApp {
                         Text("Not on Splt yet")
                             .font(.footnote)
                             .foregroundStyle(Ink.secondary)

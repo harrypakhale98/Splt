@@ -1,7 +1,7 @@
 ---
 title: Support
 description: Help with Splt, and answers about sharing groups, friends without an iPhone, importing, backups, catching card payments and deleting your data.
-updated: 2026-12-20
+updated: 2026-12-22
 permalink: /support
 ---
 # Support
@@ -39,13 +39,21 @@ Yes, if it exports a group as a CSV file. Export the group from that app, save t
 
 To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they show as Not on Splt yet in the group. If they join later, Splt asks which one they are, so their history carries over.
 
-A friend without an iPhone can still see the balances. Open the group and tap the share button at the top, Share as a Link. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. It's a snapshot and won't change after you send it, so send a new link when you want them to see newer balances. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link, and nothing changes until you check it in Splt.
+A friend without an iPhone can still see the balances. Open the group and tap the share button at the top, Share as a Link. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. It's a snapshot and won't change after you send it, so send a new link when you want them to see newer balances. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link. Open it on the iPhone that made the balance link, within six months of sharing that link. No other iPhone can add it. Nothing changes until you check it in Splt.
 
 ### How do I invite people and see who has joined?
 
 After you create a group, Invite Your Group lists everyone who hasn't joined. Tap Invite Everyone to send one link to the group chat, or Invite next to one person to send a link made for them. When only one person is waiting, the button says Invite and their name. You can also invite from Group Settings.
 
 In Group Settings, someone you added by name shows Not on Splt yet, and a friend who uses Splt but hasn't accepted the group shows Hasn't joined yet. The group screen shows how many have joined, like 2 of 5 joined, until everyone has. Hasn't joined yet shows only on the iPhone of the person who made the group. The count shows there too, and others in the group can see it when everyone who hasn't joined was added by name. Neither shows while iCloud is off.
+
+### How do I leave, delete or archive a group?
+
+All three are at the bottom of Group Settings. You see Leave Group or Delete Group, never both.
+
+- **Leave Group** is for a group someone else shared with you. You stop seeing it, and the others keep it. You can't leave while you owe money, are owed money or are part of a recurring expense. Settle up first, and change or delete the recurring expense.
+- **Delete Group** is for a group of your own. It removes the group, with every expense and payment, for everyone in it. This can't be undone. You can't leave a group you shared. To keep it just for you, stop sharing in Invite with iCloud. The group then goes from everyone else's iPhone and stays on yours.
+- **Archive Group** is for anyone in the group, and it puts the group away for everyone. The group moves to Archived, at the bottom of Groups. Nothing is deleted and its balances still count, but its recurring expenses pause. Restore Group brings it back for everyone.
 
 ### Why is sync not working?
 
@@ -56,6 +64,20 @@ Open Account in Splt to see the sync status. Check that you are signed in to iCl
 ### How do I catch card payments?
 
 Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts automation for Wallet, or one for a bank text or email with Splt's Log Payment from Text action, hands Splt a shop name and an amount. You can also share a screenshot to Splt. Each one waits in To Split at the top of Activity: swipe right to split it into the suggested group, swipe left for Mine, or tap it to open the filled-in form. Nothing is split until you choose. Payments stay on your iPhone and never sync, and Splt never asks for a bank login.
+
+### What is Everything Else in To Split?
+
+These are payments Splt keeps but doesn't ask you about. Tap Everything Else, below the other payments, to see them. You can still split them or choose Mine. A payment goes there when:
+
+- it has been waiting for more than a week,
+- the same shop charged you the same amount at least 20 days apart, like a subscription, or
+- the shop is muted.
+
+### How do I mute or unmute a shop?
+
+Swipe left for Mine on two payments from the same shop. If you have never split a payment from there, Splt mutes the shop and says it won't ask about it again. Tap Undo to take that back. Choosing Mine from the widget or a notification counts too, but only a swipe in the app mutes a shop. Payments from a muted shop still arrive, under Everything Else, without a notification.
+
+To unmute a shop, open Account, then Catch Payments, and tap Unmute next to it. Splitting a payment from the shop unmutes it too.
 
 ### How do I lock Splt?
 

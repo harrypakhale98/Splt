@@ -29,9 +29,10 @@ private struct GroupsListContent: View {
     @Environment(Router.self) private var router
     @Environment(\.groupSharing) private var sharing
     @State private var model: GroupsListViewModel
-    @State private var pendingDelete: SplitGroup?
+    /// The group whose row is asking about deleting it.
+    @State private var pendingDelete: GroupID?
     /// A shared group waiting for the person to say archiving it for everyone is what they want.
-    @State private var pendingArchive: SplitGroup?
+    @State private var pendingArchive: GroupID?
     @State private var settingsGroup: SplitGroup?
     @AppStorage("groups.showsSettled") private var showsSettled = false
 
@@ -127,18 +128,6 @@ private struct GroupsListContent: View {
         .task(id: SharingQuestion(groups: model.listedIDs, isConnected: SyncRuntime.shared.status.isConnected)) {
             await model.loadSharing(using: sharing)
         }
-        .confirmationDialog(
-            "Delete Group?", isPresented: deleteBinding, titleVisibility: .visible, presenting: pendingDelete
-        ) { group in
-            Button("Delete Group", role: .destructive) {
-                Motion.perform { model.delete(group.id) }
-            }
-        } message: { _ in
-            Text("Every expense and payment in this group is removed for everyone. This can't be undone.")
-        }
-        .archiveConfirmation(for: $pendingArchive) { group in
-            Motion.perform { model.archive(group.id) }
-        }
         .alert("Couldn't Finish", isPresented: errorBinding) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -176,7 +165,10 @@ private struct GroupsListContent: View {
     }
 
     private func row(_ summary: GroupSummary) -> some View {
-        NavigationLink(value: Route.group(summary.group.id.rawValue)) {
+        let id = summary.group.id
+        let asksToDelete = $pendingDelete.isAsking(about: id)
+
+        return NavigationLink(value: Route.group(summary.group.id.rawValue)) {
             GroupRowView(summary: summary)
         }
         .raisedRow()
@@ -208,23 +200,31 @@ private struct GroupsListContent: View {
             // a group someone else shared is left from its settings, where balances are checked
             if model.canDelete(summary.group.id) {
                 Button("Delete", systemImage: "trash", role: .destructive) {
-                    pendingDelete = summary.group
+                    pendingDelete = summary.group.id
                 }
             }
+        }
+        // on the row, so the question comes from the group it is about
+        .confirmationDialog("Delete Group?", isPresented: asksToDelete, titleVisibility: .visible) {
+            Button("Delete Group", role: .destructive) {
+                Motion.perform { model.delete(id) }
+            }
+        } message: {
+            Text("Every expense and payment in this group is removed for everyone. This can't be undone.")
+        }
+        .dropsQuestionWhenGone(asksToDelete)
+        .archiveConfirmation(isPresented: $pendingArchive.isAsking(about: id)) {
+            Motion.perform { model.archive(id) }
         }
     }
 
     /// A group other people have asks first; one that is only yours goes straight away.
     private func archive(_ group: SplitGroup) {
         if model.asksBeforeArchiving(group.id) {
-            pendingArchive = group
+            pendingArchive = group.id
         } else {
             Motion.perform { model.archive(group.id) }
         }
-    }
-
-    private var deleteBinding: Binding<Bool> {
-        Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
     }
 
     private var errorBinding: Binding<Bool> {
