@@ -200,7 +200,12 @@ await check("reads one invite for the whole group chat", async () => {
   assert.equal(page$.joinLink({ url: snapshot.groupJoin.url, id: joinID }, "Hana Sato"),
     "splt://join?share=" + encodeURIComponent("https://www.icloud.com/share/0AbCdEfGh") + "&as=" + joinID + "&name=Hana%20Sato");
   const cases = {
-    "nobody waiting": ["https://www.icloud.com/share/x", []],
+    "nobody waiting, on another host": ["https://evil.example/x", []],
+    "no list": ["https://www.icloud.com/share/x"],
+    "null for the list": ["https://www.icloud.com/share/x", null],
+    "more than the link and the list": ["https://www.icloud.com/share/x", [], []],
+    "not a list": "https://www.icloud.com/share/x",
+    "empty": [],
     "seat for nobody": ["https://www.icloud.com/share/x", [[9, joinID]]],
     "seat without id": ["https://www.icloud.com/share/x", [[1]]],
     "another host": ["https://evil.example/x", [[1, joinID]]]
@@ -209,6 +214,13 @@ await check("reads one invite for the whole group chat", async () => {
     const kind = await problem(pack({ ...valid, k }));
     assert.ok(kind === "broken", `${name}: ${kind}`);
   }
+});
+
+await check("reads a group invite with nobody waiting", async () => {
+  const snapshot = await page$.decodeFragment(pack({ ...valid, k: ["https://www.icloud.com/share/0AbCdEfGh", []] }));
+  assert.equal(snapshot.join, null);
+  assert.equal(snapshot.groupJoin.url, "https://www.icloud.com/share/0AbCdEfGh");
+  assert.equal(snapshot.groupJoin.seats.length, 0);
 });
 
 await check("opens names and titles the app clipped, however many emoji they hold", async () => {
@@ -574,6 +586,7 @@ class FakeNode {
     };
   }
   appendChild(child) { this.children.push(child); return child; }
+  replaceChildren(...children) { this.children = children; }
   setAttribute(key, value) { this.attributes[key] = String(value); }
   addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
   focus() {}
@@ -680,12 +693,105 @@ await check("invite views date their balances like the balance views", async () 
   }
 });
 
-await check("a group invite offers Join as someone new only where Splt opens", async () => {
-  const group = await page$.decodeFragment(pack({ ...valid, k: ["https://www.icloud.com/share/0AbCdEfGh", [[1, joinID]]] }));
-  const phone = await drawOn("iPhone", (main) => page$.drawJoinPicker(main, group, noState));
-  assert.deepEqual(appLinks(phone.root).map((link) => link.href), [page$.joinLink({ url: group.groupJoin.url, id: null }, null)]);
-  const mac = await drawOn("Safari on a Mac", (main) => page$.drawJoinPicker(main, group, noState));
-  assert.equal(appLinks(mac.root).length, 0);
+// Runs the whole page on `raw` in the browser named in `agents`, so the checks tap from view to view as a
+// visitor does. `focused` is the tag last given focus.
+async function openPage(agent, raw) {
+  const [userAgent, maxTouchPoints] = agents[agent];
+  const copied = [];
+  const root = new FakeNode("main");
+  const opened = { root, copied, focused: null };
+  const make = (tag) => {
+    const node = new FakeNode(tag);
+    node.focus = () => { opened.focused = node.tagName; };
+    return node;
+  };
+  // the page only looks for its headings and its expense rows
+  root.querySelector = (selector) => nodesIn(root).find((node) => (selector === "h1, h2" && /^H[12]$/.test(node.tagName))) || null;
+  const context = {
+    console, URL, Blob, TextDecoder, TextEncoder, DecompressionStream, CompressionStream, atob, btoa, Intl,
+    document: {
+      getElementById: () => root, createElement: make, createElementNS: (_, tag) => make(tag),
+      createTextNode: (value) => new FakeNode(null, String(value))
+    },
+    navigator: { userAgent, maxTouchPoints, languages: ["en-GB"], clipboard: { writeText: async (value) => { copied.push(value); } } },
+    window: {
+      location: { hash: "#" + pack(raw), href: "https://splt-app.com/b/" }, addEventListener() {}, scrollTo() {},
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} }
+    }
+  };
+  opened.window = context.window;
+  opened.tap = (label) => {
+    const node = nodesIn(root).find((entry) => /^(A|BUTTON)$/.test(entry.tagName) && entry.textContent.startsWith(label));
+    assert.ok(node, `no ${label} button on ${agent}`);
+    return tap(node);
+  };
+  vm.runInNewContext(script, context);
+  for (let turn = 0; turn < 500 && root.children.length === 0; turn++) await new Promise((resolve) => setTimeout(resolve, 2));
+  assert.ok(root.children.length, "the page drew something");
+  return opened;
+}
+
+const inviteShare = "https://www.icloud.com/share/0AbCdEfGh";
+const newcomerLink = "splt://join?share=" + encodeURIComponent(inviteShare);
+const joinNeeds = "Joining needs an iPhone with iOS 26 or later, and iCloud.";
+
+// The join view for someone the group doesn't list: the way in, and nothing that says who they are.
+function assertNewcomerView(opened, agent) {
+  const text = opened.root.textContent;
+  assert.ok(text.includes("A invited you to"), agent);
+  assert.ok(nodesIn(opened.root).some((node) => node.tagName === "H1" && node.textContent === "Flat"), agent);
+  for (const wrong of ["Which one are you?", "You're ", "you owe", "owes you", "settled up", "€", "undefined", "null"]) {
+    assert.ok(!text.includes(wrong), `"${wrong}" on ${agent}`);
+  }
+  const phone = joinsOn.has(agent);
+  assert.deepEqual(appLinks(opened.root).map((link) => [link.textContent, link.href]), phone ? [["Join in Splt", newcomerLink]] : [], agent);
+  assert.equal(text.includes("Get Splt, free"), phone, agent);
+  assert.equal(text.includes(joinNeeds), phone, agent);
+  assert.equal(text.includes("Just see the balances"), phone, agent);
+  assert.equal(text.includes("Open this invite on your iPhone to join."), !phone, agent);
+  assert.equal(text.includes("See the Balances"), !phone, agent);
+}
+
+await check("a group invite with nobody waiting opens on the join view, and names nobody", async () => {
+  for (const agent of Object.keys(agents)) {
+    const opened = await openPage(agent, { ...valid, k: [inviteShare, []] });
+    assertNewcomerView(opened, agent);
+    assert.ok(!opened.root.textContent.includes("Back to the list"), `no list to go back to on ${agent}`);
+    await opened.tap(joinsOn.has(agent) ? "Just see the balances" : "See the Balances");
+    assert.ok(opened.root.textContent.includes("A pays B"), `the whole group's balances on ${agent}`);
+  }
+});
+
+await check("Join as someone new opens the same join view, with a way back to the list", async () => {
+  for (const agent of Object.keys(agents)) {
+    const opened = await openPage(agent, { ...valid, k: [inviteShare, [[1, joinID]]] });
+    assert.ok(opened.root.textContent.includes("Which one are you?"), agent);
+    assert.equal(appLinks(opened.root).length, 0, `the list only opens views on ${agent}`);
+    await opened.tap("Join as someone new");
+    assertNewcomerView(opened, agent);
+    assert.equal(opened.focused, "H1", "focus moves to the new view's heading");
+    await opened.tap("Back to the list");
+    assert.ok(opened.root.textContent.includes("Which one are you?"), agent);
+    // someone who is on the list after all is still joined as themselves
+    await opened.tap("BB");
+    assert.ok(opened.root.textContent.includes("You're B"), agent);
+    assert.ok(opened.root.textContent.includes("Not you?"), agent);
+    if (joinsOn.has(agent)) assert.deepEqual(appLinks(opened.root).map((link) => link.href), [newcomerLink + "&as=" + joinID + "&name=B"]);
+    // and changing their mind leaves nothing of that person behind
+    await opened.tap("Not you?");
+    await opened.tap("Join as someone new");
+    assertNewcomerView(opened, agent);
+  }
+});
+
+await check("Get Splt copies the group's own join link for someone new, with no id or name", async () => {
+  for (const seats of [[], [[1, joinID]]]) {
+    const opened = await openPage("iPhone", { ...valid, k: [inviteShare, seats] });
+    if (seats.length) await opened.tap("Join as someone new");
+    await opened.tap("Get Splt, free");
+    assert.deepEqual(opened.copied, [newcomerLink]);
+    assert.match(opened.window.location.href, /^https:\/\/apps\.apple\.com\//);
+  }
 });
 
 await check("Get Splt copies the picked person's own join link, which keeps their name through the install", async () => {

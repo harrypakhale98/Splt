@@ -51,7 +51,7 @@ Two payments settle it: Priya pays Sam $80 and Alex pays Sam $140. Try your own 
 - **Any currency per expense.** Use reference exchange rates, or set one rate for the whole trip.
 - **Scan a receipt** with the camera and split it by item.
 - **Type a sentence** like "dinner 60 with Sam and Priya", or say it out loud.
-- **Settle Up** shows the fewest payments that settle the whole group.
+- **Balances** shows the fewest payments that settle the whole group, and **Settle Up** records yours.
 - **A recap** shows where the money went once you're home.
 - **Friends without an iPhone** follow along with a balance link that opens in any browser.
 

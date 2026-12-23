@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1xSbwFHtLqAcpgHZfnXS1ZcwUqKQf+XItOyKe162MVg='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dpuRtp2OhER5VPp8SinQCR2Qo2zTfVZBBvLvU0bwyOs='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -233,10 +233,11 @@ function validate(raw) {
     join = { url: shareURL(raw.j[0]), person: person(raw.j[1]), id: personID(raw.j[2]) };
   }
 
-  // One invite for the group chat: everyone still waiting picks themselves.
+  // One invite for the group chat: everyone still waiting picks themselves. With nobody waiting the
+  // list is empty, and whoever opens it joins as someone new.
   let groupJoin = null;
   if (raw.k !== undefined) {
-    if (!isList(raw.k, 2) || raw.k.length !== 2 || !isList(raw.k[1], 1000) || raw.k[1].length === 0) fail();
+    if (!isList(raw.k, 2) || raw.k.length !== 2 || !isList(raw.k[1], 1000)) fail();
     const seats = raw.k[1].map((pair) => {
       if (!isList(pair, 2) || pair.length !== 2) fail();
       return { person: person(pair[0]), id: personID(pair[1]) };
@@ -858,6 +859,11 @@ function joinLink(join, name) {
   return link;
 }
 
+// The group's invite for someone it doesn't list. It has no person and no id, so the page names nobody.
+function newcomer(group) {
+  return { url: group.url, person: null, id: null };
+}
+
 // Splt opens on an iPhone or iPad, so only they get buttons that open the app or get it. Anything else,
 // a computer or an Android phone, gets the balances. iPadOS asks for desktop pages with a Mac's user
 // agent, so a "Mac" with a touch screen is an iPad: no Mac has one.
@@ -889,15 +895,16 @@ function inviteLine(snapshot, index) {
 
 function drawJoin(root, snapshot, state) {
   const join = snapshot.join;
-  const me = snapshot.members[join.person];
+  // nobody, for someone new
+  const me = join.person === null ? null : snapshot.members[join.person];
   const sharer = snapshot.members[snapshot.sharedBy];
   const top = add(el("div", "top"), brand());
-  if (snapshot.groupJoin) {
-    // picked from the group's list, so the list is one tap back
-    const notMe = el("button", "link sub", "Not you?");
-    notMe.type = "button";
-    notMe.addEventListener("click", () => state.show("joinPicker"));
-    top.appendChild(notMe);
+  if (snapshot.groupJoin && snapshot.groupJoin.seats.length) {
+    // came from the group's list, so the list is one tap back
+    const toList = el("button", "link sub", me ? "Not you?" : "Back to the list");
+    toList.type = "button";
+    toList.addEventListener("click", () => state.show("joinPicker"));
+    top.appendChild(toList);
   }
   root.appendChild(top);
   const lead = el("p", "sub lead invited");
@@ -911,11 +918,13 @@ function drawJoin(root, snapshot, state) {
   for (const member of snapshot.members) if (!member.left) discs.appendChild(disc(member, false));
   root.appendChild(discs);
 
-  const card = el("div", "card");
-  const row = el("div", "row");
-  const who = add(el("div", "grow", "You're " + me.name), el("div", "foot", sharer ? "Added by " + sharer.name : "Added to the group"));
-  add(row, disc(me, false), who, inviteLine(snapshot, join.person));
-  root.appendChild(add(card, row));
+  if (me) {
+    const card = el("div", "card");
+    const row = el("div", "row");
+    const who = add(el("div", "grow", "You're " + me.name), el("div", "foot", sharer ? "Added by " + sharer.name : "Added to the group"));
+    add(row, disc(me, false), who, inviteLine(snapshot, join.person));
+    root.appendChild(add(card, row));
+  }
   root.appendChild(snapLine(snapshot, "It won't change when the group does."));
 
   if (!onIPhoneOrIPad()) {
@@ -927,7 +936,7 @@ function drawJoin(root, snapshot, state) {
   } else {
     // the person's own join link, which Splt's paste box reads, so a name picked from a group invite
     // is still picked after installing
-    const invite = joinLink(join, me.name);
+    const invite = joinLink(join, me ? me.name : null);
     const open = el("a", "primary", "Join in Splt");
     open.href = invite;
     const get = el("a", "secondary", "Get Splt, free");
@@ -954,7 +963,8 @@ function drawJoin(root, snapshot, state) {
   }
 }
 
-// One invite for the group chat: pick yourself from those still waiting, then the same join view.
+// One invite for the group chat: pick yourself from those still waiting, or join as someone new, then
+// the same join view.
 function drawJoinPicker(root, snapshot, state) {
   const group = snapshot.groupJoin;
   const sharer = snapshot.members[snapshot.sharedBy];
@@ -977,14 +987,11 @@ function drawJoinPicker(root, snapshot, state) {
   root.appendChild(card);
   root.appendChild(snapLine(snapshot, "It won't change when the group does."));
 
-  if (onIPhoneOrIPad()) {
-    const note = el("p", "foot note");
-    note.textContent = "Not on the list? ";
-    const someoneNew = el("a", "link", "Join as someone new");
-    someoneNew.href = joinLink({ url: group.url, id: null }, null);
-    note.appendChild(someoneNew);
-    root.appendChild(note);
-  }
+  const note = el("p", "foot note", "Not on the list? ");
+  const someoneNew = el("button", "link", "Join as someone new");
+  someoneNew.type = "button";
+  someoneNew.addEventListener("click", () => state.joinAsNew());
+  root.appendChild(add(note, someoneNew));
   const look = el("button", "link quiet", "Just see the balances");
   look.type = "button";
   look.addEventListener("click", () => state.show("picker"));
@@ -1483,6 +1490,8 @@ async function start() {
   if (problem) { drawProblem(root, problem); return; }
 
   document.title = snapshot.name + " · Splt";
+  // nobody is waiting, so there is no list to pick from
+  if (!snapshot.join && snapshot.groupJoin && !snapshot.groupJoin.seats.length) snapshot.join = newcomer(snapshot.groupJoin);
   const key = storageKey(fragment);
   const state = {
     chosen: remembered(key, snapshot.members.length),
@@ -1530,9 +1539,11 @@ async function start() {
     }
   };
   state.sent = (sending) => { state.sending = sending; state.view = "sent"; draw(); };
-  state.look = () => { state.chosen = snapshot.join.person; state.view = null; draw(); };
+  // someone new has no balance of their own, so they see the whole group's
+  state.look = () => { state.chosen = snapshot.join.person; state.view = state.chosen === null ? "everyone" : null; draw(); };
   // picking yourself from a group invite gives the same view an invite made for you does
   state.joinAs = (seat) => { snapshot.join = { url: snapshot.groupJoin.url, person: seat.person, id: seat.id }; state.show("join"); };
+  state.joinAsNew = () => { snapshot.join = newcomer(snapshot.groupJoin); state.show("join"); };
   draw();
 }
 
@@ -1543,7 +1554,7 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
 } else {
   globalThis.SpltBalanceLink = {
     decodeFragment, validate, money, describePerson, expenseFor, stripSlices, subtitle, initial, joinLink, LinkProblem,
-    isIPhoneOrIPad, drawJoin, drawJoinPicker, drawReply,
+    isIPhoneOrIPad, newcomer, drawJoin, drawJoinPicker, drawReply,
     parseAmount, plainAmount, buildReply, encodeReply, decodeReply, validateReply, replyLink, appReplyLink, replyMoney,
     canPick, picksInApp, shortDay, canAddExpense, paymentTargets, paidLabel,
     setLocale: (value) => { locale = value; formatters.clear(); }
