@@ -23,6 +23,18 @@ struct InAppReminder {
         var isReady: Bool {
             if case .ready = self { true } else { false }
         }
+
+        /// What the sheet says under the button, or nil when there is no button. Whether the friend has
+        /// notifications on can't be known here, and offline nothing has left this iPhone yet.
+        func note(name: String, isOffline: Bool) -> String? {
+            switch self {
+            case .unavailable: nil
+            case .ready: String(localized: "\(name) will see this in Splt, and gets a notification if they have them on.")
+            case .sentToday: String(localized: "You already reminded \(name) in Splt today. You can again tomorrow.")
+            case .sent where isOffline: String(localized: "You're offline, so this will send when you're back online.")
+            case .sent: String(localized: "Sent. \(name) will see it in Splt.")
+            }
+        }
     }
 
     let services: DataServices

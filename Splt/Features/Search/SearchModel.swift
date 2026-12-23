@@ -31,7 +31,15 @@ final class SearchModel {
     /// How the model read the current question, kept so a refresh does not have to ask it again.
     @ObservationIgnored private var modelReading: (text: String, filter: SearchFilter)?
 
+    /// How many results show at first, and how many more each Show More adds.
     static let resultLimit = 40
+    @ObservationIgnored private var limit = SearchModel.resultLimit
+    /// The text `limit` was raised for. A new query starts again from the first results.
+    @ObservationIgnored private var limitQuery = ""
+    private var hasMoreNames = false
+    private var hasMoreExpenses = false
+    /// True while the search found more than is shown.
+    var hasMore: Bool { hasMoreNames || hasMoreExpenses }
 
     /// Questions that show what the search understands.
     static let examples = [
@@ -70,6 +78,7 @@ final class SearchModel {
     func search() async {
         let text = trimmedQuery
         modelReading = nil
+        startAgain(for: text)
         guard let known = searchByRules(text) else { return }
         await askModel(text, known: known)
     }
@@ -79,8 +88,23 @@ final class SearchModel {
     func refresh() {
         let text = trimmedQuery
         guard hasSearched, !text.isEmpty else { return }
+        startAgain(for: text)
         _ = searchByRules(text)
         if let modelReading, modelReading.text == text { apply(modelReading.filter) }
+    }
+
+    /// Shows the next results of the current search, with what the model read kept.
+    func showMore() {
+        guard hasMore else { return }
+        limit += Self.resultLimit
+        refresh()
+    }
+
+    /// The same text keeps its limit, so coming back from a result finds the list as it was.
+    private func startAgain(for text: String) {
+        guard text != limitQuery else { return }
+        limitQuery = text
+        limit = Self.resultLimit
     }
 
     private func scheduleRefresh() {
@@ -107,17 +131,19 @@ final class SearchModel {
             // a group you left is still in the shared data, but it is no longer yours to find; it is
             // skipped before the result limit, so its expenses can't crowd out the ones you can open
             let left = Set(try services.groups.groups(includeArchived: true).map(\.id).filter(leftGroups.contains))
-            let base = try services.search.search(text, limit: Self.resultLimit, excludingGroups: left)
+            // one more than is shown, to know whether there are more
+            let base = try services.search.search(text, limit: limit + 1, excludingGroups: left)
+            hasMoreNames = base.people.count > limit || base.groups.count > limit
             let blocked = visibility.ids(in: .blocked)
-            people = base.people.filter { !$0.isMe && !blocked.contains($0.id) }
-            groups = base.groups.filter { $0.kind != .friend }
+            people = base.people.prefix(limit).filter { !$0.isMe && !blocked.contains($0.id) }
+            groups = base.groups.prefix(limit).filter { $0.kind != .friend }
             let textMatches = base.expenses
             let filter = NaturalSearchParser(people: known, now: now(), calendar: calendar, locale: locale).parse(text)
             if filter.isStructured {
                 apply(filter)
-                if expenses.isEmpty, !textMatches.isEmpty { expenses = textMatches }
+                if expenses.isEmpty, !textMatches.isEmpty { show(textMatches) }
             } else {
-                expenses = textMatches
+                show(textMatches)
             }
             hasSearched = true
             return filter.isStructured ? nil : known
@@ -163,7 +189,13 @@ final class SearchModel {
             let inGroup = (try? services.expenses.expenses(in: group.id, includeDeleted: false)) ?? []
             found += inGroup.filter { filter.matches($0, groupName: groupNames[group.id], names: names, scale: scale, locale: locale) }
         }
-        expenses = Array(found.sorted { ($0.date, $0.id) > ($1.date, $1.id) }.prefix(Self.resultLimit))
+        show(found.sorted { ($0.date, $0.id) > ($1.date, $1.id) })
+    }
+
+    /// Shows as many of the expenses found as the limit allows, newest first.
+    private func show(_ found: [Expense]) {
+        expenses = Array(found.prefix(limit))
+        hasMoreExpenses = found.count > limit
     }
 
     /// The currency "over 50" means when the question names none: your own, when a group of yours uses it,
@@ -180,6 +212,8 @@ final class SearchModel {
         people = []
         groups = []
         expenses = []
+        hasMoreNames = false
+        hasMoreExpenses = false
         hasSearched = false
     }
 }

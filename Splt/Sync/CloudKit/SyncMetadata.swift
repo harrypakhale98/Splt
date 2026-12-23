@@ -141,14 +141,16 @@ struct SyncMetadata: Codable, Equatable, Sendable {
 
     /// What this phone knows about who each group is shared with. A group kept as a local copy is not
     /// in iCloud for this account, so nothing is known about it. A group that is not listed here at all
-    /// has no zone yet.
-    func shareStates() -> [GroupID: GroupShareState] {
+    /// has no zone yet. `active` are, per group zone, the members whose own changes are in the group
+    /// (`MemberActivity`), which is read from the store and never kept here.
+    func shareStates(active: [String: Set<PersonID>] = [:]) -> [GroupID: GroupShareState] {
         var states: [GroupID: GroupShareState] = [:]
         for zone in detachedZones ?? [] {
             if let id = GroupID(uuidString: zone) { states[id] = .unknown }
         }
         for zone in zones.keys {
-            if let id = GroupID(uuidString: zone) { states[id] = shareReadings?[zone]?.state ?? .unknown }
+            guard let id = GroupID(uuidString: zone) else { continue }
+            states[id] = shareReadings?[zone]?.state(active: active[zone] ?? []) ?? .unknown
         }
         return states
     }

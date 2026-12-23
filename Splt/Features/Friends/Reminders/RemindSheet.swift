@@ -54,8 +54,11 @@ struct RemindSheet: View {
                     SectionHeader("Message")
                         .padding(.horizontal, Depth.pageMargin + 4)
                 } footer: {
-                    inAppFooter
-                        .padding(.horizontal, Depth.pageMargin + 4)
+                    if let inAppNote {
+                        Text(inAppNote)
+                            .sectionFooterStyle()
+                            .padding(.horizontal, Depth.pageMargin + 4)
+                    }
                 }
                 .raisedSection()
                 Section {
@@ -73,6 +76,7 @@ struct RemindSheet: View {
                         .padding(.horizontal, Depth.pageMargin + 4)
                 } footer: {
                     footer
+                        .sectionFooterStyle()
                         .padding(.horizontal, Depth.pageMargin + 4)
                 }
                 .raisedSection()
@@ -130,19 +134,9 @@ struct RemindSheet: View {
         }
     }
 
-    @ViewBuilder
-    private var inAppFooter: some View {
-        let first = ReminderMessage.firstName(friend.name)
-        switch inApp {
-        case .unavailable:
-            EmptyView()
-        case .ready:
-            Text("\(first) gets a notification from Splt.")
-        case .sentToday:
-            Text("You already reminded \(first) in Splt today. You can again tomorrow.")
-        case .sent:
-            Text("Sent. \(first) will see it in Splt.")
-        }
+    /// Follows sync, so a reminder saved offline says it is sent once this iPhone is back online.
+    private var inAppNote: String? {
+        inApp.note(name: ReminderMessage.firstName(friend.name), isOffline: SyncRuntime.shared.status == .offline)
     }
 
     private func loadInApp() async {
@@ -161,7 +155,7 @@ struct RemindSheet: View {
         do {
             try InAppReminder(services: services).send(to: friend.id, targets: targets)
             inApp = .sent
-            AccessibilityNotification.Announcement(String(localized: "Reminder sent")).post()
+            if let inAppNote { AccessibilityNotification.Announcement(inAppNote).post() }
         } catch {
             inAppFailed = true
         }
@@ -171,7 +165,7 @@ struct RemindSheet: View {
     private var footer: some View {
         switch reminder.outcome {
         case .notAllowed:
-            Text("Notifications are turned off in the Settings app.")
+            NotificationsOffNote()
         case .blocked:
             Text("You blocked this person, so there's no reminder.")
         default:

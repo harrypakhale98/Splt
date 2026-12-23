@@ -23,7 +23,7 @@ struct OfflineNote: View {
         switch status {
         case .offline: String(localized: "You're offline, so Splt can't check iCloud for your groups yet.")
         case .error: String(localized: "Splt can't reach iCloud right now, so your groups may not all be here yet.")
-        case .idle, .syncing, .noAccount, .restricted, .unavailable: nil
+        case .idle, .idleWithLocalGroups, .syncing, .waitingToSend, .noAccount, .restricted, .unavailable: nil
         }
     }
 

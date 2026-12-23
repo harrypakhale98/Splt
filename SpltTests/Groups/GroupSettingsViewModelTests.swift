@@ -223,6 +223,110 @@ struct GroupSettingsViewModelTests {
         #expect(model.friendsToAdd.map(\.id) == [fixture.priya.id])
     }
 
+    // MARK: Removing someone who has the group
+
+    private func shared(_ accepted: Set<String>, isOwner: Bool) -> GroupShareState {
+        .shared(accepted: AcceptedParticipants(accepted), isOwner: isOwner)
+    }
+
+    /// Removes Sam, whose iCloud user is known, with `share` as what this phone knows about the group.
+    private func removeSam(_ share: GroupShareState) throws -> GroupSettingsViewModel {
+        let fixture = try Fixture()
+        try fixture.services.people.claim(fixture.sam.id, cloudUserID: "_sam")
+        fixture.services.memberStatus.publish([fixture.group.id: share], unlisted: .unknown)
+        let model = makeModel(fixture)
+        model.remove(try #require(model.memberRows.first { $0.id == fixture.sam.id }))
+        #expect(!model.memberRows.contains { $0.id == fixture.sam.id })
+        return model
+    }
+
+    @Test func removingSomeoneWhoJoinedSaysTheyStillHaveTheGroup() throws {
+        let mine = try #require(try removeSam(shared(["_me", "_sam"], isOwner: true)).keptAccess)
+        #expect(mine.canManageAccess)
+        #expect(mine.title == "Sam Still Has This Group")
+        #expect(mine.message == "They can see and change it until you remove them in Manage Access. An invite link lets them join again until only invited people can join.")
+        // only the owner can end it
+        let joined = try #require(try removeSam(shared(["_owner", "_me", "_sam"], isOwner: false)).keptAccess)
+        #expect(!joined.canManageAccess)
+        #expect(joined.title == "Sam Still Has This Group")
+        #expect(joined.message == "Only the person who shared this group can end their access.")
+    }
+
+    @Test func removingSomeoneWhoMayHaveJoinedOnlySaysTheyMayHaveTheGroup() throws {
+        // a phone that joined can't always tell who else has
+        let joined = try #require(try removeSam(shared(["_owner", "_me"], isOwner: false)).keptAccess)
+        #expect(!joined.canManageAccess)
+        #expect(joined.title == "Sam May Still Have This Group")
+        #expect(joined.message == "Only the person who shared this group can end their access.")
+
+        // the owner's phone can't either for an older friend whose iCloud user it never learned
+        let fixture = try Fixture()
+        fixture.services.memberStatus.publish([fixture.group.id: shared(["_me"], isOwner: true)], unlisted: .unknown)
+        let model = makeModel(fixture)
+        model.remove(try #require(model.memberRows.first { $0.id == fixture.sam.id }))
+        let mine = try #require(model.keptAccess)
+        #expect(mine.canManageAccess)
+        #expect(mine.title == "Sam May Still Have This Group")
+        #expect(mine.message == "If they joined, they can see and change it until you remove them in Manage Access. An invite link lets them join again until only invited people can join.")
+    }
+
+    @Test func someoneWithChangesOfTheirOwnMayHaveLostTheGroupSince() throws {
+        let fixture = try Fixture()
+        try fixture.services.people.claim(fixture.sam.id, cloudUserID: "_sam")
+        let share = GroupShareState.shared(accepted: AcceptedParticipants(["_me"]), isOwner: true, active: [fixture.sam.id])
+        fixture.services.memberStatus.publish([fixture.group.id: share], unlisted: .unknown)
+        let model = makeModel(fixture)
+        let row = try #require(model.memberRows.first { $0.id == fixture.sam.id })
+        #expect(model.status(of: row) == .unknown)
+        model.remove(row)
+        #expect(model.keptAccess?.title == "Sam May Still Have This Group")
+    }
+
+    @Test func removingSomeoneWhoNeverHadTheGroupSaysNothingMore() throws {
+        #expect(try removeSam(shared(["_me"], isOwner: true)).keptAccess == nil)
+        #expect(try removeSam(.notShared).keptAccess == nil)
+        // iCloud is off, so the group isn't known to be shared at all
+        #expect(try removeSam(.unknown).keptAccess == nil)
+
+        let fixture = try Fixture()
+        let hana = Person(name: "Hana", kind: .placeholder)
+        try fixture.services.people.add(hana)
+        try fixture.services.groups.addMember(hana.id, to: fixture.group.id)
+        fixture.services.memberStatus.publish([fixture.group.id: shared(["_me"], isOwner: true)], unlisted: .unknown)
+        let model = makeModel(fixture)
+        model.remove(try #require(model.memberRows.first { $0.id == hana.id }))
+        #expect(model.keptAccess == nil)
+    }
+
+    @Test func aShareNotReadYetStillCountsOnceSyncSaysWhoseItIs() async throws {
+        let fixture = try Fixture()
+        let model = makeModel(fixture)
+        await model.loadSharing(using: OwnerSharing())
+        model.remove(try #require(model.memberRows.first { $0.id == fixture.sam.id }))
+        #expect(model.keptAccess == GroupSettingsViewModel.KeptAccess(name: "Sam", isCertain: false, canManageAccess: true))
+    }
+
+    @Test func aRemovalThatDidNotHappenSaysNothingAboutAccess() throws {
+        let fixture = try Fixture()
+        try fixture.addExpense(cents: 3000)
+        fixture.services.memberStatus.publish([fixture.group.id: shared(["_me"], isOwner: true)], unlisted: .unknown)
+        let model = makeModel(fixture)
+        let row = try #require(model.memberRows.first { $0.id == fixture.sam.id })
+        model.remove(row)
+        #expect(model.blockedMessage != nil)
+        #expect(model.keptAccess == nil)
+
+        // nothing stops this one, but the group went while the sheet was open
+        let gone = try Fixture()
+        gone.services.memberStatus.publish([gone.group.id: shared(["_me"], isOwner: true)], unlisted: .unknown)
+        let late = makeModel(gone)
+        let lateRow = try #require(late.memberRows.first { $0.id == gone.sam.id })
+        try gone.services.groups.delete(id: gone.group.id)
+        late.remove(lateRow)
+        #expect(late.errorMessage != nil)
+        #expect(late.keptAccess == nil)
+    }
+
     @Test func removalWorksOnceThePersonSettlesUp() throws {
         let fixture = try Fixture()
         try fixture.addExpense(cents: 3000, splitBetween: [fixture.me.id, fixture.sam.id])
@@ -293,6 +397,57 @@ struct GroupSettingsViewModelTests {
 
     // MARK: Leaving, archiving, deleting
 
+    // MARK: A name still in the field, and contacts
+
+    @Test func doneAddsANameStillInTheField() throws {
+        let fixture = try Fixture()
+        let model = makeModel(fixture)
+        // the only change, so nothing else asks to be saved
+        #expect(!model.hasFieldEdits)
+        #expect(model.canSave)
+        #expect(model.addLeftoverMember(" Alex "))
+        try model.save()
+        let group = try #require(try fixture.services.groups.group(id: fixture.group.id))
+        #expect(try fixture.services.people.people(ids: group.memberIDs).map(\.name).contains("Alex"))
+        #expect(model.addLeftoverMember("   "))
+    }
+
+    @Test func aLeftoverNameOfAMemberIsNoReasonToStop() throws {
+        let fixture = try Fixture()
+        try fixture.services.people.add(Person(name: "Samantha", kind: .placeholder))
+        let model = makeModel(fixture)
+        let before = model.memberRows.map(\.id)
+        #expect(model.addLeftoverMember("sam"))
+        #expect(model.memberRows.map(\.id) == before)
+        #expect(model.errorMessage == nil)
+    }
+
+    @Test func aLeftoverNameThatCannotBeAddedKeepsTheSheetOpen() throws {
+        let fixture = try Fixture()
+        let model = makeModel(fixture)
+        try fixture.services.groups.delete(id: fixture.group.id)
+        #expect(!model.addLeftoverMember("Alex"))
+        #expect(model.errorMessage != nil)
+    }
+
+    @Test func aContactOfTheSameNameNeverChangesWhoAFriendIsPaidAt() throws {
+        let fixture = try Fixture()
+        let people = fixture.services.people
+        let hana = Person(name: "Hana", kind: .placeholder)
+        let ken = Person(name: "Ken", contactHint: "ken@example.com", kind: .placeholder)
+        try people.add(hana)
+        try people.add(ken)
+        let model = makeModel(fixture)
+        #expect(model.addMember(named: "Hana", contactHint: "555-0100"))
+        #expect(model.addMember(named: "Ken", contactHint: "555-0100"))
+        #expect(try people.person(id: hana.id)?.contactHint == nil)
+        #expect(try people.person(id: ken.id)?.contactHint == "ken@example.com")
+        // Sam is in the group and on Splt
+        #expect(!model.addMember(named: "Sam", contactHint: "555-0100"))
+        #expect(model.errorMessage == "Sam is already in this group.")
+        #expect(try people.person(id: fixture.sam.id)?.contactHint != "555-0100")
+    }
+
     @Test func youCanLeaveWhenSettled() async throws {
         let fixture = try Fixture()
         let leftGroups = isolatedLeftGroups()
@@ -352,7 +507,7 @@ struct GroupSettingsViewModelTests {
         let model = makeModel(fixture, leftGroups: leftGroups)
         await model.loadSharing(using: OwnerSharing())
         let block = try #require(model.leaveBlock)
-        #expect(block.contains("Stop sharing"))
+        #expect(block.contains("Stop sharing in Manage Access"))
         #expect(block.contains("delete"))
         #expect(await model.leave(using: OwnerSharing()) == false)
         #expect(model.leaveBlockedMessage == block)

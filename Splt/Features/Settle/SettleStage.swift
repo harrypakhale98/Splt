@@ -14,8 +14,8 @@ struct SettleParticipant: Identifiable, Equatable {
 }
 
 /// The two people of a payment facing each other, with an arc between them in their blended colors.
-/// Dragging the knob along the arc chooses how much of the debt is paid. A whole group has no
-/// pair to join, so it shows the strip of everyone's colors.
+/// Dragging the knob along the arc chooses how much of the debt is paid. Several debts
+/// have no pair to join, so they show the strip of everyone's colors.
 struct SettleStage: View {
     enum Layout {
         /// Payer on the left, receiver on the right.

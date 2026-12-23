@@ -25,8 +25,9 @@ import SpltCore
 /// - `s` the member who shared it, or -1, and `t` the snapshot time in seconds since 1970
 /// - `j` an invite (optional): `[iCloud invite link, the invited member, that member's id]`. The id is
 ///   all zeros (`Join.noID`) unless the member was added by name and isn't on Splt yet.
-/// - `k` an invite for everyone still waiting to join (optional): `[iCloud invite link, [[member, id]]]`,
-///   with the same rule for each id
+/// - `k` an invite for anyone, with everyone still waiting to join (optional): `[iCloud invite link,
+///   [[member, id]]]`, with the same rule for each id. The list is empty, `[iCloud invite link, []]`, when
+///   nobody is waiting: whoever opens it joins as someone new, with no name to pick.
 /// - `r` a reply code (optional): a random string the sharing phone remembers, so the page can offer
 ///   to send an expense, a payment or item picks back. See `BalanceReply`. It carries no id either.
 /// - `i` the items of expenses split by item (optional): `[[expense, [[name, amount, [person]]]]]`, where
@@ -111,7 +112,8 @@ struct BalanceSnapshot: Equatable, Sendable {
         }
     }
 
-    /// One invite for the whole group chat: each person picks themselves from those still waiting.
+    /// One invite for the whole group chat: each person picks themselves from those still waiting. With
+    /// no seats nobody is waiting, and it is for anyone new.
     struct GroupJoin: Equatable, Sendable {
         var shareURL: URL
         var seats: [Seat]
@@ -158,7 +160,7 @@ struct BalanceSnapshot: Equatable, Sendable {
     var createdAt: Date
     /// Set only on an invite link made for one person.
     var join: Join? = nil
-    /// Set only on an invite link for everyone not on Splt yet.
+    /// Set only on an invite link for anyone, with everyone still waiting to join.
     var groupJoin: GroupJoin? = nil
     /// Set when the friend may send an expense, a payment or item picks back. The sharing phone keeps what it
     /// stands for in `BalanceReplyStore`.
@@ -267,11 +269,11 @@ extension BalanceSnapshot {
                     Join(shareURL: invite.shareURL, person: $0, personID: Join.claimableID(of: people[invite.person]))
                 }
             },
-            groupJoin: inviteEveryone.flatMap { invite in
+            groupJoin: inviteEveryone.map { invite in
                 let seats = invite.people.compactMap { id in
                     index[id].map { Seat(person: $0, personID: Join.claimableID(of: people[id])) }
                 }
-                return seats.isEmpty ? nil : GroupJoin(shareURL: invite.shareURL, seats: seats)
+                return GroupJoin(shareURL: invite.shareURL, seats: seats)
             },
             replyToken: replyToken,
             receipts: includesExpenses ? Self.receipts(of: listed, index: index) : nil
@@ -593,7 +595,7 @@ extension BalanceSnapshot: Codable {
             guard people.contains(join.person), Join.isShareURL(join.shareURL) else { throw FormatError.invalid("join") }
         }
         if let groupJoin {
-            guard Join.isShareURL(groupJoin.shareURL), !groupJoin.seats.isEmpty,
+            guard Join.isShareURL(groupJoin.shareURL),
                   groupJoin.seats.allSatisfy({ people.contains($0.person) })
             else { throw FormatError.invalid("join") }
         }

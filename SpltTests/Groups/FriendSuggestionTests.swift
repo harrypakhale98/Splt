@@ -8,6 +8,7 @@ import Testing
 struct FriendSuggestionTests {
     private let ruchita = Person(name: "Ruchita Shah")
     private let rubén = Person(name: "Rubén")
+    private let longer = Person(name: "Ruchita Shahani")
     private let mary = Person(name: "Mary-Ann O'Neil")
     private let alan = Person(name: "Alan")
 
@@ -130,5 +131,99 @@ struct FriendSuggestionTests {
         model.addTypedMember("pri")
         #expect(try fixture.services.people.allPeople().count == everyone)
         #expect(model.errorMessage == "Priya is already in this group.")
+    }
+
+    // MARK: Blocked and hidden people
+
+    /// Ruchita is blocked, Rubén is hidden, and Ruchita Shahani is a friend whose name starts the same.
+    private func visibility(_ services: DataServices) throws -> FriendVisibilityStore {
+        for person in [ruchita, rubén, longer] { try services.people.add(person) }
+        let visibility = FriendVisibilityStore(defaults: isolatedDefaults())
+        visibility.set(.blocked, for: ruchita.id)
+        visibility.set(.hidden, for: rubén.id)
+        return visibility
+    }
+
+    @Test func newGroupNeverOffersSomeoneBlocked() throws {
+        let fixture = try Fixture()
+        let model = CreateGroupViewModel(
+            services: fixture.services, defaultCurrencyCode: "EUR", visibility: try visibility(fixture.services)
+        )
+        #expect(!model.friends.map(\.id).contains(ruchita.id))
+        // hidden people stay
+        #expect(model.friends.map(\.id).contains(rubén.id))
+        #expect(model.friendSuggestions(for: "ruc").map(\.id) == [longer.id])
+        #expect(model.addTypedMember("ruc"))
+        #expect(!model.isSelected(ruchita))
+    }
+
+    @Test func aBlockedPersonsWholeNameIsThemInNewGroup() throws {
+        let fixture = try Fixture()
+        let model = CreateGroupViewModel(
+            services: fixture.services, defaultCurrencyCode: "EUR", visibility: try visibility(fixture.services)
+        )
+        let everyone = try fixture.services.people.allPeople().count
+        // Ruchita Shahani matches what was typed too, but isn't who was named
+        #expect(!model.offersNewPerson(for: "ruchita shah"))
+        #expect(model.addTypedMember("ruchita shah"))
+        #expect(model.isSelected(ruchita))
+        #expect(!model.isSelected(longer))
+        #expect(!model.addTypedMember("Ruchita Shah"))
+        model.name = "Dinner"
+        let id = try model.create()
+        #expect(try fixture.services.groups.group(id: id)?.memberIDs == [fixture.me.id, ruchita.id])
+        #expect(try fixture.services.people.allPeople().count == everyone)
+    }
+
+    private func settings(_ fixture: Fixture, _ visibility: FriendVisibilityStore) -> GroupSettingsViewModel {
+        GroupSettingsViewModel(
+            groupID: fixture.group.id, services: fixture.services, leftGroups: isolatedLeftGroups(), visibility: visibility
+        )
+    }
+
+    @Test func groupSettingsNeverOffersSomeoneBlocked() throws {
+        let fixture = try Fixture()
+        let model = settings(fixture, try visibility(fixture.services))
+        #expect(!model.friends.map(\.id).contains(ruchita.id))
+        #expect(!model.friendsToAdd.map(\.id).contains(ruchita.id))
+        #expect(model.friendsToAdd.map(\.id).contains(rubén.id))
+        model.addTypedMember("ruc")
+        #expect(model.isMember(longer))
+        #expect(!model.isMember(ruchita))
+    }
+
+    @Test func aBlockedPersonsWholeNameIsThemInGroupSettings() throws {
+        let fixture = try Fixture()
+        let model = settings(fixture, try visibility(fixture.services))
+        let everyone = try fixture.services.people.allPeople().count
+        model.addTypedMember("Ruchita Shah")
+        // and they are listed as a member like anyone else
+        #expect(model.isMember(ruchita))
+        #expect(!model.isMember(longer))
+        #expect(model.errorMessage == nil)
+        model.addTypedMember("Ruchita Shah")
+        #expect(model.errorMessage == "Ruchita Shah is already in this group.")
+        #expect(try fixture.services.people.allPeople().count == everyone)
+    }
+
+    @Test func aBlockedNameStillInTheFieldIsAddedByDone() throws {
+        let fixture = try Fixture()
+        let model = settings(fixture, try visibility(fixture.services))
+        #expect(model.addLeftoverMember("ruchita shah"))
+        #expect(model.isMember(ruchita))
+        #expect(!model.isMember(longer))
+    }
+
+    // MARK: Searching a list of friends
+
+    @Test func aListOfFriendsIsSearchedAsTheFriendsTabIs() {
+        let friends = [ruchita, rubén, mary]
+        #expect(FriendSections.search(friends, for: "") == friends)
+        #expect(FriendSections.search(friends, for: "  ") == friends)
+        #expect(FriendSections.search(friends, for: "RUBEN") == [rubén])
+        // any part of the name, and every word typed
+        #expect(FriendSections.search(friends, for: "hah") == [ruchita])
+        #expect(FriendSections.search(friends, for: "shah ruc") == [ruchita])
+        #expect(FriendSections.search(friends, for: "ruc neil").isEmpty)
     }
 }

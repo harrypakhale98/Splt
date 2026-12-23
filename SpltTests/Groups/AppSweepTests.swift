@@ -95,27 +95,27 @@ struct AppSweepTests {
 
     // MARK: B9, friend invites
 
-    @Test func aFriendInviteEndsWithTheAppStoreLink() {
-        let invite = FriendInvite(name: "Sam Lee")
-        #expect(invite.shareMessage.contains(invite.url.absoluteString))
-        #expect(invite.shareMessage.hasSuffix(AppStoreLink.signature))
+    /// The message older versions shared with a friend invite.
+    private func olderMessage(_ invite: FriendInvite) -> String {
+        AppStoreLink.signed("Let's split costs on Splt. It's free, with no ads. Add me: \(invite.url.absoluteString)")
     }
 
     @Test func theWelcomePasteBoxTakesAFriendInviteAsWellAsAGroupInvite() throws {
         let friend = FriendInvite(name: "Sam Lee")
+        let message = olderMessage(friend)
         // the whole message, as it is copied from Messages
-        #expect(PastedInvite(text: friend.shareMessage) == .friend(friend))
+        #expect(PastedInvite(text: message) == .friend(friend))
         #expect(PastedInvite(text: friend.url.absoluteString) == .friend(friend))
         #expect(PastedInvite(text: "(\(friend.url.absoluteString)).") == .friend(friend))
         // a name that ends in a full stop or a bracket keeps it
         for name in ["Sam Jr.", "Sam (work)"] {
             let invite = FriendInvite(name: name)
-            #expect(PastedInvite(text: invite.shareMessage) == .friend(invite))
+            #expect(PastedInvite(text: olderMessage(invite)) == .friend(invite))
             #expect(PastedInvite(text: invite.url.absoluteString) == .friend(invite))
         }
         // copied from the link to the end of the message: the rest stays out of the name
-        let fromTheLink = try #require(friend.shareMessage.range(of: friend.url.absoluteString))
-        #expect(PastedInvite(text: String(friend.shareMessage[fromTheLink.lowerBound...])) == .friend(friend))
+        let fromTheLink = try #require(message.range(of: friend.url.absoluteString))
+        #expect(PastedInvite(text: String(message[fromTheLink.lowerBound...])) == .friend(friend))
 
         let group = JoinInvite(shareURL: try #require(URL(string: "https://www.icloud.com/share/0AbCdEfGhIjKlMnOp")), personID: nil, name: nil)
         #expect(PastedInvite(text: "Join us: \(group.url.absoluteString)") == .group(group))
@@ -126,27 +126,42 @@ struct AppSweepTests {
 
     // MARK: W2, the invite footer
 
-    @Test func theInviteFooterOnlyAsksToSignInToICloudWhenItIsOff() {
-        let linkOnly = "A link only opens the group on a device that already has it."
-        let off = GroupInviteSection.footer(for: .noAccount, isSharedWithMe: false)
-        #expect(off == "Sign in to iCloud in the Settings app to invite people. " + linkOnly)
+    private func footer(_ status: SyncStatus, canInvite: Bool = false, isSharedByMe: Bool = false) -> String? {
+        GroupInviteSection.footer(for: status, canInvite: canInvite, isSharedByMe: isSharedByMe)
+    }
 
+    @Test func theInviteFooterOnlyAsksToSignInToICloudWhenItIsOff() {
+        #expect(footer(.noAccount) == "Sign in to iCloud in the Settings app to invite people.")
         let others: [SyncStatus] = [
             .offline, .restricted, .error("Your iCloud storage is full. Free up space and try again."),
             .unavailable(.starting), .unavailable(.simulator), .unavailable(.notSetUp)
         ]
         for status in others {
-            let footer = GroupInviteSection.footer(for: status, isSharedWithMe: false)
-            #expect(footer?.contains("Sign in to iCloud") == false, "\(status)")
-            #expect(footer?.hasSuffix(linkOnly) == true, "\(status)")
+            #expect(footer(status)?.contains("Sign in to iCloud") == false, "\(status)")
+            // the owner is told the same: there is no Manage Access to explain without iCloud
+            #expect(footer(status, isSharedByMe: true) == footer(status), "\(status)")
         }
-        #expect(GroupInviteSection.footer(for: .offline, isSharedWithMe: false)?.hasPrefix("You're offline.") == true)
-        #expect(GroupInviteSection.footer(for: .restricted, isSharedWithMe: false)?.hasPrefix("iCloud is restricted") == true)
-        #expect(GroupInviteSection.footer(for: .error("x"), isSharedWithMe: false)?.hasPrefix("iCloud sync needs attention") == true)
+        #expect(footer(.offline)?.hasPrefix("You're offline.") == true)
+        #expect(footer(.restricted)?.hasPrefix("iCloud is restricted") == true)
+        #expect(footer(.error("x"))?.hasPrefix("iCloud sync needs attention") == true)
+    }
 
-        // connected: nothing to explain, except to someone who joined
-        #expect(GroupInviteSection.footer(for: .idle, isSharedWithMe: false) == nil)
-        #expect(GroupInviteSection.footer(for: .syncing, isSharedWithMe: true) == "Only the person who shared this group can invite people with iCloud.")
+    @Test func onlyTheOwnerOfASharedGroupIsToldWhatManageAccessDoes() throws {
+        // joined, or not shared yet: nothing to explain
+        #expect(footer(.idle, canInvite: true) == nil)
+        #expect(footer(.syncing, canInvite: true) == nil)
+        let owner = try #require(footer(.idle, canInvite: true, isSharedByMe: true))
+        #expect(owner.contains("Letting only invited people join removes everyone who joined with a link."))
+    }
+
+    @Test func groupSettingsOffersOneWayToInviteAndTheOwnerManageAccess() {
+        // your own group, not shared yet, and a group you joined
+        #expect(GroupInviteSection.rows(canInvite: true, isSharedByMe: false) == [.invite])
+        // your own group, shared
+        #expect(GroupInviteSection.rows(canInvite: true, isSharedByMe: true) == [.invite, .manageAccess])
+        // iCloud off, whoever's group it is
+        #expect(GroupInviteSection.rows(canInvite: false, isSharedByMe: true).isEmpty)
+        #expect(GroupInviteSection.rows(canInvite: false, isSharedByMe: false).isEmpty)
     }
 
     // MARK: W7, deleting an expense
@@ -203,9 +218,9 @@ struct AppSweepTests {
         } else {
             Issue.record("the newest row should say the expense was restored, not \(newest.event)")
         }
-        // the deleted row still opens the group, as it did before
+        // the deleted row opens the expense, which has its own Undo
         let groups = [fixture.group.id: fixture.group]
-        #expect(ActivityDestination.route(for: deleted, me: fixture.me.id, groups: groups) == .group(fixture.group.id.rawValue))
+        #expect(ActivityDestination.route(for: deleted, me: fixture.me.id, groups: groups) == .expense(expense.id.rawValue))
     }
 
     @Test func aGroupYouAreLeavingOffersNoRestore() throws {

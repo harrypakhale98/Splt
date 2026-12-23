@@ -24,10 +24,22 @@ struct InboxSection: View {
                         paymentRow(row)
                     }
                     if !review.everythingElse.isEmpty {
-                        everythingElseToggle(count: review.everythingElse.count)
+                        foldToggle("Everything Else (\(review.everythingElse.count))", isShown: controller.showsEverythingElse) {
+                            controller.showsEverythingElse.toggle()
+                        }
                         if controller.showsEverythingElse {
                             ForEach(review.everythingElse) { row in
                                 paymentRow(row)
+                            }
+                        }
+                    }
+                    if !review.markedMine.isEmpty {
+                        foldToggle("Marked Mine (\(review.markedMine.count))", isShown: controller.showsMarkedMine) {
+                            controller.showsMarkedMine.toggle()
+                        }
+                        if controller.showsMarkedMine {
+                            ForEach(review.markedMine) { payment in
+                                markedMineRow(payment)
                             }
                         }
                     }
@@ -61,7 +73,8 @@ struct InboxSection: View {
     /// Whether the section shows anything, so Activity can leave its empty state off while it does.
     static func hasContent(_ review: InboxReview?, controller: InboxController, manualAdds: Int, offerDismissed: Bool) -> Bool {
         guard let review else { return false }
-        return !review.rows.isEmpty || !review.wrapUps.isEmpty || controller.undoNotice != nil
+        // a payment marked Mine by mistake can be put back even when nothing else waits
+        return !review.rows.isEmpty || !review.wrapUps.isEmpty || !review.markedMine.isEmpty || controller.undoNotice != nil
             || showsOffer(controller: controller, manualAdds: manualAdds, offerDismissed: offerDismissed)
     }
 
@@ -149,16 +162,43 @@ struct InboxSection: View {
         .padding(.top, 10)
     }
 
-    private func everythingElseToggle(count: Int) -> some View {
+    /// A payment marked Mine, with the way to undo that long after the swipe's own Undo has gone.
+    private func markedMineRow(_ payment: PendingPayment) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(payment.merchant)
+                    .font(.body)
+                    .foregroundStyle(Ink.text)
+                    .lineLimit(2)
+                Text("\(payment.date.formatted(.relative(presentation: .named))) · \(MoneyFormatting.magnitudeString(payment.amount))")
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(Ink.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            // the label fills a 44 point tall target, so a tap finds the button and not just its words
+            Button { Motion.perform(Motion.smooth) { controller.putBack(payment) } } label: {
+                Text("Put Back").frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Put Back \(payment.merchant)")
+        }
+        .padding(.vertical, 4)
+    }
+
+    /// The line that shows or hides the payments under it.
+    private func foldToggle(_ title: LocalizedStringKey, isShown: Bool, toggle: @escaping () -> Void) -> some View {
         Button {
-            Motion.perform(Motion.smooth) { controller.showsEverythingElse.toggle() }
+            Motion.perform(Motion.smooth, toggle)
         } label: {
             HStack {
-                Text("Everything Else (\(count))")
+                Text(title)
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
                 Spacer()
-                Image(systemName: controller.showsEverythingElse ? "chevron.up" : "chevron.down")
+                Image(systemName: isShown ? "chevron.up" : "chevron.down")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Ink.secondary)
                     .accessibilityHidden(true)
@@ -167,10 +207,11 @@ struct InboxSection: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityValue(controller.showsEverythingElse ? String(localized: "Shown") : String(localized: "Hidden"))
+        .accessibilityValue(isShown ? String(localized: "Shown") : String(localized: "Hidden"))
     }
 
-    /// "Split with Lisbon.", "Kept as yours." or, when Mine muted the merchant, that Splt won't ask again. Undo takes the swipe back.
+    /// "Split with Lisbon.", "Already added as Dinner.", "Marked Mine." or, when Mine muted the merchant, that Splt
+    /// won't ask again. Undo takes the swipe back.
     private func undoRow(_ notice: UndoNotice) -> some View {
         HStack {
             Text(notice.message)
@@ -238,7 +279,7 @@ struct InboxRowView: View {
     }
 }
 
-/// The inbox's sheets, alert and refresh, attached to the Activity list.
+/// The inbox's sheets, questions and refresh, attached to the Activity list.
 struct InboxPresentation: ViewModifier {
     @Bindable var controller: InboxController
     @Environment(Router.self) private var router
@@ -269,6 +310,14 @@ struct InboxPresentation: ViewModifier {
             .sheet(isPresented: $controller.showsSetup) {
                 NavigationStack { PaymentCaptureSetupView(showsDone: true) }
             }
+            // an alert, since a dialog here points its bubble at the middle of the list and shows no Cancel
+            .alert("Already Added?", isPresented: askingShown, presenting: controller.asking) { question in
+                Button("Already Added") { afterAlert { controller.link(question) } }
+                Button("Split Anyway") { afterAlert { controller.splitAnyway(question) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { question in
+                Text(question.message)
+            }
             .alert(controller.errorTitle ?? String(localized: "Couldn't Split"), isPresented: errorShown) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -278,6 +327,19 @@ struct InboxPresentation: ViewModifier {
 
     private var errorShown: Binding<Bool> {
         Binding(get: { controller.errorMessage != nil }, set: { if !$0 { controller.errorMessage = nil } })
+    }
+
+    private var askingShown: Binding<Bool> {
+        Binding(get: { controller.asking != nil }, set: { if !$0 { controller.asking = nil } })
+    }
+
+    /// Acts on the answer once the question has left the screen, since the form or an error it may lead to
+    /// can't open while the alert is still closing.
+    private func afterAlert(_ act: @escaping () -> Void) {
+        Task {
+            await PresentedScreens.waitForAlertToClose()
+            Motion.perform(Motion.smooth) { act() }
+        }
     }
 
     /// A payment a widget, notification or Siri asked to open.

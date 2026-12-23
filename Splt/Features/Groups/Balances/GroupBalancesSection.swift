@@ -139,6 +139,7 @@ struct GroupBalancesSection: View {
                     Text("Showing what each person owes each other person directly.")
                 }
             }
+            .sectionFooterStyle()
             .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()

@@ -1,5 +1,6 @@
 import Foundation
 import SpltCore
+import Synchronization
 import Testing
 @testable import Splt
 
@@ -285,11 +286,37 @@ struct JoinInviteTests {
         #expect(JoinInvite(url: invite.url) == invite)
     }
 
-    @Test func refusesAGroupLinkWithNobodyWaiting() throws {
+    @Test func aGroupLinkWithNobodyWaitingIsForAnyone() throws {
         let (fixture, _) = try scene()
-        #expect(try groupSnapshot(fixture, waiting: []).groupJoin == nil)
-        var made = try groupSnapshot(fixture, waiting: [fixture.sam.id])
-        made.groupJoin?.seats = []
+        let made = try groupSnapshot(fixture, waiting: [])
+        #expect(made.groupJoin == BalanceSnapshot.GroupJoin(shareURL: shareURL, seats: []))
+        let link = try BalanceLink.url(for: made)
+        let fragment = try #require(link.fragment)
+        #expect(try BalanceLink.snapshot(fromFragment: fragment) == made)
+
+        // the page reads `k` as the iCloud link and an empty list, under the same version
+        let packed = try #require(BalanceLink.data(base64URL: fragment))
+        let json = try #require(try JSONSerialization.jsonObject(with: try BalanceLink.inflate(packed)) as? [String: Any])
+        let key = try #require(json["k"] as? [Any])
+        #expect(key.count == 2)
+        #expect(key.first as? String == shareURL.absoluteString)
+        #expect((key.last as? [Any])?.isEmpty == true)
+        #expect(json["v"] as? Int == 1)
+
+        // pasted, alone or in its message, it joins with nobody to take over
+        for text in [link.absoluteString, "Join Flat on Splt to see who owes what and add expenses too.\n\(link.absoluteString)"] {
+            let invite = try #require(JoinInvite(text: text))
+            #expect(invite == JoinInvite(shareURL: shareURL, personID: nil))
+        }
+    }
+
+    @Test func aGroupLinkStillNeedsAnICloudInvite() throws {
+        let (fixture, _) = try scene()
+        var made = try groupSnapshot(fixture, waiting: [])
+        made.groupJoin?.shareURL = try #require(URL(string: "https://example.com/share/abc"))
+        #expect(throws: BalanceSnapshot.FormatError.invalid("join")) { try made.validate() }
+        made = try groupSnapshot(fixture, waiting: [fixture.sam.id])
+        made.groupJoin?.seats[0].person = 99
         #expect(throws: BalanceSnapshot.FormatError.invalid("join")) { try made.validate() }
     }
 
@@ -389,7 +416,7 @@ struct JoinInviteTests {
         let (fixture, hana) = try scene()
         let model = InvitePersonModel(groupID: fixture.group.id, invitee: .everyone, services: fixture.services)
         #expect(model.waiting == [hana])
-        #expect(model.title == "Invite Everyone")
+        #expect(model.title == "Invite People")
         await model.load(using: ICloudSharing(url: shareURL))
         guard case .ready(let links) = model.state else {
             Issue.record("not ready: \(model.state)")
@@ -397,6 +424,115 @@ struct JoinInviteTests {
         }
         let invite = try #require(JoinInvite(url: links.send))
         #expect(invite.personID == nil)
+    }
+
+    @Test func anInviteWithNobodyWaitingAddressesNobody() async throws {
+        let fixture = try Fixture()
+        let model = InvitePersonModel(groupID: fixture.group.id, invitee: .everyone, services: fixture.services)
+        await model.load(using: ICloudSharing(url: shareURL))
+        guard case .ready(let links) = model.state else {
+            Issue.record("not ready: \(model.state)")
+            return
+        }
+        #expect(model.waiting.isEmpty)
+        #expect(model.title == "Invite People")
+        #expect(model.message == "Join Flat on Splt to see who owes what and add expenses too.")
+        #expect(model.footer(sendsTo: nil) == "Anyone with the link can join and add expenses.")
+        for link in [links.send, links.scan] {
+            #expect(JoinInvite(text: model.text(with: link)) == JoinInvite(shareURL: shareURL, personID: nil))
+        }
+    }
+
+    @Test func withPeopleWaitingTheFooterAlsoSaysAnyoneCanJoin() throws {
+        let (fixture, _) = try scene()
+        let model = InvitePersonModel(groupID: fixture.group.id, invitee: .everyone, services: fixture.services)
+        #expect(model.footer(sendsTo: nil).hasPrefix("Send it to the group chat."))
+        #expect(model.footer(sendsTo: nil).hasSuffix("Anyone with the link can join and add expenses."))
+    }
+
+    @Test func anInviteForAnyoneToADirectGroupNeverSaysItsName() throws {
+        let fixture = try Fixture()
+        let direct = try DirectGroupResolver.group(with: fixture.sam.id, services: fixture.services)
+        let model = InvitePersonModel(groupID: direct, invitee: .everyone, services: fixture.services)
+        #expect(model.message == "Join me on Splt to see who owes what and add expenses too.")
+    }
+
+    // MARK: Who can join
+
+    /// Sharing that counts how often the link was asked for, which is what opens a share.
+    private final class CountingSharing: GroupSharing {
+        private let url: URL
+        private let inviteOnly: Bool
+        private let checkFailure: SyncError?
+        private let linkFailure: SyncError?
+        private let asked = Mutex(0)
+
+        init(url: URL, inviteOnly: Bool, checkFailure: SyncError? = nil, linkFailure: SyncError? = nil) {
+            self.url = url
+            self.inviteOnly = inviteOnly
+            self.checkFailure = checkFailure
+            self.linkFailure = linkFailure
+        }
+
+        var linkRequests: Int { asked.withLock { $0 } }
+
+        func inviteURL(for groupID: GroupID, groupName: String) async throws -> URL {
+            asked.withLock { $0 += 1 }
+            if let linkFailure { throw linkFailure }
+            return url
+        }
+
+        func isInviteOnly(groupID: GroupID) async throws -> Bool {
+            if let checkFailure { throw checkFailure }
+            return inviteOnly
+        }
+
+        func leave(groupID: GroupID) async throws {}
+        func isSharedByMe(groupID: GroupID) async -> Bool { true }
+        func groupsSharedWithMe() async -> Set<GroupID> { [] }
+        func groupsSharedByMe() async -> Set<GroupID> { [] }
+    }
+
+    @Test func anInviteOnlyShareIsLeftAloneUntilTheOwnerAsks() async throws {
+        let fixture = try Fixture()
+        let sharing = CountingSharing(url: shareURL, inviteOnly: true)
+        let model = InvitePersonModel(groupID: fixture.group.id, invitee: .everyone, services: fixture.services)
+        await model.load(using: sharing)
+        #expect(model.state == .inviteOnly)
+        #expect(sharing.linkRequests == 0)
+        await model.openToAnyone(using: sharing)
+        guard case .ready = model.state else {
+            Issue.record("not ready: \(model.state)")
+            return
+        }
+        #expect(sharing.linkRequests == 1)
+    }
+
+    @Test func aShareThatCannotBeCheckedIsNotOpened() async throws {
+        let fixture = try Fixture()
+        let sharing = CountingSharing(url: shareURL, inviteOnly: false, checkFailure: .notReady)
+        let model = InvitePersonModel(groupID: fixture.group.id, invitee: .everyone, services: fixture.services)
+        await model.load(using: sharing)
+        #expect(model.state == .failed(SyncError.notReady.localizedDescription))
+        #expect(sharing.linkRequests == 0)
+    }
+
+    @Test func someoneWhoJoinedIsToldWhoToAskWhenTheLinkIsOff() async throws {
+        let fixture = try Fixture()
+        let sharing = CountingSharing(url: shareURL, inviteOnly: false, linkFailure: .linkNotOpen)
+        let model = InvitePersonModel(groupID: fixture.group.id, invitee: .everyone, services: fixture.services)
+        await model.load(using: sharing)
+        #expect(model.state == .failed("This group's invite link is off. Ask the person who shared the group to send the invite."))
+    }
+
+    @Test func notificationsAreAskedAboutOnlyAfterALinkWasReady() {
+        let defaults = freshDefaults()
+        #expect(NotificationAsk.shouldAsk(afterInviteWithLink: true, openedAnotherLink: false, defaults: defaults))
+        #expect(!NotificationAsk.shouldAsk(afterInviteWithLink: false, openedAnotherLink: false, defaults: defaults))
+        // a link closed the sheet, and what it opens is on its way
+        #expect(!NotificationAsk.shouldAsk(afterInviteWithLink: true, openedAnotherLink: true, defaults: defaults))
+        NotificationAsk.markAsked(defaults: defaults)
+        #expect(!NotificationAsk.shouldAsk(afterInviteWithLink: true, openedAnotherLink: false, defaults: defaults))
     }
 
     @Test func aFriendsDirectInviteDoesNotNameTheGroupAfterThem() throws {
@@ -434,6 +570,86 @@ struct JoinInviteTests {
         runtime.receive(ShareInvitation(shareURL: shareURL, claim: .person(PersonID())))
         #expect(await eventually { failures == ["iCloud sync is not available in this build."] })
         #expect(runtime.takeClaim(for: GroupID()) == nil)
+    }
+
+    // MARK: A plain iCloud link
+
+    private func runtime(_ fixture: Fixture) -> (SyncRuntime, Recorder<GroupID>) {
+        let services = fixture.services
+        let runtime = SyncRuntime(liveServices: { services }, leftGroups: isolatedLeftGroups())
+        let opened = Recorder<GroupID>()
+        runtime.onGroupJoined = { opened.append($0) }
+        return (runtime, opened)
+    }
+
+    /// A plain iCloud link, opened from a message, a code or the system's sharing sheet, said nothing of
+    /// who was joining. Someone the owner had added by name landed in the group as a second person.
+    @Test func aPlainICloudLinkAsksWhoIsJoining() throws {
+        let (fixture, hana) = try scene()
+        let (runtime, opened) = runtime(fixture)
+        #expect(JoinAs.fromSystem == .askWho)
+
+        // what the scene delegate hands over, once iCloud took the invitation
+        runtime.accepted(.fromSystem, in: fixture.group.id, asOwner: false)
+
+        #expect(opened.values == [fixture.group.id])
+        let invitedAs = try #require(runtime.takeClaim(for: fixture.group.id))
+        let claim = try #require(JoinClaim.asking(invitedAs, in: fixture.group.id, services: fixture.services))
+        #expect(claim == JoinClaim(group: fixture.group.id, person: nil))
+        let model = JoinGroupModel(claim: claim, services: fixture.services)
+        #expect(model.invited == nil)
+        #expect(model.others == [hana])
+        // asked once
+        #expect(runtime.takeClaim(for: fixture.group.id) == nil)
+    }
+
+    /// Most groups have nobody added by name. Joining one must not open a sheet with no one to pick,
+    /// and what follows a join with nothing to ask, the question about notifications, comes instead.
+    @Test func aPlainICloudLinkAsksNothingWhenNobodyIsWaiting() throws {
+        let fixture = try Fixture()
+        let (runtime, opened) = runtime(fixture)
+        runtime.accepted(.fromSystem, in: fixture.group.id, asOwner: false)
+        #expect(opened.values == [fixture.group.id])
+        let invitedAs = try #require(runtime.takeClaim(for: fixture.group.id))
+        #expect(JoinClaim.asking(invitedAs, in: fixture.group.id, services: fixture.services) == nil)
+
+        // the same for an invite made for someone who was claimed since, and for a group that is not here
+        #expect(JoinClaim.asking(.person(PersonID()), in: fixture.group.id, services: fixture.services) == nil)
+        #expect(JoinClaim.asking(.askWho, in: GroupID(), services: fixture.services) == nil)
+        // and for one whose only name added by hand another iCloud user has joined as
+        let ken = Person(name: "Ken", kind: .placeholder, claimedByCloudUserID: "_ken")
+        try fixture.services.people.add(ken)
+        try fixture.services.groups.addMember(ken.id, to: fixture.group.id)
+        #expect(JoinClaim.asking(.askWho, in: fixture.group.id, services: fixture.services) == nil)
+    }
+
+    @Test func anInviteForOnePersonStillPutsThemFirst() throws {
+        let (fixture, hana) = try scene()
+        #expect(JoinClaim.asking(.person(hana.id), in: fixture.group.id, services: fixture.services)
+            == JoinClaim(group: fixture.group.id, person: hana.id))
+        // someone else had been claimed, and Hana is still waiting: the others are offered, as before
+        let gone = PersonID()
+        #expect(JoinClaim.asking(.person(gone), in: fixture.group.id, services: fixture.services)
+            == JoinClaim(group: fixture.group.id, person: gone))
+    }
+
+    /// The person who shared the group opened their own link, to try it or by mistake.
+    @Test func theOwnerOpeningTheirOwnLinkIsAskedNothing() throws {
+        let (fixture, _) = try scene()
+        let (runtime, opened) = runtime(fixture)
+        runtime.accepted(.fromSystem, in: fixture.group.id, asOwner: true)
+        #expect(opened.values == [fixture.group.id])
+        #expect(runtime.takeClaim(for: fixture.group.id) == nil)
+    }
+
+    /// The owner had added them as themselves, which the group's activity says, so there is nobody for
+    /// them to become, whichever link they opened.
+    @Test func someoneTheGroupListedBecauseTheOwnerAddedThemIsNotAskedAfterAPlainLink() throws {
+        let (fixture, _) = try scene()
+        let (runtime, _) = runtime(fixture)
+        runtime.noteJoinedAsThemselves(in: fixture.group.id)
+        runtime.accepted(.fromSystem, in: fixture.group.id, asOwner: false)
+        #expect(runtime.takeClaim(for: fixture.group.id) == nil)
     }
 
     @Test func aClaimIsTakenOnce() {

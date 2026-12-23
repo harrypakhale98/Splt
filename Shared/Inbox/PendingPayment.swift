@@ -41,6 +41,12 @@ struct PendingPayment: Codable, Hashable, Sendable, Identifiable {
     var expenseID: UUID?
     /// The category worked out from the merchant on this iPhone when it was caught. Nil until then.
     var category: ExpenseCategory?
+    /// False when it was caught without a name, so `merchant` is only the stand-in. Kept because the stand-in is
+    /// saved in the language Splt spoke then. Nil for one with a name, and in a file saved before this was kept.
+    var hasName: Bool?
+    /// Whether marking it Mine counted toward muting its merchant, so putting it back takes away only what it
+    /// taught. Nil until it is marked Mine, and in a file saved before this was kept, where it counted.
+    var mineCounted: Bool?
 
     var merchantKey: String { MerchantKey.make(merchant) }
 
@@ -53,6 +59,19 @@ struct PendingPayment: Codable, Hashable, Sendable, Identifiable {
     /// Where its week of being asked about starts. One added by hand starts when it was added, so a payment
     /// from last week shared today still waits in To Split. One caught as you pay starts when it was paid.
     var agesFrom: Date { source.isByHand ? arrivedAt : date }
+
+    /// True when nobody knows who was paid. Such payments have nothing in common but the stand-in name, so they
+    /// teach Splt nothing: no muting, no group or category to remember, and no bill that comes back.
+    var isUnnamed: Bool { hasName == false || Self.isUnnamed(merchant) }
+
+    /// Whether a name says nothing about who was paid: it is empty, or the stand-in.
+    static func isUnnamed(_ merchant: String) -> Bool {
+        merchant.allSatisfy(\.isWhitespace) || standInKeys.contains(MerchantKey.make(merchant))
+    }
+
+    /// The stand-in's merchant key, as saved before `hasName` was. Every version so far has only spoken English,
+    /// so the English name finds them all, whatever language the phone is in now.
+    static let standInKeys: Set<String> = [MerchantKey.make("Card Payment"), MerchantKey.make(String(localized: "Card Payment"))]
 }
 
 extension PendingPayment {
@@ -70,6 +89,8 @@ extension PendingPayment {
         resolvedAt = try? container.decodeIfPresent(Date.self, forKey: .resolvedAt)
         expenseID = try? container.decodeIfPresent(UUID.self, forKey: .expenseID)
         category = try? container.decodeIfPresent(ExpenseCategory.self, forKey: .category)
+        hasName = try? container.decodeIfPresent(Bool.self, forKey: .hasName)
+        mineCounted = try? container.decodeIfPresent(Bool.self, forKey: .mineCounted)
     }
 }
 
@@ -127,6 +148,8 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         payments = rows.compactMap(\.value)
         let memories = (try? container.decodeIfPresent([String: Lossy<MerchantMemory>].self, forKey: .merchants)) ?? [:]
         merchants = memories.compactMapValues(\.value)
+        // what older builds learned about every payment without a name at once, such as muting them all
+        for key in PendingPayment.standInKeys { merchants[key] = nil }
         lastWalletCaptureAt = try? container.decodeIfPresent(Date.self, forKey: .lastWalletCaptureAt)
     }
 
@@ -158,8 +181,15 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         payments.first { $0.id == id }
     }
 
+    /// Payments marked Mine in the last 30 days, newest first, each of which can be put back.
+    func markedMine(at now: Date) -> [PendingPayment] {
+        payments
+            .filter { $0.status == .dismissed && now.timeIntervalSince($0.resolvedAt ?? $0.date) <= Self.keepResolvedFor }
+            .sorted { $0.date > $1.date }
+    }
+
     func memory(for payment: PendingPayment) -> MerchantMemory? {
-        merchants[payment.merchantKey]
+        payment.isUnnamed ? nil : merchants[payment.merchantKey]
     }
 
     /// Adds a payment, or returns the one already caught when the same payment arrives again.
@@ -171,6 +201,8 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         merchant: String, amount: Money, date: Date, source: PendingPayment.Source,
         category: ExpenseCategory? = nil, timeKnown: Bool = true, now: Date
     ) -> (payment: PendingPayment, isNew: Bool) {
+        // first, so setup says Wallet works even when a bank text brought this payment in before it
+        if source == .wallet { lastWalletCaptureAt = now }
         let name = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         let candidate = PendingPayment(
             id: UUID(),
@@ -179,7 +211,8 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
             date: date,
             caughtAt: now,
             source: source,
-            category: category
+            category: category,
+            hasName: name.isEmpty ? false : nil
         )
         // one still waiting or split is the answer before one marked Mine
         let repeats = payments.indices.filter { Self.isRepeat(candidate, of: payments[$0], timeKnown: timeKnown) }
@@ -204,7 +237,6 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
             return (revived, true)
         }
         payments.append(candidate)
-        if source == .wallet { lastWalletCaptureAt = now }
         prune(now: now)
         return (candidate, true)
     }
@@ -238,7 +270,9 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         payments[index].resolvedAt = now
         // a Mine keeps the id an earlier Undo left, so a restored expense still counts the payment as split
         if status == .split { payments[index].expenseID = expenseID }
-        guard learns else {
+        let teaches = learns && !payments[index].isUnnamed
+        if status == .dismissed { payments[index].mineCounted = teaches }
+        guard teaches else {
             prune(now: now)
             return false
         }
@@ -287,6 +321,54 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         return true
     }
 
+    /// Marks a waiting payment split because this expense is it already, typed in by hand. False, changing nothing,
+    /// when the payment no longer waits or another payment has the expense: one expense is only ever one payment.
+    @discardableResult
+    mutating func link(
+        id: UUID, to expenseID: UUID, groupID: UUID?, category: ExpenseCategory?, learns: Bool = true, now: Date
+    ) -> Bool {
+        guard payment(id: id)?.status == .pending,
+              !payments.contains(where: { $0.id != id && $0.expenseID == expenseID }) else { return false }
+        resolve(id: id, as: .split, expenseID: expenseID, groupID: groupID, category: category, learns: learns, now: now)
+        return true
+    }
+
+    /// Takes back `link`, for Undo, as `reopen` does for a split. The payment lets go of the expense, which was
+    /// there before and stays: still pointing to it would count the payment as split again (`settleRestored`).
+    /// It points to `earlier` again, an expense an Undo before the link took back.
+    @discardableResult
+    mutating func unlink(
+        id: UUID, from expenseID: UUID, earlier: UUID?, before: MerchantMemory?, after: MerchantMemory?
+    ) -> Bool {
+        guard reopen(id: id, from: .split, expenseID: expenseID, before: before, after: after),
+              let index = payments.firstIndex(where: { $0.id == id }) else { return false }
+        payments[index].expenseID = earlier
+        return true
+    }
+
+    /// Puts a payment marked Mine back to waiting, however long ago that was, and takes back what the Mine taught
+    /// Splt about its merchant. A mute goes too once fewer than two Mines are left to stand for it, and the count
+    /// starts again, as Undo does. False when the payment is no longer marked Mine.
+    @discardableResult
+    mutating func putBack(id: UUID, now: Date) -> Bool {
+        guard let index = payments.firstIndex(where: { $0.id == id }), payments[index].status == .dismissed else { return false }
+        payments[index].status = .pending
+        payments[index].resolvedAt = nil
+        // it came in again now, as one shared again does, so an old one isn't forgotten as soon as it is back
+        payments[index].caughtAt = now
+        let key = payments[index].merchantKey
+        // a split or an Unmute since then has set the count back to nothing already
+        guard payments[index].mineCounted ?? true, !payments[index].isUnnamed,
+              var memory = merchants[key], memory.dismissCount > 0 else { return true }
+        memory.dismissCount -= 1
+        if memory.isMuted, memory.dismissCount < 2 {
+            memory.isMuted = false
+            memory.dismissCount = 0
+        }
+        merchants[key] = memory == MerchantMemory() ? nil : memory
+        return true
+    }
+
     /// Marks waiting payments split again whose taken-back expense is live once more: someone edited it after
     /// the Undo, which wins over the delete, or restored it.
     /// `isLive` says whether an expense is in the store and not deleted. Returns true when any changed.
@@ -314,7 +396,7 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
 
     /// The same merchant charged the same amount at least 20 days apart: a subscription or a bill, not something to share.
     func isRecurring(_ payment: PendingPayment) -> Bool {
-        payments.contains {
+        !payment.isUnnamed && payments.contains {
             $0.id != payment.id && $0.merchantKey == payment.merchantKey && $0.amount == payment.amount
                 && abs($0.date.timeIntervalSince(payment.date)) >= 20 * 86_400
         }

@@ -185,6 +185,86 @@ struct PaymentNotifierTests {
         #expect(center.delivered == [wrapUp, "splt.reminder.other"])
     }
 
+    /// A nudge for one payment waiting to fire, with Notifications on.
+    private func waitingNudge(in fixture: Fixture, store: UserDefaults, center: FakePaymentCenter) async throws
+        -> (state: PaymentInboxState, payment: PendingPayment, request: UNNotificationRequest) {
+        store.set(true, forKey: Preferences.Key.notificationsEnabled)
+        var state = PaymentInboxState()
+        let now = Date()
+        let payment = state.capture(
+            merchant: "Taqueria", amount: Money(minorUnits: 6_480, currencyCode: "USD"), date: now, source: .wallet, now: now
+        ).payment
+        let review = InboxReview(state: state, services: fixture.services, now: now, defaults: store)
+        await PaymentNotifier.follow(review, new: payment.id, services: fixture.services, store: store, center: center)
+        let request = try #require(center.pending[PaymentNotifier.identifier(for: payment.id)])
+        return (state, payment, request)
+    }
+
+    @Test func aWaitingNudgeFollowsTheSuggestedGroupAndKeepsItsTime() async throws {
+        let fixture = try fixture()
+        let store = isolatedDefaults(), center = FakePaymentCenter()
+        let (state, payment, before) = try await waitingNudge(in: fixture, store: store, center: center)
+        #expect(before.content.userInfo[PaymentNotifier.groupKey] as? String == fixture.flat.id.rawValue.uuidString)
+        // one already on screen is left as it is
+        let shown = PaymentNotifier.identifier(for: UUID())
+        center.delivered = [shown]
+
+        // that group is archived, and another takes its place
+        let home = SplitGroup(name: "Home", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(home)
+        try fixture.services.groups.setArchived(true, id: fixture.flat.id)
+        let review = InboxReview(state: state, services: fixture.services, now: Date(), defaults: store)
+        await PaymentNotifier.follow(review, new: nil, services: fixture.services, store: store, center: center)
+
+        let after = try #require(center.pending[PaymentNotifier.identifier(for: payment.id)])
+        #expect(after.content.userInfo[PaymentNotifier.groupKey] as? String == home.id.rawValue.uuidString)
+        #expect(after.content.body.contains("Home"))
+        #expect(!after.content.body.contains("Lisbon Trip"))
+        let split = center.categories.first { $0.identifier == after.content.categoryIdentifier }?
+            .actions.first { $0.identifier == PaymentNotifier.Action.split }
+        #expect(split?.title.contains("Home") == true)
+        let first = try #require(before.trigger as? UNTimeIntervalNotificationTrigger)
+        let second = try #require(after.trigger as? UNTimeIntervalNotificationTrigger)
+        #expect(second.timeInterval <= first.timeInterval)
+        #expect(second.timeInterval > first.timeInterval - 60)
+        #expect(center.delivered == [shown])
+    }
+
+    @Test func aWaitingNudgeSaysTheGroupsNewName() async throws {
+        let fixture = try fixture()
+        let store = isolatedDefaults(), center = FakePaymentCenter()
+        let (state, payment, before) = try await waitingNudge(in: fixture, store: store, center: center)
+        #expect(before.content.body.contains("Lisbon Trip"))
+        var renamed = fixture.flat
+        renamed.name = "Porto Trip"
+        try fixture.services.groups.update(renamed)
+
+        let review = InboxReview(state: state, services: fixture.services, now: Date(), defaults: store)
+        await PaymentNotifier.follow(review, new: nil, services: fixture.services, store: store, center: center)
+        let after = try #require(center.pending[PaymentNotifier.identifier(for: payment.id)])
+        #expect(after.content.body.contains("Porto Trip"))
+        #expect(!after.content.body.contains("Lisbon Trip"))
+    }
+
+    @Test func aPaymentThatLooksAddedAlreadyGetsNoNudge() async throws {
+        let fixture = try fixture()
+        let store = isolatedDefaults(), center = FakePaymentCenter()
+        let (state, payment, _) = try await waitingNudge(in: fixture, store: store, center: center)
+        // typed in by hand before the nudge fired, so the one waiting is dropped
+        try fixture.services.expenses.add(Expense(
+            groupID: fixture.flat.id, title: "Dinner", total: payment.amount, date: Date(),
+            paidBy: fixture.me.id, split: .equal(participants: [fixture.me.id, fixture.sam.id])
+        ))
+        let review = InboxReview(state: state, services: fixture.services, now: Date(), defaults: store)
+        #expect(review.row(for: payment.id)?.alreadyAdded != nil)
+        await PaymentNotifier.follow(review, new: nil, services: fixture.services, store: store, center: center)
+        #expect(center.pending[PaymentNotifier.identifier(for: payment.id)] == nil)
+
+        // and one typed in before the payment was caught gets none at all
+        await PaymentNotifier.follow(review, new: payment.id, services: fixture.services, store: store, center: center)
+        #expect(center.pending[PaymentNotifier.identifier(for: payment.id)] == nil)
+    }
+
     @Test func splitFromANotificationWaitsWhileTheLockIsOn() throws {
         let fixture = try fixture()
         let (inbox, payment) = try waitingInbox(with: fixture.services)

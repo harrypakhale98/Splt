@@ -24,6 +24,34 @@ struct UIInkTests {
         }
     }
 
+    /// A footer that names no color gets the system's grey, which is only 3.3 to 1 on paper in light mode.
+    @Test func everySectionFooterNamesItsColor() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let files = try ["Splt", "SpltShare"].flatMap { folder in
+            try #require(FileManager.default.enumerator(at: root.appendingPathComponent(folder), includingPropertiesForKeys: nil))
+                .compactMap { $0 as? URL }
+                .filter { $0.pathExtension == "swift" }
+        }
+        // the footer's own lines, up to the brace at the same indent
+        let footer = try Regex(#"(?m)^( *)\} footer: \{\n((?:.*\n)*?)\1\}"#, as: (Substring, Substring, Substring).self)
+        // `note` and `footnote` are screens' own helpers, which set Ink.secondary themselves
+        let colored = ["Ink.secondary", ".sectionFooterStyle()", " note(", " footnote("]
+        #expect(!files.isEmpty)
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            let footers = source.matches(of: footer)
+            let written = source.matches(of: /\bfooter: ?\{|\(footer:|, footer:/).count
+            #expect(footers.count == written, "\(file.lastPathComponent) has a footer this test can't read")
+            for match in footers {
+                #expect(
+                    colored.contains { match.output.2.contains($0) },
+                    "\(file.lastPathComponent): \(match.output.2.trimmingCharacters(in: .whitespacesAndNewlines))"
+                )
+            }
+        }
+    }
+
     @Test func directionFollowsTheSign() {
         #expect(Ink.direction(of: 1) == Ink.owed)
         #expect(Ink.direction(of: -1) == Ink.owe)

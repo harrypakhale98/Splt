@@ -55,11 +55,14 @@ enum SettleMethod: String, CaseIterable, Identifiable, Sendable {
         case .cash, .bankTransfer, .other:
             return nil
         case .appleCash:
-            let phone = handle.flatMap { Self.looksLikePhone($0) ? $0.filter { $0.isNumber || $0 == "+" } : nil }
+            let phone = handle.flatMap(ContactNumber.dialable)
             return URL(string: "sms:\(phone ?? "")")
         case .venmo:
             var items = [URLQueryItem(name: "txn", value: "pay")]
-            if let handle, !handle.isEmpty { items.append(URLQueryItem(name: "recipients", value: handle.trimmingCharacters(in: CharacterSet(charactersIn: "@")))) }
+            if let handle, !handle.isEmpty {
+                let receiver = ContactNumber.dialable(handle) ?? handle.trimmingCharacters(in: CharacterSet(charactersIn: "@"))
+                items.append(URLQueryItem(name: "recipients", value: receiver))
+            }
             if amount.currencyCode == "USD" { items.append(URLQueryItem(name: "amount", value: figure)) }
             if !note.isEmpty { items.append(URLQueryItem(name: "note", value: note)) }
             return Self.url("venmo://paycharge", items)
@@ -104,13 +107,10 @@ enum SettleMethod: String, CaseIterable, Identifiable, Sendable {
         text.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? text
     }
 
+    /// It has to start with a letter, so a phone number, however it is written, is never taken for a
+    /// username: that page would belong to someone else.
     private static func looksLikeUsername(_ text: String) -> Bool {
-        !text.isEmpty && text.count <= 40 && text.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "." || $0 == "-" }
-    }
-
-    private static func looksLikePhone(_ text: String) -> Bool {
-        let digits = text.filter(\.isNumber)
-        return digits.count >= 7 && !text.contains("@") && text.allSatisfy { $0.isNumber || "+ ()-.".contains($0) }
+        text.first?.isLetter == true && text.count <= 40 && text.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "." || $0 == "-" }
     }
 
     /// A UPI address is a name, an at sign and a handle with no dots, unlike an email address.

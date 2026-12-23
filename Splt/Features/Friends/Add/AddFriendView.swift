@@ -1,7 +1,7 @@
 import SpltCore
 import SwiftUI
 
-/// The New Friend sheet: add by name, pick from Contacts, or share and scan invites.
+/// The New Friend sheet: add by name, pick from Contacts, or accept an invite an older version sent.
 struct AddFriendView: View {
     @Environment(\.dataServices) private var services
 
@@ -22,9 +22,8 @@ private struct AddFriendContent: View {
 
     @State private var model: AddFriendModel
     @State private var showsContacts = false
-    @State private var showsScanner = false
-    @State private var scanMessage: String?
     @State private var addedCount = 0
+    @State private var didFocusName = false
     @FocusState private var nameFocused: Bool
 
     init(services: DataServices) {
@@ -37,9 +36,7 @@ private struct AddFriendContent: View {
                 if let invite = router.pendingInvite {
                     invitationSection(invite)
                 }
-                nameSection
-                contactsSection
-                inviteSection
+                addSection
             }
             .paperBackground()
             .navigationTitle("New Friend")
@@ -49,19 +46,19 @@ private struct AddFriendContent: View {
                     Button("Close", role: .close) { close() }
                 }
             }
-            .sheet(isPresented: $showsContacts) {
-                ContactPicker { drafts in
-                    showsContacts = false
-                    finish(model.add(contacts: drafts))
-                }
-            }
-            .sheet(isPresented: $showsScanner) { scannerSheet }
+            .contactPicker(isPresented: $showsContacts, waitsForClose: true) { finish(model.add(contacts: [$0])) }
             .alert("Couldn't Add Friend", isPresented: errorBinding) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(model.errorMessage ?? "")
             }
             .haptic(.success, trigger: addedCount)
+            .onAppear {
+                // only the first time, and an invitation is answered with a tap, not typing
+                guard !didFocusName else { return }
+                didFocusName = true
+                nameFocused = router.pendingInvite == nil
+            }
         }
         .presentationDetents([.large])
     }
@@ -83,105 +80,38 @@ private struct AddFriendContent: View {
         .raisedSection()
     }
 
-    private var nameSection: some View {
+    /// The same rows as Members in New Group and Group Settings.
+    private var addSection: some View {
         @Bindable var model = model
 
         return Section {
-            HStack {
-                TextField("Name", text: $model.name)
-                    .textContentType(.name)
-                    .submitLabel(.done)
-                    .focused($nameFocused)
-                    .onSubmit(addByName)
-                // Borderless, so tapping the field's row doesn't press it.
-                Button("Add", action: addByName)
-                    .buttonStyle(.borderless)
-                    .disabled(!model.canAddByName)
+            RaisedRows {
+                HStack {
+                    TextField("Add by Name", text: $model.name)
+                        .textInputAutocapitalization(.words)
+                        .submitLabel(.done)
+                        .focused($nameFocused)
+                        .onSubmit(addByName)
+                    // Borderless, so tapping the field's row doesn't press it.
+                    Button("Add", systemImage: "plus.circle.fill", action: addByName)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                        .accessibilityLabel("Add Friend")
+                        .accessibilityIdentifier("friend.add")
+                        .disabled(!model.canAddByName)
+                }
+                Button("Add from Contacts", systemImage: "person.crop.circle.badge.plus") {
+                    showsContacts = true
+                }
             }
-            .raisedRow()
-        } header: {
-            SectionHeader("Add by name")
-                .padding(.horizontal, Depth.pageMargin + 4)
-        }
-        .raisedSection()
-    }
-
-    private var contactsSection: some View {
-        Section {
-            Button {
-                showsContacts = true
-            } label: {
-                Label("Choose from Contacts", systemImage: "person.crop.circle.badge.plus")
-            }
-            .raisedRow()
         } footer: {
             Text("The app only sees the contacts you pick.")
+                .sectionFooterStyle()
                 .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
-    }
-
-    private var inviteSection: some View {
-        @Bindable var model = model
-
-        return Section {
-            TextField("Your Name", text: $model.inviteName)
-                .textContentType(.givenName)
-                .raisedRow()
-            // The code is a card of its own, so it sits on paper between the two cards.
-            if let invite = model.myInvite {
-                InviteQRCode(invite: invite)
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
-            RaisedRows {
-                if let invite = model.myInvite {
-                    ShareLink(item: invite.shareMessage, subject: Text("Add me on Splt")) {
-                        Label("Share Invite Link", systemImage: "square.and.arrow.up")
-                    }
-                }
-                Button {
-                    scanMessage = nil
-                    showsScanner = true
-                } label: {
-                    Label("Scan a Friend's Code", systemImage: "qrcode.viewfinder")
-                }
-            }
-        } header: {
-            SectionHeader("Invite")
-                .padding(.horizontal, Depth.pageMargin + 4)
-        }
-        .raisedSection()
-    }
-
-    private var scannerSheet: some View {
-        NavigationStack {
-            QRScannerView { text in
-                guard let invite = QRInviteScan.invite(from: text) else {
-                    scanMessage = String(localized: "That code isn't an invite.")
-                    return false
-                }
-                showsScanner = false
-                if let result = model.accept(invite) { finish([result]) }
-                return true
-            }
-            .navigationTitle("Scan Code")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", role: .close) { showsScanner = false }
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                if let scanMessage {
-                    Text(scanMessage)
-                        .padding()
-                        .cardSurface()
-                        .padding()
-                }
-            }
-        }
     }
 
     // MARK: Actions

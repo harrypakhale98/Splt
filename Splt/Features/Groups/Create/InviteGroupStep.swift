@@ -28,13 +28,13 @@ struct InviteStep: Hashable {
         status.waiting(among: members, in: groupID)
     }
 
-    /// The step's one button: Invite and the first name when one person is waiting, Invite Everyone for
+    /// The step's one button: Invite and the first name when one person is waiting, Invite People for
     /// more, and none once nobody is.
     static func primary(for waiting: [Person]) -> (title: String, invitee: Invitee)? {
         switch waiting.count {
         case 0: nil
         case 1: (String(localized: "Invite \(ReminderMessage.firstName(waiting[0].name))"), .person(waiting[0]))
-        default: (String(localized: "Invite Everyone"), .everyone)
+        default: (String(localized: "Invite People"), .everyone)
         }
     }
 }
@@ -46,7 +46,7 @@ struct InviteGroupStepView: View {
     let services: DataServices
     let onDone: () -> Void
 
-    @State private var invitee: Invitee?
+    @State private var inviteRequest: InviteRequest?
 
     var body: some View {
         let status = services.memberStatus
@@ -63,19 +63,20 @@ struct InviteGroupStepView: View {
                                 memberIDs: step.members.map(\.id),
                                 status: status.status(of: person, in: step.groupID),
                                 // one person waiting is invited by the button below, so their row only says who
-                                invite: waiting.count > 1 ? { invitee = .person(person) } : nil
+                                invite: waiting.count > 1 ? { invite(.person(person)) } : nil
                             )
                         }
                     }
                 } footer: {
                     Text("You can also invite from Group Settings.")
+                        .sectionFooterStyle()
                         .padding(.horizontal, Depth.pageMargin + 4)
                 }
                 .raisedSection()
             }
         }
         .paperBackground()
-        // the footer fades under Invite Everyone rather than meeting a hard edge
+        // the footer fades under Invite People rather than meeting a hard edge
         .scrollEdgeEffectStyle(.soft, for: .bottom)
         .navigationTitle("Invite Your Group")
         .navigationBarTitleDisplayMode(.inline)
@@ -89,15 +90,17 @@ struct InviteGroupStepView: View {
         }
         .safeAreaBar(edge: .bottom) {
             if let primary = InviteStep.primary(for: waiting) {
-                Button(primary.title) { invitee = primary.invitee }
+                Button(primary.title) { invite(primary.invitee) }
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, Depth.pageMargin + 4)
                     .padding(.bottom, 8)
                     .accessibilityIdentifier("inviteStep.everyone")
             }
         }
-        .sheet(item: $invitee) { invitee in
-            InvitePersonSheet(groupID: step.groupID, invitee: invitee, services: services)
-        }
+        .inviteSheet($inviteRequest, services: services)
+    }
+
+    private func invite(_ invitee: Invitee) {
+        inviteRequest = InviteRequest(groupID: step.groupID, invitee: invitee)
     }
 }

@@ -527,7 +527,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Splt;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Scan receipts and invite codes, and take group photos.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan receipts and take group photos.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Splt uses Face ID to keep your groups and expenses private.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Dictate expenses by voice.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save a trip recap or receipt image you share to your photo library.";
@@ -786,7 +786,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Splt;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Scan receipts and invite codes, and take group photos.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan receipts and take group photos.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Splt uses Face ID to keep your groups and expenses private.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Dictate expenses by voice.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save a trip recap or receipt image you share to your photo library.";

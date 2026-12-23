@@ -5,13 +5,11 @@ import SwiftData
 @MainActor
 final class SwiftDataSearchRepository: SearchRepository {
     private let env: RepositoryContext
-    /// The locale's decimal mark, when it is not a point.
-    private let decimalMark: String?
+    private let locale: Locale
 
     init(_ env: RepositoryContext, locale: Locale = .current) {
         self.env = env
-        let mark = locale.decimalSeparator ?? "."
-        self.decimalMark = mark == "." ? nil : mark
+        self.locale = locale
     }
 
     func search(_ query: String, limit: Int, excludingGroups excluded: Set<GroupID>) throws -> SearchResults {
@@ -56,12 +54,9 @@ final class SwiftDataSearchRepository: SearchRepository {
         text.range(of: token, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 
-    /// "42.50", and also the way the person writes it, such as "42,50" in German.
     private func amountTexts(_ record: ExpenseRecord) -> [String] {
-        let plain = Money(minorUnits: record.totalMinorUnits, currencyCode: record.currencyCode).plainString(locale: Self.posix)
-        guard let decimalMark, plain.contains(".") else { return [plain] }
-        return [plain, plain.replacingOccurrences(of: ".", with: decimalMark)]
+        AmountSearchText.texts(
+            for: Money(minorUnits: record.totalMinorUnits, currencyCode: record.currencyCode), locale: locale
+        )
     }
-
-    private static let posix = Locale(identifier: "en_US_POSIX")
 }

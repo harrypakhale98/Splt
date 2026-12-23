@@ -404,8 +404,8 @@ struct StatusBroadcasterTests {
 struct SyncStatusTests {
     @Test func everyStatusHasFriendlyText() {
         let all: [SyncStatus] = [
-            .idle, .syncing, .offline, .noAccount, .restricted, .error("Storage is full."),
-            .unavailable(.starting), .unavailable(.simulator), .unavailable(.developerBuild), .unavailable(.notSetUp),
+            .idle, .idleWithLocalGroups(2), .syncing, .waitingToSend, .offline, .noAccount, .restricted,
+            .error("Storage is full."), .unavailable(.starting), .unavailable(.simulator), .unavailable(.developerBuild), .unavailable(.notSetUp),
         ]
         for status in all {
             #expect(!status.title.isEmpty)
@@ -415,10 +415,30 @@ struct SyncStatusTests {
         #expect(SyncStatus.error("Storage is full.").detail == "Storage is full.")
     }
 
-    @Test func onlyIdleAndSyncingCountAsConnected() {
+    @Test func aStatusThatCanStillReachICloudCountsAsConnected() {
         #expect(SyncStatus.idle.isConnected)
         #expect(SyncStatus.syncing.isConnected)
+        // changes that wait, and groups kept on this phone, do not stop an invite from being made
+        #expect(SyncStatus.waitingToSend.isConnected)
+        #expect(SyncStatus.idleWithLocalGroups(1).isConnected)
         #expect(!SyncStatus.offline.isConnected)
         #expect(!SyncStatus.unavailable(.notSetUp).isConnected)
+    }
+
+    @Test func waitingToSendDoesNotSayUpToDate() {
+        let status = SyncStatus.waitingToSend
+        #expect(status.title == "Waiting to Send")
+        #expect(status.title != SyncStatus.idle.title)
+        #expect(status.detail == "Some changes haven't reached iCloud yet. Splt keeps trying.")
+        #expect(status.symbolName != SyncStatus.idle.symbolName)
+    }
+
+    @Test func upToDateSaysHowManyGroupsAreOnlyOnThisPhone() {
+        let status = SyncStatus.idleWithLocalGroups(3)
+        #expect(status.title == SyncStatus.idle.title)
+        #expect(status.detail == "3 groups are only on this iPhone.")
+        #expect(status.detail != SyncStatus.idle.detail)
+        // one group reads as one, which the String Catalog's plural forms provide
+        #expect(SyncStatus.idleWithLocalGroups(1).detail == "1 group is only on this iPhone.")
     }
 }

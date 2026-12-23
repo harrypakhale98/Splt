@@ -44,13 +44,11 @@ final class GroupDetailViewModel {
     /// Live expenses, newest first.
     private(set) var expenses: [Expense] = []
     private(set) var balances: GroupBalances?
-    private(set) var activity: [ActivityEntry] = []
     private(set) var didLoad = false
 
     @ObservationIgnored private let groups: any GroupRepository
     @ObservationIgnored private let people: any PersonRepository
     @ObservationIgnored private let expenseRepository: any ExpenseRepository
-    @ObservationIgnored private let activityRepository: any ActivityRepository
     /// Who has the group, as far as this phone can tell. Read live, so the joined line follows sync.
     @ObservationIgnored private let memberStatus: MemberStatusStore
     /// Whether anyone could be invited now. Without iCloud nobody can, so the joined line has nothing to offer.
@@ -112,13 +110,18 @@ final class GroupDetailViewModel {
         groups = services.groups
         people = services.people
         expenseRepository = services.expenses
-        activityRepository = services.activity
         memberStatus = services.memberStatus
         self.now = now
         self.calendar = calendar
         observer = ContainerChangeObserver(container: services.container) { [weak self] in self?.scheduleRefresh() }
         dayChange = DayChangeObserver { [weak self] in self?.scheduleRefresh() }
         refresh()
+    }
+
+    /// True for a group with nobody in it but you, which has no one to split with yet.
+    var isJustYou: Bool {
+        guard let group, let me, group.kind != .friend else { return false }
+        return group.memberIDs.allSatisfy { $0 == me.id }
     }
 
     func refresh() {
@@ -136,7 +139,6 @@ final class GroupDetailViewModel {
             expenses = try expenseRepository.expenses(in: groupID, includeDeleted: false)
             unreadableCount = max(0, try expenseRepository.storedCount(in: groupID) - expenses.count)
             balances = try groups.balances(for: groupID)
-            activity = try activityRepository.entries(in: groupID, limit: 100)
         } catch {
             // a refresh after a sync or another screen's save that fails keeps what is shown, quietly;
             // only a screen that never loaded says so, since an alert out of nowhere explains nothing
@@ -339,6 +341,12 @@ final class GroupDetailViewModel {
         balances?.suggestedSettlements ?? []
     }
 
+    /// The payments you are part of, as the one paying or the one being paid.
+    var yourTransfers: [Debt] {
+        guard let me else { return [] }
+        return transfers.filter { $0.involves(me.id) }
+    }
+
     /// Everyone's net position, largest owed first. Positive means the person is owed.
     var netRows: [NetBalanceRow] {
         guard let balances else { return [] }
@@ -383,8 +391,15 @@ final class GroupDetailViewModel {
         perform { try groups.update(group) }
     }
 
-    func settleRoute(for debt: Debt? = nil) -> SettleRoute? {
-        let debts = debt.map { [$0] } ?? transfers
+    /// One debt, picked on Balances. It may be between two other people.
+    func settleRoute(for debt: Debt) -> SettleRoute {
+        SettleRoute(groupID: groupID, debts: [debt])
+    }
+
+    /// Every debt you are in, for the button on the hero, and never one between others: this phone
+    /// can't know that they paid each other. Nil when you have none.
+    func settleRouteForYou() -> SettleRoute? {
+        let debts = yourTransfers
         guard !debts.isEmpty else { return nil }
         return SettleRoute(groupID: groupID, debts: debts)
     }
@@ -428,12 +443,6 @@ final class GroupDetailViewModel {
     var insightInput: InsightInput? {
         guard let group, let totals = primaryTotals else { return nil }
         return totals.insightInput(groupName: group.name, kind: group.kind, members: group.memberIDs, names: chartNames)
-    }
-
-    // MARK: Activity
-
-    var activityText: GroupActivityText {
-        GroupActivityText(currentPerson: me?.id, names: names)
     }
 
     // MARK: Changes

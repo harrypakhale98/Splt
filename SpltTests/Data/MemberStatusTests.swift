@@ -1,5 +1,6 @@
 import Foundation
 import SpltCore
+import SwiftData
 import Testing
 @testable import Splt
 
@@ -136,6 +137,55 @@ struct MemberStatusTests {
         #expect(CloudIdentity.isDerived(sam.id))
         #expect(CloudIdentity.isDerived(CloudIdentity.personID(forUserRecordName: "")))
         #expect((0..<200).allSatisfy { _ in !CloudIdentity.isDerived(PersonID()) })
+    }
+
+    // MARK: Someone the share does not list, whose own changes are in the group
+
+    /// The owner's phone said "hasn't joined yet" of friends who were plainly using the group: iCloud had
+    /// not listed them as accepted. Their own changes in the group are not believed less than that.
+    @Test func aFriendTheShareDoesNotListIsNotSaidToBeMissingWhileTheirOwnChangesAreInTheGroup() {
+        let listed = shared(["_me", "_sam"], isOwner: true)
+        let active = GroupShareState.shared(accepted: AcceptedParticipants(["_me", "_sam"]), isOwner: true, active: [priya.id])
+        #expect(MemberStatus.of(priya, share: listed) == .notJoinedYet)
+        #expect(MemberStatus.of(priya, share: active) == .unknown)
+        // it is never "joined" on activity alone: access may have been taken away since
+        #expect(MemberStatus.of(priya, share: active) != .joined)
+        // nobody else is affected
+        #expect(MemberStatus.of(sam, share: active) == .joined)
+        #expect(MemberStatus.of(me, share: active) == .joined)
+        #expect(MemberStatus.of(hana, share: active) == .notOnSplt)
+        let other = Person(id: CloudIdentity.personID(forUserRecordName: "_other"), name: "Olga", kind: .friend)
+        #expect(MemberStatus.of(other, share: active) == .notJoinedYet)
+    }
+
+    @Test func theShareListingThemAsAcceptedStillWins() {
+        let both = GroupShareState.shared(accepted: AcceptedParticipants(["_me", "_priya"]), isOwner: true, active: [priya.id])
+        #expect(MemberStatus.of(priya, share: both) == .joined)
+    }
+
+    /// With no share nobody else has the group, whatever its activity holds: a share that was stopped
+    /// leaves their rows behind.
+    @Test func aGroupWithNoShareIsLeftAlone() {
+        #expect(ShareReading.notShared.state(active: [priya.id]) == .notShared)
+        #expect(MemberStatus.of(priya, share: ShareReading.notShared.state(active: [priya.id])) == .notJoinedYet)
+        let reading = ShareReading(isShared: true, isOwner: true, accepted: ["_me"], modifiedAt: nil)
+        #expect(reading.state(active: [priya.id]) == .shared(accepted: AcceptedParticipants(["_me"]), isOwner: true, active: [priya.id]))
+        #expect(reading.state == shared(["_me"], isOwner: true))
+    }
+
+    /// Unknown, for someone with an iCloud identity, is what the other rules already handle: they pick in
+    /// the app, they are not listed as waiting for an invite, and the group is not counted.
+    @Test func someoneWhoseChangesAreInTheGroupPicksInTheAppAndIsNotWaiting() {
+        let active = GroupShareState.shared(accepted: AcceptedParticipants(["_me", "_sam"]), isOwner: true, active: [priya.id])
+        #expect(active.status(of: priya).picksOnlyInApp(priya))
+        #expect(!active.status(of: priya).isWaiting)
+        #expect(active.waiting(among: [me, sam, hana, priya]) == [hana])
+        #expect(active.summary(of: [me, sam, priya]) == nil)
+        // without their changes, as before
+        let listed = shared(["_me", "_sam"], isOwner: true)
+        #expect(!listed.status(of: priya).picksOnlyInApp(priya))
+        #expect(listed.waiting(among: [me, sam, hana, priya]) == [hana, priya])
+        #expect(listed.summary(of: [me, sam, priya]) == JoinedSummary(joined: 2, total: 3))
     }
 
     @Test func picksFromALinkAreOnlyForPeopleWhoCannotOpenTheGroup() {
@@ -277,6 +327,11 @@ struct MemberStatusTests {
         let states = metadata.shareStates()
         #expect(states[trip] == shared(["_me", "_sam"], isOwner: true))
         #expect(states[flat] == shared(["_owner", "_me"], isOwner: false))
+        // whose own changes are in a group is handed in, per group, and never kept with the readings
+        let withActivity = metadata.shareStates(active: [trip.description: [priya.id], unread.description: [priya.id]])
+        #expect(withActivity[trip] == .shared(accepted: AcceptedParticipants(["_me", "_sam"]), isOwner: true, active: [priya.id]))
+        #expect(withActivity[flat] == states[flat])
+        #expect(withActivity[unread] == .unknown)
         // a group this version has not read the share of, and one kept as a local copy
         #expect(states[unread] == .unknown)
         #expect(states[old] == .unknown)
@@ -289,11 +344,153 @@ struct MemberStatusTests {
         #expect(metadata.shareStates()[trip] == nil)
     }
 
+    /// A reading saved before the share's date was kept has none, and loads as it was.
+    @Test func aReadingSavedBeforeTheSharesDateWasKeptStillLoads() throws {
+        let trip = GroupID()
+        let saved = """
+        {"userRecordName":"_me","zones":{},"personCopies":{},"personQueue":[],
+         "shareReadings":{"\(trip.description)":{"isShared":true,"isOwner":true,"accepted":["_me"]}}}
+        """
+        var metadata = try JSONDecoder().decode(SyncMetadata.self, from: Data(saved.utf8))
+        let old = ShareReading(isShared: true, isOwner: true, accepted: ["_me"], modifiedAt: nil)
+        #expect(metadata.shareReadings?[trip.description] == old)
+        #expect(metadata.shareReadings?[trip.description]?.createdAt == nil)
+        #expect(MemberActivity.cutoff(forShareCreatedAt: nil) == nil)
+
+        // and the date is kept across a save
+        let created = Date(timeIntervalSince1970: 1_750_000_000)
+        metadata.shareReadings?[trip.description]?.createdAt = created
+        #expect(metadata.shareReadings?[trip.description] != old)
+        let read = try JSONDecoder().decode(SyncMetadata.self, from: try JSONEncoder().encode(metadata))
+        #expect(read == metadata)
+        #expect(read.shareReadings?[trip.description]?.createdAt == created)
+        // whose share it is and who accepted is all the screens are told: the date is not part of that
+        #expect(read.shareReadings?[trip.description]?.state == old.state)
+    }
+
     @Test func metadataSavedBeforeReadingsExistedStillLoads() throws {
         let saved = #"{"userRecordName":"_me","zones":{},"personCopies":{},"personQueue":[]}"#
         let metadata = try JSONDecoder().decode(SyncMetadata.self, from: Data(saved.utf8))
         #expect(metadata.userRecordName == "_me")
         #expect(metadata.shareReadings == nil)
         #expect(metadata.shareStates().isEmpty)
+    }
+}
+
+/// Who has made a change of their own in a group, read from its activity.
+@MainActor
+@Suite("Member activity")
+struct MemberActivityTests {
+    private func scene() throws -> (fixture: Fixture, activity: MemberActivity) {
+        let fixture = try Fixture()
+        return (fixture, MemberActivity(context: fixture.services.environment.context))
+    }
+
+    /// A row as the friend's own phone wrote it and sync brought it here.
+    private func row(by actor: Person?, _ event: ActivityEvent = .groupArchived, in fixture: Fixture, group: GroupID? = nil) throws {
+        try fixture.services.environment.log(event, groupID: group ?? fixture.group.id, actor: actor?.id)
+        try fixture.services.environment.save()
+    }
+
+    @Test func onlyAPersonsOwnRowsCount() throws {
+        let (fixture, activity) = try scene()
+        let everyone = [fixture.sam.id, fixture.priya.id]
+        // the fixture's rows are all this phone's own: making the group
+        #expect(try activity.active(among: everyone, in: fixture.group.id).isEmpty)
+
+        // a row about Sam, written by someone else, is not Sam's
+        try row(by: fixture.me, .reminderSent(to: fixture.sam.id, amounts: []), in: fixture)
+        try row(by: nil, .memberAdded(fixture.sam.id), in: fixture)
+        #expect(try activity.active(among: everyone, in: fixture.group.id).isEmpty)
+
+        try row(by: fixture.sam, in: fixture)
+        #expect(try activity.active(among: everyone, in: fixture.group.id) == [fixture.sam.id])
+        // only the people asked about are looked for
+        #expect(try activity.active(among: [fixture.priya.id], in: fixture.group.id).isEmpty)
+        #expect(try activity.active(among: [], in: fixture.group.id).isEmpty)
+    }
+
+    @Test func aRowInAnotherGroupSaysNothingAboutThisOne() throws {
+        let (fixture, activity) = try scene()
+        let other = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(other)
+        try row(by: fixture.sam, in: fixture, group: other.id)
+        #expect(try activity.active(among: [fixture.sam.id], in: fixture.group.id).isEmpty)
+        #expect(try activity.active(among: [fixture.sam.id], in: other.id) == [fixture.sam.id])
+    }
+
+    /// Someone who left and was added again may never have got the group back, so what they did before
+    /// says nothing. Leaving writes the removal in their own name, which is no change after it either.
+    @Test func rowsFromBeforeTheyWereLastRemovedDoNotCount() throws {
+        let (fixture, activity) = try scene()
+        let sam = [fixture.sam.id]
+        try row(by: fixture.sam, in: fixture)
+        #expect(try activity.active(among: sam, in: fixture.group.id) == [fixture.sam.id])
+
+        // the owner removes them
+        try row(by: fixture.me, .memberRemoved(fixture.sam.id), in: fixture)
+        #expect(try activity.active(among: sam, in: fixture.group.id).isEmpty)
+        // and adds them again
+        try row(by: fixture.me, .memberAdded(fixture.sam.id), in: fixture)
+        #expect(try activity.active(among: sam, in: fixture.group.id).isEmpty)
+        // someone else being removed changes nothing for them
+        try row(by: fixture.me, .memberRemoved(fixture.priya.id), in: fixture)
+        #expect(try activity.active(among: sam, in: fixture.group.id).isEmpty)
+
+        // a change of their own after that counts again
+        try row(by: fixture.sam, in: fixture)
+        #expect(try activity.active(among: sam, in: fixture.group.id) == [fixture.sam.id])
+
+        // they leave: the removal is their own row, and the newest one
+        try row(by: fixture.sam, .memberRemoved(fixture.sam.id), in: fixture)
+        #expect(try activity.active(among: sam, in: fixture.group.id).isEmpty)
+    }
+
+    /// Rows from before a share was made say nothing about who has it. A phone's clock may be a little
+    /// behind iCloud's, so the line is drawn that much earlier.
+    @Test func rowsNoNewerThanTheCutoffDoNotCount() throws {
+        let (fixture, activity) = try scene()
+        let sam = [fixture.sam.id]
+        try row(by: fixture.sam, in: fixture)
+        let written = try #require(try fixture.services.activity.entries(in: fixture.group.id, limit: 10).first { $0.actorID == fixture.sam.id }).createdAt
+
+        #expect(try activity.active(among: sam, in: fixture.group.id, after: nil) == [fixture.sam.id])
+        #expect(try activity.active(among: sam, in: fixture.group.id, after: written.addingTimeInterval(-1)) == [fixture.sam.id])
+        #expect(try activity.active(among: sam, in: fixture.group.id, after: written).isEmpty)
+        #expect(try activity.active(among: sam, in: fixture.group.id, after: written.addingTimeInterval(1)).isEmpty)
+
+        // being removed still rules out a row the cutoff lets through
+        try row(by: fixture.me, .memberRemoved(fixture.sam.id), in: fixture)
+        #expect(try activity.active(among: sam, in: fixture.group.id, after: written.addingTimeInterval(-1)).isEmpty)
+
+        let created = Date(timeIntervalSince1970: 1_750_000_000)
+        #expect(MemberActivity.clockTolerance == 120)
+        #expect(MemberActivity.cutoff(forShareCreatedAt: created) == created.addingTimeInterval(-120))
+    }
+
+    @Test func aRowThatWasDeletedDoesNotCount() throws {
+        let (fixture, activity) = try scene()
+        try row(by: fixture.sam, in: fixture)
+        let environment = fixture.services.environment
+        let sam: UUID? = fixture.sam.id.rawValue
+        let rows = try environment.context.fetch(FetchDescriptor<ActivityRecord>(predicate: #Predicate { $0.actorID == sam }))
+        #expect(rows.count == 1)
+        for row in rows { environment.tracker.tombstone(row) }
+        try environment.save()
+        #expect(try activity.active(among: [fixture.sam.id], in: fixture.group.id).isEmpty)
+    }
+
+    /// A row from a newer version, of a kind this one cannot read, still says whose phone wrote it.
+    @Test func aRowOfAKindThisVersionDoesNotKnowCountsToo() throws {
+        let (fixture, activity) = try scene()
+        let environment = fixture.services.environment
+        let record = ActivityRecord(
+            groupID: fixture.group.id.rawValue, actorID: fixture.sam.id.rawValue, kindRaw: "somethingNewer",
+            eventData: Data(#"{"somethingNewer":{}}"#.utf8), createdAt: fixture.clock.now()
+        )
+        #expect(ActivityEntry(record) == nil)
+        environment.context.insert(record)
+        try environment.save()
+        #expect(try activity.active(among: [fixture.sam.id], in: fixture.group.id) == [fixture.sam.id])
     }
 }

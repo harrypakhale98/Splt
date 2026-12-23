@@ -37,7 +37,7 @@ enum SyncError: LocalizedError, Equatable, Sendable {
         case .linkNotOpen:
             String(localized: "Only the person who shared this group can make a link anyone can join.")
         case .ownerInvites:
-            String(localized: "Only the person who shared this group can invite people with iCloud.")
+            String(localized: "Only the person who shared this group can manage who has access.")
         case .noAccount:
             String(localized: "Sign in to iCloud in the Settings app, then open the invitation again.")
         case .restricted:

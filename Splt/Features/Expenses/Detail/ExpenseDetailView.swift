@@ -114,7 +114,7 @@ private struct ExpenseDetailScreen: View {
                     SectionHeader("Notes")
                 }
             }
-            if model.details?.extras.recurringExpenseID != nil, let groupID = expense.groupID {
+            if model.isPartOfRecurring, let groupID = expense.groupID {
                 Section {
                     RaisedRows {
                         NavigationLink(value: Route.recurringExpenses(groupID.rawValue)) {
@@ -133,7 +133,7 @@ private struct ExpenseDetailScreen: View {
         .paperBackground()
         .safeAreaBar(edge: .bottom) {
             if model.isDeleted {
-                DeletedBanner { model.undoDelete() }
+                DeletedBanner(undo: model.canRestore ? { model.undoDelete() } : nil)
                     .motionTransition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -163,16 +163,19 @@ private struct ExpenseDetailScreen: View {
 }
 
 private struct DeletedBanner: View {
-    let undo: () -> Void
+    /// Nil when the expense can't come back, because you left its group.
+    let undo: (() -> Void)?
 
     var body: some View {
         HStack {
             Label("Expense deleted", systemImage: "trash")
             Spacer(minLength: 8)
-            Button("Undo", action: undo)
-                .font(.body.weight(.medium))
-                .frame(minHeight: 44)
+            if let undo {
+                Button("Undo", action: undo)
+                    .font(.body.weight(.medium))
+            }
         }
+        .frame(minHeight: 44)
         .padding(.horizontal)
         .padding(.vertical, 8)
         .cardSurface()

@@ -16,11 +16,14 @@ struct CreateGroupView: View {
     /// The links the router had opened when the invite step showed. One opened since then wins over the group.
     @State private var linksBeforeStep: Int?
     @State private var didOpenGroup = false
+    /// Whether the form holds work that isn't saved yet.
+    @State private var hasUnsavedWork = false
 
     var body: some View {
+        let isUnsaved = hasUnsavedWork
         NavigationStack {
             if let services {
-                CreateGroupForm(services: services, onCreated: { id in created(id, services: services) })
+                CreateGroupForm(services: services, hasUnsavedWork: $hasUnsavedWork, onCreated: { id in created(id, services: services) })
                     .navigationDestination(item: $inviteStep) { step in
                         InviteGroupStepView(step: step, services: services) {
                             openGroup(step.groupID)
@@ -36,6 +39,7 @@ struct CreateGroupView: View {
                 }
             }
         }
+        .guardsUnsavedWork { isUnsaved }
         // the group is saved, so swiping the sheet away from the invite step opens it, as Done does
         .onDisappear {
             guard let invitingFor, router?.openedLinks == linksBeforeStep else { return }
@@ -44,6 +48,10 @@ struct CreateGroupView: View {
     }
 
     private func created(_ id: GroupID, services: DataServices) {
+        // saved, so nothing holds links back, this group's own among them. One that was waiting opens now,
+        // which closes this sheet, and it wins over the group as it would after any other form.
+        hasUnsavedWork = false
+        if router?.formWasSaved() == true { return }
         guard let step = InviteStep(groupID: id, services: services, canInvite: GroupInvites.canSend) else {
             openGroup(id)
             dismiss()
@@ -62,18 +70,22 @@ struct CreateGroupView: View {
 }
 
 private struct CreateGroupForm: View {
+    @Binding var hasUnsavedWork: Bool
     let onCreated: (GroupID) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var model: CreateGroupViewModel
     @State private var newMemberName = ""
     @State private var showsContacts = false
+    @State private var contactsAdded = 0
     @State private var errorMessage: String?
+    @State private var confirmsDiscard = false
     @State private var didFocusName = false
     @FocusState private var nameFocused: Bool
     @FocusState private var memberFocused: Bool
 
-    init(services: DataServices, onCreated: @escaping (GroupID) -> Void) {
+    init(services: DataServices, hasUnsavedWork: Binding<Bool>, onCreated: @escaping (GroupID) -> Void) {
+        _hasUnsavedWork = hasUnsavedWork
         self.onCreated = onCreated
         let currency = UserDefaults.standard.string(forKey: Preferences.Key.defaultCurrency)
             ?? Preferences.systemCurrencyCode
@@ -145,6 +157,7 @@ private struct CreateGroupForm: View {
                     .raisedRow()
             } footer: {
                 Text("Combines debts so the group settles with as few payments as possible.")
+                    .sectionFooterStyle()
                     .padding(.horizontal, Depth.pageMargin + 4)
             }
             .raisedSection()
@@ -152,23 +165,37 @@ private struct CreateGroupForm: View {
         .keepsFriendSuggestionsInView(
             query: newMemberName, showing: !model.friendSuggestions(for: newMemberName).isEmpty
         )
+        .keepsContactsRowInView(count: contactsAdded)
         .paperBackground()
         .navigationTitle("New Group")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel", role: .cancel) { dismiss() }
+                Button("Cancel", role: .cancel) {
+                    if hasUnsavedWork { confirmsDiscard = true } else { dismiss() }
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Create", action: create)
                     .disabled(!model.canCreate)
             }
         }
+        .onChange(of: model.hasUnsavedWork(typing: newMemberName)) { _, unsaved in hasUnsavedWork = unsaved }
+        .confirmationDialog("Discard Group?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) {}
+        }
         .onChange(of: model.name) { model.nameChanged() }
         .onChange(of: model.tripStart) { model.tripStartChanged() }
-        .sheet(isPresented: $showsContacts) {
-            ContactPicker { model.addContacts($0) }
-                .ignoresSafeArea()
+        .contactPicker(isPresented: $showsContacts) { contact in
+            guard model.addContact(contact) else { return }
+            contactsAdded += 1
+            ContactAdded.confirm(contact.name)
+        }
+        .alert("Couldn't Finish", isPresented: alreadyAddedBinding) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.alreadyAddedMessage ?? "")
         }
         .alert("Couldn't Create Group", isPresented: errorBinding) {
             Button("OK", role: .cancel) {}
@@ -251,22 +278,26 @@ private struct CreateGroupForm: View {
                         if model.addMember(named: newMemberName) { memberAdded() }
                     }
                 )
-                NavigationLink {
-                    FriendPickerView(
-                        friends: model.friends, isSelected: { model.isSelected($0) }, toggle: { model.toggle($0) }
-                    )
-                } label: {
-                    Label("Add from Friends", systemImage: "person.2")
+                if !model.friends.isEmpty {
+                    NavigationLink {
+                        FriendPickerView(
+                            friends: model.friends, isSelected: { model.isSelected($0) }, toggle: { model.toggle($0) }
+                        )
+                    } label: {
+                        Label("Add from Friends", systemImage: "person.2")
+                    }
                 }
                 Button("Add from Contacts", systemImage: "person.crop.circle.badge.plus") {
                     showsContacts = true
                 }
+                .id(ContactAdded.rowID)
             }
         } header: {
             SectionHeader("Members")
                 .padding(.horizontal, Depth.pageMargin + 4)
         } footer: {
             Text("You can invite people after you create the group.")
+                .sectionFooterStyle()
                 .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
@@ -274,6 +305,10 @@ private struct CreateGroupForm: View {
 
     private var errorBinding: Binding<Bool> {
         Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+    }
+
+    private var alreadyAddedBinding: Binding<Bool> {
+        Binding(get: { model.alreadyAddedMessage != nil }, set: { if !$0 { model.alreadyAddedMessage = nil } })
     }
 
     private func addTypedMember() {
@@ -288,8 +323,11 @@ private struct CreateGroupForm: View {
 
     private func create() {
         guard !model.hasCreated else { return }
+        // cleared, so trying again after an error doesn't read the same text as someone else
+        let leftover = newMemberName
+        newMemberName = ""
         do {
-            onCreated(try model.create())
+            onCreated(try model.create(leftoverName: leftover))
         } catch {
             errorMessage = GroupErrorMessage.text(for: error)
         }

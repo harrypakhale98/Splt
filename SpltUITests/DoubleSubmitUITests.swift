@@ -53,11 +53,11 @@ final class DoubleSubmitUITests: XCTestCase {
     private func addFriend(_ name: String, doubleTap: Bool, in app: XCUIApplication) {
         openTab("Friends", in: app)
         app.buttons["Add Friend"].firstMatch.tap()
-        let field = app.textFields["Name"]
+        let field = app.textFields["Add by Name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText(name)
-        let add = app.buttons["Add"].firstMatch
+        let add = app.buttons["friend.add"].firstMatch
         if doubleTap { add.doubleTap() } else { add.tap() }
     }
 

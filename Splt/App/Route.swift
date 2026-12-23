@@ -9,6 +9,8 @@ enum Route: Hashable, Sendable {
     case expense(UUID)
     /// The recurring expenses of a group, by group id.
     case recurringExpenses(UUID)
+    /// What has happened in a group, by group id.
+    case groupActivity(UUID)
     /// Your share of everything, from the top of Activity.
     case spending
 }

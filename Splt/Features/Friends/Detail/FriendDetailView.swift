@@ -36,8 +36,8 @@ private struct FriendDetailContent: View {
     @State private var showsRemind = false
     @State private var showsRename = false
     @State private var showsMerge = false
-    /// The group an invite made for this person is being sent for.
-    @State private var inviteGroup: SplitGroup?
+    /// The invite made for this person, while it is being sent.
+    @State private var inviteRequest: InviteRequest?
     /// The person the block dialog asks about, while it shows.
     @State private var blockTarget: Person?
     @State private var newName = ""
@@ -87,16 +87,12 @@ private struct FriendDetailContent: View {
                 }
             }
         }
-        .sheet(item: $inviteGroup) { group in
-            if let friend = model.friend, let services {
-                InvitePersonSheet(groupID: group.id, invitee: .person(friend), services: services)
-            }
-        }
+        .inviteSheet($inviteRequest, services: services)
         .closingSheetsOnLink {
             expenseTarget = nil
             showsRemind = false
             showsMerge = false
-            inviteGroup = nil
+            inviteRequest = nil
         }
         .alert("Rename", isPresented: $showsRename) {
             TextField("Name", text: $newName)
@@ -120,6 +116,8 @@ private struct FriendDetailContent: View {
         Section {
             FriendHero(
                 friend: friend, balance: model.groupRows.flatMap(\.amounts), canSettle: model.settleRequest != nil,
+                invite: model.inviteOffer(canSend: GroupInvites.canSend),
+                onInvite: { inviteRequest = model.inviteRequest(for: $0) },
                 onSettle: { settleRequest = model.settleRequest },
                 onAdd: { expenseTarget = model.expenseGroup().map(ExpenseTarget.init) }
             )
@@ -215,20 +213,6 @@ private struct FriendDetailContent: View {
         }
         // only for a name nobody has joined as: someone who joined as a name is on Splt, like any other friend
         if friend.isWithoutTheApp {
-            let groups = invitableGroups(for: friend)
-            if groups.count == 1, let group = groups.first {
-                ToolbarItem(placement: .secondaryAction) {
-                    Button("Invite \(firstName)", systemImage: "person.badge.plus") { inviteGroup = group }
-                }
-            } else if groups.count > 1 {
-                ToolbarItem(placement: .secondaryAction) {
-                    Menu("Invite \(firstName)", systemImage: "person.badge.plus") {
-                        ForEach(groups) { group in
-                            Button(SettleLeg.displayName(of: group)) { inviteGroup = group }
-                        }
-                    }
-                }
-            }
             ToolbarItem(placement: .secondaryAction) {
                 Button("Merge With\u{2026}", systemImage: "person.2.badge.gearshape") { showsMerge = true }
             }
@@ -243,23 +227,8 @@ private struct FriendDetailContent: View {
 
     // MARK: Helpers
 
-    /// The groups an invite can be sent for: ones this person is in, while iCloud is on.
-    private func invitableGroups(for friend: Person) -> [SplitGroup] {
-        var canInvite = SyncRuntime.shared.status.isConnected
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-sampledata") { canInvite = true }
-        #endif
-        guard canInvite, let services else { return [] }
-        return ((try? services.groups.groups(includeArchived: false)) ?? [])
-            .filter { $0.memberIDs.contains(friend.id) }
-    }
-
     private var errorBinding: Binding<Bool> {
         Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-    }
-
-    private var firstName: String {
-        model.friend.map { ReminderMessage.firstName($0.name) } ?? ""
     }
 
     /// The store tells the Friends list, which refreshes before this screen finishes closing.
@@ -288,10 +257,28 @@ private struct PaymentRow: View {
     let model: FriendDetailModel
 
     @Environment(\.locale) private var locale
+    @State private var asks = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            summary
+            // only the payment itself is the button, so OK under a note keeps its own tap
+            Button { asks = true } label: {
+                summary
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(payment.isDeleted ? Text("Restore Payment") : Text("Undo Payment"))
+            .confirmationDialog(sentence, isPresented: $asks, titleVisibility: .visible) {
+                if payment.isDeleted {
+                    Button("Restore Payment") { Motion.perform { model.restore(payment) } }
+                } else {
+                    Button("Undo Payment", role: .destructive) { Motion.perform { model.undo(payment) } }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(verbatim: MoneyFormatting.magnitudeString(payment.amount, locale: locale))
+            }
             if let text = model.conflictText(for: payment.id) {
                 Text(text)
                     .font(.subheadline)

@@ -31,16 +31,17 @@ final class SyncAppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
-/// Receives the invitation when someone taps a Splt share link.
+/// Receives the invitation when someone taps a Splt share link. Nothing in it says who it is for, so
+/// after joining they are asked which of the people added by name they are (`JoinAs.fromSystem`).
 final class SyncSceneDelegate: NSObject, UIWindowSceneDelegate {
     func windowScene(_ windowScene: UIWindowScene, userDidAcceptCloudKitShareWith metadata: CKShare.Metadata) {
-        let invitation = ShareInvitation(metadata: metadata)
+        let invitation = ShareInvitation(metadata: metadata, claim: .fromSystem)
         Task { @MainActor in SyncRuntime.shared.receive(invitation) }
     }
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let metadata = connectionOptions.cloudKitShareMetadata else { return }
-        let invitation = ShareInvitation(metadata: metadata)
+        let invitation = ShareInvitation(metadata: metadata, claim: .fromSystem)
         Task { @MainActor in SyncRuntime.shared.receive(invitation) }
     }
 }

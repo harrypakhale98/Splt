@@ -2,13 +2,15 @@ import Foundation
 import Observation
 import SpltCore
 
-/// The state behind "Join <group>", shown right after joining from an invite page. Choosing someone
+/// The state behind "Which One Are You?", shown right after joining from an invite. Choosing someone
 /// added by name moves everything added for them over to you, the way Merge does. An invite made for one
-/// person puts them first; one for the whole group chat lists everyone still waiting.
+/// person puts them first; one for the whole group chat, or a plain iCloud link, lists everyone still waiting.
 @MainActor
 @Observable
 final class JoinGroupModel {
     let groupName: String
+    /// A group for two, which has no name of its own to show.
+    let isDirectGroup: Bool
     /// The person the invite was made for, while they are still waiting to be claimed.
     private(set) var invited: Person?
     /// What the invited person owes or is owed in this group, in one line.
@@ -32,6 +34,7 @@ final class JoinGroupModel {
         let group = try? services.groups.group(id: claim.group)
         let members = (try? services.people.people(ids: group?.memberIDs ?? [])) ?? []
         let me = try? services.people.me()
+        isDirectGroup = group?.kind == .friend
         if let group, group.kind == .friend {
             // a direct group is named after the friend joining it, so it is called after who added them:
             // someone on Splt, which a name nobody has joined as never is
@@ -91,5 +94,19 @@ final class JoinGroupModel {
         }
         if owed.count > 1 { return String(localized: "\(owed.count) people owe you") }
         return String(localized: "Settled up")
+    }
+}
+
+extension JoinClaim {
+    /// What to ask right after joining `group`, or nil when there is nothing to ask: nobody in it is
+    /// waiting to be claimed, so the sheet would open with no one to pick. Every plain iCloud link
+    /// leads here (`JoinAs.fromSystem`), and most groups it opens have nobody added by name.
+    @MainActor
+    static func asking(_ claim: JoinAs, in group: GroupID, services: DataServices) -> JoinClaim? {
+        let asked: JoinClaim = switch claim {
+        case .person(let person): JoinClaim(group: group, person: person)
+        case .askWho: JoinClaim(group: group, person: nil)
+        }
+        return JoinGroupModel(claim: asked, services: services).isEmpty ? nil : asked
     }
 }

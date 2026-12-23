@@ -19,7 +19,8 @@ enum SyncStatusPresentation {
     static func tint(for status: SyncStatus) -> Color {
         switch status {
         case .error: Ink.owe
-        case .idle, .offline, .noAccount, .restricted, .unavailable, .syncing: Ink.secondary
+        case .idle, .idleWithLocalGroups, .offline, .noAccount, .restricted, .unavailable, .syncing, .waitingToSend:
+            Ink.secondary
         }
     }
 }

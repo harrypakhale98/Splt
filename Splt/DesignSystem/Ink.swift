@@ -20,6 +20,12 @@ extension View {
             .foregroundStyle(Ink.secondary)
             .textCase(nil)
     }
+
+    /// The one color for the note under a section. A Form's own footer grey is only 3.3:1 on paper
+    /// in light mode, too faint for small text.
+    func sectionFooterStyle() -> some View {
+        foregroundStyle(Ink.secondary)
+    }
 }
 
 /// A section's label in the one shared style. Use it as a List or Form section header, or above a card.

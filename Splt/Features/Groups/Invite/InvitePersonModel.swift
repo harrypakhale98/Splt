@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import SpltCore
 
-/// Who an invite is for: one person still waiting to join, or everyone in the group who is.
+/// Who an invite is for: one person still waiting to join, or anyone, with everyone in the group who is
+/// still waiting to pick from.
 enum Invitee: Identifiable, Hashable {
     case person(Person)
     case everyone
@@ -48,7 +49,8 @@ final class InvitePersonModel {
             if hint.contains("@") {
                 self = .email(hint)
             } else if hint.filter(\.isNumber).count >= 5 {
-                self = .phone(hint)
+                // a text can't go to an extension
+                self = .phone(ContactNumber.main(hint))
             } else {
                 return nil
             }
@@ -116,25 +118,35 @@ final class InvitePersonModel {
     var firstName: String { person.map { ReminderMessage.firstName($0.name) } ?? "" }
 
     var title: String {
-        person == nil ? String(localized: "Invite Everyone") : String(localized: "Invite \(firstName)")
+        person == nil ? String(localized: "Invite People") : String(localized: "Invite \(firstName)")
     }
 
     /// Under the message: who the link is for, and where Send Invite writes to when it writes to someone.
     func footer(sendsTo address: String?) -> String {
+        let anyone = String(localized: "Anyone with the link can join and add expenses.")
         guard let person else {
+            if waiting.isEmpty { return anyone }
             return String(localized: "Send it to the group chat. People added by name pick that name when they join, so they keep everything already added for them.")
+                + " " + anyone
         }
         // only someone added by name has expenses waiting for whoever joins as them
         let base = services.memberStatus.status(of: person, in: groupID) == .notOnSplt
             ? String(localized: "The link is made for \(firstName), so joining keeps everything already added for \(person.name).")
             : String(localized: "The link is made for \(firstName).")
-        guard let address else { return base }
-        return base + " " + String(localized: "Send Invite writes to \(address).")
+        let footer = base + " " + anyone
+        guard let address else { return footer }
+        return footer + " " + String(localized: "Send Invite writes to \(address).")
     }
 
     /// The words sent with the link. The link goes after them.
     var message: String {
         if person == nil {
+            // a direct group has no name of its own to join
+            if isDirect { return String(localized: "Join me on Splt to see who owes what and add expenses too.") }
+            // nobody was added, so there is nobody to say it to and no name to pick
+            if waiting.isEmpty {
+                return String(localized: "Join \(groupName) on Splt to see who owes what and add expenses too.")
+            }
             return String(localized: "Hi everyone, I've added you to \(groupName) on Splt. Open the link to join. If it asks, pick your name.")
         }
         if isDirect {
@@ -158,7 +170,7 @@ final class InvitePersonModel {
                 state = try await links(sharing: sharing)
             }
         } catch {
-            state = .failed(SyncFailure.message(for: error))
+            state = .failed(Self.message(for: error))
         }
     }
 
@@ -168,8 +180,16 @@ final class InvitePersonModel {
         do {
             state = try await links(sharing: sharing)
         } catch {
-            state = .failed(SyncFailure.message(for: error))
+            state = .failed(Self.message(for: error))
         }
+    }
+
+    private static func message(for error: any Error) -> String {
+        // someone who joined can pass the link on, but only while the owner keeps it open
+        if case SyncError.linkNotOpen = error {
+            return String(localized: "This group's invite link is off. Ask the person who shared the group to send the invite.")
+        }
+        return SyncFailure.message(for: error)
     }
 
     private func links(sharing: any GroupSharing) async throws -> State {

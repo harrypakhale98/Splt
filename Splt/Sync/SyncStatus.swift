@@ -2,8 +2,15 @@ import Foundation
 
 /// What sync is doing, in terms Settings can show to a person.
 enum SyncStatus: Hashable, Sendable {
+    /// Nothing waits to be sent and nothing is being sent or fetched.
     case idle
+    /// As `idle`, but this many groups are kept on this iPhone only and never sync: another iCloud
+    /// account left them here, or their data was deleted from iCloud.
+    case idleWithLocalGroups(Int)
     case syncing
+    /// Changes made here have not reached iCloud, for longer than a send takes, and nothing is wrong
+    /// that the person could fix: sync tries again by itself.
+    case waitingToSend
     case offline
     case noAccount
     case restricted
@@ -26,8 +33,9 @@ enum SyncStatus: Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .idle: String(localized: "Up to Date")
+        case .idle, .idleWithLocalGroups: String(localized: "Up to Date")
         case .syncing: String(localized: "Syncing")
+        case .waitingToSend: String(localized: "Waiting to Send")
         case .offline: String(localized: "Offline")
         case .noAccount: String(localized: "No iCloud Account")
         case .restricted: String(localized: "Restricted")
@@ -42,8 +50,12 @@ enum SyncStatus: Hashable, Sendable {
         switch self {
         case .idle:
             String(localized: "Your groups are in sync across your devices and the people you share with.")
+        case .idleWithLocalGroups(let count):
+            String(localized: "\(count) groups are only on this iPhone.")
         case .syncing:
             String(localized: "Sending and receiving changes.")
+        case .waitingToSend:
+            String(localized: "Some changes haven't reached iCloud yet. Splt keeps trying.")
         case .offline:
             String(localized: "Changes are saved on this device and will sync when you are back online.")
         case .noAccount:
@@ -65,8 +77,9 @@ enum SyncStatus: Hashable, Sendable {
 
     var symbolName: String {
         switch self {
-        case .idle: "checkmark.icloud"
+        case .idle, .idleWithLocalGroups: "checkmark.icloud"
         case .syncing: "arrow.triangle.2.circlepath.icloud"
+        case .waitingToSend: "icloud.and.arrow.up"
         case .offline: "icloud.slash"
         case .noAccount: "person.crop.circle.badge.exclamationmark"
         case .restricted: "lock.icloud"
@@ -76,10 +89,11 @@ enum SyncStatus: Hashable, Sendable {
         }
     }
 
-    /// True when changes can reach other devices right now or soon.
+    /// True when changes can reach other devices right now or soon. Changes that are still waiting
+    /// to be sent do not stand in the way of anything else, such as inviting someone.
     var isConnected: Bool {
         switch self {
-        case .idle, .syncing: true
+        case .idle, .idleWithLocalGroups, .syncing, .waitingToSend: true
         case .offline, .noAccount, .restricted, .error, .unavailable: false
         }
     }

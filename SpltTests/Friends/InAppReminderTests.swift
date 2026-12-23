@@ -2,6 +2,7 @@ import Foundation
 import SpltCore
 import SwiftData
 import Testing
+import UserNotifications
 @testable import Splt
 
 @MainActor
@@ -104,6 +105,21 @@ struct InAppReminderTests {
         #expect(InAppReminder.canRemind(sam, in: flat, me: priya, entries: [sent], now: now, calendar: calendar))
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: now)!
         #expect(InAppReminder.canRemind(sam, in: flat, me: me, entries: [sent], now: tomorrow, calendar: calendar))
+    }
+
+    // MARK: What the sheet says
+
+    @Test func theSheetPromisesOnlyWhatSpltKnows() {
+        let ready = InAppReminder.State.ready([])
+        // whether they turned notifications on can't be known here
+        #expect(ready.note(name: "Sam", isOffline: false) == "Sam will see this in Splt, and gets a notification if they have them on.")
+        #expect(InAppReminder.State.sent.note(name: "Sam", isOffline: false) == "Sent. Sam will see it in Splt.")
+        #expect(InAppReminder.State.sentToday.note(name: "Sam", isOffline: true) == "You already reminded Sam in Splt today. You can again tomorrow.")
+        #expect(InAppReminder.State.unavailable.note(name: "Sam", isOffline: false) == nil)
+    }
+
+    @Test func aReminderSavedOfflineIsNotSaidToBeSent() {
+        #expect(InAppReminder.State.sent.note(name: "Sam", isOffline: true) == "You're offline, so this will send when you're back online.")
     }
 
     // MARK: Who sees it
@@ -231,6 +247,12 @@ struct ReminderNotificationTests {
     }
 }
 
+/// Stands in for what the Settings app says about Splt's notifications.
+@MainActor
+private final class SettingsAnswer {
+    var status = UNAuthorizationStatus.denied
+}
+
 @MainActor
 @Suite("Asking for notifications")
 struct NotificationAskTests {
@@ -265,5 +287,21 @@ struct NotificationAskTests {
         await NotificationAsk.turnOn(defaults: no, requestAuthorization: { false })
         #expect(!no.bool(forKey: Preferences.Key.notificationsEnabled))
         #expect(!NotificationAsk.shouldAsk(defaults: no))
+    }
+
+    @Test func permissionFollowsTheSettingsApp() async {
+        let settings = SettingsAnswer()
+        let permission = NotificationPermission { settings.status }
+        #expect(!permission.isBlocked)
+        await permission.check()
+        #expect(permission.isBlocked)
+        // turned on in Settings, then back to Splt
+        settings.status = .authorized
+        await permission.check()
+        #expect(!permission.isBlocked)
+        // never asked is not turned off: the button can still ask
+        settings.status = .notDetermined
+        await permission.check()
+        #expect(!permission.isBlocked)
     }
 }

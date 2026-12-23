@@ -35,7 +35,7 @@ final class PaymentInbox {
         didSet {
             guard services !== oldValue else { return }
             storeObserver = services.map { services in
-                ContainerChangeObserver(container: services.container, watching: [GroupRecord.self, ExpenseRecord.self]) { [weak self] in self?.scheduleStoreChange() }
+                ContainerChangeObserver(container: services.container, watching: [GroupRecord.self, ExpenseRecord.self, PersonRecord.self]) { [weak self] in self?.scheduleStoreChange() }
             }
         }
     }
@@ -48,6 +48,16 @@ final class PaymentInbox {
     /// Payments already looked at, so one the detector can't place is not asked about on every refresh.
     @ObservationIgnored private var categoryTried: Set<UUID> = []
     @ObservationIgnored private var categoryFill: Task<Void, Never>?
+    /// A split asked for from a notification that To Split asks about first, since it looks added already.
+    @ObservationIgnored var heldSplit: HeldSplit?
+    /// The last change to the payment notifications, which the next one waits for.
+    @ObservationIgnored private var notifying: Task<Void, Never>?
+
+    /// The payment, and the group the notification's button named.
+    struct HeldSplit: Equatable {
+        let payment: UUID
+        let group: GroupID
+    }
 
     init(file: PaymentInboxFile = .shared) {
         self.file = file
@@ -117,6 +127,50 @@ final class PaymentInbox {
         return reopened
     }
 
+    /// Puts a payment marked Mine back to waiting, from the Marked Mine list, and takes back what that taught
+    /// Splt about its merchant. False when it is no longer marked Mine.
+    @discardableResult
+    func putBack(_ id: UUID) -> Bool {
+        let now = now()
+        let back = file.update { $0.putBack(id: id, now: now) } ?? false
+        reload()
+        afterChange()
+        return back
+    }
+
+    /// Which waiting payments look added already, as an expense typed in by hand.
+    func alreadyAdded(services: DataServices) throws -> AlreadyAdded {
+        try AlreadyAdded(state: state, groups: SplitTargetPicker.offeredGroups(services: services), services: services)
+    }
+
+    /// Marks a payment split because `expense` is it already. It adds nothing, and never changes the expense.
+    /// False when the expense is gone, another payment has it, or the payment no longer waits.
+    /// `learns` is false when the app chose the expense and nobody was asked, as in a trip's wrap-up.
+    @discardableResult
+    func link(_ id: UUID, to expense: Expense, services: DataServices, learns: Bool = true) -> Bool {
+        guard let stored = try? services.expenses.expense(id: expense.id), !stored.isDeleted else { return false }
+        let now = now()
+        let linked = file.update {
+            $0.link(
+                id: id, to: stored.id.rawValue, groupID: stored.groupID?.rawValue, category: stored.category, learns: learns, now: now
+            )
+        } ?? false
+        reload()
+        if linked { afterChange(resolved: id) }
+        return linked
+    }
+
+    /// Takes back a link, for Undo. The payment waits again and the expense, there before the link, stays.
+    @discardableResult
+    func unlink(_ id: UUID, from expense: ExpenseID, earlier: UUID?, before: MerchantMemory?, after: MerchantMemory?) -> Bool {
+        let unlinked = file.update {
+            $0.unlink(id: id, from: expense.rawValue, earlier: earlier, before: before, after: after)
+        } ?? false
+        reload()
+        afterChange()
+        return unlinked
+    }
+
     /// A payment put back by Undo keeps the id of the expense taken back. Undo leaves no row in Activity to
     /// restore it from, but the expense can still come back: an edit another member made after the Undo wins
     /// over the delete, and someone with the expense still open, or with a row of their own about it, can
@@ -136,11 +190,18 @@ final class PaymentInbox {
 
     /// Adds a payment to a group with its usual split, paid by you. Nil when the payment is no longer
     /// waiting, because it was split or kept already here, from its notification or from the widget.
+    /// Throws `AlreadyAddedError` and adds nothing when it looks added already, unless `evenIfAdded`, for once
+    /// someone has seen that and said to split it anyway.
     @discardableResult
-    func split(_ payment: PendingPayment, into group: SplitGroup, services: DataServices) throws -> Expense? {
+    func split(
+        _ payment: PendingPayment, into group: SplitGroup, services: DataServices, evenIfAdded: Bool = false
+    ) throws -> Expense? {
         reload()
         settleRestored(services: services)
         guard state.payment(id: payment.id)?.status == .pending else { return nil }
+        if !evenIfAdded, let match = try alreadyAdded(services: services).match(for: payment) {
+            throw AlreadyAddedError(match: match)
+        }
         let expense = try PaymentSplitter(services: services)
             .split(payment, into: group, category: state.memory(for: payment)?.category)
         markSplit(payment.id, expense: expense)
@@ -164,16 +225,15 @@ final class PaymentInbox {
     /// The merchant's category: what you chose for it last time, else what the detector finds.
     /// Nil for a payment with no merchant name, or when nothing fits.
     private func detectCategory(merchant: String) async -> ExpenseCategory? {
+        guard !PendingPayment.isUnnamed(merchant) else { return nil }
         let name = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
-        // "Card Payment" is the stand-in for a payment with no name, so it says nothing about the kind
-        guard !name.isEmpty, name != String(localized: "Card Payment") else { return nil }
         if let remembered = state.merchants[MerchantKey.make(name)]?.category { return remembered }
         return await categories.suggest(title: name, merchant: name).map { ExpenseCategory($0.category) }
     }
 
     /// Payments saved by the share extension, or before detection existed, get a category in the background.
     func fillMissingCategories() {
-        let missing = state.pending.filter { $0.category == nil && !categoryTried.contains($0.id) }.prefix(20)
+        let missing = state.pending.filter { $0.category == nil && !$0.isUnnamed && !categoryTried.contains($0.id) }.prefix(20)
         guard !missing.isEmpty, categoryFill == nil else { return }
         categoryFill = Task { [weak self] in
             defer { self?.categoryFill = nil }
@@ -193,7 +253,8 @@ final class PaymentInbox {
     }
 
     /// A trip's dates, an archived or deleted trip or a left group change which payments count and what the
-    /// trip shows, so To Split follows the store too. A burst of saves catches up once.
+    /// trip shows, a new name changes what a nudge says, and an expense typed in may be a payment waiting here,
+    /// so To Split follows the store too. A burst of saves catches up once.
     private func scheduleStoreChange() {
         guard !state.pending.isEmpty else { return }
         pendingStoreChange?.cancel()
@@ -210,7 +271,16 @@ final class PaymentInbox {
     func rewritePendingNudges() {
         guard runsEffects, let services = services ?? IntentServices.shared.live() else { return }
         let review = InboxReview(state: state, services: services, now: now())
-        Task { await PaymentNotifier.rewritePendingNudges(review: review, services: services) }
+        notify { await PaymentNotifier.rewritePendingNudges(review: review, services: services) }
+    }
+
+    /// Changes the payment notifications once the change before this one is done, so what an older look at the
+    /// inbox writes never lands on top of a newer one, such as a nudge for a payment split a moment ago.
+    private func notify(_ change: @escaping @MainActor () async -> Void) {
+        notifying = Task { [previous = notifying] in
+            await previous?.value
+            await change()
+        }
     }
 
     private func afterChange(new: PendingPayment? = nil, resolved: UUID? = nil) {
@@ -228,13 +298,7 @@ final class PaymentInbox {
         let review = InboxReview(state: state, services: services, now: now())
         ToSplitSnapshot(review, services: services, hidesDetails: hidesDetails).save(to: defaults)
         WidgetCenter.shared.reloadTimelines(ofKind: SpltWidgetKind.inbox)
-        Task {
-            if let new, let row = review.row(for: new.id), row.priority == .high {
-                await PaymentNotifier.nudge(row, delay: row.isInActiveTrip ? 5 : PaymentNotifier.pause, services: services)
-            }
-            await PaymentNotifier.refreshDigest(review)
-            await PaymentNotifier.scheduleWrapUp(review)
-        }
+        notify { await PaymentNotifier.follow(review, new: new?.id, services: services) }
     }
 }
 

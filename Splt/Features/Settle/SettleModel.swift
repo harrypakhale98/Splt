@@ -78,11 +78,12 @@ final class SettleModel {
     }
 
     /// Reads the group again after any save. A single debt keeps its pair and currency at the new amount, or goes
-    /// when it was paid elsewhere; "settle everything" takes the group's current suggestions.
+    /// when it was paid elsewhere; several debts become the group's current ones that you are in, never
+    /// ones between others.
     func followBalances() {
         guard receipt == nil, !isWriting, let balances = try? groups.balances(for: route.groupID) else { return }
         let current = balances.suggestedSettlements
-        let updated = isBatch ? current : debts.compactMap { debt in
+        let updated = isBatch ? current.filter { debt in me.map { debt.involves($0.id) } ?? false } : debts.compactMap { debt in
             current.first {
                 $0.debtor == debt.debtor && $0.creditor == debt.creditor && $0.amount.currencyCode == debt.amount.currencyCode
             }
@@ -98,6 +99,7 @@ final class SettleModel {
 
     // MARK: What is being paid
 
+    /// True for every debt you have in a group at once.
     var isBatch: Bool { route.debts.count > 1 }
 
     /// The debt being edited when there is exactly one.
@@ -231,7 +233,7 @@ final class SettleModel {
         return String(localized: "\(from) pays \(to)")
     }
 
-    /// The people of the payment with the colors they carry, payer first. A whole group lists everyone involved.
+    /// The people of the payment with the colors they carry, payer first. Several debts list everyone involved.
     var participants: [SettleParticipant] {
         var ordered: [PersonID] = []
         if let payer, let receiver {
@@ -249,8 +251,16 @@ final class SettleModel {
     }
 
     var headline: String {
-        if let payer, let receiver { return sentence(payer: payer, receiver: receiver) }
-        return String(localized: "Settle everything")
+        // with everything paid elsewhere nothing is left to say who pays whom, so it stays as it was opened
+        let debts = debts.isEmpty ? route.debts : debts
+        if !isBatch, let debt = debts.first {
+            return isReversed
+                ? sentence(payer: debt.creditor, receiver: debt.debtor)
+                : sentence(payer: debt.debtor, receiver: debt.creditor)
+        }
+        if let me, debts.allSatisfy({ $0.creditor == me.id }) { return String(localized: "Payments to you") }
+        if let me, debts.allSatisfy({ $0.debtor == me.id }) { return String(localized: "Payments from you") }
+        return String(localized: "Payments to and from you")
     }
 
     // MARK: Pay with

@@ -11,13 +11,16 @@ extension View {
 
 private struct SyncLifecycle: ViewModifier {
     let services: DataServices?
-    @Bindable var router: Router
+    let router: Router
 
-    @State private var failure: String?
-    @State private var asksForNotifications = false
-    /// A join link waiting for the person to say yes. Anyone can send one, so nothing is joined, and
-    /// no name is taken from it, until they do.
-    @State private var confirmingJoin: JoinInvite?
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(AppLock.self) private var lock: AppLock?
+    /// Every question and alert sync raises, one at a time.
+    @State private var prompts = SyncPrompts()
+    /// What is typed under "What's Your Name?".
+    @State private var typedName = ""
+
+    private let takenAway = TakenAwayGroupsStore()
 
     func body(content: Content) -> some View {
         content
@@ -26,19 +29,18 @@ private struct SyncLifecycle: ViewModifier {
                 let runtime = SyncRuntime.shared
                 runtime.onGroupJoined = { group in
                     router.open(.group(group.rawValue))
-                    if let claim = runtime.takeClaim(for: group) {
-                        // the invite was for someone added by name: ask first, notifications after
-                        switch claim {
-                        case .person(let person): router.joinClaim = JoinClaim(group: group, person: person)
-                        case .askWho: router.joinClaim = JoinClaim(group: group, person: nil)
-                        }
-                    } else if NotificationAsk.shouldAsk() {
-                        // joining is when changes from other people start to arrive
-                        asksForNotifications = true
-                    }
+                    let invitedAs = runtime.takeClaim(for: group)
+                    guard let services else { return }
+                    // someone added by name may be the person joining, so that is asked first
+                    prompts.joined(
+                        claim: invitedAs.flatMap { JoinClaim.asking($0, in: group, services: services) },
+                        name: NameQuestion(group: group, services: services)
+                    )
                 }
-                runtime.onInvitationFailed = { failure = $0 }
+                runtime.onInvitationFailed = { prompts.failure = $0 }
+                prompts.takenAway = takenAway.groups
                 if let services {
+                    prompts.needsName = { NameQuestion.isNeeded(services: services) }
                     try? AccountProfile.shared.applyNameIfNoProfile(to: services.people)
                     await runtime.start(services: services)
                     #if DEBUG
@@ -51,36 +53,32 @@ private struct SyncLifecycle: ViewModifier {
             .onChange(of: router.pendingJoin, initial: true) { _, invite in
                 guard let invite else { return }
                 router.pendingJoin = nil
-                confirmingJoin = invite
+                prompts.confirming = invite
             }
-            .confirmationDialog("Join This Group?", isPresented: confirmingJoinBinding, titleVisibility: .visible,
-                                presenting: confirmingJoin) { invite in
-                Button("Join Group") { join(invite) }
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("Only join groups from people you know. They'll see your iCloud name, and the group's expenses will appear in Splt.")
+            .onReceive(NotificationCenter.default.publisher(for: TakenAwayGroupsStore.didChange)) { _ in
+                prompts.takenAway = takenAway.groups
             }
-            .sheet(item: joinClaimBinding, onDismiss: {
-                if NotificationAsk.shouldAsk() { asksForNotifications = true }
-            }) { claim in
-                if let services {
-                    JoinGroupSheet(claim: claim, services: services)
+            .task(id: due) {
+                guard let due else { return }
+                while due.waitsForClearScreen, !Task.isCancelled, !PresentedScreens.isClear {
+                    try? await Task.sleep(for: .milliseconds(400))
                 }
+                guard !Task.isCancelled else { return }
+                typedName = ""
+                prompts.show(due)
             }
-            .notificationAsk(isPresented: notificationAskBinding)
-            .alert("Couldn't Join Group", isPresented: failureBinding) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
-            }
+            .modifier(JoinPrompts(prompts: prompts, services: services, typedName: $typedName, join: join))
+            .modifier(TakenAwayPrompt(prompts: prompts, store: takenAway))
     }
 
-    private var confirmingJoinBinding: Binding<Bool> {
-        Binding(get: { confirmingJoin != nil && !router.isTourUp }, set: { if !$0 { confirmingJoin = nil } })
+    private var due: SyncPrompts.Prompt? {
+        prompts.due(on: SyncPrompts.Screen(
+            isTourUp: router.isTourUp, hasUnsavedForm: router.hasUnsavedForm, hasSheet: router.sheet != nil,
+            isInFront: scenePhase == .active && lock?.isLocked != true
+        ))
     }
 
     private func join(_ invite: JoinInvite) {
-        confirmingJoin = nil
         // someone who never chose a name joins with the one the group already knows them by, so
         // "Hana joined Lisbon Trip" says Hana from the first moment, on every device
         if let name = invite.name, let services {
@@ -99,7 +97,10 @@ private struct SyncLifecycle: ViewModifier {
         else { return }
         router.open(.group(trip.id.rawValue))
         let everyone = ProcessInfo.processInfo.arguments.contains("-samplejoineveryone")
-        router.joinClaim = JoinClaim(group: trip.id, person: everyone ? nil : hana.id)
+        prompts.joined(
+            claim: JoinClaim(group: trip.id, person: everyone ? nil : hana.id),
+            name: NameQuestion(group: trip.id, services: services)
+        )
     }
 
     /// `-sampledata -samplestatus` shows who has the sample groups as the phone that owns them would:
@@ -121,18 +122,76 @@ private struct SyncLifecycle: ViewModifier {
         )
     }
     #endif
+}
 
-    // Nothing can show over the welcome tour's cover, so these wait until it has closed.
+/// The join confirmation and what follows it: which one you are, your name, then notifications.
+private struct JoinPrompts: ViewModifier {
+    let prompts: SyncPrompts
+    let services: DataServices?
+    @Binding var typedName: String
+    let join: (JoinInvite) -> Void
 
-    private var joinClaimBinding: Binding<JoinClaim?> {
-        Binding(get: { router.isTourUp ? nil : router.joinClaim }, set: { router.joinClaim = $0 })
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                "Join This Group?", isPresented: prompts.isShowing(.confirmJoin),
+                titleVisibility: .visible, presenting: prompts.showing?.invite
+            ) { invite in
+                Button("Join Group") { join(invite) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Only join groups from people you know. They'll see your iCloud name, and the group's expenses will appear in Splt.")
+            }
+            .alert("Couldn't Join Group", isPresented: prompts.isShowing(.joinFailed)) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(prompts.showing?.failure ?? "")
+            }
+            .sheet(item: claimBinding, onDismiss: prompts.didClose) { claim in
+                if let services {
+                    JoinGroupSheet(claim: claim, services: services)
+                }
+            }
+            .alert("What's Your Name?", isPresented: prompts.isShowing(.name)) {
+                TextField("Your Name", text: $typedName)
+                    .textContentType(.name)
+                    .textInputAutocapitalization(.words)
+                Button("Save", action: saveName)
+                    .disabled(typedName.tidied.isEmpty)
+                Button("Not Now", role: .cancel) {}
+            } message: {
+                Text(prompts.showing?.nameQuestion?.message ?? "")
+            }
+            .notificationAsk(isPresented: prompts.isShowing(.notifications))
     }
 
-    private var notificationAskBinding: Binding<Bool> {
-        Binding(get: { asksForNotifications && !router.isTourUp }, set: { asksForNotifications = $0 })
+    private var claimBinding: Binding<JoinClaim?> {
+        // the sheet says itself when it has closed, so nothing is waited for here
+        Binding(get: { prompts.showing?.claim }, set: { if $0 == nil { prompts.close() } })
     }
 
-    private var failureBinding: Binding<Bool> {
-        Binding(get: { failure != nil && !router.isTourUp }, set: { if !$0 { failure = nil } })
+    private func saveName() {
+        guard let services else { return }
+        // only asked when no name was ever chosen, which is when this takes one
+        try? AccountProfile.shared.takeInvitedName(typedName, people: services.people)
+    }
+}
+
+/// Says a group someone else shared is gone, which this person didn't ask for.
+private struct TakenAwayPrompt: ViewModifier {
+    let prompts: SyncPrompts
+    let store: TakenAwayGroupsStore
+
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                TakenAwayText.title(for: prompts.showing?.takenAwayGroups ?? []),
+                isPresented: prompts.isShowing(.takenAway),
+                presenting: prompts.showing?.takenAwayGroups
+            ) { groups in
+                Button("OK", role: .cancel) { store.acknowledge(groups.map(\.id)) }
+            } message: { groups in
+                Text(TakenAwayText.message(for: groups))
+            }
     }
 }

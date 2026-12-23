@@ -364,6 +364,29 @@ struct UIRouterTests {
         #expect(router.friendsPath == [.friend(id)])
     }
 
+    @Test func aLinkWaitingAtCreateOpensInsteadOfTheNewGroup() {
+        let router = Router()
+        router.present(.newGroup)
+        router.hasUnsavedForm = true
+        router.open(.friend(id))
+        #expect(router.sheet == .newGroup)
+        // Create saved the group: the link opens and says so, so New Group doesn't open its own
+        #expect(router.formWasSaved())
+        #expect(router.sheet == nil)
+        #expect(router.friendsPath == [.friend(id)])
+    }
+
+    @Test func withNoLinkWaitingTheNewGroupOpensAtOnce() {
+        let router = Router()
+        router.present(.newGroup)
+        router.hasUnsavedForm = true
+        #expect(!router.formWasSaved())
+        #expect(router.sheet == .newGroup)
+        router.open(.group(id))
+        #expect(router.sheet == nil)
+        #expect(router.groupsPath == [.group(id)])
+    }
+
     @Test func onlyTheLatestLinkIsKeptWhileAFormIsOpen() {
         let router = Router()
         router.sheet = .addExpense

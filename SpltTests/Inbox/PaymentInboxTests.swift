@@ -47,6 +47,124 @@ struct PaymentInboxStateTests {
         #expect(state.lastWalletCaptureAt == nil)
     }
 
+    // MARK: Payments with no name
+
+    @Test func paymentsWithNoNameTeachNothing() {
+        var state = PaymentInboxState()
+        // three unnamed payments of one amount, a month apart
+        let unnamed = (0..<3).map { month in
+            state.capture(merchant: "", amount: usd(45), date: now.addingTimeInterval(Double(month) * 30 * 86_400), source: .text, now: now).payment
+        }
+        for payment in unnamed {
+            #expect(payment.isUnnamed)
+            #expect(!state.isRecurring(payment))
+        }
+        let mutedAfterOne = state.resolve(id: unnamed[0].id, as: .dismissed, now: now)
+        let mutedAfterTwo = state.resolve(id: unnamed[1].id, as: .dismissed, now: now)
+        #expect(!mutedAfterOne)
+        #expect(!mutedAfterTwo)
+        state.resolve(id: unnamed[2].id, as: .split, groupID: UUID(), category: .dining, now: now)
+        #expect(state.merchants.isEmpty)
+
+        let next = state.capture(merchant: "", amount: usd(90), date: now.addingTimeInterval(86_400), source: .text, now: now).payment
+        #expect(state.memory(for: next) == nil)
+        #expect(PaymentScorer().priority(of: next, in: state) == .high)
+    }
+
+    @Test func anUnnamedPaymentIsKnownInAnyLanguage() throws {
+        // saved while the phone was in German, read after it was changed
+        let saved = PendingPayment(
+            id: UUID(), merchant: "Kartenzahlung", amount: usd(45), date: now, source: .text, hasName: false
+        )
+        let read = try JSONDecoder().decode(PendingPayment.self, from: JSONEncoder().encode(saved))
+        #expect(read.isUnnamed)
+        // one from before that was kept, by the only name it was ever given
+        #expect(PendingPayment.isUnnamed("Card Payment"))
+        #expect(PendingPayment.isUnnamed("  "))
+        #expect(!PendingPayment.isUnnamed("Taqueria"))
+        #expect(!PendingPayment.isUnnamed("7-11"))
+    }
+
+    @Test func aMuteOnEveryUnnamedPaymentIsFreed() throws {
+        var old = PaymentInboxState()
+        old.merchants = [
+            MerchantKey.make("Card Payment"): MerchantMemory(groupID: UUID(), dismissCount: 2, isMuted: true),
+            "blue bottle": MerchantMemory(dismissCount: 2, isMuted: true)
+        ]
+        let read = try JSONDecoder().decode(PaymentInboxState.self, from: JSONEncoder().encode(old))
+        #expect(read.merchants.keys.sorted() == ["blue bottle"])
+        #expect(read.merchants["blue bottle"]?.isMuted == true)
+    }
+
+    // MARK: The first tap
+
+    @Test func aWalletTapCountsEvenWhenATextCaughtThePaymentFirst() {
+        var state = PaymentInboxState()
+        state.capture(merchant: "NOBU NYC", amount: usd(142), date: now, source: .text, now: now)
+        #expect(state.lastWalletCaptureAt == nil)
+        let tap = now.addingTimeInterval(60)
+        let again = state.capture(merchant: "Nobu", amount: usd(142), date: tap, source: .wallet, now: tap)
+        #expect(!again.isNew)
+        #expect(state.pending.count == 1)
+        #expect(state.lastWalletCaptureAt == tap)
+    }
+
+    // MARK: Marked Mine
+
+    @Test func markedMineIsNewestFirstAndLastsThirtyDays() {
+        var state = PaymentInboxState()
+        let names = ["Taxi", "Nobu", "Blue Bottle"]
+        // paid three, one and two days ago
+        let payments = zip(names, [3.0, 1.0, 2.0]).map { name, days in
+            state.capture(merchant: name, amount: usd(9), date: now.addingTimeInterval(-days * 86_400), source: .wallet, now: now).payment
+        }
+        for payment in payments { state.resolve(id: payment.id, as: .dismissed, now: now) }
+        let split = state.capture(merchant: "Dinner", amount: usd(60), date: now, source: .wallet, now: now).payment
+        state.resolve(id: split.id, as: .split, now: now)
+
+        #expect(state.markedMine(at: now).map(\.merchant) == ["Nobu", "Blue Bottle", "Taxi"])
+        #expect(state.markedMine(at: now.addingTimeInterval(30 * 86_400)).count == 3)
+        #expect(state.markedMine(at: now.addingTimeInterval(30 * 86_400 + 60)).isEmpty)
+    }
+
+    @Test func puttingBackTakesBackWhatMineTaught() {
+        var state = PaymentInboxState()
+        let payments = (0..<2).map { day in
+            state.capture(merchant: "Blue Bottle", amount: usd(6), date: now.addingTimeInterval(Double(day) * 86_400), source: .wallet, now: now).payment
+        }
+        state.resolve(id: payments[0].id, as: .dismissed, now: now)
+        state.resolve(id: payments[1].id, as: .dismissed, now: now)
+        #expect(state.memory(for: payments[0])?.isMuted == true)
+
+        // the older of the two, long after its own Undo went
+        let later = now.addingTimeInterval(5 * 86_400)
+        let back = state.putBack(id: payments[0].id, now: later)
+        #expect(back)
+        #expect(state.payment(id: payments[0].id)?.status == .pending)
+        #expect(state.payment(id: payments[0].id)?.resolvedAt == nil)
+        // unmuted, and counting starts again, as after Undo
+        #expect(state.memory(for: payments[0]) == nil)
+        #expect(state.markedMine(at: later).map(\.id) == [payments[1].id])
+        // one no longer marked Mine changes nothing
+        let again = state.putBack(id: payments[0].id, now: later)
+        #expect(!again)
+    }
+
+    @Test func puttingBackOneATripLeftOutTakesNothingBack() {
+        var state = PaymentInboxState()
+        let payments = (0..<3).map { day in
+            state.capture(merchant: "Blue Bottle", amount: usd(6), date: now.addingTimeInterval(Double(day) * 86_400), source: .wallet, now: now).payment
+        }
+        // unticked in a wrap-up, which teaches nothing, then two marked Mine that mute the shop
+        state.resolve(id: payments[0].id, as: .dismissed, learns: false, now: now)
+        state.resolve(id: payments[1].id, as: .dismissed, now: now)
+        state.resolve(id: payments[2].id, as: .dismissed, now: now)
+        let back = state.putBack(id: payments[0].id, now: now)
+        #expect(back)
+        #expect(state.memory(for: payments[0])?.isMuted == true)
+        #expect(state.memory(for: payments[0])?.dismissCount == 2)
+    }
+
     @Test func merchantKeyDropsStoreNumbers() {
         #expect(MerchantKey.make("STARBUCKS #1234") == "starbucks")
         #expect(MerchantKey.make("Blue Bottle Coffee") == "blue bottle coffee")
@@ -645,11 +763,12 @@ struct PaymentSplitterTests {
     @Test func tryingAWrapUpAgainAddsEachPaymentOnce() throws {
         let (services, inbox, wrapUp) = try tripToWrapUp()
         let controller = InboxController(services: services, inbox: inbox)
-        let kept = Set(wrapUp.payments.map(\.id))
+        var choices = WrapUpChoices(payments: wrapUp.payments)
         // the first try split the taxi before it stopped
         try inbox.split(wrapUp.payments[0], into: wrapUp.trip, services: services)
 
-        #expect(controller.wrapUp(wrapUp, keeping: kept))
+        let done = controller.wrapUp(wrapUp, choices: &choices)
+        #expect(done)
         let expenses = try services.expenses.expenses(in: wrapUp.trip.id, includeDeleted: false)
         #expect(expenses.map(\.title).sorted() == ["Taxi", "Time Out Market"])
         #expect(wrapUp.payments.allSatisfy { inbox.payment(id: $0.id)?.status == .split })
@@ -663,7 +782,9 @@ struct PaymentSplitterTests {
         // marked Mine from its notification while the wrap-up was open
         inbox.dismiss(dinner.id)
 
-        #expect(controller.wrapUp(wrapUp, keeping: Set(wrapUp.payments.map(\.id))))
+        var choices = WrapUpChoices(payments: wrapUp.payments)
+        let done = controller.wrapUp(wrapUp, choices: &choices)
+        #expect(done)
         let expenses = try services.expenses.expenses(in: wrapUp.trip.id, includeDeleted: false)
         #expect(expenses.map(\.title) == ["Taxi"])
         #expect(inbox.payment(id: dinner.id)?.status == .dismissed)

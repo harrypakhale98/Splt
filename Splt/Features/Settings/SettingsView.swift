@@ -1,12 +1,11 @@
 import SwiftUI
-import UserNotifications
 
 /// The preference, sync, import, backup and about sections of the Account screen.
 struct SettingsSections: View {
     @Environment(Router.self) private var router
     @Environment(AppLock.self) private var lock
     @Environment(\.scenePhase) private var scenePhase
-    @State private var notificationsBlocked = false
+    @State private var permission = NotificationPermission()
     @State private var lockKind = BiometricKind.faceID
     @State private var lockAvailable = true
     private let preferences = Preferences()
@@ -31,10 +30,10 @@ struct SettingsSections: View {
                     .tint(Ink.switchOn)
                 Toggle("Notifications", isOn: preferences.$notificationsEnabled)
                     .tint(Ink.switchOn)
-                    .task(id: preferences.notificationsEnabled) { await checkNotifications() }
+                    .task(id: preferences.notificationsEnabled) { await permission.check() }
                     .onChange(of: scenePhase) { _, phase in
                         if phase == .active {
-                            Task { await checkNotifications() }
+                            Task { await permission.check() }
                             refreshLock()
                         }
                     }
@@ -49,29 +48,18 @@ struct SettingsSections: View {
             SectionHeader("Preferences")
         } footer: {
             // nothing at all when there is nothing to say, so no empty element is left for VoiceOver
-            if notificationsBlocked || !lockAvailable || preferences.biometricLockEnabled {
+            if permission.isBlocked || !lockAvailable || preferences.biometricLockEnabled {
                 VStack(alignment: .leading, spacing: 0) {
-                    if notificationsBlocked {
-                        // turning the toggle on can't work until notifications are allowed in the Settings app
-                        Text("Notifications are turned off in the Settings app.")
-                            .font(.footnote)
-                            .foregroundStyle(Ink.secondary)
-                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                            Link("Open Settings", destination: url)
-                                .font(.footnote)
-                                .foregroundStyle(Ink.text)
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                    }
+                    // turning the toggle on can't work until notifications are allowed in the Settings app
+                    if permission.isBlocked { NotificationsOffNote() }
                     if !lockAvailable {
                         Text("Set a passcode on your iPhone to lock Splt with \(lockKind.name).")
                             .font(.footnote)
-                            .foregroundStyle(Ink.secondary)
+                            .sectionFooterStyle()
                     } else if preferences.biometricLockEnabled {
                         Text("Splt asks for \(lockKind.name) when you open it, and again if you have been away for more than \(Int(AppLock.gracePeriod)) seconds.")
                             .font(.footnote)
-                            .foregroundStyle(Ink.secondary)
+                            .sectionFooterStyle()
                     }
                 }
             }
@@ -139,11 +127,6 @@ struct SettingsSections: View {
     private func refreshLock() {
         lockKind = lock.kind
         lockAvailable = lock.isAvailable
-    }
-
-    private func checkNotifications() async {
-        let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-        notificationsBlocked = status == .denied
     }
 }
 

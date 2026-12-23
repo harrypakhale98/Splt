@@ -46,12 +46,18 @@ final class SyncCoordinator {
     var onJoinedAsKnownMember: (@MainActor (GroupID) -> Void)?
     /// Reads who is in a share. A seam for tests: a share built on the device has only its owner.
     var participants: (CKShare) -> [ParticipantSnapshot] = ParticipantMapper.snapshots(from:)
+    /// Reads when iCloud made a share. A seam for tests: a share built on the device was never saved,
+    /// so it has no date.
+    var shareCreatedAt: (CKShare) -> Date? = { $0.creationDate }
 
     init(services: DataServices, adapter: SyncStoreAdapter, retry: RetryScheduler? = nil) {
         self.services = services
         self.adapter = adapter
         self.retry = retry
-        adapter.onMetadataChange = { [weak self] in self?.publishShares() }
+        adapter.onMetadataChange = { [weak self] in
+            self?.publishShares()
+            self?.localCopiesMayHaveChanged()
+        }
     }
 
     func setRetry(_ scheduler: RetryScheduler) {
@@ -140,6 +146,7 @@ final class SyncCoordinator {
         try adoptIdentity()
         showsShares = true
         publishShares()
+        countLocalOnlyGroups()
     }
 
     /// Sync is stopping or nobody is signed in, so this phone can no longer tell who has which group.
@@ -147,6 +154,8 @@ final class SyncCoordinator {
         showsShares = false
         shownShares = nil
         services.memberStatus.clear()
+        // whether anything waits is asked again once sync runs
+        restartWaitingGrace()
     }
 
     /// Local changes are only queued once the first fetch has told us which zones are shared.
@@ -167,7 +176,12 @@ final class SyncCoordinator {
         try adoptIdentity()
         try finishLeaves(givingUpOn: refused)
         let plan = try adapter.collectOutgoing()
+        noteOutgoing(!plan.isEmpty)
+        // a group kept only on this phone may just have been deleted here
+        countLocalOnlyGroups()
         guard !plan.isEmpty else { return }
+        // a change made here can be the row that says someone was removed, which their older rows stop counting at
+        publishShares(recordsChangedIn: Set((plan.saves + plan.deletes).map(\.zoneID.zoneName)))
         for scope in DatabaseScope.allCases {
             var part = plan.part(for: scope)
             // a group whose share record could not be deleted is left by giving up its zone instead
@@ -224,6 +238,9 @@ final class SyncCoordinator {
         var detached: Set<String>?
         var readings: [String: ShareReading]?
         var hasListedEverything: Bool
+        /// Per group this person shared, the members its share does not list as accepted whose own
+        /// changes are in it all the same (`MemberActivity`). Read from the store, never saved.
+        var active: [String: Set<PersonID>] = [:]
     }
 
     func noteFetchedOnce() {
@@ -232,17 +249,49 @@ final class SyncCoordinator {
         publishShares()
     }
 
-    private func publishShares() {
+    /// `changed` are the group zones whose records changed since this was last called, here or in a
+    /// batch that arrived.
+    private func publishShares(recordsChangedIn changed: Set<String> = []) {
         guard showsShares else { return }
         let metadata = adapter.metadata
         // while a fetch that began with nothing is still listing zones, one of them may be this very group
-        let shown = ShownShares(
+        var shown = ShownShares(
             zones: metadata.zones, detached: metadata.detachedZones, readings: metadata.shareReadings,
             hasListedEverything: hasFetchedOnce && metadata.unlistedZones == nil
         )
+        // This runs for every batch, so activity is only read where it can change a label: in a group
+        // this person shared, when its share or its records changed, and then only for the members the
+        // share does not list. Everywhere else what was read before stands.
+        for (zone, reading) in metadata.shareReadings ?? [:]
+        where reading.isShared && reading.isOwner && metadata.isKnown(zoneName: zone) && !metadata.isDetached(zoneName: zone) {
+            if !changed.contains(zone), reading == shownShares?.readings?[zone], let read = shownShares?.active[zone] {
+                shown.active[zone] = read
+            } else {
+                shown.active[zone] = activeMembers(inZone: zone, reading: reading)
+            }
+        }
         guard shown != shownShares else { return }
         shownShares = shown
-        services.memberStatus.publish(metadata.shareStates(), unlisted: shown.hasListedEverything ? .notShared : .unknown)
+        services.memberStatus.publish(
+            metadata.shareStates(active: shown.active), unlisted: shown.hasListedEverything ? .notShared : .unknown
+        )
+    }
+
+    /// The members of a group this person shared who made a change of their own in it since this share
+    /// was made, among those the share does not list as accepted. A name nobody has joined as is left
+    /// out: it is "not on Splt" whatever the activity holds. If the store cannot be read nobody counts,
+    /// which is what was shown before activity was looked at.
+    private func activeMembers(inZone zone: String, reading: ShareReading) -> Set<PersonID> {
+        guard let group = GroupID(uuidString: zone), let members = try? services.groups.group(id: group)?.memberIDs else { return [] }
+        let listed = Set(reading.accepted.map(CloudIdentity.personID(forUserRecordName:)))
+        var unlisted = members.filter { !listed.contains($0) }
+        guard !unlisted.isEmpty else { return [] }
+        // a member whose record has not arrived yet stays in: nothing says they are only a name
+        let names = Set(((try? services.people.people(ids: unlisted)) ?? []).filter(\.isWithoutTheApp).map(\.id))
+        unlisted.removeAll { names.contains($0) }
+        let cutoff = MemberActivity.cutoff(forShareCreatedAt: reading.createdAt)
+        let activity = MemberActivity(context: services.environment.context)
+        return (try? activity.active(among: unlisted, in: group, after: cutoff)) ?? []
     }
 
     /// Keeps what a group's share says about who accepted it, or that the group has no share (nil).
@@ -259,7 +308,8 @@ final class SyncCoordinator {
             return
         }
         let reading = ShareReading(
-            participants: participants(share), isOwner: isOwner, myUserRecordName: user, modifiedAt: share.modificationDate
+            participants: participants(share), isOwner: isOwner, myUserRecordName: user,
+            modifiedAt: share.modificationDate, createdAt: shareCreatedAt(share)
         )
         note(reading, in: zone, onlyIfUnread: onlyIfUnread)
     }
@@ -269,6 +319,13 @@ final class SyncCoordinator {
         guard adapter.metadata.isKnown(zoneName: zone.zoneName), !adapter.isImpostor(zone) else { return }
         adapter.updateMetadata { metadata in
             let old = metadata.shareReadings?[zone.zoneName]
+            var reading = reading
+            // A share that comes without the date it was made keeps the one already read, so the same
+            // share read two ways is one reading and not a change each time. Should it be a newer
+            // share after all, an older date only lets more activity count, as no date would.
+            if reading?.isShared == true, reading?.createdAt == nil, old?.isShared == true {
+                reading?.createdAt = old?.createdAt
+            }
             if old == reading || (onlyIfUnread && old != nil) { return }
             // two answers can pass each other on the way here: the one iCloud changed later stands
             if let known = old?.modifiedAt, let new = reading?.modifiedAt, new < known { return }
@@ -291,6 +348,98 @@ final class SyncCoordinator {
         let before = machine.status
         change(&machine)
         if machine.status != before { onStatusChange?(machine.status) }
+    }
+
+    // MARK: Waiting to send
+
+    /// How long changes may wait before the status says so. A send takes a second or two, and saying
+    /// "Waiting to Send" for that long would only flicker. With zero it is said at once.
+    var waitingGrace: Duration = .seconds(10)
+    private var waitingGraceTask: Task<Void, Never>?
+    /// Tells one wait from the next, so a wait that was called off cannot speak for a later one.
+    private var waitingRound = 0
+
+    /// Keeps the status in step with whether anything made here still has to reach iCloud. Up to date
+    /// is only said when nothing does. What waits is what would be sent (`collectOutgoing`), so a group
+    /// kept only on this phone, which never sends, is not waiting.
+    private func noteOutgoing(_ waits: Bool) {
+        guard waits else {
+            stopWaiting()
+            return
+        }
+        guard !machine.isWaitingToSend, waitingGraceTask == nil else { return }
+        guard waitingGrace > .zero else {
+            updateStatus { $0.isWaitingToSend = true }
+            return
+        }
+        waitingRound += 1
+        let round = waitingRound
+        // Detached, as the retry is: this can start inside CKSyncEngine's delegate callback.
+        waitingGraceTask = Task.detached { [weak self, waitingGrace] in
+            try? await Task.sleep(for: waitingGrace)
+            await self?.waitingGraceEnded(round: round)
+        }
+    }
+
+    private func waitingGraceEnded(round: Int) {
+        guard round == waitingRound, waitingGraceTask != nil else { return }
+        waitingGraceTask = nil
+        // asked again: what was waiting may have gone out, or gone with its group, with no reconcile since
+        guard isReady, let plan = try? adapter.collectOutgoing(), !plan.isEmpty else { return }
+        updateStatus { $0.isWaitingToSend = true }
+    }
+
+    /// Nothing waits any more.
+    private func stopWaiting() {
+        waitingGraceTask?.cancel()
+        waitingGraceTask = nil
+        updateStatus { $0.isWaitingToSend = false }
+    }
+
+    /// A wait that is not showing yet starts over with the next check, as after a send that went
+    /// through. One that is showing stays until nothing waits.
+    private func restartWaitingGrace() {
+        waitingGraceTask?.cancel()
+        waitingGraceTask = nil
+    }
+
+    /// Asks the store whether anything waits, after an event that no reconcile follows.
+    private func checkOutgoing() {
+        guard isReady, let plan = try? adapter.collectOutgoing() else { return }
+        noteOutgoing(!plan.isEmpty)
+    }
+
+    /// The same, but only while something was waiting: what arrives can end a wait, by replacing the
+    /// change or taking its group away, and never starts one.
+    private func checkOutgoingIfWaiting() {
+        guard machine.isWaitingToSend || waitingGraceTask != nil else { return }
+        checkOutgoing()
+    }
+
+    // MARK: Groups only on this phone
+
+    /// The local copies the count was last made from.
+    private var countedLocalCopies: Set<String>?
+
+    /// Sync bookkeeping changes with every batch, so the groups are only counted again when the set of
+    /// local copies did.
+    private func localCopiesMayHaveChanged() {
+        guard adapter.metadata.detachedZones != countedLocalCopies else { return }
+        countLocalOnlyGroups()
+    }
+
+    /// Counts the groups kept on this phone only: live groups that are in no zone of this iCloud account,
+    /// because another account left them here or their iCloud data was deleted. They never sync, and
+    /// "Up to Date" says so. The hidden group behind a friend is not one the person would count.
+    private func countLocalOnlyGroups() {
+        let copies = adapter.metadata.detachedZones
+        countedLocalCopies = copies
+        var count = 0
+        if let copies, !copies.isEmpty {
+            let groups = (try? services.groups.groups(includeArchived: true)) ?? []
+            count = groups.filter { $0.kind != .friend && copies.contains($0.id.description) }.count
+        }
+        updateStatus { $0.localOnlyGroups = count }
     }
 
     // MARK: Fetched
@@ -345,6 +494,8 @@ final class SyncCoordinator {
             try clearSendFailuresIfNothingIsLeft(in: scope)
         }
         if needsSend { try reconcile() }
+        // a group that is gone takes what was waiting in it along
+        if !deleted.isEmpty { checkOutgoingIfWaiting() }
     }
 
     /// A group that is gone takes the sends that failed in it along. With nothing left to send in that
@@ -365,15 +516,21 @@ final class SyncCoordinator {
         for deletion in deletions where deletion.id.recordName == CKRecordNameZoneWideShare {
             noteShare(nil, in: deletion.id.zoneID)
         }
-        try take(report)
+        // a row taken out of a group's activity changes what is there to go by, as a new one does
+        let emptied = report.removedActivity.isEmpty ? [] : Set(deletions.map(\.id.zoneID.zoneName))
+        try take(report, alsoChangedIn: emptied)
+        // a record deleted elsewhere is no longer waiting to be sent from here
+        if !deletions.isEmpty { checkOutgoingIfWaiting() }
         onRemoteChanges?(report)
     }
 
-    private func take(_ report: ApplyReport) throws {
+    private func take(_ report: ApplyReport, alsoChangedIn zones: Set<String> = []) throws {
         for id in report.requeue {
             queues[id.zoneID.scope]?.queue(saves: [id])
         }
         foldItemClaims(inZones: report.touchedZones)
+        // someone's first change in a group clears "hasn't joined yet" as it arrives
+        publishShares(recordsChangedIn: report.touchedZones.union(zones))
         try afterRemoteChanges(report)
     }
 
@@ -446,6 +603,8 @@ final class SyncCoordinator {
             }
         }
         noteResult(failures: failures, scope: scope)
+        // no reconcile follows a zone, and a group that was deleted is no longer waiting
+        checkOutgoing()
     }
 
     func sentRecords(
@@ -499,7 +658,13 @@ final class SyncCoordinator {
         let leaving = adapter.metadata.pendingLeaves ?? []
         let refused = Set(failedSaves.filter { SyncFailure($0.error) == .noPermission }.map(\.record.recordID.zoneID.zoneName))
             .intersection(leaving)
-        if failures.isEmpty || !refused.isEmpty { try reconcile(givingUpOn: refused) }
+        if failures.isEmpty || !refused.isEmpty {
+            try reconcile(givingUpOn: refused)
+        } else {
+            // What failed still waits. A failure that is not shown as a problem, such as a busy server,
+            // would otherwise leave the status at up to date.
+            checkOutgoing()
+        }
     }
 
     /// A fetch reports a zone deleted elsewhere or lost by the server, and both are handled there. If the zone
@@ -521,6 +686,8 @@ final class SyncCoordinator {
             failed(worst, source: source)
         } else {
             succeeded(source)
+            // changes are going out, so whatever still waits has not been kept waiting
+            restartWaitingGrace()
         }
     }
 
@@ -566,5 +733,7 @@ final class SyncCoordinator {
             try adoptIdentity()
             updateStatus { $0.clearProblems() }
         }
+        // what waited under another account has been cut loose, so it is no longer waiting
+        checkOutgoing()
     }
 }

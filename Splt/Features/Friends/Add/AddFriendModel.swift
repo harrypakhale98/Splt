@@ -24,22 +24,21 @@ final class AddFriendModel {
     }
 
     var name = ""
-    /// What the invite says about you. Remembered on this device.
-    var inviteName: String {
-        didSet { defaults.set(inviteName, forKey: Self.inviteNameKey) }
-    }
     var errorMessage: String?
 
     private(set) var me: Person?
 
+    /// What invites from this phone called you, which Account keeps in step with your name.
     static let inviteNameKey = "friends.inviteName"
 
     @ObservationIgnored private let people: any PersonRepository
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let visibility: FriendVisibilityStore
+    /// Tells an invite of your own, opened here, from a friend's.
+    @ObservationIgnored private let inviteName: String
 
     init(services: DataServices, defaults: UserDefaults = .standard) {
         people = services.people
-        self.defaults = defaults
+        visibility = FriendVisibilityStore(defaults: defaults)
         let me = try? services.people.me()
         self.me = me
         let saved = defaults.string(forKey: Self.inviteNameKey) ?? ""
@@ -48,13 +47,6 @@ final class AddFriendModel {
     }
 
     var canAddByName: Bool { !name.tidied.isEmpty }
-
-    /// The invite to share, once you have said what to call yourself.
-    var myInvite: FriendInvite? {
-        let trimmed = inviteName.tidied
-        guard !trimmed.isEmpty else { return nil }
-        return FriendInvite(name: trimmed)
-    }
 
     // MARK: Adding
 
@@ -74,7 +66,7 @@ final class AddFriendModel {
         var results: [Result] = []
         for contact in contacts {
             if let existing = contact.existingID, let person = try? people.person(id: existing) {
-                results.append(.existing(person))
+                results.append(addAgain(person))
             } else if let result = try? add(name: contact.name, contactHint: contact.contactHint, kind: .placeholder) {
                 results.append(result)
             }
@@ -91,7 +83,7 @@ final class AddFriendModel {
         do {
             if let id = invite.personID.map(PersonID.init(rawValue:)) {
                 if id == me?.id { throw Failure.yourself }
-                if let known = try people.person(id: id) { return .existing(known) }
+                if let known = try people.person(id: id) { return addAgain(known) }
             } else if isMyInviteName(invite.name) {
                 throw Failure.yourself
             }
@@ -105,15 +97,25 @@ final class AddFriendModel {
     private func add(name: String, contactHint: String?, kind: PersonKind) throws -> Result {
         let tidy = name.tidied
         guard !tidy.isEmpty else { throw Failure.emptyName }
-        if let match = try people.friends().first(where: { Self.sameName($0.name, tidy) }) {
-            return .existing(match)
+        let matches = try people.friends().filter { Self.sameName($0.name, tidy) }
+        // of two with the same name, the one in the Friends list, then a hidden one, then a blocked one
+        if let match = matches.first(where: { visibility.state(of: $0.id) == nil })
+            ?? matches.first(where: { visibility.state(of: $0.id) == .hidden }) ?? matches.first {
+            return addAgain(match)
         }
         let person = Person(name: tidy, contactHint: contactHint, kind: kind)
         try people.add(person)
         return .created(person)
     }
 
-    /// The name exactly as your own invite gives it, ignoring case and spaces at the ends.
+    /// Someone already here. Adding a hidden friend shows them again. A blocked one stays blocked: that
+    /// is only taken back where it says so.
+    private func addAgain(_ person: Person) -> Result {
+        if visibility.state(of: person.id) == .hidden { visibility.set(nil, for: person.id) }
+        return .existing(person)
+    }
+
+    /// The name exactly as your own invite gave it, ignoring case and spaces at the ends.
     private func isMyInviteName(_ name: String) -> Bool {
         let mine = inviteName.tidied
         return !mine.isEmpty && mine.caseInsensitiveCompare(name.tidied) == .orderedSame

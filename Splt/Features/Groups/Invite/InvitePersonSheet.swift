@@ -3,15 +3,20 @@ import SwiftUI
 
 /// Invites people who don't have the group yet, built like Remind: the message, then the ways to send it.
 /// The link is made for one person, or for the whole group chat, so they see their balance before
-/// installing and join as themselves. Someone added by name picks that name when they join.
+/// installing and join as themselves. Someone added by name picks that name when they join. With nobody
+/// waiting, the link is for anyone new.
 struct InvitePersonSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.groupSharing) private var sharing
     @State private var model: InvitePersonModel
     @State private var copyCount = 0
     @State private var composing = false
+    @State private var didSend = false
+    /// Called when there is a link to send.
+    private let onLinkReady: () -> Void
 
-    init(groupID: GroupID, invitee: Invitee, services: DataServices) {
+    init(groupID: GroupID, invitee: Invitee, services: DataServices, onLinkReady: @escaping () -> Void = {}) {
+        self.onLinkReady = onLinkReady
         _model = State(initialValue: InvitePersonModel(groupID: groupID, invitee: invitee, services: services))
     }
 
@@ -59,6 +64,9 @@ struct InvitePersonSheet: View {
             }
             .haptic(.success, trigger: copyCount)
             .task { await model.load(using: sharing) }
+            .onChange(of: model.state) { _, state in
+                if case .ready = state { onLinkReady() }
+            }
         }
         .presentationDetents([.medium, .large])
         .accessibilityIdentifier("invite.sheet")
@@ -82,10 +90,15 @@ struct InvitePersonSheet: View {
                 if let direct {
                     Button("Send Invite", systemImage: "paperplane") { composing = true }
                         .accessibilityIdentifier("invite.send")
-                        .sheet(isPresented: $composing) {
+                        // sent, so there is nothing left to do here. Once the composer is gone, so that
+                        // what follows the invite sheet never lands under it
+                        .sheet(isPresented: $composing, onDismiss: { if didSend { dismiss() } }) {
                             InviteComposer(
                                 recipient: direct, subject: subject, body: model.text(with: links.send)
-                            ) { composing = false }
+                            ) { sent in
+                                didSend = sent
+                                composing = false
+                            }
                             .ignoresSafeArea()
                         }
                     shareLink(links.send) {
@@ -115,6 +128,7 @@ struct InvitePersonSheet: View {
                 .padding(.horizontal, Depth.pageMargin + 4)
         } footer: {
             Text(footer(direct: direct))
+                .sectionFooterStyle()
                 .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
@@ -175,6 +189,7 @@ private struct InviteQRView: View {
                 }
             } footer: {
                 Text(caption)
+                    .sectionFooterStyle()
                     .padding(.horizontal, Depth.pageMargin + 4)
             }
             .raisedSection()

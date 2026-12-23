@@ -148,6 +148,8 @@ struct InboxReview {
         var isStale: Bool
         /// Paid during the trip that is happening now.
         var isInActiveTrip: Bool
+        /// The expense it may be in Splt as already, typed in by hand.
+        var alreadyAdded: AlreadyAdded.Match?
         var id: UUID { payment.id }
     }
 
@@ -178,6 +180,8 @@ struct InboxReview {
     let wrapUps: [WrapUp]
     /// Every trip that gets a wrap-up reminder: trips can follow each other, so this is not only the active one.
     let upcomingWrapUps: [UpcomingWrapUp]
+    /// Payments marked Mine in the last 30 days, newest first, to put back.
+    let markedMine: [PendingPayment]
 
     init(
         state: PaymentInboxState, services: DataServices, now: Date, calendar: Calendar = .current,
@@ -190,6 +194,8 @@ struct InboxReview {
         let trips = picker.groups.filter { $0.kind == .trip }
         let current = SplitTargetPicker.activeTrip(among: trips, on: now, calendar: calendar)
         activeTrip = current
+        markedMine = state.markedMine(at: now)
+        let added = try? AlreadyAdded(state: state, groups: picker.groups, services: services)
         rows = pending.map { payment in
             let trip = SplitTargetPicker.activeTrip(among: trips, on: payment.date, calendar: calendar)
             let scorer = PaymentScorer(
@@ -202,7 +208,8 @@ struct InboxReview {
                 target: picker.target(for: payment, memory: memory),
                 category: memory?.category ?? PaymentScorer.kind(of: payment),
                 isStale: now.timeIntervalSince(payment.agesFrom) > Self.staleAfter,
-                isInActiveTrip: trip != nil && trip?.id == current?.id
+                isInActiveTrip: trip != nil && trip?.id == current?.id,
+                alreadyAdded: added?.match(for: payment)
             )
         }
         wrapUps = trips.compactMap { trip in

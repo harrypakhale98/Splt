@@ -14,14 +14,20 @@ struct GroupShare {
     var isOpenToAnyoneWithLink: Bool { share.publicPermission != .none }
 }
 
-/// An invitation a person opened, as the system hands it to the app.
-/// After joining from an invite page, who the person joining takes over: someone added by name the
-/// invite was made for, or whoever they pick from those still waiting.
+/// After joining, who the person joining takes over: someone added by name the invite was made for,
+/// or whoever they pick from those still waiting.
 enum JoinAs: Hashable, Sendable {
     case person(PersonID)
     case askWho
+
+    /// What an invitation the system hands over asks: a plain iCloud link, opened from a message, a
+    /// code or the system's sharing sheet. Nothing in it says who it is for, so the person joining
+    /// picks, as after an invite for the whole group chat. Otherwise someone the owner had added by
+    /// name would land in the group as a second person.
+    static let fromSystem: JoinAs = .askWho
 }
 
+/// An invitation a person opened, as the system hands it to the app.
 struct ShareInvitation: Sendable {
     let metadata: CKShare.Metadata?
     let groupName: String?
@@ -31,7 +37,8 @@ struct ShareInvitation: Sendable {
     /// Who the person joining becomes: the one the invite was made for, or whoever they pick.
     let claim: JoinAs?
 
-    init(metadata: CKShare.Metadata, claim: JoinAs? = nil) {
+    /// With no claim given this is an invitation the system handed over (`JoinAs.fromSystem`).
+    init(metadata: CKShare.Metadata, claim: JoinAs? = .fromSystem) {
         self.metadata = metadata
         self.groupName = nil
         self.shareURL = nil

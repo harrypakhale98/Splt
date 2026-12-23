@@ -26,6 +26,15 @@ final class Router {
         }
     }
     @ObservationIgnored private var waitingLink: DeepLink?
+
+    /// A form saved its work while still open, so it holds nothing back any more. Returns true when a link
+    /// was waiting and has just opened, which then wins over whatever the form would open.
+    func formWasSaved() -> Bool {
+        let before = openedLinks
+        hasUnsavedForm = false
+        return openedLinks != before
+    }
+
     /// Counts the links that were opened. A screen watches it to close the sheets it presents
     /// itself, which the router cannot reach, so a link never opens out of sight under one.
     private(set) var openedLinks = 0
@@ -50,9 +59,6 @@ final class Router {
     var pendingPayment: UUID?
     /// A group invite made for one person, waiting for sync to accept it.
     var pendingJoin: JoinInvite?
-    /// A group just joined from an invite made for someone added by name, waiting for its
-    /// "which one are you" sheet.
-    var joinClaim: JoinClaim?
 
     var friendsPath: [Route] = []
     var groupsPath: [Route] = []
@@ -225,8 +231,8 @@ final class Router {
     }
 }
 
-/// A group just joined from an invite page, and who the invite was made for: nil when it was for the
-/// whole group chat and the person joining picks themselves.
+/// A group just joined from an invite, and who the invite was made for: nil when it was for the whole
+/// group chat, or a plain iCloud link, and the person joining picks themselves.
 struct JoinClaim: Identifiable, Hashable, Sendable {
     let group: GroupID
     let person: PersonID?

@@ -11,6 +11,10 @@ struct SyncStatusMachine: Equatable, Sendable {
     private var running = 0
     private var problems: [Source: SyncStatus] = [:]
     var isOnline = true
+    /// Changes made here have waited to be sent for longer than a send takes. The coordinator decides.
+    var isWaitingToSend = false
+    /// How many groups are kept on this phone only and never sync.
+    var localOnlyGroups = 0
 
     mutating func began() {
         running += 1
@@ -42,6 +46,10 @@ struct SyncStatusMachine: Equatable, Sendable {
             return message
         }
         if !isOnline || problems.values.contains(.offline) { return .offline }
-        return running > 0 ? .syncing : .idle
+        if running > 0 { return .syncing }
+        // A failure that is not shown as a problem, such as a busy server, still leaves changes
+        // unsent. Up to date is only said when nothing waits.
+        if isWaitingToSend { return .waitingToSend }
+        return localOnlyGroups > 0 ? .idleWithLocalGroups(localOnlyGroups) : .idle
     }
 }

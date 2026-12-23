@@ -67,6 +67,20 @@ struct ExpenseFilterTests {
         #expect(filter.apply(to: [item], names: [:], now: now, calendar: calendar).isEmpty)
     }
 
+    @Test func amountsAreFoundInBothDecimalStyles() {
+        let item = Expense(
+            title: "Dinner", total: usdAmount(4250), date: now, paidBy: PersonID(), split: .equal(participants: [PersonID()])
+        )
+        let german = ExpenseFilter.searchText(of: item, names: [:], locale: Locale(identifier: "de_DE"))
+        #expect(german.contains("42,50"))
+        #expect(german.contains("42.50"))
+        let english = ExpenseFilter.searchText(of: item, names: [:], locale: Locale(identifier: "en_US"))
+        #expect(english.contains("42.50"))
+        #expect(!english.contains("42,50"))
+        // no decimals, so there is only one way to write it
+        #expect(AmountSearchText.texts(for: Money(minorUnits: 5000, currencyCode: "JPY"), locale: Locale(identifier: "de_DE")) == ["5000"])
+    }
+
     @Test func sectionsSortNewestFirst() {
         let items = [
             expense("a", on: utcDate(2026, 3, 1)),

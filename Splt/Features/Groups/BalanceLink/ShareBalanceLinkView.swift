@@ -68,6 +68,7 @@ struct ShareBalanceLinkView: View {
                     }
                 } footer: {
                     Text(footer(fits: link != nil))
+                        .sectionFooterStyle()
                         .padding(.horizontal, Depth.pageMargin + 4)
                 }
                 .raisedSection()

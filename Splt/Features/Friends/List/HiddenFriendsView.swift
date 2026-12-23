@@ -43,6 +43,11 @@ struct HiddenFriendsView: View {
                 }
             } footer: {
                 Text("Blocked people also stay out of search and reminders on this device.")
+                    .font(.footnote)
+                    .sectionFooterStyle()
+                    // a plain list gives a footer its own backing and line, which show on paper
+                    .listRowBackground(Ink.paper)
+                    .listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)

@@ -64,4 +64,34 @@ struct PlaceholderMergeTests {
         #expect(model.suggestions.map(\.name) == ["Sam"])
         #expect(model.others.map(\.name) == ["Priya"])
     }
+
+    @Test func someoneBlockedIsNotOffered() throws {
+        let (fixture, placeholder) = try scene()
+        let visibility = FriendVisibilityStore(defaults: isolatedDefaults())
+        visibility.set(.blocked, for: fixture.sam.id)
+        visibility.set(.hidden, for: fixture.priya.id)
+        let model = MergeFriendModel(
+            placeholder: placeholder, services: fixture.services,
+            merger: LivePlaceholderMerger(services: fixture.services), visibility: visibility
+        )
+        #expect(model.suggestions.isEmpty)
+        #expect(model.others.map(\.name) == ["Priya"])
+    }
+
+    @Test func searchNarrowsBothLists() throws {
+        let (fixture, placeholder) = try scene()
+        let model = MergeFriendModel(
+            placeholder: placeholder, services: fixture.services, merger: LivePlaceholderMerger(services: fixture.services),
+            visibility: FriendVisibilityStore(defaults: isolatedDefaults())
+        )
+        model.query = "PRÍ"
+        #expect(model.suggestions.isEmpty)
+        #expect(model.others.map(\.name) == ["Priya"])
+        model.query = "zoe"
+        #expect(model.others.isEmpty)
+        // nothing found isn't the same as nobody to merge with
+        #expect(!model.hasNobody)
+        model.query = ""
+        #expect(model.suggestions.map(\.name) == ["Sam"])
+    }
 }

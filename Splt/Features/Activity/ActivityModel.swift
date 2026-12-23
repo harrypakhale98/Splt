@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SpltCore
 
-/// Events from the groups you are in, newest first and grouped by day.
+/// Events from the groups you are in, or from one of them, newest first and grouped by day.
 @MainActor
 @Observable
 final class ActivityModel {
@@ -45,6 +45,9 @@ final class ActivityModel {
         return AddExpenseLauncher.startingGroup(among: Array(open), lastUsed: "", left: leftGroups) != nil
     }
 
+    /// The one group this feed is about, on a group's own Activity screen. It isn't a filter: it can't be
+    /// taken off, and it may be a group the filter menu leaves out, such as the one behind a friend.
+    @ObservationIgnored private let onlyGroup: GroupID?
     @ObservationIgnored private let services: DataServices
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let leftGroups: LeftGroupsStore
@@ -64,10 +67,11 @@ final class ActivityModel {
     private static let fillPages = 20
 
     init(
-        services: DataServices, calendar: Calendar = .autoupdatingCurrent, leftGroups: LeftGroupsStore = LeftGroupsStore(),
-        pageSize: Int = ActivityModel.pageSize
+        services: DataServices, onlyGroup: GroupID? = nil, calendar: Calendar = .autoupdatingCurrent,
+        leftGroups: LeftGroupsStore = LeftGroupsStore(), pageSize: Int = ActivityModel.pageSize
     ) {
         self.services = services
+        self.onlyGroup = onlyGroup
         self.calendar = calendar
         self.leftGroups = leftGroups
         self.pageSize = pageSize
@@ -87,7 +91,7 @@ final class ActivityModel {
         limit = pageSize
         // a group's events come from the store for that group alone, so a quiet group fills in one read
         do {
-            entries = try services.activity.entries(in: groupFilter, limit: limit)
+            entries = try services.activity.entries(in: shownGroup, limit: limit)
             try loadRowActions()
         } catch {
             errorMessage = String(localized: "Something went wrong. Please try again.")
@@ -104,7 +108,7 @@ final class ActivityModel {
             groups = Dictionary(
                 try services.groups.groups(includeArchived: true).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }
             )
-            entries = try services.activity.entries(in: groupFilter, limit: limit)
+            entries = try services.activity.entries(in: shownGroup, limit: limit)
             try loadRowActions()
         } catch {
             errorMessage = String(localized: "Something went wrong. Please try again.")
@@ -135,6 +139,9 @@ final class ActivityModel {
 
     // MARK: Showing
 
+    /// The group whose events are read from the store, or nil for all of them.
+    private var shownGroup: GroupID? { onlyGroup ?? groupFilter }
+
     private var isFiltering: Bool {
         typeFilter != .all || groupFilter != nil
     }
@@ -148,7 +155,7 @@ final class ActivityModel {
             limit += pageSize
             extraPages += 1
             do {
-                entries = try services.activity.entries(in: groupFilter, limit: limit)
+                entries = try services.activity.entries(in: shownGroup, limit: limit)
             } catch {
                 errorMessage = String(localized: "Something went wrong. Please try again.")
                 break
@@ -165,7 +172,7 @@ final class ActivityModel {
 
     private func rebuildVisible() {
         visibleEntries = entries.filter { entry in
-            typeFilter.includes(entry.event.kind) && (groupFilter == nil || entry.groupID == groupFilter)
+            typeFilter.includes(entry.event.kind) && (shownGroup == nil || entry.groupID == shownGroup)
         }
         var result: [DaySection] = []
         for entry in visibleEntries {

@@ -161,15 +161,9 @@ extension View {
     }
 
     /// Lifts just the card when a raised row's context menu opens, rather than the whole row.
-    /// Apply directly before `contextMenu`.
+    /// Apply directly before `contextMenu`, with the padding the row was raised with.
     func raisedContextMenuShape(padding: EdgeInsets = Depth.rowPadding) -> some View {
-        // Growing a rounded rectangle grows its corner by the same amount, so start that much
-        // tighter to land on the card's own corner.
-        contentShape(
-            .contextMenuPreview,
-            RoundedRectangle(cornerRadius: max(0, Depth.cardRadius - padding.leading), style: .continuous)
-                .inset(by: -padding.leading)
-        )
+        contentShape(.contextMenuPreview, LiftedRowShape(padding: padding))
     }
 
     /// Lets a section's `raisedRow()` reach the edges of a grouped List.
@@ -189,6 +183,17 @@ extension View {
     /// initials keep their exact contrast. Apply to the filled circle, beneath any initials.
     func solidDisc(diameter: CGFloat) -> some View {
         modifier(SolidDisc(diameter: diameter))
+    }
+}
+
+/// A raised row's content grown by its padding, to the edges of its part of the card. Any taller and
+/// the List's own clip cuts the corners off flat.
+private struct LiftedRowShape: Shape {
+    let padding: EdgeInsets
+
+    func path(in rect: CGRect) -> Path {
+        RoundedRectangle(cornerRadius: Depth.cardRadius, style: .continuous)
+            .path(in: rect.insetBy(dx: -padding.leading, dy: -padding.top))
     }
 }
 

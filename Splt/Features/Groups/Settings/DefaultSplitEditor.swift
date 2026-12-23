@@ -45,6 +45,7 @@ struct DefaultSplitEditor: View {
                     .padding(.horizontal, Depth.pageMargin + 4)
             } footer: {
                 Text(footer)
+                    .sectionFooterStyle()
                     .padding(.horizontal, Depth.pageMargin + 4)
             }
             .raisedSection()

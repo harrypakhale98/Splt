@@ -61,6 +61,7 @@ struct SettleModelTests {
         model.followBalances()
         #expect(model.debts.isEmpty)
         #expect(!model.canRecord)
+        #expect(model.headline == "Sam pays you")
     }
 
     @Test func anAdvanceTheOtherWayKeepsItsAmountWhenTheBalanceMoves() throws {
@@ -148,6 +149,50 @@ struct SettleModelTests {
         #expect(receipt.paymentIDs.count == 2)
         #expect(receipt.total == [usdAmount(2000)])
         #expect(try fixture.services.groups.balances(for: fixture.group.id).isSettled)
+    }
+
+    @Test func severalDebtsNeverTakeInOnesBetweenOthers() throws {
+        let fixture = try Fixture(simplifies: false)
+        try fixture.addExpense("Dinner", cents: 3000)
+        try fixture.addExpense("Lunch", cents: 2000, paidBy: fixture.sam, splitBetween: [fixture.sam.id, fixture.priya.id])
+        let all = try fixture.services.groups.balances(for: fixture.group.id).suggestedSettlements
+        #expect(all.count == 3)
+        let model = model(fixture, debts: all.filter { $0.involves(fixture.me.id) })
+        #expect(model.isBatch)
+        #expect(model.headline == "Payments to you")
+
+        // the balance moves while the sheet is open, and what Priya owes Sam still stays out
+        try fixture.addExpense("Taxi", cents: 600)
+        model.followBalances()
+        #expect(model.balanceChanged)
+        #expect(Set(model.debts) == [
+            Debt(debtor: fixture.sam.id, creditor: fixture.me.id, amount: usdAmount(1200)),
+            Debt(debtor: fixture.priya.id, creditor: fixture.me.id, amount: usdAmount(1200))
+        ])
+
+        let receipt = try #require(model.record())
+        #expect(receipt.paymentIDs.count == 2)
+        let payments = try fixture.services.payments.payments(in: fixture.group.id)
+        #expect(payments.allSatisfy { $0.receiver == fixture.me.id })
+        #expect(try fixture.services.groups.balances(for: fixture.group.id).suggestedSettlements == [
+            Debt(debtor: fixture.priya.id, creditor: fixture.sam.id, amount: usdAmount(1000))
+        ])
+    }
+
+    @Test func theHeadingSaysWhichWayYourPaymentsGo() throws {
+        let fixture = try Fixture()
+        let (me, sam, priya) = (fixture.me.id, fixture.sam.id, fixture.priya.id)
+        let toMe = Debt(debtor: sam, creditor: me, amount: usdAmount(500))
+        let toSam = Debt(debtor: me, creditor: sam, amount: usdAmount(700))
+        let toPriya = Debt(debtor: me, creditor: priya, amount: usdAmount(300))
+        #expect(model(fixture, debts: [toSam, toPriya]).headline == "Payments from you")
+        #expect(model(fixture, debts: [toMe, toPriya]).headline == "Payments to and from you")
+
+        // paid from another phone while the sheet is open: the group owes nothing now
+        let paid = model(fixture, debts: [toSam, toPriya])
+        paid.followBalances()
+        #expect(paid.debts.isEmpty)
+        #expect(paid.headline == "Payments from you")
     }
 
     @Test func recordsOnlyOnce() throws {

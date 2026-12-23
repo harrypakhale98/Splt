@@ -86,6 +86,7 @@ struct UIShellDesignTests {
         #expect(Route.friend(id).zoomSourceID == .friend(id))
         #expect(Route.expense(id).zoomSourceID == nil)
         #expect(Route.recurringExpenses(id).zoomSourceID == nil)
+        #expect(Route.groupActivity(id).zoomSourceID == nil)
     }
 
     @Test func onboardingCompletionIsStored() {

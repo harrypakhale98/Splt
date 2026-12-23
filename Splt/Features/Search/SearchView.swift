@@ -31,7 +31,7 @@ private struct SearchContent: View {
 
         NavigationStack(path: $router.searchPath) {
             List {
-                // the intro floats over an empty list: content in the list would hide the search field
+                // the intro floats over an empty list
                 if model.trimmedQuery.isEmpty {
                     recentSection
                 } else {
@@ -44,7 +44,10 @@ private struct SearchContent: View {
             .overlay { placeholder }
             .navigationTitle("Search")
             .toolbar { AccountToolbarItem() }
-            .searchable(text: $model.query, prompt: "Friends, groups, expenses")
+            // always, or the recent searches below it would keep the field out of sight until pulled down
+            .searchable(
+                text: $model.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Friends, groups, expenses"
+            )
             .onSubmit(of: .search) { model.remember() }
             .onChange(of: router.searchPath) { old, new in
                 // opening a result keeps the query as a recent search
@@ -121,6 +124,22 @@ private struct SearchContent: View {
                 }
             } header: {
                 SectionHeader("Expenses")
+            }
+        }
+        if model.hasMore {
+            Section {
+                Button {
+                    Motion.perform(Motion.smooth) { model.showMore() }
+                } label: {
+                    Text("Show More")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Ink.text)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
         }
     }

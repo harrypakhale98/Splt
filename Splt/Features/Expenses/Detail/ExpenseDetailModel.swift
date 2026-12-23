@@ -41,11 +41,14 @@ final class ExpenseDetailModel {
     let expenseID: ExpenseID
     let currentLocale: Locale
     @ObservationIgnored let services: DataServices
+    @ObservationIgnored private let leftGroups: LeftGroupsStore
     @ObservationIgnored private var observer: ContainerChangeObserver?
 
     private(set) var expense: Expense?
     private(set) var details: ExpenseDetails?
     private(set) var group: SplitGroup?
+    /// True while the recurring expense that made this one still exists.
+    private(set) var isPartOfRecurring = false
     private(set) var me: Person?
     private(set) var people: [PersonID: Person] = [:]
     private(set) var comments: [ExpenseComment] = []
@@ -62,14 +65,21 @@ final class ExpenseDetailModel {
     private(set) var conflictNote: SyncConflictNotes.Note?
     @ObservationIgnored var conflictNotes: SyncConflictNotes
 
-    init(expenseID: ExpenseID, services: DataServices, locale: Locale = .current) {
+    init(
+        expenseID: ExpenseID, services: DataServices, locale: Locale = .current,
+        leftGroups: LeftGroupsStore = LeftGroupsStore()
+    ) {
         self.expenseID = expenseID
         self.services = services
+        self.leftGroups = leftGroups
         self.conflictNotes = services.conflictNotes
         self.currentLocale = locale
         observer = ContainerChangeObserver(
             container: services.container,
-            watching: [ExpenseRecord.self, CommentRecord.self, ActivityRecord.self, PersonRecord.self, ItemClaimRecord.self, GroupRecord.self]
+            watching: [
+                ExpenseRecord.self, CommentRecord.self, ActivityRecord.self, PersonRecord.self, ItemClaimRecord.self,
+                GroupRecord.self, RecurringExpenseRecord.self
+            ]
         ) { [weak self] in self?.scheduleReload() }
         reload()
     }
@@ -87,6 +97,8 @@ final class ExpenseDetailModel {
     }
 
     var isDeleted: Bool { expense?.isDeleted ?? false }
+    /// Never in a group you left or are leaving, as in Activity: it would come back where you no longer are.
+    var canRestore: Bool { isDeleted && !(expense?.groupID.map(leftGroups.contains) ?? false) }
 
     /// What happened to the change made here, in a sentence.
     var conflictText: String? {
@@ -138,6 +150,7 @@ final class ExpenseDetailModel {
             self.expense = expense
             details = try services.expenses.details(id: expenseID)
             group = try expense.groupID.flatMap { try services.groups.group(id: $0) }
+            isPartOfRecurring = try hasRecurringExpense(expense)
             me = try services.people.me()
             claims = try services.claims.claims(on: expenseID)
             edits = try services.expenses.edits(of: expenseID)
@@ -158,6 +171,12 @@ final class ExpenseDetailModel {
         } catch {
             failed = true
         }
+    }
+
+    /// The expense keeps the id of the recurring expense that made it, even after that one is deleted.
+    private func hasRecurringExpense(_ expense: Expense) throws -> Bool {
+        guard let id = details?.extras.recurringExpenseID, let groupID = expense.groupID else { return false }
+        return try services.recurring.templates(in: groupID).contains { $0.id == id }
     }
 
     private func loadGroupNames(_ changes: [ExpenseChange]) throws -> [GroupID: String] {
@@ -197,6 +216,7 @@ final class ExpenseDetailModel {
     }
 
     func undoDelete() {
+        guard canRestore else { return }
         perform { try services.expenses.restore(id: expenseID) }
     }
 

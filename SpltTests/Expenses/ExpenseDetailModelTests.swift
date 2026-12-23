@@ -23,6 +23,28 @@ struct ExpenseDetailModelTests {
         #expect(model.group?.name == "Flat")
     }
 
+    @Test func theRecurringLineGoesWithTheRecurringExpense() async throws {
+        let fixture = try Fixture()
+        let rent = RecurringExpense(
+            groupID: fixture.group.id, title: "Rent", total: usd(90_000),
+            payers: [fixture.me.id: usd(90_000)], split: .equal(participants: fixture.everyone),
+            rule: RecurrenceRule(frequency: .monthly, startDate: fixture.clock.start)
+        )
+        try fixture.services.recurring.add(rent)
+        let made = try #require(try fixture.services.recurring.createDueExpenses(through: fixture.clock.start).first)
+        let model = ExpenseDetailModel(expenseID: made.id, services: fixture.services, locale: us)
+        #expect(model.isPartOfRecurring)
+
+        // the open screen follows, and the expense itself stays
+        try fixture.services.recurring.delete(id: rent.id)
+        #expect(await eventually { !model.isPartOfRecurring })
+        #expect(model.details?.extras.recurringExpenseID == rent.id)
+        #expect(!ExpenseDetailModel(expenseID: made.id, services: fixture.services, locale: us).isPartOfRecurring)
+
+        let dinner = try fixture.addExpense("Dinner")
+        #expect(!ExpenseDetailModel(expenseID: dinner.id, services: fixture.services, locale: us).isPartOfRecurring)
+    }
+
     @Test func shareLinesReadNaturallyForVoiceOver() throws {
         let fixture = try Fixture()
         let expense = try fixture.addExpense("Dinner", cents: 3000)
@@ -107,6 +129,22 @@ struct ExpenseDetailModelTests {
         model.undoDelete()
         #expect(!model.isDeleted)
         #expect(try fixture.services.expenses.expenses(in: fixture.group.id).count == 1)
+    }
+
+    @Test func aDeletedExpenseInAGroupYouLeftCannotComeBack() throws {
+        let fixture = try Fixture()
+        let expense = try fixture.addExpense()
+        let leftGroups = isolatedLeftGroups()
+        let model = ExpenseDetailModel(expenseID: expense.id, services: fixture.services, locale: us, leftGroups: leftGroups)
+        model.delete()
+        #expect(model.canRestore)
+
+        // left while the screen was open: Activity offers no Restore either
+        leftGroups.insert(fixture.group.id)
+        #expect(!model.canRestore)
+        model.undoDelete()
+        #expect(model.isDeleted)
+        #expect(try fixture.services.expenses.expenses(in: fixture.group.id).isEmpty)
     }
 
     @Test func commentsAndReactionsWork() throws {

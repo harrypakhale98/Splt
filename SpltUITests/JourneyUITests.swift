@@ -96,9 +96,46 @@ final class JourneyUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["All settled up"].exists)
     }
 
+    /// The friend's page used to open while the contact picker was still closing, and lost its title.
+    /// It didn't happen every time, so this adds the simulator's own sample contact more than once.
+    @MainActor
+    func testAFriendAddedFromContactsOpensWithTheirName() {
+        for round in 1...3 {
+            let app = launchApp()
+            openTab("Friends", in: app)
+            app.buttons["Add Friend"].firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["New Friend"].waitForExistence(timeout: 5))
+            let contacts = app.buttons["Add from Contacts"].firstMatch
+            XCTAssertTrue(waitUntilHittable(contacts))
+            contacts.tap()
+            let contact = app.cells["John Appleseed"].firstMatch
+            XCTAssertTrue(contact.waitForExistence(timeout: 30), "the contact picker did not open")
+            // the picker has a search field
+            XCTAssertTrue(app.searchFields.firstMatch.exists)
+            contact.tap()
+            XCTAssertTrue(app.staticTexts["John Appleseed"].firstMatch.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.navigationBars["John Appleseed"].waitForExistence(timeout: 5), "no title in round \(round)")
+            XCTAssertFalse(app.navigationBars["New Friend"].exists)
+            snapshot(app, "friend-from-contacts-\(round)")
+            app.terminate()
+        }
+    }
+
+    /// The list of recent searches used to push the field up out of sight, so searching again meant
+    /// finding out that the list could be pulled down.
+    @MainActor
+    func testTheSearchFieldShowsAboveRecentSearches() {
+        let app = launchApp("-sampledata", extra: ["-search.recent", "(\"lunch box\")"])
+        openTab("Search", in: app)
+        XCTAssertTrue(app.buttons["lunch box"].waitForExistence(timeout: 10))
+        XCTAssertTrue(waitUntilHittable(app.searchFields.firstMatch, timeout: 5), "the search field is out of sight")
+        snapshot(app, "search-with-recents")
+    }
+
     @MainActor
     func testSearchFindsExpensesAndGroups() {
-        let app = launchApp("-sampledata")
+        // no recent searches, whatever an earlier run left behind
+        let app = launchApp("-sampledata", extra: ["-search.recent", "()"])
         openTab("Search", in: app)
 
         let field = app.searchFields.firstMatch

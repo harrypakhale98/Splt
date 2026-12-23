@@ -119,6 +119,105 @@ struct SyncConflictNotes {
         return Note(kind: .replaced, title: title, editor: theirs.last?.editor, date: now)
     }
 
+    /// The note for an expense with nothing waiting to be sent here, when the version that arrives
+    /// lacks an edit this person made. Their edit reached iCloud, and a later save from a phone that
+    /// never saw it replaced the whole record. Nil unless that is certain.
+    ///
+    /// A history only grows at its end. So the other phone saw every edit up to the last one both
+    /// histories hold, and none of the edits here after it. With an edit in common that settles it,
+    /// also when a version with a size limit has cut older edits from the start: what is cut there
+    /// was seen.
+    ///
+    /// With no edit in common the histories cannot tell. The other phone may never have seen the
+    /// edits here. Or it saw them all, and an older version of the app dropped a history it could
+    /// not read, or a limit cut it right down. Then the arriving version itself has to show that it
+    /// was made without them (`overwrites`), and when it does not, nothing is noted.
+    ///
+    /// An edit only counts when this person typed it: `me` made it, and it is not a fold of picked
+    /// items, which their phone works out by itself and works out again when it is lost.
+    static func note(sent local: ExpenseRecord, remote: SyncPayload, me: PersonID?, now: Date) -> Note? {
+        // only a newer version replaces a change, and an expense deleted on both sides shows no difference
+        guard let me, remote.modifiedAt > local.modifiedAt, local.deletedAt == nil || remote.deletedAt == nil else {
+            return nil
+        }
+        let mine = local.history
+        guard !mine.isEmpty else { return nil }
+        let theirs = ExpenseEditHistory.entries(in: remote.fields.data("editHistory") ?? Data("[]".utf8))
+        let theirIDs = Set(theirs.map(\.id))
+        let lastShared = mine.lastIndex { theirIDs.contains($0.id) }
+        let unseen = mine[(lastShared.map { $0 + 1 } ?? 0)...]
+        let lost = unseen.filter { $0.editor == me && !isFold($0) }
+        guard !lost.isEmpty else { return nil }
+        let myIDs = Set(mine.map(\.id))
+        let added = theirs.filter { !myIDs.contains($0.id) }
+        if lastShared == nil, !overwrites(lost, local: local, remote: remote, added: added) { return nil }
+        if remote.deletedAt != nil {
+            return Note(kind: .deletedElsewhere, title: local.title, editor: nil, date: now)
+        }
+        let title = remote.fields.string("title") ?? local.title
+        // the last edit this device has not seen made the version that won, if any edit did
+        return Note(kind: .replaced, title: title, editor: added.last?.editor, date: now)
+    }
+
+    /// A fold of picked items takes its id from what it changed (`ItemClaimFold.editID`), which makes
+    /// it a version 5 UUID. An edit a person types gets a random one, version 4.
+    private static func isFold(_ entry: ExpenseEditEntry) -> Bool {
+        entry.id.uuid.6 >> 4 == 5
+    }
+
+    /// Whether the arriving version shows it was made without the edits lost here, for when the two
+    /// histories share nothing. `added` are its edits, oldest first.
+    ///
+    /// Its own edits can say so: the first to change the title, or the total, changed it from the
+    /// very value this person had changed it from, which is not what is here now. The two were made
+    /// side by side. Or the title, total, payers, split or note this person set is no longer there,
+    /// though none of its edits changed it. A version built on the edits here does neither, whatever
+    /// became of its history. The other fields are not asked: not every version writes them back
+    /// the same, so a difference there proves nothing.
+    private static func overwrites(
+        _ lost: [ExpenseEditEntry], local: ExpenseRecord, remote: SyncPayload, added: [ExpenseEditEntry]
+    ) -> Bool {
+        if let from = added.first(where: { $0.changedFields.contains(.title) })?.previousTitle, from != local.title,
+           lost.contains(where: { $0.changedFields.contains(.title) && $0.previousTitle == from }) {
+            return true
+        }
+        let total = Money(minorUnits: local.totalMinorUnits, currencyCode: local.currencyCode)
+        if let from = added.first(where: { $0.changedFields.contains(.total) })?.previousTotal, from != total,
+           lost.contains(where: { $0.changedFields.contains(.total) && $0.previousTotal == from }) {
+            return true
+        }
+        let changedThere = Set(added.flatMap { $0.changedFields })
+        let changedHere = Set(lost.flatMap { $0.changedFields })
+        let fields = remote.fields
+        for field in changedHere.subtracting(changedThere) {
+            switch field {
+            case .title:
+                if let title = fields.string("title"), title != local.title { return true }
+            case .total:
+                if let units = fields.int("totalMinorUnits"), let code = fields.string("currencyCode"),
+                   Money(minorUnits: units, currencyCode: code.uppercased()) != total {
+                    return true
+                }
+            case .payers:
+                if differ([PersonID: Money].self, fields.data("payers"), local.payersData) { return true }
+            case .split:
+                if differ(SplitDefinition.self, fields.data("split"), local.splitData) { return true }
+            case .note:
+                if (fields.string("note") ?? "") != local.note { return true }
+            case .date, .category, .group, .receipt, .location, .recurrence:
+                continue
+            }
+        }
+        return false
+    }
+
+    /// True when both blobs can be read and hold different values. One that cannot be read proves nothing.
+    private static func differ<Value: Decodable & Equatable>(_ type: Value.Type, _ theirs: Data?, _ mine: Data) -> Bool {
+        guard let theirs, theirs != mine, let there = try? RecordCoding.decode(type, from: theirs),
+              let here = try? RecordCoding.decode(type, from: mine) else { return false }
+        return there != here
+    }
+
     /// The note for a payment this device changed while another version arrived, or nil when
     /// nothing done here was lost or revived. A payment keeps no history, so a change counts when
     /// the two copies differ. `claims` are the placeholders claimed here: a copy that differs only

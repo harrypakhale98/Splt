@@ -56,6 +56,22 @@ struct AddFriendModelTests {
         #expect(priya.kind == .placeholder)
     }
 
+    @Test func aContactOfTheSameNameNeverChangesWhoAFriendIsPaidAt() throws {
+        let services = try DataServices.inMemory()
+        let hana = Person(name: "Hana", kind: .placeholder)
+        let ken = Person(name: "Ken", contactHint: "ken@example.com", kind: .placeholder)
+        let sam = Person(name: "Sam", kind: .friend)
+        // joined as a name someone typed, so on Splt whatever the kind says
+        let leo = Person(name: "Leo", kind: .placeholder, claimedByCloudUserID: "_leo")
+        for person in [hana, ken, sam, leo] { try services.people.add(person) }
+        let results = model(services).add(contacts: ["Hana", "Ken", "Sam", "Leo"].map { MemberDraft(name: $0, contactHint: "555-0100") })
+        #expect(results.map(\.person.id) == [hana.id, ken.id, sam.id, leo.id])
+        #expect(try services.people.person(id: hana.id)?.contactHint == nil)
+        #expect(try services.people.person(id: ken.id)?.contactHint == "ken@example.com")
+        #expect(try services.people.person(id: sam.id)?.contactHint == nil)
+        #expect(try services.people.person(id: leo.id)?.contactHint == nil)
+    }
+
     @Test func acceptingAnInviteAddsThePersonByName() throws {
         let services = try DataServices.inMemory()
         let model = model(services)
@@ -113,9 +129,11 @@ struct AddFriendModelTests {
     @Test func aLinkWithYourOwnInviteNameIsRefused() throws {
         let services = try DataServices.inMemory()
         _ = try services.people.ensureMe(name: "Me")
-        let model = model(services)
-        model.inviteName = "Jamie Rivera"
-        // your own link, pasted back in: it carries only the name now
+        let defaults = isolatedDefaults()
+        // Account keeps this in step with your name, and older versions let you type it
+        defaults.set("Jamie Rivera", forKey: AddFriendModel.inviteNameKey)
+        let model = AddFriendModel(services: services, defaults: defaults)
+        // your own link, pasted back in: it carries only the name
         #expect(model.accept(FriendInvite(name: "  jamie rivera ")) == nil)
         #expect(model.errorMessage == "That invite is from you.")
         #expect(try services.people.friends().isEmpty)
@@ -129,24 +147,12 @@ struct AddFriendModelTests {
         #expect(model.errorMessage == nil)
     }
 
-    @Test func theInviteNeedsYourName() throws {
+    @Test func withoutASavedInviteNameYourOwnNameIsRecognised() throws {
         let services = try DataServices.inMemory()
-        let me = try services.people.ensureMe(name: String(localized: "You"))
+        _ = try services.people.ensureMe(name: "Jamie")
         let model = model(services)
-        #expect(model.myInvite == nil)
-        model.inviteName = "  Jamie "
-        let invite = try #require(model.myInvite)
-        #expect(invite.name == "Jamie")
-        // the link carries the name only
-        #expect(invite.personID == nil)
-        #expect(!invite.url.absoluteString.contains(me.id.rawValue.uuidString))
-    }
-
-    @Test func theInviteNameIsRemembered() throws {
-        let services = try DataServices.inMemory()
-        let defaults = isolatedDefaults()
-        AddFriendModel(services: services, defaults: defaults).inviteName = "Jamie"
-        #expect(AddFriendModel(services: services, defaults: defaults).inviteName == "Jamie")
+        #expect(model.accept(FriendInvite(name: "Jamie")) == nil)
+        #expect(model.errorMessage == "That invite is from you.")
     }
 
     @Test func anInviteWithNoIdAddsThePersonOnce() throws {
@@ -155,6 +161,42 @@ struct AddFriendModelTests {
         let invite = FriendInvite(name: "Sam", personID: nil)
         guard case .created = try #require(model.accept(invite)) else { Issue.record("expected a new person"); return }
         guard case .existing = try #require(model.accept(invite)) else { Issue.record("expected the same person"); return }
+        #expect(try services.people.friends().count == 1)
+    }
+
+    // MARK: Hidden and blocked
+
+    @Test func addingAHiddenFriendAgainShowsThem() throws {
+        let services = try DataServices.inMemory()
+        let maya = Person(name: "Maya")
+        try services.people.add(maya)
+        let defaults = isolatedDefaults()
+        let visibility = FriendVisibilityStore(defaults: defaults)
+        let model = AddFriendModel(services: services, defaults: defaults)
+
+        visibility.set(.hidden, for: maya.id)
+        model.name = "maya"
+        #expect(model.addByName() == .existing(maya))
+        #expect(visibility.state(of: maya.id) == nil)
+
+        // an invite from them does the same
+        visibility.set(.hidden, for: maya.id)
+        #expect(model.accept(FriendInvite(name: "Maya", personID: maya.id.rawValue)) == .existing(maya))
+        #expect(visibility.state(of: maya.id) == nil)
+        #expect(try services.people.friends().count == 1)
+    }
+
+    @Test func addingABlockedFriendAgainNeitherUnblocksNorDuplicatesThem() throws {
+        let services = try DataServices.inMemory()
+        let maya = Person(name: "Maya")
+        try services.people.add(maya)
+        let defaults = isolatedDefaults()
+        let visibility = FriendVisibilityStore(defaults: defaults)
+        visibility.set(.blocked, for: maya.id)
+        let model = AddFriendModel(services: services, defaults: defaults)
+        model.name = "Maya"
+        #expect(model.addByName() == .existing(maya))
+        #expect(visibility.state(of: maya.id) == .blocked)
         #expect(try services.people.friends().count == 1)
     }
 }

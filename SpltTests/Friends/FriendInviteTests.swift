@@ -16,7 +16,7 @@ struct FriendInviteTests {
     }
 
     @Test func aLinkCarriesOnlyTheName() throws {
-        // even an invite that knows an id leaves it off the link, and so off the QR code
+        // even an invite that knows an id leaves it off the link
         let url = FriendInvite(name: "Maya Chen", personID: id).url
         let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         #expect(items.map(\.name) == ["name"])
@@ -56,11 +56,6 @@ struct FriendInviteTests {
         #expect(invite.personID == nil)
     }
 
-    @Test func shareMessageContainsTheLink() {
-        let invite = FriendInvite(name: "Sam", personID: id)
-        #expect(invite.shareMessage.contains(invite.url.absoluteString))
-    }
-
     @Test func deepLinkParsesInviteAndSettle() throws {
         let invite = FriendInvite(name: "Sam")
         #expect(DeepLink(url: invite.url) == .invite(invite))
@@ -86,14 +81,5 @@ struct FriendInviteTests {
         #expect(router.selectedTab == .friends)
         #expect(router.friendsPath == [.friend(id)])
         #expect(router.pendingSettleFriend == id)
-    }
-
-    @Test func scanningReadsOnlySpltInvites() {
-        let invite = FriendInvite(name: "Sam")
-        #expect(QRInviteScan.invite(from: invite.url.absoluteString) == invite)
-        #expect(QRInviteScan.invite(from: "  \(invite.url.absoluteString)\n") == invite)
-        #expect(QRInviteScan.invite(from: "https://example.com") == nil)
-        #expect(QRInviteScan.invite(from: "splt://add-expense") == nil)
-        #expect(QRInviteScan.invite(from: "hello") == nil)
     }
 }

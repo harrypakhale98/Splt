@@ -48,39 +48,7 @@ private struct ActivityContent: View {
                 spendingHeader
                 typePicker
             }
-            ForEach(model.sections) { section in
-                Section {
-                    RaisedRows(padding: EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)) {
-                        ForEach(section.entries, id: \.id) { entry in
-                            Button { open(entry) } label: {
-                                ActivityRowView(
-                                    entry: entry,
-                                    text: model.text(for: entry, locale: locale),
-                                    groupName: model.groupName(for: entry)
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .swipeActions(edge: .leading) {
-                                if !entry.isRead {
-                                    Button("Read", systemImage: "envelope.open") { model.markRead(entry) }
-                                        .tint(Ink.text)
-                                }
-                            }
-                            .swipeActions(edge: .trailing) { rowAction(for: entry) }
-                            .onAppear { model.loadMore(after: entry) }
-                        }
-                    }
-                } header: {
-                    Text(model.title(for: section, locale: locale))
-                        .sectionHeaderStyle()
-                        // a pinned plain header has no backing of its own, so rows would draw through the date
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Depth.pageMargin + 4)
-                        .padding(.vertical, 6)
-                        .background(Ink.paper)
-                        .listRowInsets(EdgeInsets())
-                }
-            }
+            ActivityFeed(model: model) { router.push($0, in: .activity) }
         }
         .listStyle(.plain)
         .paperBackground()
@@ -91,32 +59,6 @@ private struct ActivityContent: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.errorMessage ?? "")
-        }
-    }
-
-    /// Undo or restore a payment, or restore a deleted expense, from the newest row about it.
-    @ViewBuilder
-    private func rowAction(for entry: ActivityEntry) -> some View {
-        if model.restorableExpenses.contains(entry.id) {
-            Button("Restore Expense", systemImage: "arrow.uturn.forward") { Motion.perform { model.restoreExpense(on: entry) } }
-                .tint(Ink.text)
-        } else {
-            paymentAction(for: entry)
-        }
-    }
-
-    @ViewBuilder
-    private func paymentAction(for entry: ActivityEntry) -> some View {
-        switch model.paymentActions[entry.id] {
-        case .undo:
-            // the new entry slides in as the To Split rows above move when swiped
-            Button("Undo Payment", systemImage: "arrow.uturn.backward") { Motion.perform { model.perform(.undo, on: entry) } }
-                .tint(Ink.owe)
-        case .restore:
-            Button("Restore Payment", systemImage: "arrow.uturn.forward") { Motion.perform { model.perform(.restore, on: entry) } }
-                .tint(Ink.text)
-        case nil:
-            EmptyView()
         }
     }
 
@@ -265,13 +207,6 @@ private struct ActivityContent: View {
         }
         ToolbarItem(placement: .secondaryAction) {
             Button("Add Expense", systemImage: "plus") { router.present(.addExpense) }
-        }
-    }
-
-    private func open(_ entry: ActivityEntry) {
-        model.markRead(entry)
-        if let route = model.destination(for: entry) {
-            router.push(route, in: .activity)
         }
     }
 

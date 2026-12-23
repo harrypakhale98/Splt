@@ -17,7 +17,7 @@ struct FriendSections: Equatable, Sendable {
     static let settledGrace: TimeInterval = 7 * 24 * 60 * 60
 
     init(summaries: [FriendSummary], leftOut: Set<PersonID> = [], query: String = "", now: Date = Date()) {
-        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        let words = Self.words(in: query)
         isSearching = !words.isEmpty
         for summary in summaries where !leftOut.contains(summary.id) {
             guard words.allSatisfy({ Self.matches(summary.person.name, $0) }) else { continue }
@@ -70,6 +70,17 @@ struct FriendSections: Equatable, Sendable {
         case (false, true): return .owes
         case (false, false): return .settled
         }
+    }
+
+    /// People whose name holds every word typed, in any case and without accents: the one way every list
+    /// of friends searches. Nothing typed keeps them all.
+    static func search(_ people: [Person], for query: String) -> [Person] {
+        let words = words(in: query)
+        return people.filter { person in words.allSatisfy { matches(person.name, $0) } }
+    }
+
+    private static func words(in query: String) -> [String] {
+        query.split(whereSeparator: \.isWhitespace).map(String.init)
     }
 
     private static func matches(_ name: String, _ word: String) -> Bool {

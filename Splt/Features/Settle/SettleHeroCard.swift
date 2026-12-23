@@ -60,7 +60,7 @@ struct SettleHeroCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// The other currencies of a whole group, which the one big figure can't hold.
+    /// The other currencies of several debts, which the one big figure can't hold.
     private var otherTotals: String? {
         guard model.amount == nil, model.totals.count > 1 else { return nil }
         return ListFormatter.localizedString(

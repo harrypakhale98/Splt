@@ -18,6 +18,18 @@ struct GroupDetailViewModelTests {
     // MARK: Header
 
 
+    @Test func onlyAGroupWithNobodyElseAsksForPeople() throws {
+        let fixture = try Fixture()
+        #expect(!makeModel(fixture).isJustYou)
+        let alone = SplitGroup(name: "Alone", currencyCode: "USD", memberIDs: [fixture.me.id])
+        try fixture.services.groups.create(alone)
+        let model = makeModel(fixture, groupID: alone.id)
+        #expect(model.isJustYou)
+        try fixture.services.groups.addMember(fixture.sam.id, to: alone.id)
+        model.refresh()
+        #expect(!model.isJustYou)
+    }
+
     @Test func anExpenseThisVersionCantReadIsCountedNotHidden() throws {
         let fixture = try Fixture()
         try fixture.addExpense("Dinner", cents: 3000)
@@ -94,7 +106,7 @@ struct GroupDetailViewModelTests {
         #expect(model.myBalance.isEmpty)
         #expect(model.myTotals.isSettled)
         #expect(model.isSettled)
-        #expect(model.settleRoute() == nil)
+        #expect(model.settleRouteForYou() == nil)
     }
 
     @Test func missingGroupsLoadAsNil() throws {
@@ -147,11 +159,43 @@ struct GroupDetailViewModelTests {
         let fixture = try Fixture(simplifies: false)
         try chain(fixture)
         let model = makeModel(fixture)
-        let all = try #require(model.settleRoute())
-        #expect(all.groupID == fixture.group.id)
-        #expect(all.debts.count == 2)
-        let one = try #require(model.settleRoute(for: model.transfers[0]))
-        #expect(one.debts == [model.transfers[0]])
+        #expect(model.transfers.count == 2)
+        let samOwesMe = Debt(debtor: fixture.sam.id, creditor: fixture.me.id, amount: usdAmount(1000))
+        let priyaOwesSam = Debt(debtor: fixture.priya.id, creditor: fixture.sam.id, amount: usdAmount(1000))
+        // the hero's button covers only what you are in
+        let yours = try #require(model.settleRouteForYou())
+        #expect(yours.groupID == fixture.group.id)
+        #expect(yours.debts == [samOwesMe])
+        // Balances can still settle any one debt
+        #expect(model.settleRoute(for: priyaOwesSam).debts == [priyaOwesSam])
+    }
+
+    @Test func settleUpCoversWhatYouOweAndAreOwed() throws {
+        let fixture = try Fixture(simplifies: false)
+        try fixture.addExpense("Tickets", cents: 1000, splitBetween: [fixture.sam.id])
+        try fixture.addExpense("Lunch", cents: 700, paidBy: fixture.priya, splitBetween: [fixture.me.id])
+        // between the other two, and not a circle of debts, which would cancel out
+        try fixture.addExpense("Taxi", cents: 500, paidBy: fixture.priya, splitBetween: [fixture.sam.id])
+        let model = makeModel(fixture)
+        #expect(model.transfers.count == 3)
+        let route = try #require(model.settleRouteForYou())
+        #expect(Set(route.debts) == [
+            Debt(debtor: fixture.sam.id, creditor: fixture.me.id, amount: usdAmount(1000)),
+            Debt(debtor: fixture.me.id, creditor: fixture.priya.id, amount: usdAmount(700))
+        ])
+        #expect(route.debts.count == 2)
+    }
+
+    @Test(arguments: [true, false])
+    func debtsBetweenOthersLeaveYouNothingToSettle(simplifies: Bool) throws {
+        let fixture = try Fixture(simplifies: simplifies)
+        try fixture.addExpense("Lunch", cents: 2000, paidBy: fixture.sam, splitBetween: [fixture.sam.id, fixture.priya.id])
+        let model = makeModel(fixture)
+        // no button, and the hero says you are settled up rather than that everyone is
+        #expect(model.yourTransfers.isEmpty)
+        #expect(model.settleRouteForYou() == nil)
+        #expect(model.myTotals.isSettled)
+        #expect(!model.transfers.isEmpty)
     }
 
     @Test func netRowsListWhoIsOwedFirst() throws {
@@ -167,7 +211,7 @@ struct GroupDetailViewModelTests {
         let fixture = try Fixture()
         try fixture.addExpense(cents: 3000)
         let model = makeModel(fixture)
-        let route = try #require(model.settleRoute())
+        let route = try #require(model.settleRouteForYou())
         for debt in route.debts {
             try fixture.services.payments.settle(debt, in: route.groupID, date: utcDate(2026, 5, 15))
         }
@@ -287,19 +331,33 @@ struct GroupDetailViewModelTests {
         #expect(model.visibleExpenses.map(\.title) == ["Museum"])
     }
 
-    @Test func searchMatchesTitleCategoryAndPayerNames() throws {
+    @Test func searchMatchesTitleAndCategory() throws {
         let fixture = try filterFixture()
         let model = makeModel(fixture)
 
         model.filter.query = "din"
         #expect(model.visibleExpenses.map(\.title) == ["Dinner"])
-        model.filter.query = "priya"
-        #expect(model.visibleExpenses.map(\.title) == ["Museum"])
         model.filter.query = "transport"
         #expect(model.visibleExpenses.map(\.title) == ["Taxi"])
         model.filter.query = "nothing here"
         #expect(model.visibleExpenses.isEmpty)
         #expect(model.sections.isEmpty)
+    }
+
+    @Test func searchFindsAmountsAndEveryoneInTheSplit() throws {
+        let fixture = try Fixture()
+        try fixture.addExpense("Dinner", cents: 4250, paidBy: fixture.sam, splitBetween: [fixture.sam.id, fixture.priya.id])
+        try fixture.addExpense("Taxi", cents: 2000, splitBetween: [fixture.sam.id])
+        let model = makeModel(fixture)
+
+        model.filter.query = "42.50"
+        #expect(model.visibleExpenses.map(\.title) == ["Dinner"])
+        // Priya paid for neither, and shares only one
+        model.filter.query = "priya"
+        #expect(model.visibleExpenses.map(\.title) == ["Dinner"])
+        // the Search tab finds the same ones
+        #expect(try fixture.services.search.search("priya", limit: 40).expenses.map(\.title) == ["Dinner"])
+        #expect(try fixture.services.search.search("42.50", limit: 40).expenses.map(\.title) == ["Dinner"])
     }
 
     @Test func filtersCombineAndClear() throws {
@@ -374,8 +432,8 @@ struct GroupDetailViewModelTests {
     @Test func activityDescribesWhatHappened() throws {
         let fixture = try Fixture()
         try fixture.addExpense("Dinner", paidBy: fixture.sam)
-        let model = makeModel(fixture)
-        let sentences = model.activity.map { model.activityText.sentence(for: $0) }
+        let model = ActivityModel(services: fixture.services, onlyGroup: fixture.group.id)
+        let sentences = model.entries.map { model.text(for: $0, locale: GroupsTestCalendar.english) }
         #expect(sentences.first == "You added Dinner")
         #expect(sentences.contains("You created Flat"))
     }

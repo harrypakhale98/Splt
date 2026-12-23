@@ -5,7 +5,8 @@ import SpltCore
 /// Splt yet, who that is and their name, so joining takes over that person instead of adding a second one.
 /// An invite for the whole group chat has no person: whoever opens it picks themselves. Neither has an
 /// invite for someone already on Splt. No link carries their id (`BalanceSnapshot.Join.noID` stands in
-/// for it), and the group knows them when they join.
+/// for it), and the group knows them when they join. The group chat's invite can have nobody waiting,
+/// and then it is simply for anyone new.
 ///
 /// It arrives two ways. The invite page's Join button opens
 /// `splt://join?share=<iCloud link>&as=<id>&name=<name>`, with `as` and `name` only for one person.

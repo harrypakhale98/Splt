@@ -14,7 +14,12 @@ final class CreateGroupViewModel {
     var tripEnd: Date
     var simplifiesDebts = true
     private(set) var members: [MemberDraft] = []
+    /// Everyone you split with, for the picker and the suggestions. Blocked people are left out.
     private(set) var friends: [Person] = []
+    /// Never offered, only recognised by their whole name, so typing it doesn't make a second person.
+    @ObservationIgnored private var blocked: [Person] = []
+    /// Why a contact wasn't added.
+    var alreadyAddedMessage: String?
     /// You, when you are already set up, so your own disc can lead the member list.
     private(set) var me: Person?
 
@@ -25,6 +30,7 @@ final class CreateGroupViewModel {
     @ObservationIgnored private var createdID: GroupID?
     /// The calendar the date pickers show, which says what day a picked date is.
     @ObservationIgnored private let calendar: Calendar
+    @ObservationIgnored private let startingCurrencyCode: String
 
     var hasCreated: Bool { createdID != nil }
 
@@ -32,16 +38,21 @@ final class CreateGroupViewModel {
         services: DataServices,
         defaultCurrencyCode: String,
         today: Date = Date(),
-        calendar: Calendar = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent,
+        visibility: FriendVisibilityStore = FriendVisibilityStore()
     ) {
         groups = services.groups
         people = services.people
         currencyCode = defaultCurrencyCode
+        startingCurrencyCode = defaultCurrencyCode
         self.calendar = calendar
         let start = calendar.startOfDay(for: today)
         tripStart = start
         tripEnd = calendar.date(byAdding: .day, value: 6, to: start) ?? start
-        friends = (try? people.friends()) ?? []
+        let blockedIDs = visibility.ids(in: .blocked)
+        let everyone = (try? people.friends()) ?? []
+        friends = everyone.filter { !blockedIDs.contains($0.id) }
+        blocked = everyone.filter { blockedIDs.contains($0.id) }
         me = try? people.me()
     }
 
@@ -51,6 +62,16 @@ final class CreateGroupViewModel {
 
     var canCreate: Bool {
         !trimmedName.isEmpty && (template != .trip || tripEnd >= tripStart)
+    }
+
+    /// Whether closing the sheet would lose something: anything typed, added or changed since it opened,
+    /// with `typing` the text still in the name field for members. Nothing once the group is made.
+    func hasUnsavedWork(typing: String = "") -> Bool {
+        guard !hasCreated else { return false }
+        return !trimmedName.isEmpty || !members.isEmpty
+            || !typing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || template != .standard || symbol != GroupTemplate.standard.defaultSymbol
+            || currencyCode != startingCurrencyCode || !simplifiesDebts
     }
 
     // MARK: Appearance
@@ -88,7 +109,7 @@ final class CreateGroupViewModel {
         let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !containsName(trimmed) else { return false }
         // the same name as a friend is that friend, as in group settings
-        if let friend = friends.first(where: { Self.sameName($0.name, trimmed) }) {
+        if let friend = friends.first(where: { Self.sameName($0.name, trimmed) }) ?? blockedPerson(named: trimmed) {
             members.append(MemberDraft(person: friend))
         } else {
             members.append(MemberDraft(name: trimmed, contactHint: contactHint))
@@ -104,11 +125,13 @@ final class CreateGroupViewModel {
 
     /// Return in the name field. A name friends match adds the first of them not yet on the list,
     /// so a half-typed "ruc" is Ruchita, never a new person called Ruc. When everyone it matches is
-    /// already on the list it adds nobody. A name no friend matches is a new person.
+    /// already on the list it adds nobody. A name no friend matches is a new person, unless it is the
+    /// whole name of someone blocked, who is then added themselves.
     @discardableResult
     func addTypedMember(_ query: String) -> Bool {
         let matches = friendSuggestions(for: query)
-        guard !matches.isEmpty else { return addMember(named: query) }
+        // a blocked person's whole name means them, never a friend whose longer name starts the same
+        guard !matches.isEmpty, blockedPerson(named: query) == nil else { return addMember(named: query) }
         guard let friend = matches.first(where: { !isSelected($0) }) else { return false }
         members.append(MemberDraft(person: friend))
         return true
@@ -120,12 +143,22 @@ final class CreateGroupViewModel {
         let matches = friendSuggestions(for: query)
         return !matches.isEmpty && !matches.contains { FriendMatcher.isWholeName(query, of: $0) }
             && !containsName(query.trimmingCharacters(in: .whitespacesAndNewlines))
+            && blockedPerson(named: query) == nil
     }
 
-    func addContacts(_ drafts: [MemberDraft]) {
-        for draft in drafts {
-            addMember(named: draft.name, contactHint: draft.contactHint)
-        }
+    /// The blocked person whose whole name this is, unless a friend who isn't blocked has it too.
+    private func blockedPerson(named name: String) -> Person? {
+        guard !friends.contains(where: { FriendMatcher.isWholeName(name, of: $0) }) else { return nil }
+        return blocked.first { FriendMatcher.isWholeName(name, of: $0) }
+    }
+
+    /// Adds a contact. Returns false, with the reason in `alreadyAddedMessage`, for someone on the list.
+    /// Their number stays as it is: the same name can be someone else, and the number decides who gets paid.
+    func addContact(_ contact: MemberDraft) -> Bool {
+        if addMember(named: contact.name, contactHint: contact.contactHint) { return true }
+        guard let index = members.firstIndex(where: { Self.sameName($0.name, contact.name) }) else { return false }
+        alreadyAddedMessage = String(localized: "\(members[index].name) is already in this group.")
+        return false
     }
 
     func isSelected(_ person: Person) -> Bool {
@@ -156,8 +189,12 @@ final class CreateGroupViewModel {
     // MARK: Saving
 
     /// Creates the group with you and the listed people in it. People without the app become placeholders.
-    func create() throws -> GroupID {
+    /// `leftoverName` is what is still typed in the name field, added first as Return would. Nobody is
+    /// added twice, and someone already listed is no reason to stop.
+    func create(leftoverName: String = "") throws -> GroupID {
         if let createdID { return createdID }
+        // a whole name that is listed means them, never a friend whose longer name starts the same
+        if !containsName(leftoverName.trimmingCharacters(in: .whitespacesAndNewlines)) { addTypedMember(leftoverName) }
         let me = try people.me() ?? people.ensureMe(name: String(localized: "You"))
         var memberIDs = [me.id]
         for draft in members {

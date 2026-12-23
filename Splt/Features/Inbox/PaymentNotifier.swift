@@ -30,11 +30,26 @@ enum PaymentNotifier {
         store.bool(forKey: Preferences.Key.notificationsEnabled)
     }
 
+    /// Brings every payment notification in line with the inbox after a change: a nudge for the payment just
+    /// caught, the nudges still waiting, the evening summary and the trip reminders.
+    static func follow(
+        _ review: InboxReview, new: UUID?, services: DataServices, store: UserDefaults = .standard,
+        center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
+    ) async {
+        if let new, let row = review.row(for: new), row.priority == .high {
+            await nudge(row, delay: row.isInActiveTrip ? 5 : pause, services: services, store: store, center: center)
+        }
+        await refreshPendingNudges(review: review, services: services, store: store, center: center)
+        await refreshDigest(review, store: store, center: center)
+        await scheduleWrapUp(review, store: store, center: center)
+    }
+
+    /// A payment that looks added already gets none: there is most likely nothing left to do.
     static func nudge(
         _ row: InboxReview.Row, delay: TimeInterval, services: DataServices, store: UserDefaults = .standard,
         center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
     ) async {
-        guard isOn(store) else { return }
+        guard isOn(store), row.alreadyAdded == nil else { return }
         let made = await content(for: row, services: services, store: store, center: center)
         let now = Date.now
         let wait = max(fireDate(after: now, delay: delay).timeIntervalSince(now), 1)
@@ -88,8 +103,8 @@ enum PaymentNotifier {
         return content
     }
 
-    /// Writes the nudges still waiting again, so a Face ID lock turned on after one was scheduled hides it too.
-    /// A nudge keeps its time. One whose payment is no longer waiting is dropped.
+    /// Hides what was bought once the Face ID lock is on: nudges on screen go, and the ones still waiting are
+    /// written again.
     static func rewritePendingNudges(
         review: InboxReview, services: DataServices, store: UserDefaults = .standard,
         center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
@@ -99,11 +114,21 @@ enum PaymentNotifier {
             let shown = await center.deliveredNotificationIdentifiers().filter { isNudge($0) || $0 == digestID }
             if !shown.isEmpty { center.removeDeliveredNotifications(withIdentifiers: shown) }
         }
+        await refreshPendingNudges(review: review, services: services, store: store, center: center)
+    }
+
+    /// Writes the nudges still waiting again, with the group each payment would go to now and that group's name now.
+    /// A nudge keeps its time. One whose payment no longer waits, or looks added already, is dropped. Nothing
+    /// already on screen changes.
+    static func refreshPendingNudges(
+        review: InboxReview, services: DataServices, store: UserDefaults = .standard,
+        center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
+    ) async {
         for request in await center.pendingNotificationRequests() {
             guard isNudge(request.identifier),
                   let trigger = request.trigger as? UNTimeIntervalNotificationTrigger else { continue }
             guard let id = (request.content.userInfo[paymentKey] as? String).flatMap(UUID.init(uuidString:)),
-                  let row = review.row(for: id) else {
+                  let row = review.row(for: id), row.alreadyAdded == nil else {
                 center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
                 continue
             }
@@ -112,11 +137,16 @@ enum PaymentNotifier {
             // one firing now is left alone, since adding it again would show it twice
             guard fire.timeIntervalSinceNow > 1 else { continue }
             let made = await content(for: row, services: services, store: store, center: center)
+            guard !saysTheSame(made, as: request.content) else { continue }
             made.userInfo[fireKey] = fire.timeIntervalSince1970
             let next = UNTimeIntervalNotificationTrigger(timeInterval: max(fire.timeIntervalSinceNow, 1), repeats: false)
             // the same identifier replaces the pending one
             try? await center.add(UNNotificationRequest(identifier: request.identifier, content: made, trigger: next))
         }
+    }
+
+    private static func saysTheSame(_ made: UNNotificationContent, as waiting: UNNotificationContent) -> Bool {
+        made.title == waiting.title && made.body == waiting.body && made.categoryIdentifier == waiting.categoryIdentifier
     }
 
     /// A payment's own nudge, not the evening summary or a trip wrap-up.
@@ -262,9 +292,16 @@ enum PaymentNotificationActions {
             guard let services = inbox.services ?? IntentServices.shared.live(),
                   let groupID = groupID.flatMap(UUID.init(uuidString:)),
                   let group = SplitTargetPicker.offeredGroups(services: services, defaults: store)
-                      .first(where: { $0.id.rawValue == groupID }),
-                  (try? inbox.split(payment, into: group, services: services)) != nil else { return (link, false) }
-            return (nil, true)
+                      .first(where: { $0.id.rawValue == groupID }) else { return (link, false) }
+            do {
+                guard try inbox.split(payment, into: group, services: services) != nil else { return (link, false) }
+                return (nil, true)
+            } catch {
+                // one that looks added already isn't split: To Split asks about it when Splt opens, and "Split
+                // Anyway" there still means the group this button named
+                if error is AlreadyAddedError { inbox.heldSplit = PaymentInbox.HeldSplit(payment: id, group: group.id) }
+                return (link, false)
+            }
         default:
             return (link, false)
         }

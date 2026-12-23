@@ -83,6 +83,7 @@ private struct GroupImportContent: View {
                     .padding(.horizontal, Depth.pageMargin + 4)
             } footer: {
                 Text("The file is read on this device and nothing is uploaded.")
+                    .sectionFooterStyle()
                     .padding(.horizontal, Depth.pageMargin + 4)
             }
             .raisedSection()
@@ -127,6 +128,7 @@ private struct GroupImportContent: View {
                         }
                     } footer: {
                         Text("Importing it again would add every expense twice, so it is turned off.")
+                            .sectionFooterStyle()
                             .padding(.horizontal, Depth.pageMargin + 4)
                     }
                     .raisedSection()
@@ -183,6 +185,7 @@ private struct GroupImportContent: View {
                             .padding(.horizontal, Depth.pageMargin + 4)
                     } footer: {
                         Text("These rows can't be imported. Everything else will be.")
+                            .sectionFooterStyle()
                             .padding(.horizontal, Depth.pageMargin + 4)
                     }
                     .raisedSection()
@@ -233,6 +236,7 @@ private struct GroupImportContent: View {
                     Text("Match each person in the file to someone you already split with, or add them as a new person.")
                 }
             }
+            .sectionFooterStyle()
             .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()

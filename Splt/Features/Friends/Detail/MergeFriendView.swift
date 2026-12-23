@@ -41,13 +41,16 @@ struct MergeFriendView: View {
             .listStyle(.plain)
             .listRowSeparatorTint(Ink.hairline)
             .paperBackground()
+            .searchable(text: $model.query, prompt: "Search friends")
             .overlay {
-                if model.suggestions.isEmpty, model.others.isEmpty {
+                if model.hasNobody {
                     EmptyStateView(
                         title: "Nobody to Merge With",
                         systemImage: "person.2",
                         description: "Add the person's real name as a friend first."
                     )
+                } else if model.suggestions.isEmpty, model.others.isEmpty {
+                    EmptyStateView.search(query: model.query)
                 }
             }
             .navigationTitle("Merge \(placeholder.name)")

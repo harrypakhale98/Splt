@@ -7,8 +7,10 @@ struct PaymentCaptureSetupView: View {
     var showsDone = false
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var inbox = PaymentInbox.shared
     @State private var notificationsOn = Preferences().notificationsEnabled
+    @State private var permission = NotificationPermission()
 
     var body: some View {
         List {
@@ -44,16 +46,22 @@ struct PaymentCaptureSetupView: View {
             }
             .paperSection()
 
-            if !notificationsOn {
+            if !notificationsOn || permission.isBlocked {
                 Section {
                     RaisedRows {
-                        Button("Turn On Notifications") {
-                            Task {
-                                await NotificationAsk.turnOn()
-                                notificationsOn = Preferences().notificationsEnabled
+                        if permission.isBlocked {
+                            // the button can't work until notifications are allowed in the Settings app
+                            NotificationsOffNote()
+                        } else {
+                            Button("Turn On Notifications") {
+                                Task {
+                                    await NotificationAsk.turnOn()
+                                    notificationsOn = Preferences().notificationsEnabled
+                                    await permission.check()
+                                }
                             }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                 } header: {
                     SectionHeader("Reminders")
@@ -132,6 +140,10 @@ struct PaymentCaptureSetupView: View {
             }
         }
         .onAppear { inbox.reload() }
+        // also when the person comes back from the Settings app
+        .task(id: scenePhase) {
+            if scenePhase == .active { await permission.check() }
+        }
     }
 
     @ViewBuilder
@@ -167,7 +179,7 @@ struct PaymentCaptureSetupView: View {
     private func footnote(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(Ink.secondary)
+            .sectionFooterStyle()
             .padding(.horizontal, Depth.pageMargin)
     }
 }

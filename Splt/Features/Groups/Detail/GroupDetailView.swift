@@ -27,7 +27,6 @@ private struct GroupDetailContent: View {
     @State private var showsAddExpense = false
     /// Group Settings, and where it opens: at its member list when the joined line asked for it.
     @State private var settings: SettingsOpening?
-    @State private var showsActivity = false
     @State private var showsCustomRange = false
     @State private var settleRoute: SettleRoute?
     @State private var summary: String?
@@ -51,11 +50,12 @@ private struct GroupDetailContent: View {
                             group: group,
                             members: model.members,
                             totals: model.myTotals,
-                            canSettle: !model.transfers.isEmpty,
+                            canSettle: !model.yourTransfers.isEmpty,
+                            isGroupSettled: model.transfers.isEmpty,
                             paid: model.primaryTotals?.byPerson ?? [],
                             joined: model.joinedSummary,
                             onShowMembers: { settings = .members },
-                            onSettleUp: { settleRoute = model.settleRoute() }
+                            onSettleUp: { settleRoute = model.settleRouteForYou() }
                         )
                     }
                     content
@@ -135,9 +135,6 @@ private struct GroupDetailContent: View {
             showsCustomRange = false
             settleRoute = nil
             showsBalanceLink = false
-        }
-        .navigationDestination(isPresented: $showsActivity) {
-            GroupActivityView(entries: model.activity, text: model.activityText)
         }
         .alert("Couldn't Finish", isPresented: errorBinding) {
             Button("OK", role: .cancel) {}
@@ -226,7 +223,16 @@ private struct GroupDetailContent: View {
                 NewerVersionNote(count: model.unreadableCount)
             }
         }
-        if model.expenses.isEmpty {
+        if model.expenses.isEmpty, model.isJustYou {
+            Section {
+                GroupPaperNote("Add the people you split with.")
+            }
+            Section {
+                addPeopleButton
+                    .raisedRow()
+            }
+            .raisedSection()
+        } else if model.expenses.isEmpty {
             Section {
                 GroupPaperNote("Add the first expense to start splitting.")
             }
@@ -278,6 +284,11 @@ private struct GroupDetailContent: View {
         }
     }
 
+    /// Opens Group Settings at the member list, where people are added.
+    private var addPeopleButton: some View {
+        Button("Add People", systemImage: "person.badge.plus") { settings = .members }
+    }
+
     // MARK: Toolbar
 
     @ToolbarContentBuilder
@@ -299,8 +310,12 @@ private struct GroupDetailContent: View {
             }
         }
         ToolbarItemGroup(placement: .secondaryAction) {
+            // a friend's one-to-one group stays the two of you
+            if model.group?.kind != .friend {
+                addPeopleButton
+            }
             Button("Activity", systemImage: "list.bullet.rectangle") {
-                showsActivity = true
+                router.push(.groupActivity(model.groupID.rawValue))
             }
             Button("Recurring Expenses", systemImage: "arrow.triangle.2.circlepath") {
                 router.push(.recurringExpenses(model.groupID.rawValue))
@@ -368,7 +383,7 @@ private struct GroupDetailContent: View {
     }
 }
 
-/// Where Group Settings opens: at the top from the menu, or at the member list from the joined line.
+/// Where Group Settings opens: at the top from the menu, or at the member list from Add People or the joined line.
 private enum SettingsOpening: Identifiable {
     case top, members
 

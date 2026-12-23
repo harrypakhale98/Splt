@@ -1,7 +1,7 @@
 import Foundation
 
 /// An invitation to become friends: the name of who is asking, and nothing else. It travels as a
-/// `splt://invite` link, which is also what the QR code holds.
+/// `splt://invite` link. Older versions sent these; Splt still opens them but no longer makes them.
 struct FriendInvite: Hashable, Sendable {
     static let maximumNameLength = 100
 
@@ -50,11 +50,5 @@ struct FriendInvite: Hashable, Sendable {
         // the name only: an id from the sender's phone tells the link's readers nothing they need
         components.queryItems = [URLQueryItem(name: "name", value: name)]
         return components.url ?? URL(string: "\(DeepLink.scheme)://invite")!
-    }
-
-    /// The text that goes with the link when it is shared, with the App Store link last for a friend
-    /// who doesn't have Splt yet, as reminders end.
-    var shareMessage: String {
-        AppStoreLink.signed(String(localized: "Let's split costs on Splt. It's free, with no ads. Add me: \(url.absoluteString)"))
     }
 }

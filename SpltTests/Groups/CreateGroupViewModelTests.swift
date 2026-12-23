@@ -95,13 +95,102 @@ struct CreateGroupViewModelTests {
         #expect(model.addMember(named: "  sám "))
         #expect(model.isSelected(fixture.sam))
         #expect(!model.addMember(named: "Sam"))
-        model.addContacts([MemberDraft(name: "PRIYA", contactHint: "priya@example.com")])
+        #expect(model.addContact(MemberDraft(name: "PRIYA", contactHint: "priya@example.com")))
         let peopleBefore = try fixture.services.people.allPeople().count
 
         let id = try model.create()
         let group = try #require(try fixture.services.groups.group(id: id))
         #expect(group.memberIDs == [fixture.me.id, fixture.sam.id, fixture.priya.id])
         #expect(try fixture.services.people.allPeople().count == peopleBefore)
+    }
+
+    // MARK: Work that closing would lose
+
+    @Test func anUntouchedFormHasNothingToLose() throws {
+        let model = makeModel(try DataServices.inMemory())
+        #expect(!model.hasUnsavedWork())
+        #expect(!model.hasUnsavedWork(typing: "  "))
+    }
+
+    @Test func anythingTypedOrChosenCountsUntilTheGroupIsMade() throws {
+        let fixture = try Fixture()
+        #expect(makeModel(fixture.services).hasUnsavedWork(typing: "Al"))
+        let withMember = makeModel(fixture.services)
+        withMember.toggle(fixture.sam)
+        #expect(withMember.hasUnsavedWork())
+        let withCurrency = makeModel(fixture.services)
+        withCurrency.currencyCode = "GBP"
+        #expect(withCurrency.hasUnsavedWork())
+        let trip = makeModel(fixture.services)
+        trip.selectTemplate(.trip)
+        #expect(trip.hasUnsavedWork())
+
+        let model = makeModel(fixture.services)
+        model.name = "Dinner"
+        #expect(model.hasUnsavedWork())
+        _ = try model.create()
+        // saved, so opening the new group is never held back
+        #expect(!model.hasUnsavedWork(typing: "Al"))
+    }
+
+    // MARK: A name still in the field
+
+    @Test func createAddsANameStillInTheField() throws {
+        let fixture = try Fixture()
+        let model = makeModel(fixture.services)
+        model.name = "Dinner club"
+        let id = try model.create(leftoverName: " Alex ")
+        let group = try #require(try fixture.services.groups.group(id: id))
+        #expect(try fixture.services.people.people(ids: group.memberIDs).map(\.name) == ["Me", "Alex"])
+    }
+
+    @Test func aLeftoverNameIsReadAsReturnWouldAndNeverAddedTwice() throws {
+        let fixture = try Fixture()
+        try fixture.services.people.add(Person(name: "Samantha", kind: .placeholder))
+        // part of a friend's name is that friend
+        let half = makeModel(fixture.services)
+        half.name = "Half"
+        let first = try #require(try fixture.services.groups.group(id: try half.create(leftoverName: "pri")))
+        #expect(first.memberIDs == [fixture.me.id, fixture.priya.id])
+        // Sam is listed already, and the text doesn't become Samantha either
+        let listed = makeModel(fixture.services)
+        listed.name = "Listed"
+        listed.toggle(fixture.sam)
+        let second = try #require(try fixture.services.groups.group(id: try listed.create(leftoverName: "sam")))
+        #expect(second.memberIDs == [fixture.me.id, fixture.sam.id])
+        #expect(listed.alreadyAddedMessage == nil)
+    }
+
+    // MARK: Contacts
+
+    @Test func aContactAlreadyOnTheListSaysSo() throws {
+        let model = makeModel(try DataServices.inMemory())
+        #expect(model.addContact(MemberDraft(name: "Kate Bell")))
+        #expect(model.alreadyAddedMessage == nil)
+        #expect(!model.addContact(MemberDraft(name: "kate bell", contactHint: "555-0100")))
+        #expect(model.alreadyAddedMessage == "Kate Bell is already in this group.")
+        // listed once, and the number is left alone
+        #expect(model.members.map(\.name) == ["Kate Bell"])
+        #expect(model.members.first?.contactHint == nil)
+    }
+
+    @Test func aContactOfTheSameNameNeverChangesWhoAFriendIsPaidAt() throws {
+        let fixture = try Fixture()
+        let people = fixture.services.people
+        let hana = Person(name: "Hana", kind: .placeholder)
+        let ken = Person(name: "Ken", contactHint: "ken@example.com", kind: .placeholder)
+        try people.add(hana)
+        try people.add(ken)
+        let model = makeModel(fixture.services)
+        model.name = "Dinner club"
+        for person in [hana, ken, fixture.sam] {
+            #expect(model.addContact(MemberDraft(name: person.name, contactHint: "555-0100")))
+        }
+        _ = try model.create()
+        #expect(try people.person(id: hana.id)?.contactHint == nil)
+        #expect(try people.person(id: ken.id)?.contactHint == "ken@example.com")
+        #expect(try people.person(id: fixture.sam.id)?.contactHint == fixture.sam.contactHint)
+        #expect(fixture.sam.contactHint != "555-0100")
     }
 
     @Test func removingAMemberDropsItFromTheList() throws {

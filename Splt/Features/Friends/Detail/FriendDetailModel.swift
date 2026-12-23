@@ -158,6 +158,45 @@ final class FriendDetailModel {
         }
     }
 
+    /// What the line about not being on Splt offers.
+    enum InviteOffer: Equatable {
+        /// On Splt already, so there is no line.
+        case none
+        /// Not on Splt, and nothing to send with iCloud off: the line only says so.
+        case unavailable
+        /// You share no group yet, so it is for your direct group, made only once Invite is tapped.
+        case direct
+        /// The groups this person is in, to pick from when there are several.
+        case groups([SplitGroup])
+
+        /// The groups to choose between, empty when a tap goes straight to one.
+        var choices: [SplitGroup] {
+            if case .groups(let groups) = self, groups.count > 1 { groups } else { [] }
+        }
+
+        /// The one group a tap is for, or nil for your direct group.
+        var onlyGroup: GroupID? {
+            if case .groups(let groups) = self { groups.first?.id } else { nil }
+        }
+    }
+
+    /// Only for a name nobody has joined as: someone who joined as a name is on Splt, like any other friend.
+    /// Asking makes nothing, so it is safe while the page is drawn.
+    func inviteOffer(canSend: Bool) -> InviteOffer {
+        guard let friend, friend.isWithoutTheApp else { return .none }
+        guard canSend else { return .unavailable }
+        let groups = ((try? services.groups.groups(includeArchived: false)) ?? [])
+            .filter { $0.memberIDs.contains(friend.id) }
+        return groups.isEmpty ? .direct : .groups(groups)
+    }
+
+    /// The invite for this friend, to one of the groups offered, or with none given to your direct group,
+    /// which is made now if there isn't one. Nil when that failed, with the reason in `errorMessage`.
+    func inviteRequest(for group: GroupID? = nil) -> InviteRequest? {
+        guard let friend, let target = group ?? expenseGroup() else { return nil }
+        return InviteRequest(groupID: target, invitee: .person(friend))
+    }
+
     func rename(to name: String) {
         let trimmed = name.tidied
         guard var friend, !trimmed.isEmpty, trimmed != friend.name else { return }

@@ -93,6 +93,78 @@ struct SearchModelTests {
         #expect(model.expenses.map(\.title) == ["Taxi home"])
     }
 
+    /// As many taxi rides as asked for, newest last, all in March 2026.
+    private func rides(_ count: Int) throws -> Fixture {
+        let fixture = try Fixture()
+        for index in 0..<count {
+            try fixture.addExpense("Taxi \(index)", cents: 6000, date: date(3, 1).addingTimeInterval(Double(index) * 60))
+        }
+        return fixture
+    }
+
+    /// Words, and a question the rules read.
+    @Test(arguments: ["taxi", "taxi over 50"])
+    func showMoreAddsFortyAtATimeUntilThereAreNoMore(query: String) async throws {
+        let fixture = try rides(SearchModel.resultLimit * 2 + 5)
+        let model = model(fixture)
+        model.query = query
+        await model.search()
+        #expect(model.expenses.count == 40)
+        #expect(model.expenses.first?.title == "Taxi 84")
+        #expect(model.hasMore)
+        model.showMore()
+        #expect(model.expenses.count == 80)
+        #expect(model.hasMore)
+        model.showMore()
+        #expect(model.expenses.count == 85)
+        #expect(Set(model.expenses.map(\.id)).count == 85)
+        #expect(!model.hasMore)
+    }
+
+    @Test(arguments: ["taxi", "taxi over 50"])
+    func exactlyFortyResultsOfferNoMore(query: String) async throws {
+        let fixture = try rides(SearchModel.resultLimit)
+        let model = model(fixture)
+        model.query = query
+        await model.search()
+        #expect(model.expenses.count == 40)
+        #expect(!model.hasMore)
+        model.showMore()
+        #expect(model.expenses.count == 40)
+    }
+
+    @Test func onlyANewQueryGoesBackToTheFirstForty() async throws {
+        let fixture = try rides(SearchModel.resultLimit * 2 + 5)
+        let model = model(fixture)
+        model.query = "taxi"
+        await model.search()
+        model.showMore()
+        #expect(model.expenses.count == 80)
+        // coming back from a result runs the same search again
+        await model.search()
+        #expect(model.expenses.count == 80)
+        model.query = "tax"
+        await model.search()
+        #expect(model.expenses.count == 40)
+        #expect(model.hasMore)
+        model.query = ""
+        await model.search()
+        #expect(!model.hasMore)
+    }
+
+    @Test func showMoreKeepsWhatTheModelRead() async throws {
+        let fixture = try rides(SearchModel.resultLimit + 5)
+        var reading = SearchIntentReading()
+        reading.month = 3
+        let model = model(fixture, reader: FakeReader(reading: reading))
+        model.query = "pizza from märz"
+        await model.search()
+        #expect(model.expenses.count == 40)
+        model.showMore()
+        #expect(model.expenses.count == 45)
+        #expect(!model.hasMore)
+    }
+
     @Test func resultsFollowTheDataWithoutTypingAgain() async throws {
         let fixture = try Fixture()
         let taxi = try fixture.addExpense("Taxi home", cents: 1500, paidBy: fixture.sam, date: date(3, 21))

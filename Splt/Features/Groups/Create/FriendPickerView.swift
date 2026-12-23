@@ -10,35 +10,42 @@ struct FriendPickerView: View {
     var canToggle: (Person) -> Bool = { _ in true }
 
     @State private var changeCount = 0
+    /// Only what the list shows. Who is ticked belongs to the screen that opened this one.
+    @State private var query = ""
 
     var body: some View {
+        let found = FriendSections.search(friends, for: query)
+
         List {
-            RaisedRows {
-                ForEach(friends) { friend in
-                    Button {
-                        toggle(friend)
-                        changeCount += 1
-                    } label: {
-                        HStack(spacing: 12) {
-                            AvatarView(person: friend, size: 28)
-                            Text(friend.name)
-                                .foregroundStyle(Ink.text)
-                            Spacer()
-                            if isSelected(friend) {
-                                Image(systemName: "checkmark")
+            if !found.isEmpty {
+                RaisedRows {
+                    ForEach(found) { friend in
+                        Button {
+                            toggle(friend)
+                            changeCount += 1
+                        } label: {
+                            HStack(spacing: 12) {
+                                AvatarView(person: friend, size: 28)
+                                Text(friend.name)
                                     .foregroundStyle(Ink.text)
-                                    .accessibilityHidden(true)
+                                Spacer()
+                                if isSelected(friend) {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(Ink.text)
+                                        .accessibilityHidden(true)
+                                }
                             }
                         }
+                        .disabled(!canToggle(friend))
+                        .accessibilityAddTraits(isSelected(friend) ? .isSelected : [])
                     }
-                    .disabled(!canToggle(friend))
-                    .accessibilityAddTraits(isSelected(friend) ? .isSelected : [])
                 }
             }
         }
         .listStyle(.plain)
         .listRowSeparatorTint(Ink.hairline)
         .paperBackground()
+        .searchable(text: $query, prompt: "Search friends")
         .overlay {
             if friends.isEmpty {
                 EmptyStateView(
@@ -46,6 +53,8 @@ struct FriendPickerView: View {
                     systemImage: "person.2",
                     description: "People you add to a group show up here next time."
                 )
+            } else if found.isEmpty {
+                EmptyStateView.search(query: query)
             }
         }
         .navigationTitle("Friends")

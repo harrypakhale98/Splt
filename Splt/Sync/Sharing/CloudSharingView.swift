@@ -2,14 +2,14 @@ import CloudKit
 import SwiftUI
 import UIKit
 
-/// The system invite sheet for a group you shared: add people, set who can join, or stop sharing.
+/// The system sheet for a group you shared, behind Manage Access: set who can join, remove people, or
+/// stop sharing.
 /// Present it in a sheet once `GroupSharingModel` has a share ready. A participant is never given it,
 /// because its Remove Me option leaves the share without leaving the member list.
 struct CloudSharingView: UIViewControllerRepresentable {
     let groupShare: GroupShare
     /// The group's picture, shown beside its name. See `GroupShareThumbnail`.
     var thumbnail: Data?
-    var onSaved: () -> Void = {}
     var onStopped: () -> Void = {}
     var onFailure: (any Error) -> Void = { _ in }
 
@@ -46,10 +46,6 @@ struct CloudSharingView: UIViewControllerRepresentable {
 
         func itemThumbnailData(for csc: UICloudSharingController) -> Data? {
             parent.thumbnail
-        }
-
-        func cloudSharingControllerDidSaveShare(_ csc: UICloudSharingController) {
-            parent.onSaved()
         }
 
         func cloudSharingControllerDidStopSharing(_ csc: UICloudSharingController) {

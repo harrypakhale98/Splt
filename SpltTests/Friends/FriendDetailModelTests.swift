@@ -32,6 +32,59 @@ struct FriendDetailModelTests {
         #expect(FriendDetailModel(friendID: fixture.priya.id, services: fixture.services).unreadableCount == 1)
     }
 
+    // MARK: Inviting
+
+    @Test func aFriendWithNoGroupIsInvitedToYourDirectGroupMadeOnTheTap() throws {
+        let fixture = try Fixture()
+        let hana = Person(name: "Hana", kind: .placeholder)
+        try fixture.services.people.add(hana)
+        let model = FriendDetailModel(friendID: hana.id, services: fixture.services)
+        #expect(model.inviteOffer(canSend: true) == .direct)
+        // looking at the page makes nothing
+        #expect(try fixture.services.groups.groups(includeArchived: true).map(\.id) == [fixture.group.id])
+
+        let request = try #require(model.inviteRequest())
+        #expect(request.invitee == .person(hana))
+        let direct = try #require(try fixture.services.groups.group(id: request.groupID))
+        #expect(direct.kind == .friend)
+        #expect(Set(direct.memberIDs) == [fixture.me.id, hana.id])
+        // a second invite goes to the same group
+        #expect(model.inviteOffer(canSend: true).onlyGroup == direct.id)
+        #expect(model.inviteRequest()?.groupID == direct.id)
+    }
+
+    @Test func aFriendInAGroupIsInvitedToThatGroup() throws {
+        let fixture = try Fixture()
+        let hana = Person(name: "Hana", kind: .placeholder)
+        try fixture.services.people.add(hana)
+        try fixture.services.groups.addMember(hana.id, to: fixture.group.id)
+        let model = FriendDetailModel(friendID: hana.id, services: fixture.services)
+        let offer = model.inviteOffer(canSend: true)
+        #expect(offer.onlyGroup == fixture.group.id)
+        #expect(model.inviteRequest(for: offer.onlyGroup)?.groupID == fixture.group.id)
+        #expect(try fixture.services.groups.groups(includeArchived: true).count == 1)
+    }
+
+    @Test func severalGroupsAreAChoice() throws {
+        let fixture = try Fixture()
+        let hana = Person(name: "Hana", kind: .placeholder)
+        try fixture.services.people.add(hana)
+        try fixture.services.groups.addMember(hana.id, to: fixture.group.id)
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, hana.id])
+        try fixture.services.groups.create(trip)
+        let model = FriendDetailModel(friendID: hana.id, services: fixture.services)
+        #expect(Set(model.inviteOffer(canSend: true).choices.map(\.id)) == [fixture.group.id, trip.id])
+        #expect(model.inviteRequest(for: trip.id)?.groupID == trip.id)
+    }
+
+    @Test func nobodyIsInvitedWithoutICloudOrOnceOnSplt() throws {
+        let fixture = try Fixture()
+        let hana = Person(name: "Hana", kind: .placeholder)
+        try fixture.services.people.add(hana)
+        #expect(FriendDetailModel(friendID: hana.id, services: fixture.services).inviteOffer(canSend: false) == .unavailable)
+        #expect(FriendDetailModel(friendID: fixture.sam.id, services: fixture.services).inviteOffer(canSend: true) == .none)
+    }
+
     @Test func aSettledFriendOffersNothingToSettle() throws {
         let fixture = try Fixture()
         let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)

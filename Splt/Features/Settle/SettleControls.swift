@@ -121,7 +121,7 @@ struct SettleControls: View {
         }
     }
 
-    /// The payments of a whole group as a plain list of who pays whom.
+    /// Your payments in a group as a plain list of who pays whom.
     private var plan: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader("Payments")

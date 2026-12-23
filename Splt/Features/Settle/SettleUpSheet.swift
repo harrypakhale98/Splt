@@ -1,7 +1,7 @@
 import SpltCore
 import SwiftUI
 
-/// Records a payment, or every suggested payment of a group. Presented with a `SettleRoute`.
+/// Records a payment, or every payment you have to make or get in a group. Presented with a `SettleRoute`.
 struct SettleUpSheet: View {
     let route: SettleRoute
 
@@ -206,10 +206,12 @@ private struct SettleUpContent: View {
         .environment(\.dataServices, services)
 }
 
-#Preview("Whole group") {
+#Preview("Several payments") {
     let services = SampleData.previewServices()
     let id = GroupID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-000000000101")!)
-    let debts = (try? services.groups.balances(for: id).suggestedSettlements) ?? []
+    let me = (try? services.people.me()) ?? nil
+    let debts = ((try? services.groups.balances(for: id).suggestedSettlements) ?? [])
+        .filter { debt in me.map { debt.involves($0.id) } ?? false }
     SettleUpSheet(route: SettleRoute(groupID: id, debts: debts))
         .environment(\.dataServices, services)
 }

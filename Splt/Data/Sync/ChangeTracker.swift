@@ -29,6 +29,8 @@ struct ChangeTracker {
     var conflictNotes = SyncConflictNotes()
     /// Placeholders claimed on this device, which records that arrive later may still name.
     var claimedPlaceholders = ClaimedPlaceholders()
+    /// Where a group someone else shared is remembered when iCloud takes it off this device.
+    var takenAwayGroups = TakenAwayGroupsStore()
 
     init(context: ModelContext, balanceCache: BalanceCache? = nil, now: @escaping @Sendable () -> Date = { Date() }) {
         self.context = context

@@ -305,6 +305,8 @@ extension SyncStoreAdapter {
             $0.zones[id.zoneName] = info
             $0.detachedZones?.remove(id.zoneName)
         }
+        // a group that was taken away is here again, so there is nothing left to tell the person
+        if let group = GroupID(uuidString: id.zoneName) { tracker.takenAwayGroups.cameBack(group) }
     }
 
     func zonesSaved(_ zones: [CKRecordZone]) {
@@ -317,8 +319,11 @@ extension SyncStoreAdapter {
         guard !isImpostor(id) else { return false }
         let zone = id.zoneName
         guard id.scope == .privateDatabase else {
+            // read first: once its records are retired the group reads as deleted here, and has no name to give
+            let takenAway = try groupTakenAway(zone: zone, reason: reason)
             try tracker.retireLocally(zone: zone)
             updateMetadata { $0.forget(zoneName: zone) }
+            if let takenAway { tracker.takenAwayGroups.add(takenAway) }
             return false
         }
         switch reason {
@@ -342,6 +347,57 @@ extension SyncStoreAdapter {
         }
     }
 
+    /// The group to tell the person about when a zone someone else shared goes from this device, or nil
+    /// when there is nothing to tell. They are only told what is known: the zone was a group shared with
+    /// this iCloud account, it was still showing here, and they did not leave it.
+    ///
+    /// Left out: a group that is being left from this device, or was (its records are retired by then).
+    /// One this person left on another of their devices (`leftElsewhere`). A group kept as a local copy
+    /// after an account change, which is in no zone of this account. A zone iCloud says was purged or
+    /// reset, where nothing says who did that. And the hidden group behind a friend, which has no name
+    /// of its own to show.
+    private func groupTakenAway(zone: String, reason: ZoneDeletionReason) throws -> TakenAwayGroup? {
+        guard reason == .deleted, metadata.zones[zone]?.scope == .sharedDatabase,
+              metadata.pendingLeaves?.contains(zone) != true,
+              let group = try GroupRecord.find(recordName: zone, in: tracker.context),
+              group.deletedAt == nil, group.kind != .friend else { return nil }
+        let name = group.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        if try leftElsewhere(group) { return nil }
+        return TakenAwayGroup(id: group.groupID, name: name, date: tracker.now())
+    }
+
+    /// True when this person is off the group's member list and the latest word about them in its
+    /// activity is their own. Leaving takes them off the list in their own name before the share is
+    /// given up, so this is a group they left on another of their devices. Someone still listed, or
+    /// taken off by somebody else, did not leave.
+    private func leftElsewhere(_ group: GroupRecord) throws -> Bool {
+        let context = tracker.context
+        let kind = PersonKind.me.rawValue
+        var profile = FetchDescriptor<PersonRecord>(
+            predicate: #Predicate { $0.kindRaw == kind && $0.deletedAt == nil }, sortBy: [SortDescriptor(\.createdAt)]
+        )
+        profile.fetchLimit = 1
+        guard let me = try context.fetch(profile).first?.id, !group.memberIDs.contains(me) else { return false }
+        let person = PersonID(rawValue: me)
+        let gid: UUID? = group.id
+        let kinds = [ActivityKind.memberAdded.rawValue, ActivityKind.memberRemoved.rawValue]
+        // newest first, so the first row about this person is the latest word
+        let rows = try context.fetch(FetchDescriptor<ActivityRecord>(
+            predicate: #Predicate { $0.groupID == gid && kinds.contains($0.kindRaw) && $0.deletedAt == nil },
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        ))
+        for row in rows {
+            guard let event = ActivityEntry(row)?.event else { continue }
+            switch event {
+            case .memberRemoved(person): return row.actorID == me
+            case .memberAdded(person): return false
+            default: continue
+            }
+        }
+        return false
+    }
+
     /// A zone this device deleted, or left, is gone from the server. Its records are no longer pending.
     func zoneDeleteConfirmed(_ id: CKRecordZone.ID) throws {
         try tracker.markZoneSynced(zone: id.zoneName)
@@ -359,6 +415,8 @@ extension SyncStoreAdapter {
     /// on the device but is cut loose: it is not uploaded to someone else's iCloud.
     func resetForNewAccount(userRecordName: String?) throws {
         store.reset()
+        // groups the last account lost are nothing to tell this one about
+        tracker.takenAwayGroups.acknowledge(tracker.takenAwayGroups.groups.map(\.id))
         let context = tracker.context
         let local = try context.fetch(FetchDescriptor<GroupRecord>()).compactMap(\.zoneName)
         replaceMetadata(SyncMetadata(userRecordName: userRecordName, detachedZones: Set(local)))

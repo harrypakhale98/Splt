@@ -3,12 +3,15 @@ import SwiftUI
 
 /// The top of a group's Expenses, straight on paper: its dates and people, beside a small cover photo
 /// if it has one, your balance in big numerals, a strip of its members, how many of them have joined
-/// while some haven't, and the Settle Up button when there is something to settle.
+/// while some haven't, and the Settle Up button when you owe or are owed something.
 struct GroupHeroSection: View {
     let group: SplitGroup
     let members: [Person]
     let totals: BalanceTotals
+    /// Whether you have a debt here to settle. Debts between others are settled from Balances.
     let canSettle: Bool
+    /// Whether nobody in the group owes anybody.
+    let isGroupSettled: Bool
     /// What each person paid in the group's main currency, which sizes the strip.
     var paid: [GroupTotals.PersonAmount] = []
     /// How many members have the group. Nil hides the line.
@@ -132,7 +135,7 @@ struct GroupHeroSection: View {
     private var balance: some View {
         if totals.isSettled {
             // the hero is your balance; others in the group may still owe each other
-            Text(canSettle ? "You're settled up" : "All settled up")
+            Text(isGroupSettled ? "All settled up" : "You're settled up")
                 .font(Typeface.heading)
         } else {
             let lines = balanceLines
@@ -184,7 +187,7 @@ private struct HeroLine: Identifiable {
             GroupHeroSection(
                 group: trip, members: members,
                 totals: BalanceTotals(owedToYou: [Money(minorUnits: 21_460, currencyCode: "EUR")], youOwe: []),
-                canSettle: true, onSettleUp: {}
+                canSettle: true, isGroupSettled: false, onSettleUp: {}
             )
         }
     }

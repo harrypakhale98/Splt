@@ -20,6 +20,8 @@ final class DataServices {
     let rates: RatesService
     /// Where sync notes that a change made here lost or brought something back.
     let conflictNotes: SyncConflictNotes
+    /// The groups someone else shared that iCloud took off this device, until the person has been told.
+    let takenAwayGroups: TakenAwayGroupsStore
 
     let groupsStore: GroupsStore
     let friendsStore: FriendsStore
@@ -33,11 +35,13 @@ final class DataServices {
         container: ModelContainer,
         rates: RatesService = .offline(),
         conflictNotes: SyncConflictNotes = SyncConflictNotes(),
+        takenAwayGroups: TakenAwayGroupsStore = TakenAwayGroupsStore(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.container = container
         self.rates = rates
         self.conflictNotes = conflictNotes
+        self.takenAwayGroups = takenAwayGroups
         let environment = RepositoryContext(container: container, conflictNotes: conflictNotes, now: now)
         self.environment = environment
         let people = SwiftDataPersonRepository(environment)
@@ -70,7 +74,10 @@ final class DataServices {
     static func inMemory(
         rates: RatesService = .offline(), now: @escaping @Sendable () -> Date = { Date() }
     ) throws -> DataServices {
-        DataServices(container: try ModelContainerFactory.make(inMemory: true), rates: rates, conflictNotes: .inMemory(), now: now)
+        DataServices(
+            container: try ModelContainerFactory.make(inMemory: true), rates: rates,
+            conflictNotes: .inMemory(), takenAwayGroups: .inMemory(), now: now
+        )
     }
 
     /// Rates for the expense form's seam: pinned group rate first, then the cached latest table.
@@ -87,6 +94,7 @@ final class DataServices {
     func makeChangeTracker(context: ModelContext? = nil) -> ChangeTracker {
         var tracker = ChangeTracker(context: context ?? container.mainContext, balanceCache: environment.balanceCache, now: environment.now)
         tracker.conflictNotes = conflictNotes
+        tracker.takenAwayGroups = takenAwayGroups
         return tracker
     }
 }

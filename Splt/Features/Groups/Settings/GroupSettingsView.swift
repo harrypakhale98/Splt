@@ -46,7 +46,7 @@ private struct GroupSettingsForm: View {
             name: row.isMe ? String(localized: "You") : row.person.name,
             memberIDs: model.memberRows.map(\.person.id),
             status: model.status(of: row),
-            invite: canInvite ? { invitee = .person(row.person) } : nil
+            invite: canInvite ? { invite(.person(row.person)) } : nil
         )
     }
 
@@ -56,6 +56,7 @@ private struct GroupSettingsForm: View {
     @Environment(Router.self) private var router: Router?
     @State private var model: GroupSettingsViewModel
     @State private var showsContacts = false
+    @State private var contactsAdded = 0
     @State private var showsDeleteConfirmation = false
     /// A shared group waiting for the person to say archiving it for everyone is what they want.
     @State private var showsArchiveConfirmation = false
@@ -64,8 +65,9 @@ private struct GroupSettingsForm: View {
     @State private var showsPhotoPicker = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var showsCamera = false
-    /// Who is being sent an invite: one person added by name, or everyone still waiting.
-    @State private var invitee: Invitee?
+    /// The invite being sent: for one member still waiting, or for anyone.
+    @State private var inviteRequest: InviteRequest?
+    @State private var access = ManageAccess()
     private let services: DataServices
 
     init(groupID: GroupID, services: DataServices, opensAtMembers: Bool, onGroupRemoved: @escaping () -> Void) {
@@ -106,19 +108,25 @@ private struct GroupSettingsForm: View {
         }
         .onAppear { model.locale = locale }
         .task { await model.loadSharing(using: sharing) }
-        .sheet(item: $invitee) { invitee in
-            InvitePersonSheet(groupID: model.groupID, invitee: invitee, services: services)
-        }
-        .sheet(isPresented: $showsContacts) {
-            ContactPicker { drafts in
-                for draft in drafts { model.addMember(named: draft.name, contactHint: draft.contactHint) }
-            }
-            .ignoresSafeArea()
+        // making the first invite shares the group, which is when Manage Access appears
+        .inviteSheet($inviteRequest, services: services, onClose: reloadSharing)
+        .manageAccessSheet(access, onClose: reloadSharing)
+        .contactPicker(isPresented: $showsContacts) { contact in
+            guard model.addMember(named: contact.name, contactHint: contact.contactHint) else { return }
+            contactsAdded += 1
+            ContactAdded.confirm(contact.name)
         }
         .alert("Can't Remove", isPresented: blockedBinding) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.blockedMessage ?? "")
+        }
+        .keptAccessAlert($model.keptAccess) {
+            Task {
+                // the sheet can't open while the alert is still closing
+                await PresentedScreens.waitForAlertToClose()
+                await openAccess()
+            }
         }
         .alert("Can't Leave", isPresented: leaveBlockedBinding) {
             Button("OK", role: .cancel) {}
@@ -165,6 +173,7 @@ private struct GroupSettingsForm: View {
             } footer: {
                 if model.canHaveCover {
                     Text("The photo shows on the group and in your list of groups. Without a photo, the symbol shows.")
+                        .sectionFooterStyle()
                         .padding(.horizontal, Depth.pageMargin + 4)
                 }
             }
@@ -176,17 +185,12 @@ private struct GroupSettingsForm: View {
 
             membersSection
 
-            defaultSplitSection
+            GroupInviteSection(
+                canInvite: canInvite, isSharedByMe: model.isSharedByMe, isPreparingAccess: access.isPreparing,
+                invite: { invite(.everyone) }, manageAccess: { Task { await openAccess() } }
+            )
 
-            if let group = model.group {
-                GroupInviteSection(
-                    groupID: group.id, groupName: group.name, symbol: model.symbol, coverFileName: model.coverFileName,
-                    isSharedWithMe: model.isSharedWithMe == true,
-                    // one link for the group chat is worth it once two or more people are still waiting
-                    inviteEveryone: canInvite && model.waitingMembers.count >= 2
-                        ? { invitee = .everyone } : nil
-                )
-            }
+            defaultSplitSection
 
             exportSection
 
@@ -241,6 +245,7 @@ private struct GroupSettingsForm: View {
         .keepsFriendSuggestionsInView(
             query: newMemberName, showing: !model.friendSuggestions(for: newMemberName).isEmpty
         )
+        .keepsContactsRowInView(count: contactsAdded)
         .opensScrolled(to: model.memberRows.first?.id, when: opensAtMembers)
         .paperBackground()
         .onChange(of: model.tripStart) { model.tripStartChanged() }
@@ -320,6 +325,7 @@ private struct GroupSettingsForm: View {
             }
         } footer: {
             Text("New expenses in this group start with this split.")
+                .sectionFooterStyle()
                 .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
@@ -354,6 +360,7 @@ private struct GroupSettingsForm: View {
         } footer: {
             if model.pinsRate {
                 Text("Expenses in the other currency use this rate instead of the daily one.")
+                    .sectionFooterStyle()
                     .padding(.horizontal, Depth.pageMargin + 4)
             }
         }
@@ -418,12 +425,14 @@ private struct GroupSettingsForm: View {
                 Button("Add from Contacts", systemImage: "person.crop.circle.badge.plus") {
                     showsContacts = true
                 }
+                .id(ContactAdded.rowID)
             }
         } header: {
             SectionHeader("Members")
                 .padding(.horizontal, Depth.pageMargin + 4)
         } footer: {
             Text("Someone can be removed once they are settled up.")
+                .sectionFooterStyle()
                 .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
@@ -454,6 +463,19 @@ private struct GroupSettingsForm: View {
         Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
     }
 
+    private func invite(_ invitee: Invitee) {
+        inviteRequest = InviteRequest(groupID: model.groupID, invitee: invitee)
+    }
+
+    private func openAccess() async {
+        await access.open(group: model.groupID, symbol: model.symbol, coverFileName: model.coverFileName)
+    }
+
+    /// Asks iCloud again whose group this is and who has it, after a sheet that can change that.
+    private func reloadSharing() {
+        Task { await model.loadSharing(using: sharing) }
+    }
+
     private func addTypedMember() {
         model.addTypedMember(newMemberName)
         newMemberName = ""
@@ -476,6 +498,9 @@ private struct GroupSettingsForm: View {
     }
 
     private func save() {
+        // a name typed but not added yet would be lost with the sheet
+        guard model.addLeftoverMember(newMemberName) else { return }
+        newMemberName = ""
         do {
             try model.save()
             dismiss()
@@ -486,6 +511,26 @@ private struct GroupSettingsForm: View {
 }
 
 private extension View {
+    /// Says someone just removed still has the group, or may, and where the owner ends that.
+    func keptAccessAlert(
+        _ kept: Binding<GroupSettingsViewModel.KeptAccess?>, manageAccess: @escaping () -> Void
+    ) -> some View {
+        alert(
+            kept.wrappedValue?.title ?? "",
+            isPresented: Binding(get: { kept.wrappedValue != nil }, set: { if !$0 { kept.wrappedValue = nil } }),
+            presenting: kept.wrappedValue
+        ) { shown in
+            if shown.canManageAccess {
+                Button("Manage Access", action: manageAccess)
+                Button("Not Now", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { shown in
+            Text(shown.message)
+        }
+    }
+
     /// Scrolls the form to the row with `id` as it first shows, when `isOn`. Coming back from a picker
     /// leaves it where it is.
     func opensScrolled<ID: Hashable & Sendable>(to id: ID?, when isOn: Bool) -> some View {

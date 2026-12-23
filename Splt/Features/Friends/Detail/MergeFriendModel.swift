@@ -7,21 +7,33 @@ import SpltCore
 @Observable
 final class MergeFriendModel {
     let placeholder: Person
-    private(set) var suggestions: [Person] = []
-    private(set) var others: [Person] = []
+    /// What is typed in the search field. It only narrows what the two lists show.
+    var query = ""
+    private var allSuggestions: [Person] = []
+    private var allOthers: [Person] = []
     private(set) var didMerge: Person?
     var errorMessage: String?
 
     @ObservationIgnored private let merger: any PlaceholderMerging
 
-    init(placeholder: Person, services: DataServices, merger: any PlaceholderMerging) {
+    init(
+        placeholder: Person, services: DataServices, merger: any PlaceholderMerging,
+        visibility: FriendVisibilityStore = FriendVisibilityStore()
+    ) {
         self.placeholder = placeholder
         self.merger = merger
-        let everyone = ((try? services.people.friends()) ?? []).filter { $0.id != placeholder.id }
-        suggestions = DuplicateFinder.candidates(for: placeholder, among: everyone)
-        let suggested = Set(suggestions.map(\.id))
-        others = everyone.filter { !suggested.contains($0.id) }
+        let blocked = visibility.ids(in: .blocked)
+        let everyone = ((try? services.people.friends()) ?? [])
+            .filter { $0.id != placeholder.id && !blocked.contains($0.id) }
+        allSuggestions = DuplicateFinder.candidates(for: placeholder, among: everyone)
+        let suggested = Set(allSuggestions.map(\.id))
+        allOthers = everyone.filter { !suggested.contains($0.id) }
     }
+
+    var suggestions: [Person] { FriendSections.search(allSuggestions, for: query) }
+    var others: [Person] { FriendSections.search(allOthers, for: query) }
+    /// True when there is nobody to merge with at all, whatever is typed.
+    var hasNobody: Bool { allSuggestions.isEmpty && allOthers.isEmpty }
 
     func merge(into target: Person) {
         do {

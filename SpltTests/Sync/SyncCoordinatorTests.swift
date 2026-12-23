@@ -368,6 +368,168 @@ struct SyncCoordinatorTests {
         #expect(try rig.device.services.groups.group(id: rig.populated.group.id) != nil)
     }
 
+    // MARK: Waiting to send
+
+    /// Every status the coordinator goes through from here on.
+    private func statuses(of rig: Rig) -> Recorder<SyncStatus> {
+        let seen = Recorder<SyncStatus>()
+        rig.coordinator.onStatusChange = { seen.append($0) }
+        return seen
+    }
+
+    /// One send that went through, with everything that was waiting.
+    private func sendEverything(_ rig: Rig) throws {
+        try FakeCloud().upload(from: rig.device)
+        try rig.coordinator.sentRecords(saved: [], failedSaves: [], deleted: [], failedDeletes: [:], scope: .privateDatabase)
+    }
+
+    @Test func changesThatHaveNotReachedICloudAreNotUpToDate() throws {
+        let rig = try rig()
+        rig.coordinator.waitingGrace = .zero
+        rig.coordinator.markReady()
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .waitingToSend)
+        // inviting and sharing go on while they wait
+        #expect(rig.coordinator.status.isConnected)
+
+        try sendEverything(rig)
+        #expect(try rig.device.adapter.collectOutgoing().isEmpty)
+        #expect(rig.coordinator.status == .idle)
+    }
+
+    @Test func aSendTheServerWasTooBusyForLeavesChangesWaiting() throws {
+        let rig = try rig()
+        rig.coordinator.waitingGrace = .zero
+        rig.coordinator.markReady()
+        let sent = try #require(try rig.device.outgoing().records.first)
+        try rig.coordinator.sentRecords(
+            saved: [], failedSaves: [(sent, CKError(.zoneBusy))], deleted: [], failedDeletes: [:], scope: .privateDatabase
+        )
+        // a busy server is still not shown as a problem, and it is not "Up to Date" either
+        #expect(rig.coordinator.status == .waitingToSend)
+    }
+
+    @Test func aSendOfASecondOrTwoIsNeverCalledWaiting() throws {
+        let rig = try rig()
+        let seen = statuses(of: rig)
+        rig.coordinator.markReady()
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idle)
+        try sendEverything(rig)
+        #expect(rig.coordinator.status == .idle)
+        #expect(!seen.values.contains(.waitingToSend))
+    }
+
+    @Test func changesThatKeepWaitingAreSaidAfterAMoment() async throws {
+        let rig = try rig()
+        rig.coordinator.waitingGrace = .milliseconds(50)
+        rig.coordinator.markReady()
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idle)
+        #expect(await eventually { rig.coordinator.status == .waitingToSend })
+    }
+
+    @Test func aWaitThatEndsInTimeIsNeverSaid() async throws {
+        let rig = try rig()
+        let seen = statuses(of: rig)
+        rig.coordinator.waitingGrace = .milliseconds(50)
+        rig.coordinator.markReady()
+        try rig.coordinator.reconcile()
+        try sendEverything(rig)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(rig.coordinator.status == .idle)
+        #expect(!seen.values.contains(.waitingToSend))
+    }
+
+    @Test func aSendThatWentThroughDoesNotHideWhatStillWaits() throws {
+        let rig = try rig()
+        rig.coordinator.waitingGrace = .zero
+        rig.coordinator.markReady()
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .waitingToSend)
+        let seen = statuses(of: rig)
+
+        // one record of several goes through
+        let (plan, records) = try rig.device.outgoing()
+        #expect(records.count > 1)
+        rig.device.adapter.zonesSaved(plan.zonesToSave.map { CKRecordZone(zoneID: $0) })
+        try rig.coordinator.sentRecords(
+            saved: [records[0]], failedSaves: [], deleted: [], failedDeletes: [:], scope: .privateDatabase
+        )
+        #expect(try !rig.device.adapter.collectOutgoing().isEmpty)
+        #expect(rig.coordinator.status == .waitingToSend)
+        #expect(!seen.values.contains(.idle))
+    }
+
+    @Test func aGroupThatIsGoneIsNoLongerWaiting() throws {
+        let rig = try rig()
+        let shared = CKRecordZone.ID(zoneName: rig.populated.zone, ownerName: "_owner")
+        rig.device.adapter.registerZone(shared)
+        rig.coordinator.waitingGrace = .zero
+        rig.coordinator.markReady()
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .waitingToSend)
+        // the owner deleted the group, and what was waiting in it went with it
+        try rig.coordinator.fetchedZones(modified: [], deleted: [(shared, .deleted)])
+        #expect(rig.coordinator.status == .idle)
+    }
+
+    @Test func signedOutSaysNoAccountAndNothingAboutWaiting() async throws {
+        let rig = try rig()
+        let seen = statuses(of: rig)
+        rig.coordinator.waitingGrace = .milliseconds(50)
+        rig.coordinator.markReady()
+        try rig.coordinator.reconcile()
+        try rig.coordinator.accountChanged(.signedOut)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(rig.coordinator.status == .noAccount)
+        #expect(!seen.values.contains(.waitingToSend))
+    }
+
+    // MARK: Groups only on this phone
+
+    @Test func groupsAnotherAccountLeftHereAreCountedUnderUpToDate() throws {
+        let rig = try rig(expenses: false)
+        let services = rig.device.services
+        try rig.coordinator.begin(user: "_alice")
+        rig.coordinator.markReady()
+        let me = try #require(try services.people.me()).id
+        // not counted: the hidden group behind a friend, and a group deleted before the switch
+        try services.groups.create(SplitGroup(
+            name: "Sam", symbol: "person.fill", currencyCode: "USD", kind: .friend, memberIDs: [me, rig.populated.sam.id]
+        ))
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [me])
+        try services.groups.create(trip)
+        try services.groups.delete(id: trip.id)
+        #expect(rig.coordinator.status == .idle)
+
+        try rig.coordinator.accountChanged(.switched(to: "_bob"))
+        #expect(rig.device.adapter.metadata.isDetached(zoneName: rig.populated.zone))
+        #expect(rig.coordinator.status == .idleWithLocalGroups(1))
+
+        // deleted here, it is no longer a group on this phone
+        try services.groups.delete(id: rig.populated.group.id)
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idle)
+    }
+
+    @Test func aGroupWhoseICloudDataWasDeletedIsCountedAndItsEditsAreNotWaiting() throws {
+        let rig = try rig()
+        rig.coordinator.waitingGrace = .zero
+        rig.coordinator.markReady()
+        try sendEverything(rig)
+        #expect(rig.coordinator.status == .idle)
+
+        let zone = CKRecordZone.ID(zoneName: rig.populated.zone, ownerName: CKCurrentUserDefaultName)
+        try rig.coordinator.fetchedZones(modified: [], deleted: [(zone, .purged)])
+        #expect(rig.coordinator.status == .idleWithLocalGroups(1))
+
+        // a later edit stays on this phone, so it waits for nothing
+        try rig.populated.addExpense("Lunch", cents: 800)
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idleWithLocalGroups(1))
+    }
+
     @Test func signingOutShowsNoAccountAndSigningBackInClearsIt() throws {
         let rig = try rig(expenses: false)
         try rig.coordinator.accountChanged(.signedOut)
@@ -775,6 +937,47 @@ struct SyncStatusMachineTests {
         var machine = SyncStatusMachine()
         machine.failed(.transient(retryAfter: 5), source: send)
         machine.failed(.conflict, source: fetch)
+        #expect(machine.status == .idle)
+    }
+
+    @Test func aTransientFailureWithChangesWaitingIsNotUpToDate() {
+        var machine = SyncStatusMachine()
+        machine.failed(.transient(retryAfter: 5), source: send)
+        machine.isWaitingToSend = true
+        #expect(machine.status == .waitingToSend)
+    }
+
+    @Test func waitingToSendIsSaidWhenNothingSaysMore() {
+        var machine = SyncStatusMachine()
+        machine.isWaitingToSend = true
+        #expect(machine.status == .waitingToSend)
+        // a send or fetch that is running says more
+        machine.began()
+        #expect(machine.status == .syncing)
+        machine.ended()
+        // and so does a problem the person can do something about
+        machine.failed(.offline, source: send)
+        #expect(machine.status == .offline)
+        machine.succeeded(source: send)
+        #expect(machine.status == .waitingToSend)
+        machine.isWaitingToSend = false
+        #expect(machine.status == .idle)
+    }
+
+    @Test func groupsOnlyOnThisPhoneAreCountedOnlyWhenUpToDate() {
+        var machine = SyncStatusMachine()
+        machine.localOnlyGroups = 2
+        #expect(machine.status == .idleWithLocalGroups(2))
+        machine.isWaitingToSend = true
+        #expect(machine.status == .waitingToSend)
+        machine.isWaitingToSend = false
+        machine.began()
+        #expect(machine.status == .syncing)
+        machine.ended()
+        machine.isOnline = false
+        #expect(machine.status == .offline)
+        machine.isOnline = true
+        machine.localOnlyGroups = 0
         #expect(machine.status == .idle)
     }
 }

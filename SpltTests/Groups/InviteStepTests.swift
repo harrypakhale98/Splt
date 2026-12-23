@@ -90,6 +90,11 @@ struct InviteStepTests {
         GroupSettingsViewModel(groupID: fixture.group.id, services: fixture.services, leftGroups: isolatedLeftGroups())
     }
 
+    /// Who the invite sheet opened from Group Settings lists.
+    private func waiting(_ fixture: Fixture) -> [String] {
+        InvitePersonModel(groupID: fixture.group.id, invitee: .everyone, services: fixture.services).waiting.map(\.name)
+    }
+
     /// The flat with Hana added by name and Sam's and Priya's iCloud known, on the phone of the person who owns it.
     private func flat() throws -> (fixture: Fixture, hana: Person) {
         let fixture = try Fixture()
@@ -108,7 +113,7 @@ struct InviteStepTests {
         let statuses = model.memberRows.map { model.status(of: $0) }
         // you, Sam who accepted, Priya who hasn't, and Hana added by name, in the group's own order
         #expect(statuses == [.joined, .joined, .notJoinedYet, .notOnSplt])
-        #expect(model.waitingMembers.map(\.name) == ["Priya", "Hana"])
+        #expect(waiting(fixture) == ["Priya", "Hana"])
     }
 
     @Test func aPhoneThatCannotTellLabelsOnlyPeopleAddedByName() throws {
@@ -117,15 +122,16 @@ struct InviteStepTests {
         fixture.services.memberStatus.publish([fixture.group.id: shared(["_owner", "_me"], isOwner: false)], unlisted: .unknown)
         let model = settings(fixture)
         #expect(model.memberRows.map { model.status(of: $0) } == [.joined, .unknown, .unknown, .notOnSplt])
-        #expect(model.waitingMembers.map(\.name) == ["Hana"])
+        #expect(waiting(fixture) == ["Hana"])
     }
 
     @Test func memberRowsFollowSyncWhileTheSheetIsOpen() throws {
         let (fixture, _) = try flat()
         let model = settings(fixture)
-        #expect(model.waitingMembers.map(\.name) == ["Hana"])
+        #expect(model.memberRows.map { model.status(of: $0) } == [.joined, .unknown, .unknown, .notOnSplt])
         fixture.services.memberStatus.publish([fixture.group.id: shared(["_me"], isOwner: true)], unlisted: .unknown)
-        #expect(model.waitingMembers.map(\.name) == ["Sam", "Priya", "Hana"])
+        #expect(model.memberRows.map { model.status(of: $0) } == [.joined, .notJoinedYet, .notJoinedYet, .notOnSplt])
+        #expect(waiting(fixture) == ["Sam", "Priya", "Hana"])
     }
 
     // MARK: The group screen
@@ -188,7 +194,7 @@ struct InviteStepTests {
     // MARK: Words
 
     @Test func theGroupChatInviteNoLongerAssumesEveryonePicksAName() throws {
-        let fixture = try Fixture()
+        let (fixture, _) = try flat()
         let model = InvitePersonModel(groupID: fixture.group.id, invitee: .everyone, services: fixture.services)
         #expect(model.message == "Hi everyone, I've added you to Flat on Splt. Open the link to join. If it asks, pick your name.")
     }
@@ -205,7 +211,7 @@ struct InviteDesignFixTests {
         #expect(one.title == "Invite Hana")
         #expect(one.invitee == .person(hana))
         let more = try #require(InviteStep.primary(for: [fixture.sam, hana]))
-        #expect(more.title == "Invite Everyone")
+        #expect(more.title == "Invite People")
         #expect(more.invitee == .everyone)
     }
 
@@ -221,9 +227,9 @@ struct InviteDesignFixTests {
         try fixture.services.people.add(hana)
         try fixture.services.groups.addMember(hana.id, to: fixture.group.id)
         let byName = InvitePersonModel(groupID: fixture.group.id, invitee: .person(hana), services: fixture.services)
-        #expect(byName.footer(sendsTo: nil) == "The link is made for Hana, so joining keeps everything already added for Hana Sato.")
+        #expect(byName.footer(sendsTo: nil) == "The link is made for Hana, so joining keeps everything already added for Hana Sato. Anyone with the link can join and add expenses.")
         let friend = InvitePersonModel(groupID: fixture.group.id, invitee: .person(fixture.sam), services: fixture.services)
-        #expect(friend.footer(sendsTo: nil) == "The link is made for Sam.")
-        #expect(friend.footer(sendsTo: "sam@example.com") == "The link is made for Sam. Send Invite writes to sam@example.com.")
+        #expect(friend.footer(sendsTo: nil) == "The link is made for Sam. Anyone with the link can join and add expenses.")
+        #expect(friend.footer(sendsTo: "sam@example.com") == "The link is made for Sam. Anyone with the link can join and add expenses. Send Invite writes to sam@example.com.")
     }
 }

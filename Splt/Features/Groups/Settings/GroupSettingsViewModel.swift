@@ -23,6 +23,30 @@ final class GroupSettingsViewModel {
         var canRemove: Bool { !isMe && balance.isEmpty && isSquare && recurringExpense == nil }
     }
 
+    /// Being off the member list doesn't take the group from someone's phone. Only its iCloud share does.
+    struct KeptAccess: Equatable {
+        let name: String
+        /// False when this phone can't tell whether they joined, so the alert only says they may have it.
+        let isCertain: Bool
+        /// Only the person who shared the group can end anyone's access.
+        let canManageAccess: Bool
+
+        var title: String {
+            isCertain
+                ? String(localized: "\(name) Still Has This Group")
+                : String(localized: "\(name) May Still Have This Group")
+        }
+
+        var message: String {
+            guard canManageAccess else {
+                return String(localized: "Only the person who shared this group can end their access.")
+            }
+            return isCertain
+                ? String(localized: "They can see and change it until you remove them in Manage Access. An invite link lets them join again until only invited people can join.")
+                : String(localized: "If they joined, they can see and change it until you remove them in Manage Access. An invite link lets them join again until only invited people can join.")
+        }
+    }
+
     let groupID: GroupID
 
     var name = ""
@@ -48,8 +72,13 @@ final class GroupSettingsViewModel {
     private(set) var symbol = ""
     private(set) var memberRows: [MemberRow] = []
     private(set) var friendsToAdd: [Person] = []
-    /// Everyone you split with, in the group or not, for the friend picker.
+    /// Everyone you split with, in the group or not, for the friend picker. Blocked people are left out,
+    /// though one who is in the group stays on the member list.
     private(set) var friends: [Person] = []
+    /// Never offered, only recognised by their whole name, so typing it doesn't make a second person.
+    @ObservationIgnored private var blocked: [Person] = []
+    /// Someone just taken off the member list who has, or may have, the group on their phone all the same.
+    var keptAccess: KeptAccess?
     private(set) var didLoad = false
 
     @ObservationIgnored private let groups: any GroupRepository
@@ -58,6 +87,7 @@ final class GroupSettingsViewModel {
     @ObservationIgnored private let payments: any PaymentRepository
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let leftGroups: LeftGroupsStore
+    @ObservationIgnored private let visibility: FriendVisibilityStore
     /// Who has the group, as far as this phone can tell. Read live, so a share iCloud reads while the
     /// sheet is open updates the rows.
     @ObservationIgnored private let memberStatus: MemberStatusStore
@@ -71,10 +101,12 @@ final class GroupSettingsViewModel {
         services: DataServices,
         leftGroups: LeftGroupsStore = LeftGroupsStore(),
         now: @escaping @Sendable () -> Date = { Date() },
-        calendar: Calendar = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent,
+        visibility: FriendVisibilityStore = FriendVisibilityStore()
     ) {
         self.groupID = groupID
         self.leftGroups = leftGroups
+        self.visibility = visibility
         self.calendar = calendar
         groups = services.groups
         people = services.people
@@ -131,7 +163,10 @@ final class GroupSettingsViewModel {
             )
         }
         let members = Set(current.memberIDs)
-        friends = try people.friends()
+        let blockedIDs = visibility.ids(in: .blocked)
+        let everyone = try people.friends()
+        friends = everyone.filter { !blockedIDs.contains($0.id) }
+        blocked = everyone.filter { blockedIDs.contains($0.id) }
         friendsToAdd = friends.filter { !members.contains($0.id) }
     }
 
@@ -287,32 +322,60 @@ final class GroupSettingsViewModel {
             : String(localized: "\(name) owes \(amounts) in this group. Settle up before removing them.")
     }
 
-    /// Removes the person if they are square, otherwise explains why not.
+    /// Removes the person if they are square, otherwise explains why not. Someone who keeps the group on
+    /// their phone is said to, in `keptAccess`.
     func remove(_ row: MemberRow) {
         guard !row.isMe else { return }
         if let reason = removalBlock(for: row) {
             blockedMessage = reason
             return
         }
-        perform { try groups.removeMember(row.person.id, from: groupID) }
+        // worked out first: once they are off the list there is nobody to ask about
+        let kept = accessKept(by: row)
+        if perform({ try groups.removeMember(row.person.id, from: groupID) }) { keptAccess = kept }
     }
 
-    func addMember(named rawName: String, contactHint: String? = nil) {
+    /// Nil when they never had the group: it isn't shared, they were only added by name, or this phone
+    /// knows they haven't joined.
+    private func accessKept(by row: MemberRow) -> KeptAccess? {
+        let isCertain: Bool
+        switch status(of: row) {
+        case .notOnSplt, .notJoinedYet: return nil
+        case .joined: isCertain = true
+        // changes of their own say they had it once, not that they have it now
+        case .unknown: isCertain = false
+        }
+        let isMine: Bool
+        switch memberStatus.share(for: groupID) {
+        case .notShared: return nil
+        case .shared(_, let isOwner, _):
+            isMine = isOwner
+        case .unknown:
+            // the share hasn't been read here yet, but sync may already know whose it is
+            guard isSharedByMe || isSharedWithMe == true else { return nil }
+            isMine = isSharedByMe
+        }
+        return KeptAccess(name: row.person.name, isCertain: isCertain, canManageAccess: isMine)
+    }
+
+    /// Returns true when someone was added. A contact's number is only kept for a new person: a friend of
+    /// the same name can be someone else, and the number decides who gets paid.
+    @discardableResult
+    func addMember(named rawName: String, contactHint: String? = nil) -> Bool {
         let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return false }
         let same = { (person: Person) in
             person.name.compare(trimmed, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
         }
         if let member = memberRows.first(where: { same($0.person) }) {
             errorMessage = String(localized: "\(member.person.name) is already in this group.")
-            return
+            return false
         }
         // the same name as a friend is that friend, as everywhere else people are added
-        if let friend = friendsToAdd.first(where: same) {
-            addMember(friend)
-            return
+        if let friend = friendsToAdd.first(where: same) ?? blockedPerson(named: trimmed) {
+            return addMember(friend)
         }
-        perform {
+        return perform {
             let person = Person(name: trimmed, contactHint: contactHint, kind: .placeholder)
             try people.add(person)
             try groups.addMember(person.id, to: groupID)
@@ -327,10 +390,12 @@ final class GroupSettingsViewModel {
 
     /// Return in the name field. A name friends match adds the first of them not yet in the group,
     /// so a half-typed "ruc" is Ruchita, never a new person called Ruc. When everyone it matches is
-    /// already in, it says so. A name no friend matches is a new person.
+    /// already in, it says so. A name no friend matches is a new person, unless it is the whole name of
+    /// someone blocked, who is then added themselves.
     func addTypedMember(_ query: String) {
         let matches = friendSuggestions(for: query)
-        guard let first = matches.first else {
+        // a blocked person's whole name means them, never a friend whose longer name starts the same
+        guard let first = matches.first, blockedPerson(named: query) == nil else {
             addMember(named: query)
             return
         }
@@ -341,15 +406,35 @@ final class GroupSettingsViewModel {
         }
     }
 
+    /// What is still typed in the name field when Done is tapped, added as Return would. Someone already
+    /// in is no reason to stop. False when adding failed, with the reason in `errorMessage`.
+    func addLeftoverMember(_ query: String) -> Bool {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        // a member's whole name means them, never a friend whose longer name starts the same
+        guard !trimmed.isEmpty, !memberRows.contains(where: { FriendMatcher.isWholeName(trimmed, of: $0.person) }) else { return true }
+        if blockedPerson(named: trimmed) != nil { return addMember(named: trimmed) }
+        let matches = friendSuggestions(for: trimmed)
+        if let friend = matches.first(where: { !isMember($0) }) { return addMember(friend) }
+        return matches.isEmpty ? addMember(named: trimmed) : true
+    }
+
     /// Whether the rows under the name field offer the typed name as a new person: only when friends
     /// match it, since otherwise Return already does that, and none of them has that whole name.
     func offersNewPerson(for query: String) -> Bool {
         let matches = friendSuggestions(for: query)
         return !matches.isEmpty && !matches.contains { FriendMatcher.isWholeName(query, of: $0) }
             && !memberRows.contains { FriendMatcher.isWholeName(query, of: $0.person) }
+            && blockedPerson(named: query) == nil
     }
 
-    func addMember(_ person: Person) {
+    /// The blocked person whose whole name this is, unless a friend who isn't blocked has it too.
+    private func blockedPerson(named name: String) -> Person? {
+        guard !friends.contains(where: { FriendMatcher.isWholeName(name, of: $0) }) else { return nil }
+        return blocked.first { FriendMatcher.isWholeName(name, of: $0) }
+    }
+
+    @discardableResult
+    func addMember(_ person: Person) -> Bool {
         perform { try groups.addMember(person.id, to: groupID) }
     }
 
@@ -360,11 +445,6 @@ final class GroupSettingsViewModel {
     /// Whether a member has the group, by the one rule every member row follows.
     func status(of row: MemberRow) -> MemberStatus {
         memberStatus.status(of: row.person, in: groupID)
-    }
-
-    /// The members still waiting to get the group, in member order, for Invite Everyone.
-    var waitingMembers: [Person] {
-        memberStatus.waiting(among: memberRows.map(\.person), in: groupID)
     }
 
     /// Adds a friend from the picker. Removing stays a swipe on the member list, where a
@@ -395,7 +475,7 @@ final class GroupSettingsViewModel {
     /// took you off the member list, or when you are the last one in it.
     var leaveBlock: String? {
         if isSharedByMe {
-            return String(localized: "You shared this group, so you can't leave it. Stop sharing in Invite with iCloud to keep it just for you, or delete it to remove it for everyone.")
+            return String(localized: "You shared this group, so you can't leave it. Stop sharing in Manage Access to keep it just for you, or delete it to remove it for everyone.")
         }
         if !canLeave {
             return String(localized: "You can only leave a group someone else shared with you. Delete this group instead.")
@@ -532,13 +612,16 @@ final class GroupSettingsViewModel {
         exportStates = [:]
     }
 
-    private func perform(_ work: () throws -> Void) {
+    @discardableResult
+    private func perform(_ work: () throws -> Void) -> Bool {
         do {
             try work()
             invalidateExports()
             try reloadMembers()
+            return true
         } catch {
             errorMessage = GroupErrorMessage.text(for: error)
+            return false
         }
     }
 }

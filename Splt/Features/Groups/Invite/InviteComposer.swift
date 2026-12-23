@@ -7,7 +7,8 @@ struct InviteComposer: UIViewControllerRepresentable {
     let recipient: InvitePersonModel.Recipient
     let subject: String
     let body: String
-    var onFinish: () -> Void
+    /// True when it was sent, false when it was cancelled, saved as a draft or failed.
+    var onFinish: (_ sent: Bool) -> Void
 
     /// False on a device that can't send texts or has no mail account, and on the simulator. The share
     /// sheet is used then.
@@ -38,21 +39,24 @@ struct InviteComposer: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
 
+    nonisolated static func wasSent(_ result: MessageComposeResult) -> Bool { result == .sent }
+    nonisolated static func wasSent(_ result: MFMailComposeResult) -> Bool { result == .sent }
+
     func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
 
     final class Coordinator: NSObject, MFMessageComposeViewControllerDelegate, MFMailComposeViewControllerDelegate {
-        let onFinish: () -> Void
+        let onFinish: (Bool) -> Void
 
-        init(onFinish: @escaping () -> Void) {
+        init(onFinish: @escaping (Bool) -> Void) {
             self.onFinish = onFinish
         }
 
         func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) {
-            onFinish()
+            onFinish(InviteComposer.wasSent(result))
         }
 
         func mailComposeController(_ controller: MFMailComposeViewController, didFinishWith result: MFMailComposeResult, error: (any Error)?) {
-            onFinish()
+            onFinish(InviteComposer.wasSent(result))
         }
     }
 }

@@ -9,6 +9,10 @@ struct FriendHero: View {
     /// you're even when they cancel but a group still holds a debt.
     let balance: [Money]
     let canSettle: Bool
+    /// The line for someone who isn't on Splt yet.
+    var invite: FriendDetailModel.InviteOffer = .none
+    /// Sends an invite to one of the groups, or with nil to your direct group.
+    var onInvite: (GroupID?) -> Void = { _ in }
     let onSettle: () -> Void
     let onAdd: () -> Void
 
@@ -33,6 +37,7 @@ struct FriendHero: View {
             }
             .accessibilityElement(children: .combine)
             figure
+            inviteLine
             VStack(spacing: 4) {
                 if canSettle {
                     Button("Settle Up", action: onSettle)
@@ -47,6 +52,48 @@ struct FriendHero: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    /// "Not on Splt yet · Invite", quiet like a group's "2 of 5 joined". Several groups open a menu of them.
+    @ViewBuilder
+    private var inviteLine: some View {
+        switch invite {
+        case .none:
+            EmptyView()
+        case .unavailable:
+            Text("Not on Splt yet")
+                .font(.subheadline)
+                .foregroundStyle(Ink.secondary)
+        case .direct, .groups:
+            Group {
+                if invite.choices.isEmpty {
+                    Button { onInvite(invite.onlyGroup) } label: { inviteLabel }
+                } else {
+                    Menu {
+                        ForEach(invite.choices) { group in
+                            Button(SettleLeg.displayName(of: group)) { onInvite(group.id) }
+                        }
+                    } label: { inviteLabel }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Invite \(ReminderMessage.firstName(friend.name))")
+            .accessibilityValue("Not on Splt yet")
+            .accessibilityIdentifier("friend.invite")
+        }
+    }
+
+    private var inviteLabel: some View {
+        HStack(spacing: 4) {
+            Text("Not on Splt yet · Invite", comment: "On a friend's page, for someone added by name. The whole line is a button that sends them an invite.")
+            Image(systemName: invite.choices.isEmpty ? "chevron.right" : "chevron.down")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Ink.tertiary)
+        }
+        .font(.subheadline)
+        .foregroundStyle(Ink.secondary)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder

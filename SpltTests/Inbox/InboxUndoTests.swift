@@ -122,7 +122,7 @@ struct InboxUndoTests {
         let payment = try capture("Blue Bottle", cents: 640, in: setup)
         setup.controller.dismiss(try row(payment, in: setup))
         #expect(setup.inbox.payment(id: payment.id)?.status == .dismissed)
-        #expect(setup.controller.undoNotice?.message == "Kept as yours.")
+        #expect(setup.controller.undoNotice?.message == "Marked Mine.")
 
         setup.controller.undo()
         #expect(setup.inbox.payment(id: payment.id)?.status == .pending)
@@ -182,21 +182,56 @@ struct InboxUndoTests {
         #expect(router.sheet == nil)
     }
 
+    private func hasContent(_ setup: Setup) -> Bool {
+        InboxSection.hasContent(setup.controller.review, controller: setup.controller, manualAdds: 0, offerDismissed: true)
+    }
+
     @Test func theUndoLineLastsAsLongAsSettleUpsAndTakesTheSectionWithIt() async throws {
         let setup = try setup(undoVisibleFor: .milliseconds(100))
-        let payment = try capture("Blue Bottle", cents: 640, in: setup)
-        setup.controller.dismiss(try row(payment, in: setup))
+        let payment = try capture("Trader Joe's", cents: 6_000, in: setup)
+        setup.controller.quickSplit(try row(payment, in: setup))
         #expect(setup.controller.undoNotice != nil)
-        #expect(InboxSection.hasContent(setup.controller.review, controller: setup.controller, manualAdds: 0, offerDismissed: true))
+        #expect(hasContent(setup))
 
         // waits for the line's own timer, however busy the machine is
         let expiry = try #require(setup.controller.undoExpiry)
         await expiry.value
         #expect(setup.controller.undoNotice == nil)
         // nothing else waits, so the To Split header goes too
-        #expect(!InboxSection.hasContent(setup.controller.review, controller: setup.controller, manualAdds: 0, offerDismissed: true))
+        #expect(!hasContent(setup))
         setup.controller.undo()
-        #expect(setup.inbox.payment(id: payment.id)?.status == .dismissed)
+        #expect(setup.inbox.payment(id: payment.id)?.status == .split)
+    }
+
+    @Test func aPaymentMarkedMineCanBePutBackOnceUndoHasGone() throws {
+        let setup = try setup()
+        let payment = try capture("Blue Bottle", cents: 640, in: setup)
+        // hidden when there is nothing to put back
+        #expect(try row(payment, in: setup).id == payment.id)
+        #expect(setup.controller.review?.markedMine.isEmpty == true)
+        setup.controller.dismiss(try row(payment, in: setup))
+        setup.controller.dropUndo()
+        // the only thing left in To Split, so the section stays for it
+        #expect(setup.controller.review?.rows.isEmpty == true)
+        #expect(setup.controller.review?.markedMine.map(\.id) == [payment.id])
+        #expect(hasContent(setup))
+
+        setup.controller.putBack(payment)
+        #expect(setup.inbox.payment(id: payment.id)?.status == .pending)
+        #expect(setup.inbox.state.memory(for: payment) == nil)
+        #expect(setup.controller.review?.toSplit.map(\.id) == [payment.id])
+        #expect(setup.controller.review?.markedMine.isEmpty == true)
+        #expect(!setup.controller.showsEverythingElse)
+    }
+
+    @Test func oneTooOldToAskAboutIsPutBackUnderEverythingElse() throws {
+        let setup = try setup()
+        let payment = try capture("Blue Bottle", cents: 640, in: setup, hoursAgo: 10 * 24)
+        setup.controller.dismiss(try row(payment, in: setup))
+        setup.controller.putBack(payment)
+        #expect(setup.controller.review?.everythingElse.map(\.id) == [payment.id])
+        // open, so it is seen to be back
+        #expect(setup.controller.showsEverythingElse)
     }
 
     @Test func withVoiceOverOnTheUndoLineWaitsForTheNextSwipeOrTheBackground() async throws {

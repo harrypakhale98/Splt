@@ -157,6 +157,70 @@ struct ActivityModelTests {
         #expect(model.visibleEntries.allSatisfy { $0.groupID == trip.id })
     }
 
+    // MARK: Inside a group
+
+    @Test func aGroupsOwnFeedHoldsOnlyThatGroupAndLoadsMore() throws {
+        let fixture = try Fixture()
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        for index in 0..<4 {
+            fixture.clock.advance(by: 60)
+            _ = try fixture.add("Hotel \(index)", cents: 900, on: fixture.clock.start, in: trip)
+            try fixture.addExpense("Lunch \(index)", cents: 900)
+        }
+        let total = try fixture.services.activity.entries(in: trip.id, limit: 100).count
+        let model = ActivityModel(services: fixture.services, onlyGroup: trip.id, calendar: calendar, pageSize: 2)
+        #expect(model.entries.count == 2)
+        for _ in 0..<total { model.loadMore(after: try #require(model.visibleEntries.last)) }
+        #expect(model.visibleEntries.count == total)
+        #expect(model.visibleEntries.allSatisfy { $0.groupID == trip.id })
+    }
+
+    /// The filter menu leaves out the group behind a friend and a group you left. Their own Activity
+    /// screens must still show that group and not everything.
+    @Test func aFriendsGroupKeepsItsOwnFeed() throws {
+        let fixture = try Fixture()
+        try fixture.addExpense("Dinner", cents: 3000)
+        let direct = SplitGroup(name: "Sam", currencyCode: "USD", kind: .friend, memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(direct)
+        _ = try fixture.add("Coffee", cents: 400, on: fixture.clock.start, in: direct)
+        let model = ActivityModel(
+            services: fixture.services, onlyGroup: direct.id, calendar: calendar, leftGroups: isolatedLeftGroups()
+        )
+        model.refresh()
+        #expect(!model.visibleEntries.isEmpty)
+        #expect(model.visibleEntries.allSatisfy { $0.groupID == direct.id })
+        #expect(model.groupFilter == nil)
+    }
+
+    @Test func aGroupsOwnFeedUndoesRestoresAndMarksReadAsTheTabDoes() throws {
+        let (fixture, _, payment) = try scene()
+        let expense = try fixture.addExpense("Taxi", cents: 900)
+        try fixture.services.expenses.delete(id: expense.id)
+        let note = ActivityRecord(ActivityEntry(
+            groupID: fixture.group.id, actorID: fixture.sam.id, event: .groupRenamed(from: "Old", to: "Flat"),
+            createdAt: fixture.clock.now()
+        ))
+        try fixture.services.makeChangeTracker().applyRemote(note.syncPayload)
+        let model = ActivityModel(
+            services: fixture.services, onlyGroup: fixture.group.id, calendar: calendar, leftGroups: isolatedLeftGroups()
+        )
+        // opening the screen reads nothing
+        #expect(model.unreadCount == 1)
+        model.markRead(try #require(model.entries.first { !$0.isRead }))
+        #expect(model.unreadCount == 0)
+
+        let deleted = try #require(model.entries.first { $0.event.kind == .expenseDeleted })
+        #expect(model.restorableExpenses == [deleted.id])
+        model.restoreExpense(on: deleted)
+        #expect(try fixture.services.expenses.expense(id: expense.id)?.isDeleted == false)
+
+        let recorded = try #require(model.entries.first { $0.event.kind == .paymentRecorded })
+        #expect(model.paymentActions[recorded.id] == .undo)
+        model.perform(.undo, on: recorded)
+        #expect(try fixture.services.payments.payment(id: payment.id)?.isDeleted == true)
+    }
+
     @Test func unreadCountIncludesEventsPastTheLoadedPage() throws {
         let fixture = try Fixture()
         // these two came from Sam's device, so they start out unread
@@ -313,9 +377,9 @@ struct ActivityDestinationTests {
         #expect(route(entry(.commentAdded(expense: reference, text: "hi"))) == .expense(reference.id.rawValue))
     }
 
-    @Test func deletedExpensesOpenTheGroup() {
+    @Test func deletedExpensesOpenTheExpense() {
         let reference = ExpenseReference(id: ExpenseID(), title: "Dinner", amount: usdAmount(100))
-        #expect(route(entry(.expenseDeleted(reference))) == .group(group.id.rawValue))
+        #expect(route(entry(.expenseDeleted(reference))) == .expense(reference.id.rawValue))
     }
 
     @Test func paymentsOpenTheOtherPerson() {

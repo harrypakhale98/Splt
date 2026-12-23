@@ -7,8 +7,9 @@ enum MemberStatus: Equatable, Sendable {
     case joined
     /// Added by name. They are not on Splt, or have not taken over this name yet.
     case notOnSplt
-    /// On Splt, but they have not accepted this group's share. Only the phone of the person who owns
-    /// the group ever says this, because only it is sure to see everyone the share has.
+    /// On Splt, but they have not accepted this group's share, and no change of their own is in the
+    /// group. Only the phone of the person who owns the group ever says this, because only it is sure
+    /// to see everyone the share has.
     case notJoinedYet
     /// This phone cannot tell, so it says nothing.
     case unknown
@@ -40,7 +41,10 @@ enum GroupShareState: Equatable, Sendable {
     /// The group is in your own iCloud and has no share, so nobody else has it.
     case notShared
     /// The group is shared. `isOwner` is true on the phone of the person whose iCloud holds it.
-    case shared(accepted: AcceptedParticipants, isOwner: Bool)
+    /// `active` are the members the share does not list as accepted whose own changes are in the group
+    /// all the same (`MemberActivity`). Sync fills it in on the owner's phone only, the one phone that
+    /// would otherwise say they have not joined.
+    case shared(accepted: AcceptedParticipants, isOwner: Bool, active: Set<PersonID> = [])
 }
 
 /// How many of a group's members have it, for a line such as "2 of 5 joined".
@@ -54,13 +58,14 @@ struct JoinedSummary: Equatable, Sendable {
 extension MemberStatus {
     /// The one rule for every member row. A wrong "not joined" is worse than saying nothing, so a real
     /// person only counts as not joined where this phone is sure: it owns the group and has either read
-    /// the share or knows there is none.
+    /// the share or knows there is none. And a share that does not list someone is not believed over
+    /// their own changes in the group: it may not list everyone who joined by a link.
     static func of(_ person: Person, share: GroupShareState) -> MemberStatus {
         if person.isMe { return .joined }
         // The share comes first. It is iCloud's own word on who accepted, while any member can rewrite a
         // person's record, so a record made to look like a name nobody joined as never hides someone
         // the share has.
-        if case .shared(let accepted, _) = share, accepted.contains(person) { return .joined }
+        if case .shared(let accepted, _, _) = share, accepted.contains(person) { return .joined }
         // only a name nobody has joined as: someone who joined as a name is a person on iCloud like any
         // other, and is judged by the share
         if person.isWithoutTheApp { return .notOnSplt }
@@ -69,10 +74,14 @@ extension MemberStatus {
             return .unknown
         case .notShared:
             return person.canBeFoundInAShare ? .notJoinedYet : .unknown
-        case .shared(let accepted, let isOwner):
+        case .shared(let accepted, let isOwner, let active):
             if accepted.contains(person) { return .joined }
             // someone who joined may not be shown every other participant, so their phone stays quiet
-            return isOwner && person.canBeFoundInAShare ? .notJoinedYet : .unknown
+            guard isOwner, person.canBeFoundInAShare else { return .unknown }
+            // Their own changes are in the group, so they have had it on their phone, whatever the share
+            // lists. That is not proof they still do, as access may have been taken away since, so it
+            // never makes them joined. It only stops this phone saying they have not.
+            return active.contains(person.id) ? .unknown : .notJoinedYet
         }
     }
 
@@ -82,11 +91,12 @@ extension MemberStatus {
     /// Whether this person's item picks can only come from them, in the app, so picks sent in their name
     /// from a balance link are refused. A link's picks are for people who cannot open the group in Splt:
     /// someone added by name, or someone on Splt this phone knows has not joined. Where this phone cannot
-    /// tell who has joined (iCloud off, the share not read yet, or a phone that joined the group itself),
-    /// anyone who may be on iCloud is taken to have joined, so a forged reply can never change the picks
-    /// of a member who has the group. That is checked on the person, not the status: their record names
-    /// an iCloud user (`claimedByCloudUserID`), or their id is one made from an iCloud user, which no
-    /// member can take away by rewriting the record.
+    /// tell who has joined (iCloud off, the share not read yet, a phone that joined the group itself, or
+    /// someone the share does not list whose own changes are in the group), anyone who may be on iCloud
+    /// is taken to have joined, so a forged reply can never change the picks of a member who has the
+    /// group. That is checked on the person, not the status: their record names an iCloud user
+    /// (`claimedByCloudUserID`), or their id is one made from an iCloud user, which no member can take
+    /// away by rewriting the record.
     func picksOnlyInApp(_ person: Person) -> Bool {
         switch self {
         case .joined: true
@@ -133,28 +143,40 @@ struct ShareReading: Codable, Hashable, Sendable {
     var accepted: Set<String>
     /// When iCloud last changed the share, so a reading that was on its way longer never replaces a newer one.
     var modifiedAt: Date?
+    /// When iCloud made the share, by its own clock. A group that was shared, stopped and shared again has
+    /// a new share, and what people did under the old one says nothing about who has this one
+    /// (`MemberActivity`). Nil for a reading saved before this was kept, which is read as before.
+    var createdAt: Date?
 
     /// A group in your own iCloud that has no share.
     static let notShared = ShareReading(isShared: false, isOwner: true, accepted: [], modifiedAt: nil)
 
-    init(isShared: Bool, isOwner: Bool, accepted: Set<String>, modifiedAt: Date?) {
+    init(isShared: Bool, isOwner: Bool, accepted: Set<String>, modifiedAt: Date?, createdAt: Date? = nil) {
         self.isShared = isShared
         self.isOwner = isOwner
         self.accepted = accepted
         self.modifiedAt = modifiedAt
+        self.createdAt = createdAt
     }
 
     /// Reads a share's participants. The owner always counts, and so does this phone's own user, who has
     /// the group or the share would not be here.
-    init(participants: [ParticipantSnapshot], isOwner: Bool, myUserRecordName: String, modifiedAt: Date?) {
+    init(
+        participants: [ParticipantSnapshot], isOwner: Bool, myUserRecordName: String, modifiedAt: Date?,
+        createdAt: Date? = nil
+    ) {
         var accepted: Set<String> = [myUserRecordName]
         for participant in participants where participant.hasJoined || participant.isOwner {
             if let name = participant.userRecordName { accepted.insert(name) }
         }
-        self.init(isShared: true, isOwner: isOwner, accepted: accepted, modifiedAt: modifiedAt)
+        self.init(isShared: true, isOwner: isOwner, accepted: accepted, modifiedAt: modifiedAt, createdAt: createdAt)
     }
 
-    var state: GroupShareState {
-        isShared ? .shared(accepted: AcceptedParticipants(accepted), isOwner: isOwner) : .notShared
+    var state: GroupShareState { state(active: []) }
+
+    /// `active` are the members whose own changes are in the group (`MemberActivity`). It only counts
+    /// for a shared group: with no share nobody else has it, whatever its activity holds.
+    func state(active: Set<PersonID>) -> GroupShareState {
+        isShared ? .shared(accepted: AcceptedParticipants(accepted), isOwner: isOwner, active: active) : .notShared
     }
 }

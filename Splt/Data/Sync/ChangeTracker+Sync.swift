@@ -148,6 +148,7 @@ extension ChangeTracker {
             local.systemFields = systemFields
         }
         guard local.isDirty else {
+            if let expense = local as? ExpenseRecord { noteLostEdit(to: expense, by: payload) }
             adopt(payload, into: local)
             return .updated
         }
@@ -166,6 +167,27 @@ extension ChangeTracker {
         guard !localWins else { return .keptLocal }
         adopt(payload, into: local)
         return .replacedLocalChanges
+    }
+
+    /// A copy with nothing waiting to be sent holds what iCloud accepted, so an edit typed here did get
+    /// there. It can still have lost since: a phone that never saw it saved its own version over it
+    /// later. That phone won, so it says nothing, and this one has to. Call before the version is adopted.
+    private func noteLostEdit(to expense: ExpenseRecord, by payload: SyncPayload) {
+        // the same version arriving again, as in a fetch of everything, is not looked at any further
+        guard payload.modifiedAt > expense.modifiedAt else { return }
+        // a profile that cannot be read leaves no note, and never stops what arrived from being applied
+        guard let me = try? currentUserID(),
+              let note = SyncConflictNotes.note(sent: expense, remote: payload, me: me, now: now()) else { return }
+        conflictNotes.record(note, for: ExpenseID(rawValue: expense.id))
+    }
+
+    private func currentUserID() throws -> PersonID? {
+        let me = PersonKind.me.rawValue
+        var descriptor = FetchDescriptor<PersonRecord>(
+            predicate: #Predicate { $0.kindRaw == me && $0.deletedAt == nil }, sortBy: [SortDescriptor(\.createdAt)]
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first.map { PersonID(rawValue: $0.id) }
     }
 
     private func adopt(_ payload: SyncPayload, into record: some SyncTracked) {

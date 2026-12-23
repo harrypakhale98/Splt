@@ -42,14 +42,49 @@ struct ShareReadingTests {
             if uploaded { try cloud.upload(from: populated.device) }
         }
 
-        /// The share as a fetch hands it over, with these people in it.
-        func fetchShare(_ participants: [ParticipantSnapshot]) throws {
+        /// The share as a fetch hands it over, with these people in it. `createdAt` is when iCloud made
+        /// it. Without one it is as a share built on the device, or a reading from before dates were kept.
+        func fetchShare(_ participants: [ParticipantSnapshot], createdAt: Date? = nil) throws {
             coordinator.participants = { _ in participants }
+            coordinator.shareCreatedAt = { _ in createdAt }
             try coordinator.fetchedRecords(modifications: [CKShare(recordZoneID: zone)], deletions: [])
         }
 
         func person(_ userRecordName: String) throws -> Person {
             try #require(try device.services.people.person(id: CloudIdentity.personID(forUserRecordName: userRecordName)))
+        }
+
+        /// A friend on Splt the owner put in the group, whose id is the one made from their iCloud user.
+        func addFriend(_ userRecordName: String, name: String) throws -> Person {
+            let friend = Person(id: CloudIdentity.personID(forUserRecordName: userRecordName), name: name, kind: .friend)
+            try device.services.people.add(friend)
+            try device.services.groups.addMember(friend.id, to: group)
+            try cloud.upload(from: device)
+            return friend
+        }
+
+        /// A batch that brings one row of the group's activity, as the phone of `actor` wrote it, dated
+        /// `at` or now. Returns the row's record, for a later batch to delete.
+        @discardableResult
+        func fetchRow(by actor: PersonID, _ event: ActivityEvent = .groupArchived, at date: Date? = nil) throws -> CKRecord.ID {
+            let row = ActivityRecord(ActivityEntry(groupID: group, actorID: actor, event: event, createdAt: date ?? device.clock.now()))
+            let payload = SyncPayload(
+                recordType: .activity, recordName: row.recordName, zoneName: zone.zoneName,
+                modifiedAt: row.createdAt, fields: row.syncFields
+            )
+            let record = RecordMapper.record(for: payload, in: zone)
+            try coordinator.fetchedRecords(modifications: [record], deletions: [])
+            return record.recordID
+        }
+
+        /// A batch that brings the group's own record, changed on another phone to list one more member.
+        func fetchGroup(listing person: PersonID) throws {
+            var payload = try #require(try device.tracker.payload(recordType: .group, recordName: populated.zone))
+            let members = try #require(try device.services.groups.group(id: group)).memberIDs.map(\.rawValue)
+            payload.fields.set("memberIDs", RecordCoding.encode(members + [person.rawValue]))
+            payload.modifiedAt = device.clock.now()
+            payload.systemFields = nil
+            try coordinator.fetchedRecords(modifications: [RecordMapper.record(for: payload, in: zone)], deletions: [])
         }
     }
 
@@ -86,6 +121,244 @@ struct ShareReadingTests {
         // and comes back when they leave the share
         try owner.fetchShare(ownerAndSam)
         #expect(owner.store.status(of: priya, in: owner.group) == .notJoinedYet)
+    }
+
+    // MARK: Someone the share does not list, whose own changes are in the group
+
+    /// The owner's phone showed "hasn't joined yet" for friends who had the group: iCloud did not list
+    /// them as having accepted. Their first change says otherwise the moment it arrives.
+    @Test func aFriendTheShareDoesNotListIsNotSaidToBeMissingOnceTheirOwnChangeArrives() throws {
+        let owner = try Owner()
+        let priya = try owner.addFriend("_priya", name: "Priya S")
+        let members = [try #require(try owner.device.services.people.me()), priya]
+        try owner.fetchShare(ownerAndSam)
+        #expect(owner.store.status(of: priya, in: owner.group) == .notJoinedYet)
+        #expect(owner.store.waiting(among: members, in: owner.group) == [priya])
+
+        try owner.fetchRow(by: priya.id)
+
+        // nothing is said of her: not that she is missing, and not that she has joined
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+        #expect(owner.store.waiting(among: members, in: owner.group).isEmpty)
+        #expect(owner.store.summary(of: members, in: owner.group) == nil)
+        // she picks in the app, so picks sent in her name from a balance link are refused
+        #expect(owner.store.status(of: priya, in: owner.group).picksOnlyInApp(priya))
+        // none of it is kept: the reading is as the share gave it
+        #expect(owner.reading == ShareReading(isShared: true, isOwner: true, accepted: ["_me", "_sam"], modifiedAt: nil))
+
+        // the share listing her as accepted still wins
+        try owner.fetchShare(ownerAndSam + [participant("_priya")])
+        #expect(owner.store.status(of: priya, in: owner.group) == .joined)
+        try owner.fetchShare(ownerAndSam)
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+    }
+
+    @Test func whoseChangesAreInAGroupIsReadAgainAtTheNextLaunch() throws {
+        let owner = try Owner()
+        let priya = try owner.addFriend("_priya", name: "Priya S")
+        try owner.fetchShare(ownerAndSam)
+        try owner.fetchRow(by: priya.id)
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+
+        owner.coordinator.end()
+        #expect(owner.store.shares.isEmpty)
+        let relaunched = SyncCoordinator(services: owner.device.services, adapter: owner.device.adapter)
+        try relaunched.begin(user: "_me")
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+        // a friend with nothing of their own in the group is still waiting
+        let leo = Person(id: CloudIdentity.personID(forUserRecordName: "_leo"), name: "Leo", kind: .friend)
+        #expect(owner.store.status(of: leo, in: owner.group) == .notJoinedYet)
+    }
+
+    /// Someone who left and was added again may never have got the group back.
+    @Test func changesFromBeforeTheyWereRemovedDoNotClearTheLabel() throws {
+        let owner = try Owner()
+        let priya = try owner.addFriend("_priya", name: "Priya S")
+        try owner.fetchShare(ownerAndSam)
+        try owner.fetchRow(by: priya.id)
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+
+        // she left, which her own phone wrote, and the group lists her again
+        try owner.fetchRow(by: priya.id, .memberRemoved(priya.id))
+        #expect(owner.store.status(of: priya, in: owner.group) == .notJoinedYet)
+
+        // once she is back and changes something, nothing is said again
+        try owner.fetchRow(by: priya.id)
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+    }
+
+    /// The row that says she was removed is written on this phone, so no batch brings it.
+    @Test func removingAndAddingSomeoneHereBringsTheLabelBack() throws {
+        let owner = try Owner()
+        let priya = try owner.addFriend("_priya", name: "Priya S")
+        try owner.fetchShare(ownerAndSam)
+        try owner.fetchRow(by: priya.id)
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+
+        let groups = owner.device.services.groups
+        try groups.removeMember(priya.id, from: owner.group)
+        try groups.addMember(priya.id, to: owner.group)
+        // what the engine does a moment after every change made here
+        owner.coordinator.markReady()
+        try owner.coordinator.reconcile()
+
+        #expect(owner.store.status(of: priya, in: owner.group) == .notJoinedYet)
+    }
+
+    /// With no share nobody else has the group, whatever its activity holds.
+    @Test func aGroupWithNoShareIsLeftAloneWhateverItsActivityHolds() throws {
+        let owner = try Owner()
+        let priya = try owner.addFriend("_priya", name: "Priya S")
+        try owner.fetchShare(ownerAndSam)
+        try owner.fetchRow(by: priya.id)
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+
+        // the owner stops sharing
+        try owner.coordinator.fetchedRecords(modifications: [], deletions: [(owner.zone.zoneWideShareID, "cloudkit.share")])
+        #expect(owner.reading == .notShared)
+        #expect(owner.store.share(for: owner.group) == .notShared)
+        #expect(owner.store.status(of: priya, in: owner.group) == .notJoinedYet)
+        try owner.fetchRow(by: priya.id)
+        #expect(owner.store.status(of: priya, in: owner.group) == .notJoinedYet)
+    }
+
+    /// A row in another group, or by someone else, is no word about her in this one.
+    @Test func onlyTheirOwnRowsInThatGroupCount() throws {
+        let owner = try Owner()
+        let priya = try owner.addFriend("_priya", name: "Priya S")
+        let leo = try owner.addFriend("_leo", name: "Leo")
+        try owner.fetchShare(ownerAndSam)
+
+        try owner.fetchRow(by: leo.id)
+
+        #expect(owner.store.status(of: leo, in: owner.group) == .unknown)
+        #expect(owner.store.status(of: priya, in: owner.group) == .notJoinedYet)
+    }
+
+    /// She added an expense, the owner stopped sharing and shared again. The new share is another one,
+    /// which she has not joined, so what she did under the old one must not hide that.
+    @Test func rowsFromAnEarlierShareDoNotCountOnceTheGroupIsSharedAgain() throws {
+        let owner = try Owner()
+        let priya = try owner.addFriend("_priya", name: "Priya S")
+        let first = owner.device.clock.now()
+        try owner.fetchShare(ownerAndSam, createdAt: first)
+        try owner.fetchRow(by: priya.id)
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+
+        // the owner stops sharing, and later shares again
+        try owner.coordinator.fetchedRecords(modifications: [], deletions: [(owner.zone.zoneWideShareID, "cloudkit.share")])
+        owner.device.clock.advance(by: 3_600)
+        let second = owner.device.clock.now()
+        try owner.fetchShare([participant(nil, current: true, owner: true)], createdAt: second)
+
+        #expect(owner.reading?.createdAt == second)
+        #expect(owner.store.status(of: priya, in: owner.group) == .notJoinedYet)
+        #expect(owner.store.waiting(among: [priya], in: owner.group) == [priya])
+
+        // the same rows under a reading that does not say when the share was made count, as they did
+        // before the date was kept: this is what the date is for
+        try owner.coordinator.fetchedRecords(modifications: [], deletions: [(owner.zone.zoneWideShareID, "cloudkit.share")])
+        try owner.fetchShare([participant(nil, current: true, owner: true)])
+        #expect(owner.reading?.createdAt == nil)
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+
+        // and once she has joined the new share and changes something, nothing is said of her again
+        try owner.fetchShare([participant(nil, current: true, owner: true)], createdAt: second)
+        #expect(owner.store.status(of: priya, in: owner.group) == .notJoinedYet)
+        try owner.fetchRow(by: priya.id)
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+    }
+
+    /// The share's date is iCloud's and a row's is the phone's that wrote it. A phone a little behind
+    /// must not make its owner look as if they had not joined.
+    @Test func aRowDatedALittleBeforeTheShareStillCounts() throws {
+        let owner = try Owner()
+        let priya = try owner.addFriend("_priya", name: "Priya S")
+        let created = owner.device.clock.now()
+        try owner.fetchShare(ownerAndSam, createdAt: created)
+
+        try owner.fetchRow(by: priya.id, at: created.addingTimeInterval(-MemberActivity.clockTolerance))
+        #expect(owner.store.status(of: priya, in: owner.group) == .notJoinedYet)
+        try owner.fetchRow(by: priya.id, at: created.addingTimeInterval(-MemberActivity.clockTolerance + 1))
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+    }
+
+    /// A share read from before its date was kept gains it the next time it is read, once. Read again
+    /// without the date, it keeps it, so the same share never looks like a change each time it is read.
+    @Test func aReadingGainsTheSharesDateOnceAndKeepsIt() throws {
+        let owner = try Owner()
+        let priya = try owner.addFriend("_priya", name: "Priya S")
+        let created = owner.device.clock.now()
+        try owner.fetchShare(ownerAndSam)
+        try owner.fetchRow(by: priya.id)
+        #expect(owner.reading?.createdAt == nil)
+        // with no date nothing is cut off
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+
+        try owner.fetchShare(ownerAndSam, createdAt: created)
+        #expect(owner.reading == ShareReading(isShared: true, isOwner: true, accepted: ["_me", "_sam"], modifiedAt: nil, createdAt: created))
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+
+        let kept = owner.device.adapter.metadata
+        let shown = owner.store.shares
+        try owner.fetchShare(ownerAndSam)
+        try owner.fetchShare(ownerAndSam, createdAt: created)
+        owner.coordinator.noteShare(CKShare(recordZoneID: owner.zone), in: owner.zone)
+        #expect(owner.device.adapter.metadata == kept)
+        #expect(owner.device.store.loadMetadata() == kept)
+        #expect(owner.store.shares == shown)
+
+        // a share that is gone takes its date along
+        try owner.coordinator.fetchedRecords(modifications: [], deletions: [(owner.zone.zoneWideShareID, "cloudkit.share")])
+        try owner.fetchShare(ownerAndSam)
+        #expect(owner.reading?.createdAt == nil)
+    }
+
+    /// Her only row is taken back on her phone, as Undo in To Split does, and the deletion arrives.
+    @Test func aMembersOnlyRowDeletedElsewhereBringsTheLabelBack() throws {
+        let owner = try Owner()
+        let priya = try owner.addFriend("_priya", name: "Priya S")
+        try owner.fetchShare(ownerAndSam)
+        let row = try owner.fetchRow(by: priya.id)
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+
+        try owner.coordinator.fetchedRecords(modifications: [], deletions: [(row, SyncRecordType.activity.rawValue)])
+
+        #expect(owner.store.status(of: priya, in: owner.group) == .notJoinedYet)
+    }
+
+    /// She joined by the link and added an expense. Her row comes a batch before the group's record
+    /// that lists her, so when the row arrives she is nobody the group has yet.
+    @Test func aRowThatArrivesBeforeTheGroupListsThemCountsOnceItDoes() throws {
+        let owner = try Owner()
+        let priya = Person(id: CloudIdentity.personID(forUserRecordName: "_priya"), name: "Priya S", kind: .friend)
+        try owner.device.services.people.add(priya)
+        try owner.cloud.upload(from: owner.device)
+        try owner.fetchShare(ownerAndSam)
+
+        try owner.fetchRow(by: priya.id)
+        #expect(try !#require(try owner.device.services.groups.group(id: owner.group)).memberIDs.contains(priya.id))
+        #expect(owner.store.share(for: owner.group) == .shared(accepted: AcceptedParticipants(["_me", "_sam"]), isOwner: true))
+
+        try owner.fetchGroup(listing: priya.id)
+
+        #expect(try #require(try owner.device.services.groups.group(id: owner.group)).memberIDs.contains(priya.id))
+        #expect(owner.store.status(of: priya, in: owner.group) == .unknown)
+    }
+
+    /// A name nobody has joined as is "not on Splt" whatever the activity holds, so it is not looked for.
+    @Test func aNameAddedByHandIsNeverLookedFor() throws {
+        let owner = try Owner()
+        let hana = Person(name: "Hana", kind: .placeholder)
+        try owner.device.services.people.add(hana)
+        try owner.device.services.groups.addMember(hana.id, to: owner.group)
+        try owner.cloud.upload(from: owner.device)
+        try owner.fetchShare(ownerAndSam)
+
+        try owner.fetchRow(by: hana.id)
+
+        #expect(owner.store.share(for: owner.group) == .shared(accepted: AcceptedParticipants(["_me", "_sam"]), isOwner: true))
+        #expect(owner.store.status(of: hana, in: owner.group) == .notOnSplt)
     }
 
     @Test func aShareThatIsDeletedLeavesAGroupNobodyElseHas() throws {

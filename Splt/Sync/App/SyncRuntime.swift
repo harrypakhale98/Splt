@@ -59,7 +59,7 @@ final class SyncRuntime {
     var isFetchingForTheFirstTime: Bool {
         switch engine.status {
         case .unavailable(.starting): true
-        case .idle, .syncing, .offline, .error: !engine.hasFetchedOnce
+        case .idle, .idleWithLocalGroups, .syncing, .waitingToSend, .offline, .error: !engine.hasFetchedOnce
         case .noAccount, .restricted, .unavailable: false
         }
     }
@@ -140,9 +140,7 @@ final class SyncRuntime {
             if let joining { joinedAsThemselves.remove(joining) }
             try await engine.accept(answered)
             if let metadata = answered.metadata, let group = joining {
-                // the person who shared the group opened their own link: there is nobody to become
-                if let claim = answered.claim, metadata.participantRole != .owner { claims[group] = claim }
-                groupJoined(group)
+                accepted(answered.claim, in: group, asOwner: metadata.participantRole == .owner)
             }
         } catch SyncError.notReady {
             waiting.append(invitation)
@@ -151,13 +149,22 @@ final class SyncRuntime {
         }
     }
 
+    /// An invitation to `group` went through. Who it was for is kept until the group's screen asks,
+    /// and the group is opened. The person who shared the group opening their own link has nobody to
+    /// become, so nothing is kept for them.
+    func accepted(_ claim: JoinAs?, in group: GroupID, asOwner: Bool) {
+        if let claim, !asOwner { claims[group] = claim }
+        groupJoined(group)
+    }
+
     /// Who a group's invite was for, once. The group's screen asks right after joining.
     ///
     /// Nil when there is nobody for the person joining to become. An invite made for someone already on
     /// Splt is for them as they are: taking over a name is only for people added by name. And someone
-    /// a group lists because somebody else added them was added as themselves, so its group chat link
-    /// never asks them which of the people added by name they are, however often they open it. Someone
-    /// on the list by their own join is asked each time, as they may not have answered yet.
+    /// a group lists because somebody else added them was added as themselves, so neither its group
+    /// chat link nor a plain iCloud link ever asks them which of the people added by name they are,
+    /// however often they open it. Someone on the list by their own join is asked each time, as they
+    /// may not have answered yet. Whether anyone is left to pick is for `JoinClaim.asking`.
     func takeClaim(for group: GroupID) -> JoinAs? {
         let wasListed = joinedAsThemselves.remove(group) != nil
         guard let claim = claims.removeValue(forKey: group) else { return nil }
