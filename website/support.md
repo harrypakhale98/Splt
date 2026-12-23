@@ -84,6 +84,49 @@ Open Account in Splt to see the sync status. Check that you are signed in to iCl
 
 ## Everyday use
 
+### How do I settle up?
+
+Open the group and tap Settle Up, under your balance. Or open the friend in Friends and tap Settle Up there. If there is more than one balance between you, choose which one to settle. Check the amount, choose what it was paid with and tap Record Payment. Splt keeps the record. It never moves money.
+
+- **Part of the amount.** Tap Partial and enter how much was paid. Splt shows how much will still be owed.
+- **The other way round.** Tap the two arrows next to Full and Partial to swap who pays. Use it for an advance, for example. It adds to the debt instead of paying it off.
+- **Several debts at once.** If you have more than one debt in the group, Settle Up lists them and records them all in full. The button then says how many, like Record 3 Payments. To record just one, or part of one, open Balances in the group and tap that debt.
+- **A debt between two other people.** Open Balances in the group. If you see the ring, tap Show List. Then tap the debt.
+
+In Splt 1.7 and later, Settle Up on a group covers only the payments you make or get. In earlier versions it covers every payment in the group, so check the list before you record it.
+
+### How do I undo a payment?
+
+Right after you record it, tap Undo at the bottom of the screen. It stays for a few seconds. If you recorded several payments at once, it takes them all back.
+
+Later, open Activity, swipe left on the newest line about the payment and tap Undo Payment. For a payment between you and a friend, you can also open that friend and swipe left on it under Payments. The balances change back for everyone in the group.
+
+To bring an undone payment back, swipe left on it in the same place and tap Restore Payment.
+
+### How do I bring back a deleted expense?
+
+These steps are for Splt 1.7 and later. Open Activity, swipe left on the newest line about the expense and tap Restore Expense. You can also tap that line to open the expense, then tap Undo. The expense comes back for everyone in the group. You can't restore one in a group you left.
+
+In earlier versions, tap Undo at the bottom of the expense right after you delete it.
+
+### How do I remind a friend to pay me back?
+
+In Friends, swipe left on someone who owes you and tap Remind. You can:
+
+- **Tell them in Splt.** Tap Remind in Splt. The reminder shows in their Activity, and they get a notification if they have them on. You can send one a day.
+- **Send a message.** Tap Send Reminder and pick an app. The message is at the top, so you can read it first.
+- **Remind yourself.** Under Remind me, tap Tomorrow, In 3 Days or In a Week. Only you get this notification, at 10 in the morning on that day. Turn on Notifications in Account first. If they pay you back before then, it goes away. In Splt 1.7 and later, you can see when it's set for, and tap Cancel Reminder to stop it.
+
+### Why is Remind in Splt missing?
+
+It shows only when the reminder can reach your friend. It's missing when:
+
+- they aren't on Splt yet,
+- the group where they owe you isn't shared, or
+- in Splt 1.7 and later, they haven't joined that group yet, as far as your iPhone can tell.
+
+[Invite them to the group](#how-do-i-invite-people-and-see-who-has-joined), or tap Send Reminder instead. If the button is there but gray, you already reminded them today. You can again tomorrow.
+
 ### How do I catch card payments?
 
 Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts automation for Wallet, or one for a bank text or email with Splt's Log Payment from Text action, hands Splt a shop name and an amount. You can also share a screenshot to Splt. Each one waits in To Split at the top of Activity: swipe right to split it into the suggested group, swipe left for Mine, or tap it to open the filled-in form. Nothing is split until you choose. If a payment looks like an expense you already added, Splt asks first. Choose Already Added to match it to that expense, or Split Anyway to add it as a new one. Payments stay on your iPhone and never sync, and Splt never asks for a bank login.
