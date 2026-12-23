@@ -1,7 +1,7 @@
 ---
 title: Support
 description: Help with Splt, and answers about sharing groups, friends without an iPhone, importing, backups, catching card payments and deleting your data.
-updated: 2026-12-22
+updated: 2026-12-23
 permalink: /support
 ---
 # Support
@@ -37,34 +37,38 @@ Yes, if it exports a group as a CSV file. Export the group from that app, save t
 
 ### Do my friends need Splt?
 
-To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they show as Not on Splt yet in the group. If they join later, Splt asks which one they are, so their history carries over.
+To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they show as Not on Splt yet in the group. If they join later with an invite made by Invite next to their name, they can take that name over, so their history carries over.
 
 A friend without an iPhone can still see the balances. Open the group and tap the share button at the top, Share as a Link. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. It's a snapshot and won't change after you send it, so send a new link when you want them to see newer balances. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link. Open it on the iPhone that made the balance link, within six months of sharing that link. No other iPhone can add it. Nothing changes until you check it in Splt.
 
 ### How do I invite people and see who has joined?
 
-These steps are for Splt 1.7 and later. To see your version, open Account and look under About. Earlier versions have Link or QR Code and Invite with iCloud in Group Settings instead of Invite People and Manage Access.
+You need iCloud to invite people. Some buttons depend on your version of Splt. To see yours, open Account and look under About.
 
-Open Group Settings and tap Invite People. It makes one link for anyone, and you can send it, copy it or show it as a QR code. You don't have to add people by name first. Someone you did add picks their name when they open the link, and keeps everything already added for them. If they tap Not Now, they have still joined. They can open the invite again to pick their name.
+- **One person.** In Group Settings, tap Invite next to them. That link is made for them. You can also start from a friend's page, for someone you added by name. In Splt 1.7, open the menu at the top and tap Invite and their name. They need to be in a group with you. In versions after 1.7, tap Not on Splt yet · Invite.
+- **Everyone who hasn't joined.** In Splt 1.7, open Group Settings and tap Invite Everyone. It shows when at least two people are waiting. In versions after 1.7, tap Invite People. Both make one link for the group chat.
+- **Someone you haven't added.** In Splt 1.7, open Group Settings and tap Link or QR Code. In versions after 1.7, tap Invite People.
 
-To invite one person, tap Invite next to them in Group Settings. That link is made for them. On a friend's page, tap Not on Splt yet · Invite. It shows for anyone you added by name who hasn't joined yet.
+You can send an invite, copy it or show it as a QR code. Someone you added by name picks their name when they join, and keeps everything already added for them. If they close that question without picking, they have still joined. They can open the invite again to pick their name.
 
-After you create a group, Invite Your Group lists everyone who hasn't joined. Tap Invite People to send one link to the group chat, or Invite next to one person. When only one person is waiting, the button says Invite and their name.
+If the person joining has Splt 1.7 or earlier, a link from Link or QR Code doesn't ask which name is theirs, so the group would list them twice. For someone you added by name, use Invite next to their name.
 
-Anyone who has an invite link can join with it, even one made for someone else, and can see the balances and recent expenses inside it without joining. Send it only to people you trust. See [Invite links](/privacy#invite-links).
+After you create a group, Invite Your Group lists everyone who hasn't joined. Tap Invite next to one person, or the button at the bottom to send one link to the group chat. The button says Invite Everyone in Splt 1.7, and Invite People in versions after that. When only one person is waiting, it says Invite and their name.
+
+Anyone who has one of these links can join with it, even one made for someone else. An invite link also shows the balances and recent expenses inside it, without joining. Send it only to people you trust. See [Invite links](/privacy#invite-links).
 
 In Group Settings, someone you added by name shows Not on Splt yet, and a friend who uses Splt but hasn't accepted the group shows Hasn't joined yet. The group screen shows how many have joined, like 2 of 5 joined, until everyone has. Hasn't joined yet shows only on the iPhone of the person who made the group. The count shows there too, and others in the group can see it when everyone who hasn't joined was added by name. Neither shows while iCloud is off.
 
 ### How do I stop people joining, or remove someone?
 
-If you shared the group, open Group Settings and tap Manage Access. There you can choose who can join, remove people or stop sharing. Letting only invited people join also removes everyone who joined with a link. Only the person who shared the group has Manage Access.
+If you shared the group, open Group Settings. In Splt 1.7 and earlier, tap Invite with iCloud. In versions after 1.7, tap Manage Access. Both open the same iCloud screen, where you can choose who can join, remove people or stop sharing. Letting only invited people join also removes everyone who joined with a link. Only the person who shared the group can open it.
 
 To remove someone who has joined, do both of these:
 
 - **Remove** takes them off the member list. In Group Settings, swipe left on their name and tap Remove. They need to be settled up and not part of a recurring expense. After this they can still see and change the group.
-- **Manage Access** ends their access. Remove them there too. If you didn't share the group, ask the person who did.
+- **The iCloud screen** ends their access. Remove them there too. If you didn't share the group, ask the person who did.
 
-While the group's link is open, someone you removed can join again with an invite link they already have. To stop that, let only invited people join in Manage Access. That also removes everyone else who joined with a link, so invite them again there.
+While the group's link is open, someone you removed can join again with an invite link they already have. To stop that, let only invited people join, on the iCloud screen. That also removes everyone else who joined with a link, so invite them again there.
 
 Someone who hasn't joined has no access to end, so Remove is enough. If you sent them an invite link, they can still join with it until you let only invited people join.
 
@@ -75,7 +79,7 @@ An invite link you already sent still shows the balances inside it. That can't b
 All three are at the bottom of Group Settings. You see Leave Group or Delete Group, never both.
 
 - **Leave Group** is for a group someone else shared with you. You stop seeing it, and the others keep it. You can't leave while you owe money, are owed money or are part of a recurring expense. Settle up first, and change or delete the recurring expense.
-- **Delete Group** is for a group of your own. It removes the group, with every expense and payment, for everyone in it. This can't be undone. You can't leave a group you shared. To keep it just for you, stop sharing in Manage Access, in Group Settings. The group then goes from everyone else's iPhone and stays on yours.
+- **Delete Group** is for a group of your own. It removes the group, with every expense and payment, for everyone in it. This can't be undone. You can't leave a group you shared. To keep it just for you, open Group Settings and stop sharing in Invite with iCloud. In versions after 1.7, it's in Manage Access. The group then goes from everyone else's iPhone and stays on yours.
 - **Archive Group** is for anyone in the group, and it puts the group away for everyone. The group moves to Archived, at the bottom of Groups. Nothing is deleted and its balances still count, but its recurring expenses pause. Restore Group brings it back for everyone.
 
 ### Why is sync not working?
@@ -90,10 +94,10 @@ Open the group and tap Settle Up, under your balance. Or open the friend in Frie
 
 - **Part of the amount.** Tap Partial and enter how much was paid. Splt shows how much will still be owed.
 - **The other way round.** Tap the two arrows next to Full and Partial to swap who pays. Use it for an advance, for example. It adds to the debt instead of paying it off.
-- **Several debts at once.** If you have more than one debt in the group, Settle Up lists them and records them all in full. The button then says how many, like Record 3 Payments. To record just one, or part of one, open Balances in the group and tap that debt.
+- **Several debts at once.** If there is more than one debt to settle, Settle Up lists them and records them all in full. In versions after 1.7, the button says how many, like Record 3 Payments. To record just one, or part of one, open Balances in the group and tap that debt.
 - **A debt between two other people.** Open Balances in the group. If you see the ring, tap Show List. Then tap the debt.
 
-In Splt 1.7 and later, Settle Up on a group covers only the payments you make or get. In earlier versions it covers every payment in the group, so check the list before you record it.
+In Splt 1.7 and earlier, Settle Up on a group covers every debt in the group, even ones between other people. Check what it shows before you tap Record Payment. In versions after 1.7, it covers only the payments you make or get.
 
 ### How do I undo a payment?
 
@@ -105,7 +109,7 @@ To bring an undone payment back, swipe left on it in the same place and tap Rest
 
 ### How do I bring back a deleted expense?
 
-These steps are for Splt 1.7 and later. Open Activity, swipe left on the newest line about the expense and tap Restore Expense. You can also tap that line to open the expense, then tap Undo. The expense comes back for everyone in the group. You can't restore one in a group you left.
+These steps are for Splt 1.7 and later. Open Activity, swipe left on the newest line about the expense and tap Restore Expense. In versions after 1.7, you can also tap that line to open the expense, then tap Undo. The expense comes back for everyone in the group. You can't restore one in a group you left.
 
 In earlier versions, tap Undo at the bottom of the expense right after you delete it.
 
@@ -129,7 +133,7 @@ It shows only when the reminder can reach your friend. It's missing when:
 
 ### How do I catch card payments?
 
-Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts automation for Wallet, or one for a bank text or email with Splt's Log Payment from Text action, hands Splt a shop name and an amount. You can also share a screenshot to Splt. Each one waits in To Split at the top of Activity: swipe right to split it into the suggested group, swipe left for Mine, or tap it to open the filled-in form. Nothing is split until you choose. If a payment looks like an expense you already added, Splt asks first. Choose Already Added to match it to that expense, or Split Anyway to add it as a new one. Payments stay on your iPhone and never sync, and Splt never asks for a bank login.
+Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts automation for Wallet, or one for a bank text or email with Splt's Log Payment from Text action, hands Splt a shop name and an amount. You can also share a screenshot to Splt. Each one waits in To Split at the top of Activity: swipe right to split it into the suggested group, swipe left for Mine, or tap it to open the filled-in form. Nothing is split until you choose. In versions after 1.7, Splt asks first if a payment looks like an expense you already added. Choose Already Added to match it to that expense, or Split Anyway to add it as a new one. In Splt 1.7, check that you haven't added it yourself before you split it. Payments stay on your iPhone and never sync, and Splt never asks for a bank login.
 
 ### What is Everything Else in To Split?
 
@@ -141,7 +145,7 @@ These are payments Splt keeps but doesn't ask you about. Tap Everything Else, be
 
 ### How do I mute or unmute a shop?
 
-Swipe left for Mine on two payments from the same shop. If you have never split a payment from there, Splt mutes the shop and says it won't ask about it again. Tap Undo to take that back. Later, open Marked Mine in To Split and tap Put Back next to the payment. It lists what you marked Mine in the last 30 days. Choosing Mine from the widget or a notification counts too, but only a swipe in the app mutes a shop. Payments from a muted shop still arrive, under Everything Else, without a notification.
+Swipe left for Mine on two payments from the same shop. If you have never split a payment from there, Splt mutes the shop and says it won't ask about it again. Tap Undo to take that back. It stays for a few seconds. In versions after 1.7, you can also do it later: open Marked Mine in To Split and tap Put Back next to the payment. It lists what you marked Mine in the last 30 days. Choosing Mine from the widget or a notification counts too, but only a swipe in the app mutes a shop. Payments from a muted shop still arrive, under Everything Else, without a notification.
 
 To unmute a shop, open Account, then Catch Payments, and tap Unmute next to it. Splitting a payment from the shop unmutes it too.
 

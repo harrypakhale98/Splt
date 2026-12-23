@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
 description: Splt does not collect your data. There is no Splt server, no account and no analytics. Your groups stay on your device and in your own iCloud.
-updated: 2026-12-22
+updated: 2026-12-23
 permalink: /privacy
 ---
 # Privacy Policy
@@ -41,13 +41,15 @@ If you turn iCloud off, Splt keeps working and keeps everything on the device.
 
 You and the people who join that group. You invite people with an invite link, which you send, copy or show as a QR code. Anyone who has an invite link can use it to join, even one made for someone else, so send it only to people you trust. Anyone in the group can send one while the group's link is open. An invite link also shows a snapshot of the group to anyone who opens it, without joining. See [Invite links](#invite-links).
 
-If you shared the group, you can change who can join, remove people or stop sharing with Manage Access, in Group Settings. Letting only invited people join closes the group's links, and also removes the people who joined with one. Taking someone who has joined off the member list doesn't end their access. Only Manage Access does, and they can join again with an invite link until you let only invited people join. Closing a link only stops people joining with it: anyone who already has an invite link can still see the snapshot inside it.
+If you shared the group, you can change who can join, remove people or stop sharing with Manage Access, in Group Settings. In version 1.7 and earlier, it's called Invite with iCloud. Letting only invited people join closes the group's links, and also removes the people who joined with one. Taking someone who has joined off the member list doesn't end their access. Only Manage Access does, and they can join again with an invite link until you let only invited people join. Closing a link only stops people joining with it: anyone who already has an invite link can still see the snapshot inside it.
 
 People who join can see the group's members, expenses, payments, comments, receipt photos and cover photo, and which receipt items each person picked. Everyone in a group can add, change and remove what is in it.
 
+They may also see your iCloud name, the one on your Apple Account. When you join a group, or share one of yours, iCloud can give that name to the others in the group. Splt shows it on their iPhones until the name you chose in Splt reaches them. If you never chose one, they keep seeing your iCloud name, unless you joined as a name someone had added for you. Then they see that name. Before you join from a Splt invite link, Splt says this and asks first. A plain iCloud link is opened by your iPhone, which asks in its own words.
+
 An email address or phone number that you pick from Contacts is not shared with the group. It stays on your device unless you use it to send them an invite, pay them with a payment app or save a backup.
 
-Version 1.6 and earlier have two more ways to invite. Invite with iCloud sends an invitation to the people you choose, and only they can join with it. It is also where those versions change who can join. Link or QR Code gives the group's iCloud link on its own, which anyone who has it can use to join. Those versions also have an Add Friend link and QR code. They carry the name you type and the id Splt uses for you on your iPhone, and anyone who has them can read both.
+Version 1.7 and earlier have two more ways to invite. Invite with iCloud sends an invitation to the people you choose. Unless the group's link is open, only they can join with it. Link or QR Code gives the group's iCloud link on its own, which anyone who has it can use to join. Those versions also have an invite link and QR code in New Friend, for adding you as a friend. They carry the name you type, and anyone who has them can read it. In version 1.6 and earlier, they also carry the id Splt uses for you on your iPhone.
 
 ## What Splt does not do
 
@@ -71,7 +73,7 @@ Splt looks up exchange rates from Frankfurter (api.frankfurter.dev), a free serv
 - **Notifications.** A reminder you set for yourself is a local notification that Splt schedules on your device. A reminder you send a friend with Remind in Splt is saved, with the amounts they owe you, in the groups you share where they owe you, and syncs through iCloud to everyone in those groups, but Splt shows it only to you and that friend. A notice about a friend's change is built on your device after iCloud wakes the app. Splt has no push server.
 - **Your Balance widget.** So the widget can show them whenever you add it, Splt keeps your overall balance and the names and balances of the three friends you have the most money with in storage on your iPhone shared only with Splt's own widgets, and updates it as your balances change. It never leaves the device. iOS hides the amounts and names while the iPhone is locked. While the Face ID lock is on, Splt saves none of it and the widget asks you to open Splt.
 - **Spotlight and Siri.** Group and friend names, and who is in each group, go into the search index on your device so Spotlight and Siri can find them. Adding an expense or hearing a balance through Siri needs an unlocked iPhone.
-- **Pay with.** When you tap a payment app in Settle Up, Splt opens that app or its website, with the amount, a short note and, if Splt has it, the friend's number or address, where that app accepts them. That is one you picked from Contacts, or the one they were invited with in Manage Access. Splt never handles the payment, and what the other app does with it is up to that app.
+- **Pay with.** When you tap a payment app in Settle Up, Splt opens that app or its website, with the amount, a short note and, if Splt has it, the friend's number or address, where that app accepts them. That is one you picked from Contacts, or the one they were invited with in Manage Access, called Invite with iCloud in version 1.7 and earlier. Splt never handles the payment, and what the other app does with it is up to that app.
 
 ## Catch Payments
 
@@ -97,7 +99,9 @@ If you leave Let Them Send Expenses Back on, the link also carries a random repl
 
 ## Invite links
 
-Invite People and Invite for one person both make an invite link that opens on the same page. It carries the same snapshot of the group as a balance link with Recent Expenses on, inside the link after the "#". The QR code leaves the expenses out. It also carries the group's iCloud link, which anyone who has it can use to join, and who the link is for or, in a link for the whole group, who is still waiting to join. For a person added by name, it also carries an id Splt made for that name when it was added, so whoever joins can take the name over. The id is random, or for a name restored from a backup, scrambled from its old id and yours so that neither can be read from it. It names no account, and a name keeps its id in every group you add it to. It carries no id for a friend who is already on Splt. An invite link holds no contact details. Anyone the link is forwarded to can see all of this without joining, and it can't be taken back, so send it only to the people in the group.
+Invite for one person and Invite People both make an invite link that opens on the same page. In version 1.7 and earlier, Invite People is called Invite Everyone. It carries the same snapshot of the group as a balance link with Recent Expenses on, inside the link after the "#". The QR code leaves the expenses out. It also carries the group's iCloud link, which anyone who has it can use to join, and who the link is for or, in a link for the whole group, who is still waiting to join. For a person added by name, it also carries an id Splt made for that name when it was added, so whoever joins can take the name over. The id is random, or for a name restored from a backup, scrambled from its old id and yours so that neither can be read from it. It names no account, and a name keeps its id in every group you add it to. It carries no id for a friend who is already on Splt. An invite link holds no contact details. Anyone the link is forwarded to can see all of this without joining, and it can't be taken back, so send it only to the people in the group.
+
+On an iPhone or iPad, tapping "Get Splt, free" on an invite copies the invite to your clipboard, so you can paste it into Splt after you install it. The copy holds the group's iCloud link and, if you're joining as someone added by name, that name and its id. The page sends it nowhere. Splt reads it only when you tap Paste.
 
 ## Deleting your data
 
