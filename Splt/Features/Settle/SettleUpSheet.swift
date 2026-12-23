@@ -84,14 +84,12 @@ private struct SettleUpContent: View {
                 }
             }
             .task(id: model.receipt?.id) { await runCeremony() }
-            .alert("Couldn't Record Payment", isPresented: errorBinding) {
+            .alert(errorTitle, isPresented: errorBinding) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(model.errorMessage ?? "")
             }
-            .confirmationDialog(
-                "Can't Open \(model.method.title)", isPresented: $payWithFailed, titleVisibility: .visible
-            ) {
+            .alert("Can't Open \(model.method.title)", isPresented: $payWithFailed) {
                 payWithFallbackActions
             } message: {
                 Text("\(model.method.title) isn't installed or can't be opened here. You can copy the amount to use somewhere else, or record the payment now and pay later.")
@@ -116,10 +114,19 @@ private struct SettleUpContent: View {
         }
     }
 
+    /// Counted from the debts, since a sync can bring several down to one while the sheet is open.
+    private var recordTitle: LocalizedStringKey {
+        model.debts.count > 1 ? "Record \(model.debts.count) Payments" : "Record Payment"
+    }
+
+    private var errorTitle: LocalizedStringKey {
+        model.debts.count > 1 ? "Couldn't Record Payments" : "Couldn't Record Payment"
+    }
+
     /// The button rides on paper, so the form scrolls underneath it instead of showing through.
     private var recordBar: some View {
         Button(action: record) {
-            Text("Record Payment")
+            Text(recordTitle)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
@@ -163,7 +170,13 @@ private struct SettleUpContent: View {
                 Button("Open \(model.method.title) Website") { openURL(website) }
             }
             if model.canRecord {
-                Button("Record Payment", action: record)
+                Button("Record Payment") {
+                    Task {
+                        // a failure shows an alert of its own, which would be lost while this one closes
+                        await PresentedScreens.waitForAlertToClose()
+                        record()
+                    }
+                }
             }
             Button("Cancel", role: .cancel) {}
         }

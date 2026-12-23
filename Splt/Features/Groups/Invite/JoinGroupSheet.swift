@@ -10,6 +10,8 @@ struct JoinGroupSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: JoinGroupModel
     @State private var choice: Person?
+    /// True from the alert's Join until joining as them fails or this sheet closes, so nobody else can be picked meanwhile.
+    @State private var isJoining = false
 
     init(claim: JoinClaim, services: DataServices, merger: (any PlaceholderMerging)? = nil) {
         _model = State(initialValue: JoinGroupModel(claim: claim, services: services, merger: merger))
@@ -53,21 +55,23 @@ struct JoinGroupSheet: View {
             .listStyle(.plain)
             .listRowSeparatorTint(Ink.hairline)
             .paperBackground()
+            .allowsHitTesting(!isJoining)
             .navigationTitle("Which One Are You?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Not Now", role: .cancel) { dismiss() }
+                        // the join is already going through
+                        .disabled(isJoining)
                 }
             }
-            .confirmationDialog(
-                "Join as \(choice?.name ?? "")?", isPresented: choiceBinding, titleVisibility: .visible, presenting: choice
-            ) { person in
-                Button("Join as \(person.name)") { model.join(as: person) }
+            .alert("Join as \(choice?.name ?? "")?", isPresented: choiceBinding, presenting: choice) { person in
+                Button("Join as \(person.name)") { join(as: person) }
+                Button("Cancel", role: .cancel) {}
             } message: { person in
                 Text("Everything added for \(person.name) becomes yours.")
             }
-            .alert("Couldn't Join", isPresented: errorBinding) {
+            .alert("Couldn't Join Group", isPresented: errorBinding) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(model.errorMessage ?? "")
@@ -82,6 +86,19 @@ struct JoinGroupSheet: View {
         }
         .presentationDetents([.medium, .large])
         .accessibilityIdentifier("join.sheet")
+    }
+
+    /// Joins as them once the question has left the screen, since closing this sheet or showing why it
+    /// failed can't happen while that alert is still closing. The name question follows only when this
+    /// sheet has gone, so by then the name taken here counts.
+    private func join(as person: Person) {
+        guard !isJoining else { return }
+        isJoining = true
+        Task {
+            await PresentedScreens.waitForAlertToClose()
+            model.join(as: person)
+            isJoining = model.didJoin
+        }
     }
 
     private func row(_ person: Person, detail: String?) -> some View {

@@ -121,10 +121,10 @@ struct IntentActions {
         let owed = list(amounts.filter(\.isPositive), locale: locale)
         let owing = list(amounts.filter(\.isNegative).map(Self.magnitude), locale: locale)
         switch (owed.isEmpty, owing.isEmpty) {
-        case (true, true): return String(localized: "You are settled up in \(name).")
-        case (false, true): return String(localized: "In \(name), you are owed \(owed).")
+        case (true, true): return String(localized: "You're settled up in \(name).")
+        case (false, true): return String(localized: "In \(name), you're owed \(owed).")
         case (true, false): return String(localized: "In \(name), you owe \(owing).")
-        case (false, false): return String(localized: "In \(name), you are owed \(owed) and owe \(owing).")
+        case (false, false): return String(localized: "In \(name), you're owed \(owed) and owe \(owing).")
         }
     }
 

@@ -34,6 +34,7 @@ struct RepeatSection: View {
             if let frequency = model.repeatChoice.frequency, !model.isEditingRecurring {
                 Text("A new expense is added automatically \(frequency.footerPhrase), starting after this one.")
                     .sectionFooterStyle()
+                    .padding(.horizontal, Depth.pageMargin + 4)
             }
         }
         .raisedSection()

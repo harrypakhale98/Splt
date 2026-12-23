@@ -152,23 +152,44 @@ struct SettleControls: View {
         @Bindable var model = model
 
         return VStack(spacing: 0) {
-            Picker("Paid with", selection: $model.method) {
-                ForEach(SettleMethod.allCases) { method in
-                    Text(method.title).tag(method)
+            detailRow("Paid with") {
+                Picker("Paid with", selection: $model.method) {
+                    ForEach(SettleMethod.allCases) { method in
+                        Text(method.title).tag(method)
+                    }
                 }
+                .tint(Ink.text)
             }
-            .tint(Ink.text)
-            .frame(minHeight: 44)
             Divider().overlay(Ink.hairline)
         }
+    }
+
+    /// A label with its control at the end of the line, or under it at accessibility sizes, so neither is
+    /// cut or broken. The control's own label is hidden but still what VoiceOver reads.
+    private func detailRow(_ title: LocalizedStringKey, @ViewBuilder control: () -> some View) -> some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            Text(title)
+                .foregroundStyle(Ink.text)
+                .accessibilityHidden(true)
+            if !stacked { Spacer(minLength: 8) }
+            control()
+                .labelsHidden()
+        }
+        .padding(.vertical, stacked ? 12 : 0)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 
     private var detailsSection: some View {
         @Bindable var model = model
 
         return VStack(spacing: 0) {
-            DatePicker("Date", selection: $model.date, in: ...Date.now.addingTimeInterval(86_400), displayedComponents: .date)
-                .frame(minHeight: 44)
+            detailRow("Date") {
+                DatePicker("Date", selection: $model.date, in: ...Date.now.addingTimeInterval(86_400), displayedComponents: .date)
+            }
             Divider().overlay(Ink.hairline)
             TextField("Note", text: $model.note, axis: .vertical)
                 .lineLimit(1...3)

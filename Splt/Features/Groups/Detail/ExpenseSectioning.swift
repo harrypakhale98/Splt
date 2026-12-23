@@ -58,15 +58,17 @@ enum ExpenseSectioning {
 
     /// "May 2026", "Today", "Sat, May 10", or for trips "Day 3, Sat, May 10".
     static func title(
-        for section: ExpenseSection, grouping: ExpenseGrouping, tripStart: Date?, now: Date, calendar: Calendar,
-        locale: Locale
+        for section: ExpenseSection, grouping: ExpenseGrouping, tripStart: Date?, tripEnd: Date?, now: Date,
+        calendar: Calendar, locale: Locale
     ) -> String {
         switch grouping {
         case .month:
             return ListDates.monthTitle(section.start, calendar: calendar, locale: locale)
         case .day:
             let day = ListDates.dayTitle(section.start, now: now, calendar: calendar, locale: locale)
-            guard let number = dayNumber(of: section.start, tripStart: tripStart, calendar: calendar), number >= 1 else {
+            // an expense from before or after the trip has no day of it, only its date
+            let isOver = tripEnd.map { section.start > TripDay.startOfDay($0, calendar: calendar) } ?? false
+            guard !isOver, let number = dayNumber(of: section.start, tripStart: tripStart, calendar: calendar), number >= 1 else {
                 return day
             }
             return String(localized: "Day \(number), \(day)")

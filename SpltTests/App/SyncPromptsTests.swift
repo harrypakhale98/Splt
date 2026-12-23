@@ -140,10 +140,10 @@ struct SyncPromptsTests {
     @Test func theAlertNamesOneGroupOrListsSeveral() {
         let one = [gone("Lisbon Trip")]
         #expect(TakenAwayText.title(for: one) == "“Lisbon Trip” Is No Longer Shared With You")
-        #expect(TakenAwayText.message(for: one) == "The owner may have deleted it, stopped sharing or removed you, or you left it on another device. Ask them for a new invite if you still need it.")
+        #expect(TakenAwayText.message(for: one) == "The person who shared it may have deleted it, stopped sharing or removed you, or you left it on another device. Ask them for a new invite if you still need it.")
         let two = one + [gone("Flat")]
         #expect(TakenAwayText.title(for: two) == "Groups No Longer Shared With You")
-        #expect(TakenAwayText.message(for: two).hasPrefix("Lisbon Trip and Flat. "))
+        #expect(TakenAwayText.message(for: two).hasPrefix("Lisbon Trip and Flat. The people who shared them "))
     }
 
     @Test func aGroupTakenAwayIsSaidOnlyOnAClearUnlockedScreen() {
@@ -171,10 +171,25 @@ struct SyncPromptsTests {
         prompts.joined(claim: claim, name: question)
         #expect(prompts.due(on: .init(hasSheet: true))?.kind == .whichOne)
         #expect(prompts.due(on: .init(hasUnsavedForm: true)) == nil)
-        // a tapped link is answered at once, over a form too, but never under the tour
+        // the answer to a tapped link comes before the rest, held back here only by the tour
         prompts.failure = "No"
         #expect(prompts.due(on: .init(hasUnsavedForm: true, hasSheet: true))?.kind == .joinFailed)
         #expect(prompts.due(on: .init(isTourUp: true)) == nil)
+    }
+
+    /// The link closes the sheets that are up, and an alert raised while one is still closing can be lost.
+    /// This one would then count as showing for good, and nothing after it would ever be asked.
+    @Test func theJoinQuestionWaitsForTheSheetsItsLinkCloses() throws {
+        let invite = JoinInvite(shareURL: try #require(URL(string: "https://www.icloud.com/share/0AbCdEfGhIjKlMnOp")), personID: nil)
+        let prompts = prompts(needsName: false)
+        prompts.confirming = invite
+        #expect(prompts.due(on: .init(hasSheet: true)) == .confirmJoin(invite))
+        #expect(SyncPrompts.Prompt.confirmJoin(invite).waitsForClearScreen)
+    }
+
+    /// Joining takes a moment, long enough to open something, and this alert under it would be lost the same way.
+    @Test func theReasonAJoinFailedWaitsForAClearScreen() {
+        #expect(SyncPrompts.Prompt.joinFailed("No").waitsForClearScreen)
     }
 
     @Test func theTwoThatCanComeAnyTimeWaitForAClearScreen() {

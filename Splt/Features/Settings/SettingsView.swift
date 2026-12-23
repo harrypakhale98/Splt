@@ -25,7 +25,7 @@ struct SettingsSections: View {
                     ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.menu)
-                .tint(Ink.secondary)
+                .tint(Ink.text)
                 Toggle("Haptics", isOn: preferences.$hapticsEnabled)
                     .tint(Ink.switchOn)
                 Toggle("Notifications", isOn: preferences.$notificationsEnabled)
@@ -62,6 +62,8 @@ struct SettingsSections: View {
                             .sectionFooterStyle()
                     }
                 }
+                .listRowBackground(Ink.paper)
+                .listRowSeparator(.hidden)
             }
         }
         .paperSection()
@@ -131,10 +133,11 @@ struct SettingsSections: View {
 }
 
 extension View {
-    /// Keeps a List section's header and footer on the paper. In a sheet they default to a lighter shade.
+    /// A plain List section without the lines around it. It sets no row background, which would replace the
+    /// card behind raised rows, so a footer brings its own: `.listRowBackground(Ink.paper)` and
+    /// `.listRowSeparator(.hidden)`. Without them a plain list in a sheet backs it with a lighter band.
     func paperSection() -> some View {
-        listRowBackground(Ink.paper)
-            .listSectionSeparator(.hidden)
+        listSectionSeparator(.hidden)
     }
 }
 

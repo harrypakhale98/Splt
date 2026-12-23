@@ -25,13 +25,13 @@ enum SyncError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .unavailable:
-            String(localized: "iCloud sync is not available in this build.")
+            String(localized: "iCloud sync isn't available in this build.")
         case .groupNotFound:
-            String(localized: "That group could not be found.")
+            String(localized: "That group couldn't be found.")
         case .notShared:
-            String(localized: "This group is not shared.")
+            String(localized: "This group isn't shared.")
         case .invalidInvitation:
-            String(localized: "This invitation is not valid any more. Ask for a new one.")
+            String(localized: "This invite isn't valid anymore. Ask for a new one.")
         case .notReady:
             String(localized: "Sync is still getting ready. Try again in a moment.")
         case .linkNotOpen:
@@ -39,11 +39,11 @@ enum SyncError: LocalizedError, Equatable, Sendable {
         case .ownerInvites:
             String(localized: "Only the person who shared this group can manage who has access.")
         case .noAccount:
-            String(localized: "Sign in to iCloud in the Settings app, then open the invitation again.")
+            String(localized: "Sign in to iCloud in the Settings app, then open the invite again.")
         case .restricted:
-            String(localized: "iCloud is restricted on this device, so shared groups cannot be joined here.")
+            String(localized: "iCloud is restricted on this iPhone, so shared groups can't be joined here.")
         case .notInThisAccount:
-            String(localized: "This group is only on this device. It is not in your iCloud, so it cannot be shared.")
+            String(localized: "This group is only on this iPhone. It isn't in your iCloud, so it can't be shared.")
         }
     }
 }

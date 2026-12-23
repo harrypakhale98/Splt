@@ -82,6 +82,8 @@ struct ProfileEditorView: View {
         Text(text)
             .font(.footnote)
             .foregroundStyle(Ink.secondary)
+            .listRowBackground(Ink.paper)
+            .listRowSeparator(.hidden)
     }
 
     @ViewBuilder

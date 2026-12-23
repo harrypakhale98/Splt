@@ -149,9 +149,9 @@ extension ExpenseFormModel {
     /// A sentence for the error alert.
     func message(for error: any Error) -> String {
         if case DataError.invalidExpense = error {
-            return String(localized: "This expense does not add up. Check the amounts and try again.")
+            return String(localized: "This expense doesn't add up. Check the amounts and try again.")
         }
-        return String(localized: "The expense could not be saved. Try again.")
+        return String(localized: "The expense couldn't be saved. Try again.")
     }
 
     /// Looks for an existing expense that matches the one being added, to warn before saving.

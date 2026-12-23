@@ -568,7 +568,7 @@ struct JoinInviteTests {
         runtime.onInvitationFailed = { failures.append($0) }
         await runtime.start(services: try DataServices.inMemory())
         runtime.receive(ShareInvitation(shareURL: shareURL, claim: .person(PersonID())))
-        #expect(await eventually { failures == ["iCloud sync is not available in this build."] })
+        #expect(await eventually { failures == ["iCloud sync isn't available in this build."] })
         #expect(runtime.takeClaim(for: GroupID()) == nil)
     }
 

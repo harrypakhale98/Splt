@@ -119,10 +119,10 @@ struct IntentActionsTests {
     @Test func describesGroupAndOverallBalances() throws {
         let fixture = try Fixture()
         let actions = actions(fixture)
-        #expect(try actions.balanceSentence(friend: nil, group: fixture.group.id.rawValue, locale: english) == "You are settled up in Flat.")
+        #expect(try actions.balanceSentence(friend: nil, group: fixture.group.id.rawValue, locale: english) == "You're settled up in Flat.")
         #expect(try actions.balanceSentence(friend: nil, group: nil, locale: english) == "You're all settled up.")
         try fixture.addExpense("Dinner", cents: 3000)
-        #expect(try actions.balanceSentence(friend: nil, group: fixture.group.id.rawValue, locale: english) == "In Flat, you are owed $20.00.")
+        #expect(try actions.balanceSentence(friend: nil, group: fixture.group.id.rawValue, locale: english) == "In Flat, you're owed $20.00.")
         #expect(try actions.balanceSentence(friend: nil, group: nil, locale: english) == "You're owed $20.00.")
     }
 
@@ -142,7 +142,7 @@ struct IntentActionsTests {
         #expect(added.groupName == "Trip")
         #expect(try fixture.services.expenses.expenses(in: trip.id).count == 1)
         #expect(try actions.balanceSentence(friend: fixture.sam.id.rawValue, group: trip.id.rawValue, locale: english)
-            == "In Trip, you are owed $10.00.")
+            == "In Trip, you're owed $10.00.")
     }
 
     @Test func unknownTargetsThrow() throws {

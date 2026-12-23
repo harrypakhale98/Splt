@@ -88,8 +88,8 @@ final class DictationController {
                 notice = String(localized: "Dictation stopped before it could listen. You can try again.")
             } else if !heardSomething, !stopRequested {
                 notice = await service.requestPermission() == .denied
-                    ? String(localized: "Microphone access is off for Splt. Turn it on in Settings, or type instead.")
-                    : String(localized: "Dictation could not start. You can type instead.")
+                    ? String(localized: "Microphone access is off for Splt. Turn it on in the Settings app, or type instead.")
+                    : String(localized: "Dictation couldn't start. You can type instead.")
             }
             if !skipsFinish { finished() }
             skipsFinish = false

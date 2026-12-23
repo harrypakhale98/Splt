@@ -121,7 +121,7 @@ struct GroupHeroSection: View {
 
     private var subtitle: String {
         let count = members.count
-        let people = String(AttributedString(localized: "^[\(count) person](inflect: true)").characters)
+        let people = String(AttributedString(localized: "^[\(count) member](inflect: true)").characters)
         if let saved = group.tripStart, let savedEnd = group.tripEnd {
             // noon on each saved day, so the range shows the days the trip was saved with wherever it is read
             let start = TripDay.noon(saved), end = TripDay.noon(savedEnd)
@@ -138,8 +138,8 @@ struct GroupHeroSection: View {
             Text(isGroupSettled ? "All settled up" : "You're settled up")
                 .font(Typeface.heading)
         } else {
-            let lines = balanceLines
-            let main = lines.first { $0.money.currencyCode == group.currencyCode } ?? lines[0]
+            let lines = HeroLine.lines(of: totals)
+            let main = HeroLine.main(of: lines, currencyCode: group.currencyCode) ?? lines[0]
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(main.caption)
@@ -162,19 +162,28 @@ struct GroupHeroSection: View {
             }
         }
     }
-
-    /// Every currency you are owed or owe, owed first. Not empty unless you are settled.
-    private var balanceLines: [HeroLine] {
-        totals.owedToYou.map { HeroLine(isOwed: true, money: $0) } + totals.youOwe.map { HeroLine(isOwed: false, money: $0) }
-    }
 }
 
-private struct HeroLine: Identifiable {
+/// One amount you are owed or owe, as a line at the top of a group.
+struct HeroLine: Identifiable, Equatable {
     var isOwed: Bool
     var money: Money
 
     var id: String { "\(isOwed)-\(money.currencyCode)" }
     var caption: LocalizedStringKey { isOwed ? "You're owed" : "You owe" }
+
+    /// Every currency you are owed or owe, owed first. Not empty unless you are settled.
+    static func lines(of totals: BalanceTotals) -> [HeroLine] {
+        totals.owedToYou.map { HeroLine(isOwed: true, money: $0) } + totals.youOwe.map { HeroLine(isOwed: false, money: $0) }
+    }
+
+    /// The one to show big: the group's own currency, and the larger side when that goes both ways, as in
+    /// Settle Up. The same amount both ways leads with what you are owed. Nil when none is in that currency.
+    static func main(of lines: [HeroLine], currencyCode: String) -> HeroLine? {
+        let own = lines.filter { $0.money.currencyCode == currencyCode }
+        guard let owed = own.first(where: \.isOwed), let owing = own.first(where: { !$0.isOwed }) else { return own.first }
+        return owing.money.minorUnits > owed.money.minorUnits ? owing : owed
+    }
 }
 
 #if DEBUG

@@ -52,7 +52,7 @@ struct GroupReportPrintTests {
             #expect(rows[refund + 1].leading.contains("refund received by Sam"))
         }
         #expect(rows.contains(ReportRow(.body, "Museum tickets", trailing: "$90.00")))
-        #expect(rows.contains(ReportRow(.body, "Total spent", trailing: "$66.00")))
+        #expect(rows.contains(ReportRow(.body, "Total Spent", trailing: "$66.00")))
         #expect(!rows.contains { $0.leading == "Museum tickets refund" && $0.trailing == "$24.00" })
     }
 

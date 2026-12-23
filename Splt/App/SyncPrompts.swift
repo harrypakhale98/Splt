@@ -32,11 +32,13 @@ final class SyncPrompts {
             }
         }
 
-        /// Whether it also waits for any sheet a screen opened itself, which the router can't see.
+        /// Whether it also waits for any sheet a screen opened itself, which the router can't see. The join
+        /// link that asks its question closes those sheets as it opens, and an alert raised while one is
+        /// still closing can be lost.
         var waitsForClearScreen: Bool {
             switch self {
-            case .name, .takenAway: true
-            case .confirmJoin, .joinFailed, .whichOne, .notifications: false
+            case .confirmJoin, .joinFailed, .name, .takenAway: true
+            case .whichOne, .notifications: false
             }
         }
 
@@ -199,9 +201,9 @@ enum TakenAwayText {
 
     static func message(for groups: [TakenAwayGroup]) -> String {
         guard groups.count > 1 else {
-            return String(localized: "The owner may have deleted it, stopped sharing or removed you, or you left it on another device. Ask them for a new invite if you still need it.")
+            return String(localized: "The person who shared it may have deleted it, stopped sharing or removed you, or you left it on another device. Ask them for a new invite if you still need it.")
         }
         let names = groups.map(\.name).formatted(.list(type: .and))
-        return String(localized: "\(names). The owners may have deleted them, stopped sharing or removed you, or you left them on another device. Ask for a new invite to any you still need.")
+        return String(localized: "\(names). The people who shared them may have deleted them, stopped sharing or removed you, or you left them on another device. Ask for a new invite to any you still need.")
     }
 }

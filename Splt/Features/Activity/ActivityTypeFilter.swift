@@ -50,7 +50,7 @@ extension ActivityKind {
         case .expenseAdded: "plus.circle"
         case .expenseEdited: "pencil.circle"
         case .expenseDeleted: "trash.circle"
-        case .expenseRestored: "arrow.uturn.backward.circle"
+        case .expenseRestored: "arrow.uturn.forward.circle"
         case .paymentRecorded: "checkmark.circle"
         case .paymentUndone: "arrow.uturn.backward.circle"
         case .commentAdded: "bubble.left"

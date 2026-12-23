@@ -24,7 +24,7 @@ struct CoverPhotoViewer: View {
                     EmptyStateView(
                         title: "Photo Unavailable",
                         systemImage: "photo",
-                        description: "The cover photo could not be opened."
+                        description: "The cover photo couldn't be opened."
                     )
                 } else {
                     Color.clear

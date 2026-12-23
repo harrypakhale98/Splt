@@ -22,7 +22,7 @@ struct UISyncStatusPresentationTests {
         let reasons: [SyncStatus.UnavailableReason] = [.simulator, .developerBuild, .notSetUp]
         let details = reasons.map { SyncStatusPresentation.detail(for: .unavailable($0)) }
         for detail in details {
-            #expect(detail.contains("device"))
+            #expect(detail.localizedCaseInsensitiveContains("your groups stay"))
         }
         #expect(Set(details).count == reasons.count)
         #expect(SyncStatusPresentation.detail(for: .unavailable(.simulator)).contains("iPhone"))

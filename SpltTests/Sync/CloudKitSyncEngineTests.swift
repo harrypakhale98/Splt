@@ -94,6 +94,40 @@ struct CloudKitSyncEngineTests {
         await rig.engine.stop()
     }
 
+    @Test func anExpenseWithAFriendKeptOnThisPhoneChangesTheStatusWithNothingFromICloud() async throws {
+        // another iCloud account left only the hidden group behind Sam here, with nothing in it
+        let rig = try Rig(seed: {
+            var metadata = $0
+            metadata.userRecordName = "_previous"
+            return metadata
+        })
+        let services = rig.device.services
+        try services.groups.delete(id: rig.populated.group.id)
+        let friend = SplitGroup(
+            name: "Sam", symbol: "person.fill", currencyCode: "USD", kind: .friend,
+            memberIDs: [rig.populated.me.id, rig.populated.sam.id]
+        )
+        try services.groups.create(friend)
+        await rig.engine.start()
+        #expect(await eventually { rig.backend.sharedHandle.fetchCount == 1 })
+        #expect(rig.device.store.loadMetadata().isDetached(zoneName: friend.id.description))
+        #expect(await eventually { rig.engine.status == .idle })
+
+        // no batch arrives from here on: the save itself is what the status follows
+        let me = try #require(try services.people.me()).id
+        let coffee = Expense(
+            groupID: friend.id, title: "Coffee", total: usdAmount(900), date: rig.device.clock.start,
+            paidBy: me, split: .equal(participants: [me, rig.populated.sam.id])
+        )
+        try services.expenses.add(coffee)
+        #expect(await eventually { rig.engine.status == .idleWithLocalGroups })
+
+        try services.expenses.delete(id: coffee.id)
+        #expect(await eventually { rig.engine.status == .idle })
+        #expect(rig.backend.privateHandle.fetchCount == 1 && rig.backend.sharedHandle.fetchCount == 1)
+        await rig.engine.stop()
+    }
+
     @Test func sendingAndFetchingNowGoToBothDatabases() async throws {
         let rig = try Rig()
         await rig.engine.start()

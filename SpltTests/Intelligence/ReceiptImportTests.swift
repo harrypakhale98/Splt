@@ -76,7 +76,7 @@ struct ReceiptImportTests {
         let model = model(harness, counter: counter)
         await model.importReceipt { nil }
         #expect(!model.isScanning)
-        #expect(model.scanNotice == "That photo could not be loaded.")
+        #expect(model.scanNotice == "That photo couldn't be loaded.")
         #expect(await counter.count == 0)
     }
 

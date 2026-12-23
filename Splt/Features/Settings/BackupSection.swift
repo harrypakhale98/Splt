@@ -26,6 +26,8 @@ struct BackupSection: View {
             Text("A backup is a file you keep. Splt never uploads it anywhere.")
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
+                .listRowBackground(Ink.paper)
+                .listRowSeparator(.hidden)
         }
         .paperSection()
         .fileImporter(isPresented: $showsPicker, allowedContentTypes: [.spltBackup], allowsMultipleSelection: false) { result in

@@ -4,6 +4,7 @@ import SwiftUI
 /// The New Friend sheet: add by name, pick from Contacts, or accept an invite an older version sent.
 struct AddFriendView: View {
     @Environment(\.dataServices) private var services
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         if let services {
@@ -11,6 +12,11 @@ struct AddFriendView: View {
         } else {
             NavigationStack {
                 EmptyStateView.dataUnavailable
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close", role: .close) { dismiss() }
+                        }
+                    }
             }
         }
     }
@@ -74,7 +80,7 @@ private struct AddFriendContent: View {
             }
             .raisedRow()
         } header: {
-            SectionHeader("Invitation")
+            SectionHeader("Invite")
                 .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()

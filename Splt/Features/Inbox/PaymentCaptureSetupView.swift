@@ -4,7 +4,8 @@ import SwiftUI
 /// Shortcuts has no way for an app to make the automation itself, so this shows the steps and then
 /// confirms the first payment that arrives.
 struct PaymentCaptureSetupView: View {
-    var showsDone = false
+    /// True in a sheet of its own, which needs a way out.
+    var showsClose = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -18,7 +19,8 @@ struct PaymentCaptureSetupView: View {
                 Text("Splt can catch payments as you make them and keep them in To Split until you decide. They stay on this iPhone, and Splt never asks for your bank login.")
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
-                    .padding(.horizontal, Depth.pageMargin)
+                    // on the edge the headers and footers below keep
+                    .padding(.horizontal, Depth.pageMargin + 4)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }
@@ -33,7 +35,7 @@ struct PaymentCaptureSetupView: View {
                     if let url = URL(string: "shortcuts://") {
                         Link(destination: url) {
                             Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .accessibilityIdentifier("setup.openShortcuts")
                     }
@@ -60,7 +62,7 @@ struct PaymentCaptureSetupView: View {
                                     await permission.check()
                                 }
                             }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 } header: {
@@ -78,7 +80,7 @@ struct PaymentCaptureSetupView: View {
                     step(3, "Add Splt's Log Payment from Text action and give it the message.")
                 }
             } header: {
-                SectionHeader("Bank Texts and Emails")
+                SectionHeader("Bank texts and emails")
             } footer: {
                 footnote("Splt skips one-time codes, offers and refunds, and never keeps the text, only the shop and the amount.")
             }
@@ -90,13 +92,13 @@ struct PaymentCaptureSetupView: View {
                         .frame(minHeight: 44, alignment: .leading)
                     Label("Copy a bank text. In a new expense, tap the wand next to the title and choose Paste.", systemImage: "doc.on.clipboard")
                         .frame(minHeight: 44, alignment: .leading)
-                    Label("Say \"Split my last payment in Splt\" to Siri.", systemImage: "mic")
+                    Label("Say “Split my last payment in Splt” to Siri.", systemImage: "mic")
                         .frame(minHeight: 44, alignment: .leading)
                 }
                 .font(.subheadline)
                 .foregroundStyle(Ink.text)
             } header: {
-                SectionHeader("Other Ways")
+                SectionHeader("Other ways")
             }
             .paperSection()
 
@@ -133,9 +135,9 @@ struct PaymentCaptureSetupView: View {
         .navigationTitle("Catch Payments")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if showsDone {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+            if showsClose {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", role: .close) { dismiss() }
                 }
             }
         }
@@ -162,17 +164,15 @@ struct PaymentCaptureSetupView: View {
     }
 
     private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("\(number)")
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(Ink.secondary)
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(number, format: .number)
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(Ink.text)
+                .frame(minWidth: 20)
                 .accessibilityHidden(true)
             Text(text)
-                .font(.subheadline)
                 .foregroundStyle(Ink.text)
         }
-        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 
@@ -180,6 +180,8 @@ struct PaymentCaptureSetupView: View {
         Text(text)
             .font(.footnote)
             .sectionFooterStyle()
-            .padding(.horizontal, Depth.pageMargin)
+            // a plain list gives a footer its own backing and line, which show on paper
+            .listRowBackground(Ink.paper)
+            .listRowSeparator(.hidden)
     }
 }

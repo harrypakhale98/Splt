@@ -199,7 +199,7 @@ final class GroupImportViewModel {
                 if case .existing(let id) = mapping.choice, !memberIDs.contains(id) { memberIDs.append(id) }
             }
             guard let renamed = ImportFile.renamingMembers(in: text, to: resolvedNames(me: me)) else {
-                throw DataError.unreadableCSV("The header could not be read.")
+                throw DataError.unreadableCSV("The header couldn't be read.")
             }
             let name = groupName.trimmingCharacters(in: .whitespacesAndNewlines)
             let group = SplitGroup(

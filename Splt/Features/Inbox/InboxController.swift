@@ -24,9 +24,16 @@ final class InboxController {
     /// The alert's title when something fails. Nil for "Couldn't Split".
     var errorTitle: String?
     var errorMessage: String?
+    /// Why a trip's wrap-up stopped. Shown on its sheet: an alert on the list behind would close the sheet and
+    /// lose what was turned off.
+    var wrapUpError: String?
     /// Takes back the expense a swipe made, leaving nothing about it in Activity. Tests stand in for it.
     @ObservationIgnored var deletesExpense: (ExpenseID) throws -> Void
+    /// Splits one payment of a trip's wrap-up. Tests stand in for it.
+    @ObservationIgnored var splitsPayment: (PendingPayment, SplitGroup) throws -> Expense?
 
+    /// How many links had been opened when To Split last closed its sheets for one.
+    @ObservationIgnored private var linksSeen = 0
     @ObservationIgnored private let undoTimeout: UndoTimeout
     /// Takes the Undo line away once its time is up. Tests wait on it.
     @ObservationIgnored private(set) var undoExpiry: Task<Void, Never>?
@@ -39,6 +46,8 @@ final class InboxController {
         self.inbox = inbox
         undoTimeout = UndoTimeout(visibleFor: undoVisibleFor, voiceOverIsRunning: voiceOverIsRunning)
         deletesExpense = { id in try services.expenses.takeBack(id: id) }
+        // one that looks added is only split when it was turned on with that said beside it, so it isn't asked again
+        splitsPayment = { payment, trip in try inbox.split(payment, into: trip, services: services, evenIfAdded: true) }
         inbox.services = services
     }
 
@@ -124,10 +133,25 @@ final class InboxController {
         return open(row)
     }
 
+    /// Closes To Split's own sheets and its question when a link was opened since the last look, so the link's
+    /// screen is seen. A link closes them only once: the form or question it then opens here stays, whichever of
+    /// the list's callbacks runs first.
+    func closeSheets(for router: Router) {
+        guard router.openedLinks != linksSeen else { return }
+        linksSeen = router.openedLinks
+        editing = nil
+        asking = nil
+        wrapping = nil
+        // it belongs to the wrap-up's sheet, so it must not show when that opens again
+        wrapUpError = nil
+        showsSetup = false
+    }
+
     /// Opens the payment a widget, notification or Siri linked to. The list may not have it yet, as when the
     /// share sheet saved it while Splt was in the background, so the inbox is read again first. The link is
     /// cleared only once the payment is open, or once it is clear the payment no longer waits.
     func openLinkedPayment(router: Router) {
+        closeSheets(for: router)
         guard let id = router.pendingPayment else { return }
         // asked for from a notification and held back, so the question's Split Anyway splits as that button said
         let held = inbox.heldSplit.flatMap { $0.payment == id ? $0.group : nil }
@@ -169,7 +193,7 @@ final class InboxController {
             ask(about: row, match: added.match, splittingInto: target)
         } catch {
             errorTitle = nil
-            errorMessage = String(localized: "Splt couldn't add \(row.payment.merchant). Please try again.")
+            errorMessage = String(localized: "Splt couldn't add \(row.payment.merchant). Try again.")
         }
         update()
     }
@@ -289,24 +313,38 @@ final class InboxController {
         (try? inbox.alreadyAdded(services: services))?.matches(among: wrapUp.payments) ?? [:]
     }
 
+    /// The payments of a wrap-up still to decide. Fewer than it opened with once a try has stopped part way, or
+    /// when some were split or kept elsewhere meanwhile.
+    func undecided(in wrapUp: InboxReview.WrapUp, choices: WrapUpChoices) -> [PendingPayment] {
+        wrapUp.payments.filter { inbox.payment(id: $0.id)?.status == .pending && choices.made[$0.id] == nil }
+    }
+
     /// Splits the kept payments into the trip, links the ones that look added already to those expenses, and marks
-    /// the rest as yours alone, without muting their merchants. Stops at the first one that can't be saved and
-    /// returns false. A payment already split or kept, by an earlier try or from its notification or the widget, is
-    /// left as it is, so trying again adds nothing twice. It also returns false, with nothing saved, when what
-    /// looks added changed a tick in `choices` since the sheet opened, so the sheet shows that first.
+    /// the rest as yours alone, without muting their merchants. Stops at the first one that can't be saved, sets
+    /// `wrapUpError` and returns false. A payment already split or kept, by an earlier try or from its notification
+    /// or the widget, is left as it is, so trying again adds nothing twice. It also returns false, with nothing
+    /// saved, when what looks added turned one on or off in `choices` since the sheet opened, so the sheet shows
+    /// that first.
     func wrapUp(_ wrapUp: InboxReview.WrapUp, choices: inout WrapUpChoices) -> Bool {
+        wrapUpError = nil
         inbox.reload()
+        // one an earlier try added while the inbox file couldn't be written still waits: it is marked, not added again
+        for (id, expense) in choices.made where inbox.payment(id: id)?.status == .pending {
+            inbox.markSplit(id, expense: expense)
+        }
         inbox.settleRestored(services: services)
-        var current = wrapUp.payments.first
+        let undecided = self.undecided(in: wrapUp, choices: choices)
+        guard var current = undecided.first else { return true }
         do {
+            // matched among all of them, so the expense made for one is never taken for another of the same amount
             let added = try inbox.alreadyAdded(services: services).matches(among: wrapUp.payments)
+                .filter { choices.made[$0.key] == nil }
             guard !choices.update(added: added, waiting: Set(inbox.state.pending.map(\.id))) else { return false }
-            for payment in wrapUp.payments {
+            for payment in undecided {
                 guard inbox.payment(id: payment.id)?.status == .pending else { continue }
                 current = payment
                 if choices.kept.contains(payment.id) {
-                    // ticked with "Looks already added" beside it, or not looking added at all
-                    try inbox.split(payment, into: wrapUp.trip, services: services, evenIfAdded: true)
+                    choices.made[payment.id] = try splitsPayment(payment, wrapUp.trip)
                 } else if let match = choices.added[payment.id] {
                     inbox.link(payment.id, to: match.expense, services: services, learns: false)
                 } else {
@@ -314,8 +352,7 @@ final class InboxController {
                 }
             }
         } catch {
-            errorTitle = nil
-            errorMessage = current.map { String(localized: "Splt couldn't add \($0.merchant). Please try again.") }
+            wrapUpError = String(localized: "Splt couldn't add \(current.merchant). Try again.")
             return false
         }
         return true

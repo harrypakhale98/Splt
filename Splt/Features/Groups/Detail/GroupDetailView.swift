@@ -82,6 +82,7 @@ private struct GroupDetailContent: View {
                     systemImage: "person.3",
                     description: "This group may have been deleted."
                 )
+                .paperBackground()
                 .navigationBarTitleDisplayMode(.inline)
             }
         }
@@ -330,7 +331,7 @@ private struct GroupDetailContent: View {
         @Bindable var model = model
 
         return Menu {
-            Picker("Paid By", selection: $model.filter.payer.motion()) {
+            Picker("Paid by", selection: $model.filter.payer.motion()) {
                 Text("Anyone").tag(PersonID?.none)
                 ForEach(model.payers) { person in
                     Text(model.name(of: person.id)).tag(Optional(person.id))
@@ -356,7 +357,7 @@ private struct GroupDetailContent: View {
                 }
             }
             if model.filter.isFiltering {
-                Button("Clear Filters", systemImage: "xmark.circle", role: .destructive) {
+                Button("Clear Filters", systemImage: "xmark.circle") {
                     Motion.perform(Motion.smooth) { model.filter.clearFilters() }
                 }
             }

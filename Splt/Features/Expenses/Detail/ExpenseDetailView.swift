@@ -37,8 +37,9 @@ private struct ExpenseDetailScreen: View {
                 EmptyStateView(
                     title: "Expense Not Found",
                     systemImage: "questionmark.circle",
-                    description: "This expense may have been removed."
+                    description: "This expense may have been deleted."
                 )
+                .paperBackground()
             } else if let expense = model.expense {
                 content(expense)
             } else {
@@ -49,13 +50,9 @@ private struct ExpenseDetailScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar { toolbar }
-        .confirmationDialog("Delete Expense?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-            Button("Delete Expense", role: .destructive) {
-                // a delete that failed shows its alert, with no haptic or announcement saying it worked
-                guard model.delete() else { return }
-                deleteCount += 1
-                AccessibilityNotification.Announcement(String(localized: "Expense deleted")).post()
-            }
+        // an alert, since the menu that asks has closed and leaves a dialog nothing to point at
+        .alert("Delete Expense?", isPresented: $confirmsDelete) {
+            Button("Delete Expense", role: .destructive, action: delete)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("It leaves everyone's balances. You can restore it from Activity.")
@@ -85,6 +82,17 @@ private struct ExpenseDetailScreen: View {
         .haptic(.warning, trigger: deleteCount)
     }
 
+    /// Deletes once the question has left the screen, since the alert for a failure can't open while it is closing.
+    private func delete() {
+        Task {
+            await PresentedScreens.waitForAlertToClose()
+            // a delete that failed shows its alert, with no haptic or announcement saying it worked
+            guard !model.isDeleted, model.delete() else { return }
+            deleteCount += 1
+            AccessibilityNotification.Announcement(String(localized: "Expense deleted")).post()
+        }
+    }
+
     private func content(_ expense: Expense) -> some View {
         List {
             ExpenseHeaderSection(model: model, expense: expense)
@@ -111,7 +119,7 @@ private struct ExpenseDetailScreen: View {
                 Section {
                     RaisedRows { Text(expense.note) }
                 } header: {
-                    SectionHeader("Notes")
+                    SectionHeader("Note")
                 }
             }
             if model.isPartOfRecurring, let groupID = expense.groupID {

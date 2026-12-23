@@ -79,7 +79,7 @@ extension EmptyStateView {
 
     /// Said wherever the store can't be opened, at launch too. Deleting the app would lose the data, so it says not to.
     static let dataUnavailableDescription: LocalizedStringKey =
-        "Your groups and expenses could not be opened. Restart your iPhone and try again. Don't delete Splt, because that would remove them."
+        "Your groups and expenses couldn't be opened. Restart your iPhone and try again. Don't delete Splt, because that would remove them."
 }
 
 #Preview {

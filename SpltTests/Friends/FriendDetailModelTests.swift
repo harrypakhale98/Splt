@@ -188,11 +188,11 @@ struct FriendDetailModelTests {
         #expect(model.netWithFriend(in: lunch) == usdAmount(-300))
         let cab = try fixture.addExpense("Cab", cents: 900, paidBy: fixture.priya)
         #expect(model.netWithFriend(in: cab) == usdAmount(0))
-        #expect(model.payerText(for: dinner) == "you")
-        #expect(model.payerText(for: taxi) == "Priya")
+        #expect(model.payerText(for: dinner) == "You paid")
+        #expect(model.payerText(for: taxi) == "Priya paid")
     }
 
-    @Test func namesEveryPayerOfAnExpense() throws {
+    @Test func saysWhoPaidAsTheGroupsListDoes() throws {
         let fixture = try Fixture()
         let dinner = Expense(
             groupID: fixture.group.id, title: "Dinner", total: usdAmount(9000), date: fixture.clock.start,
@@ -200,11 +200,15 @@ struct FriendDetailModelTests {
             split: .equal(participants: fixture.everyone)
         )
         try fixture.services.expenses.add(dinner)
+        let lunch = Expense(
+            groupID: fixture.group.id, title: "Lunch", total: usdAmount(6000), date: fixture.clock.start,
+            payers: [fixture.me.id: usdAmount(3000), fixture.sam.id: usdAmount(3000)],
+            split: .equal(participants: fixture.everyone)
+        )
+        try fixture.services.expenses.add(lunch)
         let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
-        let text = model.payerText(for: dinner)
-        #expect(text.hasPrefix("you"))
-        #expect(text.contains("Sam"))
-        #expect(text.contains("Priya"))
+        #expect(model.payerText(for: dinner) == "3 people paid")
+        #expect(model.payerText(for: lunch) == "You and Sam paid")
     }
 
     @Test func aRefundOnTheTimelineKeepsItsMinusSign() throws {

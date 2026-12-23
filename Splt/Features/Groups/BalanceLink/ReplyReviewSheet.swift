@@ -156,9 +156,11 @@ struct ReplyReviewSheet: View {
             Text(SplitMethod(expense.split).title)
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
+                // a plain list gives a footer its own backing and line, which show on paper. Set here and
+                // not on the section, where it would take the card from the rows
+                .listRowBackground(Ink.paper)
+                .listRowSeparator(.hidden)
         }
-        // a plain list draws a section footer on white, not on the paper behind it
-        .listRowBackground(Ink.paper)
     }
 
     /// The items they picked, as the expense screen's Items section lists them.
@@ -186,8 +188,9 @@ struct ReplyReviewSheet: View {
             }
             .font(.footnote)
             .foregroundStyle(Ink.secondary)
+            .listRowBackground(Ink.paper)
+            .listRowSeparator(.hidden)
         }
-        .listRowBackground(Ink.paper)
     }
 
     // MARK: Words

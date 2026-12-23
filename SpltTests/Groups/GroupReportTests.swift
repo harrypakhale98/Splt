@@ -97,7 +97,7 @@ struct GroupReportTests {
     @Test func rowsReadTopToBottomWithAmountsOnTheRight() {
         let rows = report().rows(locale: english)
         #expect(rows.first == ReportRow(.title, "Flat"))
-        #expect(rows.contains(ReportRow(.body, "Total spent", trailing: "$45.00")))
+        #expect(rows.contains(ReportRow(.body, "Total Spent", trailing: "$45.00")))
         #expect(rows.contains(ReportRow(.body, "Dinner", trailing: "$30.00")))
         #expect(rows.contains(ReportRow(.body, "Sam", trailing: "owes $2.50")))
         #expect(rows.contains(ReportRow(.body, "Me", trailing: "is owed $15.00")))
@@ -123,7 +123,7 @@ struct GroupReportTests {
         #expect(text.contains("Everyone is settled up"))
         #expect(text.contains("No expenses"))
         #expect(text.contains("Me  Settled up"))
-        #expect(!text.contains("Total spent"))
+        #expect(!text.contains("Total Spent"))
         #expect(!text.contains("Payments"))
     }
 

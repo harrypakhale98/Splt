@@ -55,7 +55,7 @@ final class FriendDetailModel {
     /// "November 2026", "Today" or "Sat, Nov 14".
     func timelineTitle(_ section: ExpenseSection, now: Date = Date(), locale: Locale = .current) -> String {
         ExpenseSectioning.title(
-            for: section, grouping: timelineGrouping, tripStart: nil, now: now, calendar: .current, locale: locale
+            for: section, grouping: timelineGrouping, tripStart: nil, tripEnd: nil, now: now, calendar: .current, locale: locale
         )
     }
 
@@ -134,11 +134,9 @@ final class FriendDetailModel {
         return net
     }
 
-    /// Who paid, for after "Paid by": you first and in lowercase, then everyone else who paid.
+    /// Who paid, in the words the group's list uses: "You and Jonas Weber paid".
     func payerText(for expense: Expense) -> String {
-        let payers = expense.payers.keys.sorted { ($0 == me?.id ? 0 : 1, $0) < ($1 == me?.id ? 0 : 1, $1) }
-        let names = payers.map { $0 == me?.id ? String(localized: "you") : name(of: $0) }
-        return ListFormatter.localizedString(byJoining: names)
+        ExpenseSummary.payerText(expense.payers, currentPerson: me?.id, names: people.mapValues(\.name))
     }
 
     func name(of id: PersonID) -> String {

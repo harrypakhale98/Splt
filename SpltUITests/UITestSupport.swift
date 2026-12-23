@@ -191,6 +191,17 @@ extension XCTestCase {
         XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 10), "\(name) did not open")
     }
 
+    /// Opens the More menu in the navigation bar and picks an item.
+    @MainActor
+    func chooseFromMore(_ item: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let more = app.buttons["More"].firstMatch
+        XCTAssertTrue(waitUntilHittable(more), "no More menu", file: file, line: line)
+        more.tap()
+        let choice = app.buttons[item].firstMatch
+        XCTAssertTrue(waitUntilHittable(choice), "\(item) missing among: \(visibleControls(in: app))", file: file, line: line)
+        choice.tap()
+    }
+
     /// Creates a group with the given members through the New Group sheet and leaves the group open.
     @MainActor
     func createGroup(named name: String, members: [String], in app: XCUIApplication) {

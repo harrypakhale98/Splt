@@ -195,6 +195,77 @@ struct SettleModelTests {
         #expect(paid.headline == "Payments from you")
     }
 
+    @Test func moneyBothWaysShowsEachSideAndNeverTheirSum() throws {
+        let fixture = try Fixture()
+        let (me, sam, priya) = (fixture.me.id, fixture.sam.id, fixture.priya.id)
+        let toMe = Debt(debtor: sam, creditor: me, amount: usdAmount(4500))
+        let toPriya = Debt(debtor: me, creditor: priya, amount: usdAmount(2750))
+        let both = model(fixture, debts: [toPriya, toMe]).directionTotals()
+        #expect(both == [
+            SettleModel.DirectionTotal(isIncoming: true, amount: usdAmount(4500)),
+            SettleModel.DirectionTotal(isIncoming: false, amount: usdAmount(2750))
+        ])
+        #expect(both.map { $0.spoken(locale: english) } == ["You get, $45.00", "You pay, $27.50"])
+
+        // the larger side leads, whichever way it goes
+        let more = Debt(debtor: me, creditor: priya, amount: usdAmount(9000))
+        #expect(model(fixture, debts: [toMe, more]).directionTotals().map(\.isIncoming) == [false, true])
+        // and "You get" leads when they are equal
+        let same = Debt(debtor: me, creditor: priya, amount: usdAmount(4500))
+        #expect(model(fixture, debts: [same, toMe]).directionTotals().map(\.isIncoming) == [true, false])
+    }
+
+    @Test func paymentsThatAllGoOneWayHaveNoSides() throws {
+        let fixture = try Fixture()
+        let (me, sam, priya) = (fixture.me.id, fixture.sam.id, fixture.priya.id)
+        let fromSam = Debt(debtor: sam, creditor: me, amount: usdAmount(500))
+        let fromPriya = Debt(debtor: priya, creditor: me, amount: usdAmount(300))
+        let toMe = model(fixture, debts: [fromSam, fromPriya])
+        #expect(toMe.directionTotals().isEmpty)
+        #expect(toMe.totals == [usdAmount(800)])
+        #expect(model(fixture, debts: [fromSam]).directionTotals().isEmpty)
+    }
+
+    @Test func eachSideKeepsItsCurrenciesApartAndTheMostWorthLeads() throws {
+        let fixture = try Fixture()
+        let (me, sam, priya) = (fixture.me.id, fixture.sam.id, fixture.priya.id)
+        let yen = Money(minorUnits: 5000, currencyCode: "JPY")
+        let model = model(fixture, debts: [
+            Debt(debtor: me, creditor: priya, amount: yen),
+            Debt(debtor: sam, creditor: me, amount: usdAmount(3000)),
+            Debt(debtor: priya, creditor: me, amount: usdAmount(1000)),
+            Debt(debtor: me, creditor: sam, amount: Money(minorUnits: 1000, currencyCode: "EUR"))
+        ])
+        let lines = model.directionTotals(unitValues: ["USD": 1, "EUR": 1.1, "JPY": 0.0065])
+        #expect(lines == [
+            SettleModel.DirectionTotal(isIncoming: true, amount: usdAmount(4000)),
+            SettleModel.DirectionTotal(isIncoming: false, amount: yen),
+            SettleModel.DirectionTotal(isIncoming: false, amount: Money(minorUnits: 1000, currencyCode: "EUR"))
+        ])
+        #expect(Set(lines.map(\.id)).count == 3)
+    }
+
+    @Test func theSidesFollowTheDebtsWhileTheSheetIsOpen() throws {
+        let fixture = try Fixture(simplifies: false)
+        // Sam owes you 10.00, and you owe Priya 15.00 less the 10.00 of the dinner
+        try fixture.addExpense("Dinner", cents: 3000)
+        try fixture.addExpense("Lunch", cents: 3000, paidBy: fixture.priya, splitBetween: [fixture.me.id, fixture.priya.id])
+        let debts = try fixture.services.groups.balances(for: fixture.group.id).suggestedSettlements
+        let model = model(fixture, debts: debts)
+        #expect(model.directionTotals().map(\.amount) == [usdAmount(1000), usdAmount(500)])
+
+        // Sam's payment syncs in, so only what you owe is left
+        try fixture.services.payments.record(
+            Payment(groupID: fixture.group.id, payer: fixture.sam.id, receiver: fixture.me.id, amount: usdAmount(1000), date: Date())
+        )
+        model.followBalances()
+        #expect(model.debts.count == 1)
+        #expect(model.directionTotals().isEmpty)
+        #expect(model.totals == [usdAmount(500)])
+        #expect(model.headline == "Payments from you")
+        #expect(model.canRecord)
+    }
+
     @Test func recordsOnlyOnce() throws {
         let (fixture, debts) = try scene()
         let debt = try #require(debts.first)

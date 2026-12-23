@@ -32,7 +32,7 @@ private struct FriendsContent: View {
     @State private var settleRequest: SettleRequest?
     @State private var remindTarget: RemindTarget?
     @State private var expenseTarget: ExpenseTarget?
-    /// The friend the block dialog asks about, while it shows.
+    /// The friend the block alert asks about, while it shows.
     @State private var blockTarget: Person?
     @AppStorage("friends.showsSettled") private var showsSettled = false
 
@@ -120,7 +120,7 @@ private struct FriendsContent: View {
     private var addExpenseMenu: some View {
         let friends = model.expenseFriends
         return Menu("Add Expense", systemImage: "plus") {
-            Section("Split With") {
+            Section("Split with") {
                 ForEach(friends) { friend in
                     Button(friend.name) {
                         expenseTarget = model.expenseGroup(with: friend.id).map(ExpenseTarget.init)

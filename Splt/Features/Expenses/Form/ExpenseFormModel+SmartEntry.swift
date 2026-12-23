@@ -473,17 +473,17 @@ extension ExpenseFormModel {
         guard beginScan() else { return }
         defer { isScanning = false }
         guard let data = await load() else {
-            scanNotice = String(localized: "That photo could not be loaded.")
+            scanNotice = String(localized: "That photo couldn't be loaded.")
             return
         }
-        await read(pages: [data], unreadable: String(localized: "That image could not be read."))
+        await read(pages: [data], unreadable: String(localized: "That image couldn't be read."))
     }
 
     /// Scans a photo given as image data.
     func importReceipt(imageData: Data) async {
         guard beginScan() else { return }
         defer { isScanning = false }
-        await read(pages: [imageData], unreadable: String(localized: "That image could not be read."))
+        await read(pages: [imageData], unreadable: String(localized: "That image couldn't be read."))
     }
 
     /// Scans the pages of a document camera result, in reading order.
@@ -494,14 +494,14 @@ extension ExpenseFormModel {
         let pages = await Task.detached(priority: .userInitiated) {
             pageImages.compactMap { $0.jpegData(compressionQuality: 0.9) }
         }.value
-        await read(pages: pages, unreadable: String(localized: "That scan could not be read."))
+        await read(pages: pages, unreadable: String(localized: "That scan couldn't be read."))
     }
 
     /// Scans the pages of a document camera result, given as image data in reading order.
     func importReceipt(pages: [Data]) async {
         guard beginScan() else { return }
         defer { isScanning = false }
-        await read(pages: pages, unreadable: String(localized: "That scan could not be read."))
+        await read(pages: pages, unreadable: String(localized: "That scan couldn't be read."))
     }
 
     /// Starts a scan, or returns false while one is running so its items are never overwritten.
@@ -574,7 +574,7 @@ extension ExpenseFormModel {
         }
         var notice = parsed.isConsistent
             ? String(localized: "Scanned \(charged.count) items. Tap people under each item to assign it.")
-            : String(localized: "Scanned \(charged.count) items. The numbers do not fully add up, so check them against the receipt.")
+            : String(localized: "Scanned \(charged.count) items. The numbers don't fully add up, so check them against the receipt.")
         // the date moves quietly otherwise, and a misread one would file the expense on the wrong day
         if let changedDay {
             let day = changedDay.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))

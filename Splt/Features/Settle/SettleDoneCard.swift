@@ -7,7 +7,7 @@ struct SettleDoneCard: View {
 
     var body: some View {
         if model.receipt != nil {
-            Text("Recorded \(model.date.formatted(.dateTime.day().month(.abbreviated))) \u{00B7} \(model.method.title)")
+            Text("Recorded \(ListDates.day(model.date)) \u{00B7} \(model.method.title)")
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
                 .multilineTextAlignment(.center)

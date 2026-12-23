@@ -4,7 +4,7 @@ import SwiftUI
 struct HiddenFriendsView: View {
     let model: FriendsViewModel
 
-    /// The person the block dialog asks about, while it shows.
+    /// The person the block alert asks about, while it shows.
     @State private var blockTarget: Person?
 
     var body: some View {
@@ -42,7 +42,7 @@ struct HiddenFriendsView: View {
                     }
                 }
             } footer: {
-                Text("Blocked people also stay out of search and reminders on this device.")
+                Text("Blocked people also stay out of search and reminders on this iPhone.")
                     .font(.footnote)
                     .sectionFooterStyle()
                     // a plain list gives a footer its own backing and line, which show on paper

@@ -11,6 +11,8 @@ struct MergeFriendView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: MergeFriendModel
     @State private var choice: Person?
+    /// True from the alert's Merge until the merge fails or this sheet closes, so nobody else can be picked meanwhile.
+    @State private var isMerging = false
 
     init(placeholder: Person, services: DataServices, merger: any PlaceholderMerging, onMerged: @escaping (Person) -> Void) {
         self.placeholder = placeholder
@@ -41,6 +43,7 @@ struct MergeFriendView: View {
             .listStyle(.plain)
             .listRowSeparatorTint(Ink.hairline)
             .paperBackground()
+            .allowsHitTesting(!isMerging)
             .searchable(text: $model.query, prompt: "Search friends")
             .overlay {
                 if model.hasNobody {
@@ -60,10 +63,9 @@ struct MergeFriendView: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
             }
-            .confirmationDialog(
-                "Merge \(placeholder.name)?", isPresented: choiceBinding, titleVisibility: .visible, presenting: choice
-            ) { target in
-                Button("Merge into \(target.name)", role: .destructive) { model.merge(into: target) }
+            .alert("Merge \(placeholder.name)?", isPresented: choiceBinding, presenting: choice) { target in
+                Button("Merge into \(target.name)", role: .destructive) { merge(into: target) }
+                Button("Cancel", role: .cancel) {}
             } message: { target in
                 Text("Everything shared with \(placeholder.name) moves to \(target.name). \(placeholder.name) is removed.")
             }
@@ -82,6 +84,18 @@ struct MergeFriendView: View {
         .presentationDetents([.medium, .large])
     }
 
+    /// Merges once the question has left the screen, since closing this sheet or showing why it failed
+    /// can't happen while that alert is still closing.
+    private func merge(into target: Person) {
+        guard !isMerging else { return }
+        isMerging = true
+        Task {
+            await PresentedScreens.waitForAlertToClose()
+            model.merge(into: target)
+            isMerging = model.didMerge != nil
+        }
+    }
+
     private func rows(_ people: [Person]) -> some View {
         ForEach(people) { person in
             Button {
@@ -89,12 +103,13 @@ struct MergeFriendView: View {
             } label: {
                 HStack(spacing: 12) {
                     AvatarView(person: person, size: 28)
-                    Text(person.name).foregroundStyle(Ink.text)
-                    Spacer()
-                    if person.isWithoutTheApp {
-                        Text("Not on Splt yet")
-                            .font(.footnote)
-                            .foregroundStyle(Ink.secondary)
+                    VStack(alignment: .leading) {
+                        Text(person.name).foregroundStyle(Ink.text)
+                        if person.isWithoutTheApp {
+                            Text("Not on Splt yet")
+                                .font(.subheadline)
+                                .foregroundStyle(Ink.secondary)
+                        }
                     }
                 }
             }

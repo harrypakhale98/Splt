@@ -133,9 +133,9 @@ private struct JoinPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .confirmationDialog(
-                "Join This Group?", isPresented: prompts.isShowing(.confirmJoin),
-                titleVisibility: .visible, presenting: prompts.showing?.invite
+            // an alert, since a link asks this over any screen and no button there is the one that asked
+            .alert(
+                "Join This Group?", isPresented: prompts.isShowing(.confirmJoin), presenting: prompts.showing?.invite
             ) { invite in
                 Button("Join Group") { join(invite) }
                 Button("Cancel", role: .cancel) {}

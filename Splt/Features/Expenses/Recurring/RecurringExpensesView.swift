@@ -12,7 +12,7 @@ struct RecurringExpensesView: View {
             RecurringExpensesScreen(groupID: groupID, services: services)
         } else {
             EmptyStateView.dataUnavailable
-                .navigationTitle("Recurring")
+                .navigationTitle("Recurring Expenses")
                 .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -37,6 +37,13 @@ private struct RecurringExpensesScreen: View {
                             RecurringRow(model: model, template: template)
                         }
                         .buttonStyle(.plain)
+                        .raisedContextMenuShape()
+                        .contextMenu {
+                            Button(template.isActive ? "Pause" : "Resume", systemImage: template.isActive ? "pause" : "play") {
+                                model.setActive(!template.isActive, for: template)
+                            }
+                            Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = template }
+                        }
                         .swipeActions(edge: .trailing) {
                             Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = template }
                         }
@@ -64,7 +71,7 @@ private struct RecurringExpensesScreen: View {
                 )
             }
         }
-        .navigationTitle("Recurring")
+        .navigationTitle("Recurring Expenses")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -81,17 +88,13 @@ private struct RecurringExpensesScreen: View {
             editing = nil
             adding = false
         }
-        .confirmationDialog(
-            "Delete Recurring Expense?", isPresented: Binding(
-                get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
-            ), titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
-                if let pendingDelete { Motion.perform { model.delete(pendingDelete) } }
-                pendingDelete = nil
-            }
-            Button("Cancel", role: .cancel) { pendingDelete = nil }
-        } message: {
+        // an alert, since a dialog on a row that shares its card never appears
+        .alert("Delete Recurring Expense?", isPresented: Binding(
+            get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
+        ), presenting: pendingDelete) { template in
+            Button("Delete Recurring Expense", role: .destructive) { delete(template) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
             Text("Expenses it already made stay in the group.")
         }
         .alert("Couldn't Finish", isPresented: Binding(
@@ -100,6 +103,14 @@ private struct RecurringExpensesScreen: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.actionError ?? "")
+        }
+    }
+
+    /// Deletes once the question has left the screen, since the alert for a failure can't open while it is closing.
+    private func delete(_ template: RecurringExpense) {
+        Task {
+            await PresentedScreens.waitForAlertToClose()
+            Motion.perform { model.delete(template) }
         }
     }
 }
@@ -136,7 +147,7 @@ private struct RecurringRow: View {
         // nothing is added to an archived group, so a date here would be a promise not kept
         if model.group?.isArchived == true { return String(localized: "Paused while archived") }
         guard let next = model.nextDate(for: template) else { return String(localized: "Finished") }
-        return String(localized: "Next \(next.formatted(date: .abbreviated, time: .omitted))")
+        return String(localized: "Next \(ListDates.day(next, locale: locale))")
     }
 
     private var spokenText: String {

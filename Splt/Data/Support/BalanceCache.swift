@@ -91,4 +91,22 @@ final class BalanceCache: Sendable {
     var cachedGroupCount: Int {
         state.withLock { $0.ledgers.count }
     }
+
+    /// Tells one state of some groups from a later one without reading the store: it is different after
+    /// every write the cache was told of in any of them. Sync keeps one for the groups that stay on this
+    /// phone only, so it reads them again when something in them changed and not with every batch.
+    struct ChangeMark: Equatable, Sendable {
+        fileprivate let epoch: Int
+        fileprivate let generations: [GroupID: Int]
+    }
+
+    func changeMark(for groups: Set<GroupID>) -> ChangeMark {
+        state.withLock { state -> ChangeMark in
+            var generations: [GroupID: Int] = [:]
+            for group in groups {
+                generations[group] = state.generations[group, default: 0]
+            }
+            return ChangeMark(epoch: state.epoch, generations: generations)
+        }
+    }
 }

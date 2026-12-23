@@ -9,20 +9,25 @@ struct SettleHeroCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.dataServices) private var services
 
+    private var unitValues: [String: Double] { services?.rates.snapshot.unitValues() ?? [:] }
+
     /// The totals with the largest by worth first, as the heroes lead, so ¥5,000 does not lead over $40.
     private var rankedTotals: [Money] {
-        let weight = NetPosition.weigher(for: model.totals, unitValues: services?.rates.snapshot.unitValues() ?? [:])
+        let weight = NetPosition.weigher(for: model.totals, unitValues: unitValues)
         return model.totals.sorted { weight($0) != weight($1) ? weight($0) > weight($1) : $0.currencyCode < $1.currencyCode }
     }
 
     /// While the amount rolls it moves toward what is still owed, which is zero for a full payment.
-    private var shownAmount: Money? {
-        guard let amount = model.amount ?? rankedTotals.first else { return nil }
+    private func shownAmount(leading lead: SettleModel.DirectionTotal?) -> Money? {
+        guard let amount = lead?.amount ?? model.amount ?? rankedTotals.first else { return nil }
         guard ceremony.rolled, !model.isReversed else { return amount }
         return model.remaining ?? Money.zero(currencyCode: amount.currencyCode)
     }
 
     var body: some View {
+        // money both ways shows each side on its own line, the largest as the big figure
+        let directions = model.directionTotals(unitValues: unitValues)
+
         VStack(spacing: 10) {
             SettleStage(
                 layout: stageLayout, members: model.memberIDs, fraction: model.fraction, isAdjustable: canDrag,
@@ -30,12 +35,33 @@ struct SettleHeroCard: View {
                 onFraction: { model.setFraction($0) }, onStep: { model.nudge(by: $0) }
             )
             caption
-            if let shownAmount {
-                HeroAmount(shownAmount, showsSign: false)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("Amount \(MoneyFormatting.magnitudeString(shownAmount, locale: locale))"))
+            if let amount = shownAmount(leading: directions.first) {
+                VStack(spacing: 0) {
+                    // it keeps its place while the amount rolls, so the figure doesn't jump
+                    if let lead = directions.first, !ceremony.finished {
+                        directionCaption(lead)
+                            .opacity(ceremony.rolled ? 0 : 1)
+                    }
+                    HeroAmount(amount, showsSign: false)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spokenAmount(amount, leading: directions.first))
             }
-            if !ceremony.rolled, let otherTotals {
+            if !ceremony.rolled {
+                ForEach(directions.dropFirst()) { line in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        directionCaption(line)
+                        Text(MoneyFormatting.magnitudeString(line.amount, locale: locale))
+                            .font(Typeface.figure)
+                            .foregroundStyle(Ink.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: line.spoken(locale: locale)))
+                }
+            }
+            if !ceremony.rolled, directions.isEmpty, let otherTotals {
                 Text("Also \(otherTotals)")
                     .font(Typeface.figure)
                     .foregroundStyle(Ink.secondary)
@@ -60,7 +86,19 @@ struct SettleHeroCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// The other currencies of several debts, which the one big figure can't hold.
+    private func directionCaption(_ line: SettleModel.DirectionTotal) -> some View {
+        Text(verbatim: line.title)
+            .font(.subheadline)
+            .foregroundStyle(Ink.secondary)
+    }
+
+    /// The big figure in words: with its direction when money goes both ways, until it rolls to what is left.
+    private func spokenAmount(_ amount: Money, leading lead: SettleModel.DirectionTotal?) -> Text {
+        if let lead, !ceremony.rolled { return Text(verbatim: lead.spoken(locale: locale)) }
+        return Text("Amount \(MoneyFormatting.magnitudeString(amount, locale: locale))")
+    }
+
+    /// The other currencies of several debts that all go one way, which the one big figure can't hold.
     private var otherTotals: String? {
         guard model.amount == nil, model.totals.count > 1 else { return nil }
         return ListFormatter.localizedString(

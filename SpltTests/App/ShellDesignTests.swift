@@ -57,6 +57,27 @@ struct UINetPositionTests {
     }
 }
 
+@Suite("The big figure on a group")
+struct GroupHeroLineTests {
+    private func usd(_ minor: Int64) -> Money { Money(minorUnits: minor, currencyCode: "USD") }
+    private func eur(_ minor: Int64) -> Money { Money(minorUnits: minor, currencyCode: "EUR") }
+
+    private func main(owed: [Money], owe: [Money]) -> HeroLine? {
+        HeroLine.main(of: HeroLine.lines(of: BalanceTotals(owedToYou: owed, youOwe: owe)), currencyCode: "USD")
+    }
+
+    @Test func theLargerSideLeadsWhenMoneyGoesBothWays() {
+        #expect(main(owed: [usd(6_377)], owe: [usd(15_192)]) == HeroLine(isOwed: false, money: usd(15_192)))
+        #expect(main(owed: [usd(15_192)], owe: [usd(6_377)]) == HeroLine(isOwed: true, money: usd(15_192)))
+        #expect(main(owed: [usd(500)], owe: [usd(500)]) == HeroLine(isOwed: true, money: usd(500)))
+    }
+
+    @Test func theGroupsOwnCurrencyLeadsOverAnother() {
+        #expect(main(owed: [eur(90_000)], owe: [usd(100)]) == HeroLine(isOwed: false, money: usd(100)))
+        #expect(main(owed: [eur(90_000)], owe: []) == nil)
+    }
+}
+
 @Suite("Onboarding gate")
 struct UIOnboardingGateTests {
     @Test func showsOnFirstLaunch() {

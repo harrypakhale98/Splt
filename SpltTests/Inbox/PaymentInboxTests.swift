@@ -155,7 +155,7 @@ struct PaymentInboxStateTests {
         let payments = (0..<3).map { day in
             state.capture(merchant: "Blue Bottle", amount: usd(6), date: now.addingTimeInterval(Double(day) * 86_400), source: .wallet, now: now).payment
         }
-        // unticked in a wrap-up, which teaches nothing, then two marked Mine that mute the shop
+        // turned off in a wrap-up, which teaches nothing, then two marked Mine that mute the shop
         state.resolve(id: payments[0].id, as: .dismissed, learns: false, now: now)
         state.resolve(id: payments[1].id, as: .dismissed, now: now)
         state.resolve(id: payments[2].id, as: .dismissed, now: now)
@@ -772,7 +772,7 @@ struct PaymentSplitterTests {
         let expenses = try services.expenses.expenses(in: wrapUp.trip.id, includeDeleted: false)
         #expect(expenses.map(\.title).sorted() == ["Taxi", "Time Out Market"])
         #expect(wrapUp.payments.allSatisfy { inbox.payment(id: $0.id)?.status == .split })
-        #expect(controller.errorMessage == nil)
+        #expect(controller.wrapUpError == nil)
     }
 
     @Test func aPaymentKeptAsMineIsLeftOutOfTheWrapUp() throws {

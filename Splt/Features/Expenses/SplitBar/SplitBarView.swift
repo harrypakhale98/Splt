@@ -13,7 +13,7 @@ struct SplitBarView: View {
     var onTap: (PersonID) -> Void
     /// Fixed hues for people the color book has never seen, such as the welcome tour's sample split.
     var hues: [PersonID: Int]?
-    /// False where tapping a person opens nothing, so VoiceOver offers no Fine tune action.
+    /// False where tapping a person opens nothing, so VoiceOver offers no Fine Tune action.
     var offersFineTune = true
 
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 56
@@ -89,7 +89,7 @@ struct SplitBarView: View {
                 .accessibilityHint(data.canDrag ? String(localized: "Swipe up or down to change. \(stepHint) at a time.") : "")
                 .adjustable(when: data.canDrag) { increase in onStep(segment.id, increase) }
                 .accessibilityActions {
-                    if offersFineTune { Button("Fine tune") { onTap(segment.id) } }
+                    if offersFineTune { Button("Fine Tune") { onTap(segment.id) } }
                 }
             }
         }

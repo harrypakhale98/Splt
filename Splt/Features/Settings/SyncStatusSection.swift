@@ -5,7 +5,7 @@ enum SyncStatusPresentation {
     static func detail(for status: SyncStatus) -> String {
         switch status {
         case .noAccount:
-            String(localized: "To share groups with friends, open the Settings app, tap your name, choose iCloud and turn it on. Until then your groups stay on this device.")
+            String(localized: "To share groups with friends, open the Settings app, tap your name, choose iCloud and turn it on. Until then your groups stay on this iPhone.")
         default:
             status.detail
         }
@@ -57,6 +57,8 @@ struct SyncStatusSectionContent: View {
             Text(SyncStatusPresentation.detail(for: status))
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
+                .listRowBackground(Ink.paper)
+                .listRowSeparator(.hidden)
         }
         .paperSection()
     }

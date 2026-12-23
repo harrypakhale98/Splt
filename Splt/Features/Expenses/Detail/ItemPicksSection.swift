@@ -28,10 +28,11 @@ struct ItemPicksSection: View {
                 Text("Waiting for \(name) to update the split.")
                     .font(.footnote)
                     .foregroundStyle(Ink.secondary)
+                    // a plain list gives a footer its own backing and line, which show on paper
+                    .listRowBackground(Ink.paper)
+                    .listRowSeparator(.hidden)
             }
         }
-        // a plain list draws a section footer on white, not on the paper behind it
-        .listRowBackground(Ink.paper)
         .sheet(isPresented: $isPicking) {
             PickItemsSheet(items: split.items, initial: model.myPicks, creator: model.creatorName) {
                 model.savePicks($0)
@@ -102,8 +103,10 @@ struct PickItemsSheet: View {
                     }
                     .font(.footnote)
                     .foregroundStyle(Ink.secondary)
+                    // a plain list gives a footer its own backing and line, which show on paper
+                    .listRowBackground(Ink.paper)
+                    .listRowSeparator(.hidden)
                 }
-                .listRowBackground(Ink.paper)
             }
             .listStyle(.plain)
             .paperBackground()

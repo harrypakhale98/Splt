@@ -68,7 +68,7 @@ final class RecurringExpensesModel {
             try work()
             reload()
         } catch {
-            actionError = String(localized: "That did not work. Try again.")
+            actionError = String(localized: "That didn't work. Try again.")
         }
     }
 }

@@ -112,14 +112,31 @@ struct InAppReminderTests {
     @Test func theSheetPromisesOnlyWhatSpltKnows() {
         let ready = InAppReminder.State.ready([])
         // whether they turned notifications on can't be known here
-        #expect(ready.note(name: "Sam", isOffline: false) == "Sam will see this in Splt, and gets a notification if they have them on.")
-        #expect(InAppReminder.State.sent.note(name: "Sam", isOffline: false) == "Sent. Sam will see it in Splt.")
-        #expect(InAppReminder.State.sentToday.note(name: "Sam", isOffline: true) == "You already reminded Sam in Splt today. You can again tomorrow.")
-        #expect(InAppReminder.State.unavailable.note(name: "Sam", isOffline: false) == nil)
+        #expect(ready.note(name: "Sam", status: .idle) == "Sam will see this in Splt, and gets a notification if they have them on.")
+        #expect(InAppReminder.State.sent.note(name: "Sam", status: .idle) == "Sent. Sam will see it in Splt.")
+        #expect(InAppReminder.State.sentToday.note(name: "Sam", status: .offline) == "You already reminded Sam in Splt today. You can again tomorrow.")
+        #expect(InAppReminder.State.unavailable.note(name: "Sam", status: .idle) == nil)
     }
 
-    @Test func aReminderSavedOfflineIsNotSaidToBeSent() {
-        #expect(InAppReminder.State.sent.note(name: "Sam", isOffline: true) == "You're offline, so this will send when you're back online.")
+    @Test func aReminderSaysSentOnlyWhenSyncIsWorking() {
+        let notes: [(status: SyncStatus, note: String)] = [
+            (.idle, "Sent. Sam will see it in Splt."),
+            (.idleWithLocalGroups, "Sent. Sam will see it in Splt."),
+            // a normal send passes through this, and the note must not change its words for it
+            (.syncing, "Sent. Sam will see it in Splt."),
+            (.waitingToSend, "Saved. Sam will see it once it reaches iCloud."),
+            (.unavailable(.starting), "Saved. Sam will see it once it reaches iCloud."),
+            (.offline, "You're offline, so this will send when you're back online."),
+            (.noAccount, "Saved, but not sent. Sign back in to iCloud in the Settings app to send it."),
+            (.restricted, "Saved, but not sent. iCloud is restricted on this iPhone."),
+            (.error("Your iCloud storage is full."), "Saved. iCloud sync needs attention, so it may not have been sent yet. Account says what to do."),
+            (.unavailable(.simulator), SyncStatus.unavailable(.simulator).detail),
+            (.unavailable(.developerBuild), SyncStatus.unavailable(.developerBuild).detail),
+            (.unavailable(.notSetUp), SyncStatus.unavailable(.notSetUp).detail)
+        ]
+        for (status, note) in notes {
+            #expect(InAppReminder.State.sent.note(name: "Sam", status: status) == note, "\(status)")
+        }
     }
 
     // MARK: Who sees it

@@ -53,10 +53,10 @@ struct SyncFailureTests {
     }
 
     @Test func aRequestThatFailedIsExplainedWithoutCloudKitWords() {
-        #expect(SyncFailure.message(for: SyncError.invalidInvitation) == "This invitation is not valid any more. Ask for a new one.")
-        #expect(SyncFailure.message(for: CKError(.networkFailure)) == "You are offline. Try again when you are back online.")
+        #expect(SyncFailure.message(for: SyncError.invalidInvitation) == "This invite isn't valid anymore. Ask for a new one.")
+        #expect(SyncFailure.message(for: CKError(.networkFailure)) == "You're offline. Try again when you're back online.")
         #expect(SyncFailure.message(for: CKError(.notAuthenticated)) == SyncStatus.noAccount.detail)
-        #expect(SyncFailure.message(for: CKError(.unknownItem)).hasPrefix("That group could not be found in iCloud."))
+        #expect(SyncFailure.message(for: CKError(.unknownItem)).hasPrefix("That group couldn't be found in iCloud."))
         struct Odd: Error {}
         for error in [CKError(.zoneNotFound), CKError(.permissionFailure), CKError(.internalError), CKError(.quotaExceeded), Odd()] as [any Error] {
             let message = SyncFailure.message(for: error)
@@ -72,7 +72,7 @@ struct SyncFailureTests {
             return
         }
         #expect(mine.hasPrefix("Your iCloud storage is full."))
-        #expect(owners.hasPrefix("The group owner's iCloud storage is full."))
+        #expect(owners.hasPrefix("The iCloud storage of the person who shared the group is full."))
         #expect(!owners.contains("buy more"))
 
         var machine = SyncStatusMachine()

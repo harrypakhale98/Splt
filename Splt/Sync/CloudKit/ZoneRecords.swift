@@ -81,6 +81,8 @@ extension ChangeTracker {
 
     private func retire(_ record: some SyncTracked, at date: Date) {
         if record.deletedAt == nil {
+            // an expense or payment that goes this way leaves its group's balances like any other
+            noteBalanceChange(record)
             record.deletedAt = max(date, record.modifiedAt)
             record.modifiedAt = max(date, record.modifiedAt)
         }

@@ -19,7 +19,7 @@ struct DetailsSection: View {
                 }
                 .accessibilityIdentifier("more-currency")
 
-                TextField("Notes", text: $model.note, prompt: Text("Add a note"), axis: .vertical)
+                TextField("Note", text: $model.note, prompt: Text("Add a note"), axis: .vertical)
                     .lineLimit(1...6)
 
                 if model.canAttachReceipt {
@@ -40,6 +40,7 @@ struct DetailsSection: View {
             }
         } header: {
             SectionHeader("Details")
+                .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
     }

@@ -10,10 +10,12 @@ struct InboxSection: View {
     @AppStorage(PaymentInbox.manualAddsKey) private var manualAdds = 0
     @AppStorage(PaymentInbox.offerDismissedKey) private var offerDismissed = false
 
+    private static let rowPadding = EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)
+
     var body: some View {
         if let review = controller.review, hasContent(review) {
             Section {
-                RaisedRows(padding: EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)) {
+                RaisedRows(padding: Self.rowPadding) {
                     ForEach(review.wrapUps) { wrapUp in
                         wrapUpRow(wrapUp)
                     }
@@ -50,7 +52,7 @@ struct InboxSection: View {
                         Button("Missed One? Add It") { router.present(.addExpense) }
                             .font(.subheadline)
                             .foregroundStyle(Ink.secondary)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("inbox.addMissed")
                     }
                 }
@@ -96,20 +98,28 @@ struct InboxSection: View {
         }
         .buttonStyle(.plain)
         .swipeActions(edge: .leading) {
-            if let targetName {
-                Button("Split with \(targetName)", systemImage: "person.2") {
-                    Motion.perform(Motion.smooth) { controller.quickSplit(row) }
-                }
-                .tint(Ink.owed)
-            }
+            if let targetName { splitButton(row, with: targetName).tint(Ink.owed) }
         }
-        .swipeActions(edge: .trailing) {
-            Button("Mine", systemImage: "person") {
-                Motion.perform(Motion.smooth) { controller.dismiss(row) }
-            }
-            .tint(Ink.secondary)
+        .swipeActions(edge: .trailing) { mineButton(row).tint(Ink.secondary) }
+        .raisedContextMenuShape(padding: Self.rowPadding)
+        .contextMenu {
+            if let targetName { splitButton(row, with: targetName) }
+            mineButton(row)
         }
         .accessibilityAction(named: "Mine") { Motion.perform(Motion.smooth) { controller.dismiss(row) } }
+    }
+
+    // the swipes and the long-press menu share these, so both ask "Already Added?" and both offer Undo
+    private func splitButton(_ row: InboxReview.Row, with targetName: String) -> some View {
+        Button("Split with \(targetName)", systemImage: "person.2") {
+            Motion.perform(Motion.smooth) { controller.quickSplit(row) }
+        }
+    }
+
+    private func mineButton(_ row: InboxReview.Row) -> some View {
+        Button("Mine", systemImage: "person") {
+            Motion.perform(Motion.smooth) { controller.dismiss(row) }
+        }
     }
 
     private func wrapUpRow(_ wrapUp: InboxReview.WrapUp) -> some View {
@@ -131,7 +141,7 @@ struct InboxSection: View {
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Ink.secondary)
+                    .foregroundStyle(Ink.tertiary)
                     .accessibilityHidden(true)
             }
             .padding(.vertical, 10)
@@ -234,13 +244,15 @@ struct InboxRowView: View {
     let row: InboxReview.Row
     /// The group the payment would go to, named as To Split names it: a friend's own name for their direct group.
     let targetName: String?
+    /// Grows with the symbol, so large text never pushes it out of its column.
+    @ScaledMetric(relativeTo: .footnote) private var symbolWidth: CGFloat = 18
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: symbol)
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
-                .frame(width: 18)
+                .frame(width: symbolWidth)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.payment.merchant)
@@ -256,6 +268,9 @@ struct InboxRowView: View {
                 .font(.body)
                 .monospacedDigit()
                 .foregroundStyle(Ink.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .layoutPriority(1)
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -286,14 +301,12 @@ struct InboxPresentation: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
-        @Bindable var router = router
         content
             .task(id: controller.inbox.state) {
                 controller.update()
                 openPending()
             }
             .onAppear { controller.inbox.refresh() }
-            .onChange(of: router.pendingPayment) { openPending() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { controller.inbox.refresh() }
                 // a swipe can't be taken back after leaving Splt, as Settle Up's can't
@@ -308,8 +321,10 @@ struct InboxPresentation: ViewModifier {
                 TripWrapUpView(wrapUp: wrapUp, controller: controller)
             }
             .sheet(isPresented: $controller.showsSetup) {
-                NavigationStack { PaymentCaptureSetupView(showsDone: true) }
+                NavigationStack { PaymentCaptureSetupView(showsClose: true) }
             }
+            // closing and opening are one step, so a link to a payment never closes the form it opens
+            .closingSheetsOnLink { openPending() }
             // an alert, since a dialog here points its bubble at the middle of the list and shows no Cancel
             .alert("Already Added?", isPresented: askingShown, presenting: controller.asking) { question in
                 Button("Already Added") { afterAlert { controller.link(question) } }
@@ -342,9 +357,17 @@ struct InboxPresentation: ViewModifier {
         }
     }
 
-    /// A payment a widget, notification or Siri asked to open.
+    /// Makes way for a link, then opens the payment it asks for, if any, once what it closed has left the screen,
+    /// since a form or question can't open while a sheet is still closing. Two seconds at most.
     private func openPending() {
-        controller.openLinkedPayment(router: router)
+        controller.closeSheets(for: router)
+        guard router.pendingPayment != nil else { return }
+        Task {
+            for _ in 0..<40 where !PresentedScreens.isClear {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            controller.openLinkedPayment(router: router)
+        }
     }
 }
 

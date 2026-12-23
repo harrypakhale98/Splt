@@ -21,27 +21,28 @@ struct ShareBreakdownSection: View {
                 }
             }
         } header: {
-            SectionHeader("Split")
-        } footer: {
-            Text(SplitMethod(expense.split).title)
-                .font(.footnote)
-                .foregroundStyle(Ink.secondary)
+            SectionHeader("Split · \(SplitMethod(expense.split).title)")
         }
-        // a plain list draws a section footer on white, not on the paper behind it
-        .listRowBackground(Ink.paper)
     }
 }
 
 private struct ShareLineRow: View {
     let model: ExpenseDetailModel
     let line: ShareLine
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // large text has no room beside the name, so the share goes underneath it
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
         HStack {
             AvatarView(person: line.person, members: model.memberIDs, size: 28)
-            Text(line.name)
-            Spacer(minLength: 8)
-            SignedAmount(money: line.share).font(Typeface.figure)
+            layout {
+                Text(line.name)
+                if !stacked { Spacer(minLength: 8) }
+                SignedAmount(money: line.share).font(Typeface.figure)
+            }
+            if stacked { Spacer(minLength: 0) }
         }
     }
 }
@@ -106,6 +107,10 @@ struct SignedAmount: View {
         Text(Self.text(money, isDeduction: isDeduction, locale: locale))
             .monospacedDigit()
             .foregroundStyle(Ink.text)
+            // never broken across lines, as `MoneyLabel`: neighbors wrap first, then it shrinks a little
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .layoutPriority(1)
             .accessibilityLabel(Self.spoken(money, isDeduction: isDeduction, locale: locale))
     }
 

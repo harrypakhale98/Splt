@@ -37,6 +37,30 @@ struct SettleUndoCenterTests {
         #expect(center.banner == .undone("Payment undone"))
     }
 
+    @Test func undoingSeveralPaymentsCountsThem() throws {
+        let fixture = try Fixture()
+        let first = try recordedPayment(fixture)
+        let second = Payment(groupID: fixture.group.id, payer: fixture.priya.id, receiver: fixture.me.id, amount: usdAmount(1000), date: fixture.clock.start)
+        try fixture.services.payments.record(second)
+        let center = SettleUndoCenter()
+        center.show(SettleReceipt(paymentIDs: [first.id, second.id], message: "Recorded", total: []))
+        #expect(center.undo(using: fixture.services.payments))
+        #expect(center.banner == .undone("2 payments undone"))
+    }
+
+    @Test func aFailedUndoSaysWhetherItWasOneOrSeveral() throws {
+        let fixture = try Fixture()
+        let payment = try recordedPayment(fixture)
+        let center = SettleUndoCenter()
+        // a payment that isn't stored can't be undone
+        center.show(SettleReceipt(paymentIDs: [payment.id, PaymentID()], message: "Recorded", total: []))
+        #expect(!center.undo(using: fixture.services.payments))
+        #expect(center.banner == .undone("Couldn't undo all the payments"))
+        center.show(SettleReceipt(paymentIDs: [PaymentID()], message: "Recorded", total: []))
+        #expect(!center.undo(using: fixture.services.payments))
+        #expect(center.banner == .undone("Couldn't undo the payment"))
+    }
+
     @Test func undoDoesNothingWithoutAReceipt() throws {
         let fixture = try Fixture()
         let center = SettleUndoCenter()

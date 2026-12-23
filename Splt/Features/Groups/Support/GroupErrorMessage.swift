@@ -3,7 +3,7 @@ import Foundation
 enum GroupErrorMessage {
     static func text(for error: any Error) -> String {
         guard let error = error as? DataError else {
-            return String(localized: "Something went wrong. Please try again.")
+            return String(localized: "Something went wrong. Try again.")
         }
         switch error {
         case .memberStillHasBalance:
@@ -15,7 +15,7 @@ enum GroupErrorMessage {
         case .notFound:
             return String(localized: "That group is no longer available.")
         default:
-            return String(localized: "Something went wrong. Please try again.")
+            return String(localized: "Something went wrong. Try again.")
         }
     }
 

@@ -21,7 +21,7 @@ struct FineTuneSheet: View {
             .navigationTitle("Fine Tune")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done", role: .confirm, action: onDone) }
+                ToolbarItem(placement: .confirmationAction) { Button("Done", action: onDone) }
             }
             .haptics(.tick, trigger: steps)
         }

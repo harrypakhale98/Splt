@@ -24,7 +24,7 @@ struct SyncRuntimeTests {
         runtime.receive(ShareInvitation(groupName: "Lisbon"))
         #expect(failures.isEmpty)
         await runtime.start(services: try DataServices.inMemory())
-        #expect(failures == ["iCloud sync is not available in this build."])
+        #expect(failures == ["iCloud sync isn't available in this build."])
     }
 
     @Test func invitationsAfterStartAreAnsweredToo() async throws {
@@ -105,7 +105,7 @@ struct SyncRuntimeTests {
         runtime.onInvitationFailed = { failures.append($0) }
         runtime.receive(ShareInvitation(groupName: "Lisbon"))
         await runtime.start(services: try DataServices.inMemory())
-        #expect(failures == ["Sign in to iCloud in the Settings app, then open the invitation again."])
+        #expect(failures == ["Sign in to iCloud in the Settings app, then open the invite again."])
         await automatic.stop()
     }
 
@@ -117,7 +117,7 @@ struct SyncRuntimeTests {
         runtime.onInvitationFailed = { failures.append($0) }
         runtime.receive(ShareInvitation(groupName: "Lisbon"))
         await runtime.start(services: try DataServices.inMemory())
-        #expect(failures == ["You are offline. Try again when you are back online."])
+        #expect(failures == ["You're offline. Try again when you're back online."])
     }
 
     @Test func aReplacementEngineIsUsedForPreviews() {
@@ -222,7 +222,7 @@ struct GroupSharingModelTests {
     @Test func failuresBecomeFriendlyMessages() async {
         let model = GroupSharingModel(engine: NoOpSyncEngine(reason: .simulator))
         await model.prepare(group: GroupID())
-        #expect(model.phase == .failed("iCloud sync is not available in this build."))
+        #expect(model.phase == .failed("iCloud sync isn't available in this build."))
         #expect(model.prepared == nil)
         model.dismissError()
         #expect(model.phase == .idle)
@@ -233,6 +233,6 @@ struct GroupSharingModelTests {
         fake.shareError = CKError(.zoneNotFound)
         let model = GroupSharingModel(engine: fake)
         await model.prepare(group: GroupID())
-        #expect(model.phase == .failed("That group could not be found in iCloud. It may have been deleted or is no longer shared."))
+        #expect(model.phase == .failed("That group couldn't be found in iCloud. It may have been deleted or is no longer shared."))
     }
 }

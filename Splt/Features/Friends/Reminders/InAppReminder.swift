@@ -25,14 +25,33 @@ struct InAppReminder {
         }
 
         /// What the sheet says under the button, or nil when there is no button. Whether the friend has
-        /// notifications on can't be known here, and offline nothing has left this iPhone yet.
-        func note(name: String, isOffline: Bool) -> String? {
+        /// notifications on can't be known here, and what sync is doing decides whether it has left this iPhone.
+        func note(name: String, status: SyncStatus) -> String? {
             switch self {
             case .unavailable: nil
             case .ready: String(localized: "\(name) will see this in Splt, and gets a notification if they have them on.")
             case .sentToday: String(localized: "You already reminded \(name) in Splt today. You can again tomorrow.")
-            case .sent where isOffline: String(localized: "You're offline, so this will send when you're back online.")
-            case .sent: String(localized: "Sent. \(name) will see it in Splt.")
+            case .sent: Self.sentNote(name: name, status: status)
+            }
+        }
+
+        private static func sentNote(name: String, status: SyncStatus) -> String {
+            switch status {
+            // an ordinary send is over in a moment, so it reads as sent rather than changing its words
+            case .idle, .idleWithLocalGroups, .syncing:
+                String(localized: "Sent. \(name) will see it in Splt.")
+            case .waitingToSend, .unavailable(.starting):
+                String(localized: "Saved. \(name) will see it once it reaches iCloud.")
+            case .offline:
+                String(localized: "You're offline, so this will send when you're back online.")
+            case .noAccount:
+                String(localized: "Saved, but not sent. Sign back in to iCloud in the Settings app to send it.")
+            case .restricted:
+                String(localized: "Saved, but not sent. iCloud is restricted on this iPhone.")
+            case .error:
+                String(localized: "Saved. iCloud sync needs attention, so it may not have been sent yet. Account says what to do.")
+            case .unavailable(.simulator), .unavailable(.developerBuild), .unavailable(.notSetUp):
+                status.detail
             }
         }
     }

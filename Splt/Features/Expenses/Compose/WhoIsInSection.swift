@@ -43,7 +43,7 @@ struct WhoIsInSection: View {
                 onChange()
             }
             Button(
-                model.isPayer(person.id) && model.payer.isMultiple ? "Did not pay" : "Also paid",
+                model.isPayer(person.id) && model.payer.isMultiple ? "Didn't pay" : "Also paid",
                 systemImage: "plus.circle"
             ) {
                 model.toggleAlsoPaid(person.id)
@@ -56,7 +56,7 @@ struct WhoIsInSection: View {
             model.makeSolePayer(person.id)
             onChange()
         }
-        .accessibilityAction(named: Text(model.isPayer(person.id) && model.payer.isMultiple ? "Did not pay" : "Also paid")) {
+        .accessibilityAction(named: Text(model.isPayer(person.id) && model.payer.isMultiple ? "Didn't pay" : "Also paid")) {
             model.toggleAlsoPaid(person.id)
             onChange()
         }

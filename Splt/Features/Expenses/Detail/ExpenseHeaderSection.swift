@@ -34,7 +34,7 @@ struct ExpenseHeaderSection: View {
     }
 
     private var quietLine: String {
-        var parts = [payerText, expense.date.formatted(.dateTime.day().month(.abbreviated).year())]
+        var parts = [payerText, ListDates.day(expense.date)]
         if expense.isRefund { parts.append(String(localized: "Refund")) }
         return parts.joined(separator: " \u{00B7} ")
     }

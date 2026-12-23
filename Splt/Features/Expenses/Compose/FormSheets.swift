@@ -14,7 +14,7 @@ struct FormSheetContent: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", role: .confirm, action: onDone)
+                        Button("Done", action: onDone)
                     }
                 }
         }

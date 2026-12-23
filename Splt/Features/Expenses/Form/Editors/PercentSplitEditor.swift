@@ -43,6 +43,7 @@ struct PercentSplitEditor: View {
             }
         } header: {
             SectionHeader("Percentages")
+                .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
     }

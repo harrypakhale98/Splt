@@ -122,4 +122,21 @@ struct ExpenseFilterTests {
         #expect(ExpenseSectioning.dayNumber(of: utcDate(2026, 5, 7), tripStart: start, calendar: calendar) == 0)
         #expect(ExpenseSectioning.dayNumber(of: start, tripStart: nil, calendar: calendar) == nil)
     }
+
+    @Test func onlyDaysOfTheTripAreNumbered() {
+        func title(_ day: Date, end: Date?) -> String {
+            ExpenseSectioning.title(
+                for: ExpenseSection(start: calendar.startOfDay(for: day), expenses: []), grouping: .day,
+                tripStart: utcDate(2026, 5, 8), tripEnd: end, now: utcDate(2026, 12, 23), calendar: calendar,
+                locale: GroupsTestCalendar.english
+            )
+        }
+        let end = utcDate(2026, 5, 14)
+        #expect(title(utcDate(2026, 5, 7), end: end) == "Thu, May 7")
+        #expect(title(utcDate(2026, 5, 8), end: end) == "Day 1, Fri, May 8")
+        #expect(title(utcDate(2026, 5, 14), end: end) == "Day 7, Thu, May 14")
+        #expect(title(utcDate(2026, 5, 15), end: end) == "Fri, May 15")
+        #expect(title(utcDate(2026, 12, 23), end: end) == "Today")
+        #expect(title(utcDate(2026, 5, 15), end: nil) == "Day 8, Fri, May 15")
+    }
 }

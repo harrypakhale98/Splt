@@ -112,6 +112,8 @@ private struct BackupContent: View {
                 Text(footer)
                     .font(.footnote)
                     .foregroundStyle(Ink.secondary)
+                    .listRowBackground(Ink.paper)
+                    .listRowSeparator(.hidden)
             }
             .paperSection()
 

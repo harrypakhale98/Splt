@@ -25,7 +25,7 @@ struct GroupExportFlowTests {
         #expect(text.contains("Sam  owes $10.00"))
         #expect(text.contains("Me  is owed $20.00"))
         #expect(text.contains("Sam pays Me  $10.00"))
-        #expect(text.contains("Total spent  $30.00"))
+        #expect(text.contains("Total Spent  $30.00"))
     }
 
     @Test func theReportOfAnEmptyGroupIsCalm() throws {

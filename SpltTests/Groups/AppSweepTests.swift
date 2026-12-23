@@ -184,7 +184,7 @@ struct AppSweepTests {
 
     @Test func theOfflineLineShowsOnlyWhileOfflineAndSaysWhatAccountSays() {
         #expect(OfflineNote.text(for: .offline) == SyncStatus.offline.detail)
-        #expect(OfflineNote.text(for: .offline) == "Changes are saved on this device and will sync when you are back online.")
+        #expect(OfflineNote.text(for: .offline) == "Changes are saved on this iPhone and will sync when you're back online.")
         let quiet: [SyncStatus] = [
             .idle, .syncing, .noAccount, .restricted, .error("x"), .unavailable(.starting), .unavailable(.simulator)
         ]

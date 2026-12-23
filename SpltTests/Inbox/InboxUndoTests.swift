@@ -407,6 +407,90 @@ struct InboxUndoTests {
         #expect(setup.controller.editing == nil)
         #expect(router.pendingPayment == nil)
     }
+
+    // MARK: Links and what To Split has open
+
+    private func wrapUp(_ payment: PendingPayment, in setup: Setup) -> InboxReview.WrapUp {
+        InboxReview.WrapUp(trip: setup.flat, payments: [payment], offeredUntil: .distantFuture)
+    }
+
+    @Test func aLinkToAnotherScreenClosesWhatToSplitHasOpen() throws {
+        let setup = try setup()
+        let controller = setup.controller
+        let payment = try capture("Taqueria", cents: 6_480, in: setup)
+        let router = Router()
+        controller.open(try row(payment, in: setup))
+        controller.wrapping = wrapUp(payment, in: setup)
+        controller.wrapUpError = "Splt couldn't add Taqueria. Try again."
+        controller.showsSetup = true
+        // nothing was opened yet
+        controller.closeSheets(for: router)
+        #expect(controller.editing != nil)
+        #expect(controller.wrapping != nil)
+        #expect(controller.showsSetup)
+
+        router.open(.group(setup.flat.id.rawValue))
+        controller.closeSheets(for: router)
+        #expect(controller.editing == nil)
+        #expect(controller.wrapping == nil)
+        #expect(!controller.showsSetup)
+        // or the next wrap-up would open with the old alert
+        #expect(controller.wrapUpError == nil)
+
+        // what is opened after that link is not its to close
+        controller.showsSetup = true
+        controller.closeSheets(for: router)
+        #expect(controller.showsSetup)
+    }
+
+    /// The list can look at the payment a link asks for before or after it hears that a link was opened.
+    @Test(arguments: [true, false])
+    func aLinkToAPaymentClosesTheWrapUpAndKeepsTheFormItOpens(hearsOfTheLinkFirst: Bool) throws {
+        let setup = try setup()
+        let controller = setup.controller
+        let payment = try capture("Taqueria", cents: 6_480, in: setup)
+        let router = Router()
+        controller.update()
+        controller.wrapping = wrapUp(payment, in: setup)
+
+        router.open(.payment(payment.id))
+        if hearsOfTheLinkFirst { controller.closeSheets(for: router) }
+        controller.openLinkedPayment(router: router)
+        controller.closeSheets(for: router)
+        #expect(controller.wrapping == nil)
+        #expect(controller.editing?.payment.id == payment.id)
+        #expect(router.pendingPayment == nil)
+    }
+
+    @Test func aLinkWaitsForTypedWorkInTheFormToSplitOpened() throws {
+        let setup = try setup()
+        let controller = setup.controller
+        let payment = try capture("Taqueria", cents: 6_480, in: setup)
+        controller.open(try row(payment, in: setup))
+        let editing = try #require(controller.editing)
+        var dependencies = ExpenseFormModel.Dependencies()
+        dependencies.categories = KeywordCategorySuggester()
+        dependencies.defaults = isolatedDefaults()
+        let form = ExpenseFormModel(
+            mode: .add(groupID: editing.groupID, prefill: editing.draft), services: setup.services, dependencies: dependencies
+        )
+        // filled in from the payment is not typed work, so a link closes it and the payment still waits
+        #expect(!form.isDirty)
+        form.title = "Dinner"
+        #expect(form.isDirty)
+
+        // as the form sets it
+        let router = Router()
+        router.hasUnsavedForm = form.isDirty
+        router.open(.group(setup.flat.id.rawValue))
+        controller.closeSheets(for: router)
+        #expect(controller.editing == editing)
+
+        router.hasUnsavedForm = false
+        controller.closeSheets(for: router)
+        #expect(controller.editing == nil)
+        #expect(setup.inbox.payment(id: payment.id)?.status == .pending)
+    }
 }
 
 /// Finds the same category for every payment, at once.

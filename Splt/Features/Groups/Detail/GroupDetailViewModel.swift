@@ -252,7 +252,8 @@ final class GroupDetailViewModel {
 
     func sectionTitle(_ section: ExpenseSection, locale: Locale) -> String {
         ExpenseSectioning.title(
-            for: section, grouping: grouping, tripStart: group?.tripStart, now: now(), calendar: calendar, locale: locale
+            for: section, grouping: grouping, tripStart: group?.tripStart, tripEnd: group?.tripEnd, now: now(),
+            calendar: calendar, locale: locale
         )
     }
 

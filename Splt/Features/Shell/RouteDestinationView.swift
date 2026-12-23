@@ -6,6 +6,9 @@ extension View {
     func routeDestinations() -> some View {
         navigationDestination(for: Route.self) { route in
             RouteDestinationView(route: route)
+                // a link or a merge can swap one group or friend for another in place, and the page must
+                // start again with the new one instead of keeping what it loaded for the last
+                .id(route)
                 .modifier(ZoomDestination(route: route))
         }
     }

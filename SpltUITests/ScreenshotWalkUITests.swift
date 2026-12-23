@@ -140,7 +140,7 @@ final class ScreenshotWalkUITests: XCTestCase {
 
         if visit("Activity", in: app) {
             shot("13-activity")
-            let spending = app.buttons["See spending"].firstMatch
+            let spending = app.buttons["See Spending"].firstMatch
             if spending.waitForExistence(timeout: 5) {
                 spending.tap()
                 shot("13b-spending")

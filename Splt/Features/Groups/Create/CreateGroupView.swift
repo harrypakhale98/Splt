@@ -32,11 +32,11 @@ struct CreateGroupView: View {
                     }
             } else {
                 EmptyStateView.dataUnavailable
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel", role: .cancel) { dismiss() }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close", role: .close) { dismiss() }
+                        }
                     }
-                }
             }
         }
         .guardsUnsavedWork { isUnsaved }
@@ -121,10 +121,15 @@ private struct CreateGroupForm: View {
 
             Section {
                 RaisedRows {
-                    Picker("Type", selection: Binding(get: { model.template }, set: { template in Motion.perform { model.selectTemplate(template) } })) {
+                    Picker(selection: Binding(get: { model.template }, set: { template in Motion.perform { model.selectTemplate(template) } })) {
                         ForEach(GroupTemplate.allCases) { template in
                             Label(template.title, systemImage: template.systemImage).tag(template)
                         }
+                    } label: {
+                        Text("Type")
+                    } currentValueLabel: {
+                        // words alone, so the largest text sizes have room for them
+                        Text(model.template.title)
                     }
                     NavigationLink {
                         GroupCurrencyPickerView(selection: $model.currencyCode)
@@ -174,6 +179,11 @@ private struct CreateGroupForm: View {
                 Button("Cancel", role: .cancel) {
                     if hasUnsavedWork { confirmsDiscard = true } else { dismiss() }
                 }
+                // on Cancel itself, so the question points at the button that asked
+                .confirmationDialog("Discard Changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                    Button("Discard Changes", role: .destructive) { dismiss() }
+                    Button("Keep Editing", role: .cancel) {}
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Create", action: create)
@@ -181,10 +191,6 @@ private struct CreateGroupForm: View {
             }
         }
         .onChange(of: model.hasUnsavedWork(typing: newMemberName)) { _, unsaved in hasUnsavedWork = unsaved }
-        .confirmationDialog("Discard Group?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
-            Button("Discard Changes", role: .destructive) { dismiss() }
-            Button("Keep Editing", role: .cancel) {}
-        }
         .onChange(of: model.name) { model.nameChanged() }
         .onChange(of: model.tripStart) { model.tripStartChanged() }
         .contactPicker(isPresented: $showsContacts) { contact in

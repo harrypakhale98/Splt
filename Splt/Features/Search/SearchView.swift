@@ -100,7 +100,7 @@ private struct SearchContent: View {
                                 GroupGlyph(symbol: group.symbol, cover: group.shownCoverFileName, size: 28)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(group.name)
-                                    Text("^[\(group.memberIDs.count) person](inflect: true)")
+                                    Text("^[\(group.memberIDs.count) member](inflect: true)")
                                         .font(.footnote)
                                         .foregroundStyle(Ink.secondary)
                                 }
@@ -188,7 +188,6 @@ private struct SearchContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 SectionHeader("Try asking")
-                    .padding(.horizontal, Depth.rowPadding.leading)
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(SearchModel.examples.enumerated()), id: \.element) { index, example in
                         if index > 0 { Divider().overlay(Ink.hairline) }

@@ -63,6 +63,23 @@ struct BalanceCacheUnitTests {
         #expect(cache.cachedGroupCount == 0)
     }
 
+    @Test func aChangeMarkDiffersAfterAWriteToOneOfItsGroupsOnly() {
+        let cache = BalanceCache()
+        let other = GroupID()
+        let mark = cache.changeMark(for: [group])
+        // reading the group, and a write to another one, leave it as it was
+        _ = cache.ledger(for: group) { ledger(100) }
+        cache.invalidate(other)
+        #expect(cache.changeMark(for: [group]) == mark)
+
+        cache.invalidate(group)
+        let written = cache.changeMark(for: [group])
+        #expect(written != mark)
+        // a write that names no group may have been in this one
+        cache.invalidateAll()
+        #expect(cache.changeMark(for: [group]) != written)
+    }
+
     @Test func failedComputationsAreNotCached() {
         struct Failure: Error {}
         let cache = BalanceCache()

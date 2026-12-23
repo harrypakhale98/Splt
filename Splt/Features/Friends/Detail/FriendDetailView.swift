@@ -29,6 +29,7 @@ private struct FriendDetailContent: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dataServices) private var services
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var model: FriendDetailModel
     @State private var settleRequest: SettleRequest?
@@ -38,7 +39,7 @@ private struct FriendDetailContent: View {
     @State private var showsMerge = false
     /// The invite made for this person, while it is being sent.
     @State private var inviteRequest: InviteRequest?
-    /// The person the block dialog asks about, while it shows.
+    /// The person the block alert asks about, while it shows.
     @State private var blockTarget: Person?
     @State private var newName = ""
     private let visibility = FriendVisibilityStore()
@@ -68,6 +69,7 @@ private struct FriendDetailContent: View {
                     systemImage: "person.2",
                     description: "This person may have been removed."
                 )
+                .paperBackground()
                 .navigationBarTitleDisplayMode(.inline)
             }
         }
@@ -135,10 +137,14 @@ private struct FriendDetailContent: View {
                 RaisedRows {
                     ForEach(model.groupRows) { row in
                         NavigationLink(value: Route.group(row.groupID.rawValue)) {
-                            HStack {
+                            // large text has no room beside the name, so the amounts go underneath it
+                            let stacked = typeSize.isAccessibilitySize
+                            let layout = stacked
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+                            layout {
                                 Text(row.name)
-                                Spacer(minLength: 8)
-                                VStack(alignment: .trailing) {
+                                if !stacked { Spacer(minLength: 8) }
+                                VStack(alignment: stacked ? .leading : .trailing) {
                                     ForEach(row.amounts, id: \.currencyCode) { amount in
                                         BalanceFigure(money: amount)
                                     }
@@ -167,7 +173,7 @@ private struct FriendDetailContent: View {
                         ForEach(section.expenses, id: \.id) { expense in
                             NavigationLink(value: Route.expense(expense.id.rawValue)) {
                                 FriendTimelineRow(
-                                    expense: expense, payerName: model.payerText(for: expense),
+                                    expense: expense, payerText: model.payerText(for: expense),
                                     withFriend: model.netWithFriend(in: expense),
                                     showsDate: model.timelineGrouping == .month
                                 )
@@ -257,6 +263,7 @@ private struct PaymentRow: View {
     let model: FriendDetailModel
 
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var asks = false
 
     var body: some View {
@@ -308,31 +315,34 @@ private struct PaymentRow: View {
 
     private var summary: some View {
         let isUndone = payment.isDeleted
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
         return VStack(alignment: .leading, spacing: 2) {
-            HStack {
+            layout {
                 Text(sentence)
                     .strikethrough(isUndone)
-                Spacer(minLength: 8)
+                if !stacked { Spacer(minLength: 8) }
                 Text(MoneyFormatting.magnitudeString(payment.amount, locale: locale))
                     .font(Typeface.figure)
                     .strikethrough(isUndone)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .layoutPriority(1)
             }
-            HStack(spacing: 6) {
-                // the short date the expense rows use, with the year only when it isn't this one
-                Text(payment.date, format: Calendar.current.isDate(payment.date, equalTo: .now, toGranularity: .year)
-                     ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
-                if !payment.note.isEmpty {
-                    Text(payment.note)
-                }
-                if isUndone {
-                    Text("Undone")
-                }
-            }
-            .font(.footnote)
-            .foregroundStyle(Ink.secondary)
+            Text(verbatim: caption)
+                .font(.footnote)
+                .foregroundStyle(Ink.secondary)
         }
         .foregroundStyle(isUndone ? Ink.secondary : Ink.text)
         .accessibilityElement(children: .combine)
+    }
+
+    /// "Nov 14 · Cash · Undone", with the short date the expense rows use.
+    private var caption: String {
+        var parts = [ListDates.day(payment.date, locale: locale)]
+        if !payment.note.isEmpty { parts.append(payment.note) }
+        if payment.isDeleted { parts.append(String(localized: "Undone")) }
+        return parts.joined(separator: " \u{00B7} ")
     }
 
     private var sentence: String {
@@ -353,6 +363,8 @@ private struct BalanceFigure: View {
         Text(MoneyFormatting.string(money, locale: locale, showsSign: true))
             .font(Typeface.figure)
             .foregroundStyle(Ink.direction(of: money.minorUnits))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .accessibilityLabel(spoken)
     }
 

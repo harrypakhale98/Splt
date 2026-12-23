@@ -4,7 +4,8 @@ import SwiftUI
 /// One shared expense on the timeline: what it was, who paid, and what it came to.
 struct FriendTimelineRow: View {
     let expense: Expense
-    let payerName: String
+    /// "You and Jonas Weber paid", as in the group's list.
+    let payerText: String
     /// What the friend owes you for it (positive) or you owe them (negative).
     let withFriend: Money?
     /// Under month headings the row says its day; under day headings the heading says it.
@@ -54,16 +55,16 @@ struct FriendTimelineRow: View {
             if let withFriend = withFriendText {
                 Text(withFriend)
                     .font(.footnote)
-                    .foregroundStyle(Ink.secondary)
+                    .foregroundStyle(Ink.direction(of: self.withFriend?.minorUnits ?? 0))
                     .monospacedDigit()
             }
         }
     }
 
-    /// "Paid by you and Sam", with the day when the row says it.
+    /// "You and Sam paid", with the day when the row says it.
     private var payerLine: String {
-        guard showsDate else { return String(localized: "Paid by \(payerName)") }
-        return String(localized: "Paid by \(payerName) \u{00B7} \(ListDates.day(expense.date, locale: locale))")
+        guard showsDate else { return payerText }
+        return String(localized: "\(payerText) · \(ListDates.day(expense.date, locale: locale))")
     }
 
     /// "you lent $10.00" or "you owe $3.00". Nil when the two of you are even on it.

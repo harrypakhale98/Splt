@@ -6,7 +6,7 @@ struct PersonSelection: Identifiable {
 }
 
 /// Who is in the split and how it is divided: the method switcher, the Split Bar (or a list), and
-/// under it the people left out, each a tap away from joining. "Edit people" opens a picker with
+/// under it the people left out, each a tap away from joining. "Edit People" opens a picker with
 /// everyone, which is how someone comes out however narrow their part of the bar is. Tapping someone
 /// on the bar still opens Fine Tune.
 struct SplitBarSection: View {
@@ -28,7 +28,7 @@ struct SplitBarSection: View {
                 Spacer()
                 // in Items the people come from the items, so there is no one to add or take out here
                 if !isItemized {
-                    Button("Edit people") {
+                    Button("Edit People") {
                         onInteract()
                         onEditPeople()
                     }

@@ -404,7 +404,7 @@ struct StatusBroadcasterTests {
 struct SyncStatusTests {
     @Test func everyStatusHasFriendlyText() {
         let all: [SyncStatus] = [
-            .idle, .idleWithLocalGroups(2), .syncing, .waitingToSend, .offline, .noAccount, .restricted,
+            .idle, .idleWithLocalGroups, .syncing, .waitingToSend, .offline, .noAccount, .restricted,
             .error("Storage is full."), .unavailable(.starting), .unavailable(.simulator), .unavailable(.developerBuild), .unavailable(.notSetUp),
         ]
         for status in all {
@@ -420,7 +420,7 @@ struct SyncStatusTests {
         #expect(SyncStatus.syncing.isConnected)
         // changes that wait, and groups kept on this phone, do not stop an invite from being made
         #expect(SyncStatus.waitingToSend.isConnected)
-        #expect(SyncStatus.idleWithLocalGroups(1).isConnected)
+        #expect(SyncStatus.idleWithLocalGroups.isConnected)
         #expect(!SyncStatus.offline.isConnected)
         #expect(!SyncStatus.unavailable(.notSetUp).isConnected)
     }
@@ -433,12 +433,11 @@ struct SyncStatusTests {
         #expect(status.symbolName != SyncStatus.idle.symbolName)
     }
 
-    @Test func upToDateSaysHowManyGroupsAreOnlyOnThisPhone() {
-        let status = SyncStatus.idleWithLocalGroups(3)
+    @Test func upToDateSaysWhenSomethingIsOnlyOnThisPhone() {
+        let status = SyncStatus.idleWithLocalGroups
         #expect(status.title == SyncStatus.idle.title)
-        #expect(status.detail == "3 groups are only on this iPhone.")
+        // no number: a friend's expenses count too, and they are in no group the person could count
+        #expect(status.detail == "Some groups or expenses are only on this iPhone.")
         #expect(status.detail != SyncStatus.idle.detail)
-        // one group reads as one, which the String Catalog's plural forms provide
-        #expect(SyncStatus.idleWithLocalGroups(1).detail == "1 group is only on this iPhone.")
     }
 }

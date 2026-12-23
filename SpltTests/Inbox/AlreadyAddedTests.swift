@@ -401,6 +401,24 @@ struct AlreadyAddedTests {
         #expect(try setup.live() == [dinner.id])
     }
 
+    @Test func theQuestionALinkAsksIsNotClosedByThatLink() throws {
+        let setup = try Setup()
+        let payment = try setup.pay("Taqueria")
+        let dinner = try setup.typeIn("Dinner")
+        let router = Router()
+        router.open(.payment(payment.id))
+        setup.controller.openLinkedPayment(router: router)
+        // the list hears of the link only now
+        setup.controller.closeSheets(for: router)
+        #expect(setup.controller.asking?.match.expense.id == dinner.id)
+
+        // another link, to a different screen, takes the question away and the payment waits
+        router.open(.activity)
+        setup.controller.closeSheets(for: router)
+        #expect(setup.controller.asking == nil)
+        #expect(setup.status(payment) == .pending)
+    }
+
     // MARK: Wrapping up a trip
 
     private func wrapUp(_ payments: [PendingPayment], in setup: Setup) -> InboxReview.WrapUp {
@@ -433,7 +451,7 @@ struct AlreadyAddedTests {
         #expect(setup.inbox.state.memory(for: taqueria) == nil)
     }
 
-    @Test func tickingOneThatLooksAddedSplitsItAllTheSame() throws {
+    @Test func turningOnOneThatLooksAddedSplitsItAllTheSame() throws {
         let setup = try Setup()
         let taqueria = try setup.pay("Taqueria")
         try setup.typeIn("Dinner")
@@ -468,16 +486,18 @@ struct AlreadyAddedTests {
         var choices = choices(for: wrapUp, in: setup)
         #expect(choices.kept == [taqueria.id])
 
-        // your other iPhone syncs the dinner in: nothing is saved and the sheet unticks it
+        // your other iPhone syncs the dinner in: nothing is saved and the sheet turns it off
         let dinner = try setup.typeIn("Dinner")
         let first = setup.controller.wrapUp(wrapUp, choices: &choices)
         #expect(!first)
         #expect(choices.kept.isEmpty)
         #expect(choices.added[taqueria.id]?.expense.id == dinner.id)
         #expect(try setup.live() == [dinner.id])
-        #expect(setup.controller.errorMessage == nil)
+        #expect(setup.controller.wrapUpError == nil)
+        // Splt turned it off, not the person, so a link has nothing to wait for
+        #expect(!choices.isChanged)
 
-        // and gone again: it is ticked, never marked Mine unasked
+        // and gone again: it is turned on, never marked Mine unasked
         try setup.services.expenses.delete(id: dinner.id)
         let second = setup.controller.wrapUp(wrapUp, choices: &choices)
         #expect(!second)
@@ -488,5 +508,73 @@ struct AlreadyAddedTests {
         let third = setup.controller.wrapUp(wrapUp, choices: &choices)
         #expect(third)
         #expect(setup.status(taqueria) == .split)
+    }
+
+    @Test func aWrapUpThatStopsPartWayKeepsTheChoicesAndAddsNothingTwice() throws {
+        let setup = try Setup()
+        let taxi = try setup.pay("Taxi", cents: 2_400)
+        let hotel = try setup.pay("Hotel", cents: 9_000)
+        let coffee = try setup.pay("Blue Bottle", cents: 640)
+        let wrapUp = wrapUp([taxi, hotel, coffee], in: setup)
+        var choices = choices(for: wrapUp, in: setup)
+        #expect(!choices.isChanged)
+        choices.kept.remove(coffee.id)
+        // a link waits from here on, so it can't close the sheet and lose this
+        #expect(choices.isChanged)
+
+        // the taxi is saved, and then the iPhone is full
+        let splits = setup.controller.splitsPayment
+        setup.controller.splitsPayment = { payment, trip in
+            guard payment.id != hotel.id else { throw CocoaError(.fileWriteOutOfSpace) }
+            return try splits(payment, trip)
+        }
+        let first = setup.controller.wrapUp(wrapUp, choices: &choices)
+        #expect(!first)
+        // said on the sheet: an alert on the list behind would close it
+        #expect(setup.controller.wrapUpError == "Splt couldn't add Hotel. Try again.")
+        #expect(setup.controller.errorMessage == nil)
+        // the taxi is done and leaves the sheet, and the others stay as they were left
+        #expect(setup.controller.undecided(in: wrapUp, choices: choices).map(\.id) == [hotel.id, coffee.id])
+        #expect(choices.kept.contains(hotel.id))
+        #expect(!choices.kept.contains(coffee.id))
+        #expect(choices.isChanged)
+        #expect(setup.status(coffee) == .pending)
+
+        setup.controller.splitsPayment = splits
+        let second = setup.controller.wrapUp(wrapUp, choices: &choices)
+        #expect(second)
+        #expect(setup.controller.wrapUpError == nil)
+        #expect(try setup.services.expenses.expenses(in: setup.flat.id, includeDeleted: false).map(\.title).sorted() == ["Hotel", "Taxi"])
+        #expect(setup.status(coffee) == .dismissed)
+    }
+
+    @Test func anExpenseMadeWhileTheInboxCouldNotBeWrittenIsNotMadeAgain() throws {
+        let setup = try Setup()
+        let taxi = try setup.pay("Taxi", cents: 2_400)
+        let hotel = try setup.pay("Hotel", cents: 9_000)
+        // looks added already, and turned on all the same, so nothing but the earlier try says it is done
+        let cab = try setup.typeIn("Cab", cents: 2_400)
+        let wrapUp = wrapUp([taxi, hotel], in: setup)
+        var choices = choices(for: wrapUp, in: setup)
+        choices.kept.insert(taxi.id)
+
+        // the taxi's expense is saved but the payment isn't marked split, then the hotel fails
+        let splits = setup.controller.splitsPayment
+        setup.controller.splitsPayment = { payment, trip in
+            guard payment.id != hotel.id else { throw CocoaError(.fileWriteOutOfSpace) }
+            return try PaymentSplitter(services: setup.services).split(payment, into: trip, category: nil)
+        }
+        let first = setup.controller.wrapUp(wrapUp, choices: &choices)
+        #expect(!first)
+        #expect(setup.status(taxi) == .pending)
+        #expect(setup.controller.undecided(in: wrapUp, choices: choices).map(\.id) == [hotel.id])
+
+        setup.controller.splitsPayment = splits
+        let second = setup.controller.wrapUp(wrapUp, choices: &choices)
+        #expect(second)
+        #expect(try setup.services.expenses.expenses(in: setup.flat.id, includeDeleted: false).map(\.title).sorted() == ["Cab", "Hotel", "Taxi"])
+        #expect(setup.status(taxi) == .split)
+        #expect(setup.inbox.payment(id: taxi.id)?.expenseID == choices.made[taxi.id]?.id.rawValue)
+        #expect(setup.inbox.payment(id: taxi.id)?.expenseID != cab.id.rawValue)
     }
 }

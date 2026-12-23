@@ -30,6 +30,7 @@ struct SharesSplitEditor: View {
             }
         } header: {
             SectionHeader("Shares")
+                .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
     }

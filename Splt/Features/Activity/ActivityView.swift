@@ -100,7 +100,7 @@ private struct ActivityContent: View {
     }
 
     /// Your share this month, in the label-and-figure pattern of the Groups balance. Not a card:
-    /// it sits on the paper, and "See spending" opens the whole picture.
+    /// it sits on the paper, and "See Spending" opens the whole picture.
     private var spendingHeader: some View {
         Section {
             // no gap, and a smaller bottom inset, so the 44pt link keeps the header's old height
@@ -123,7 +123,7 @@ private struct ActivityContent: View {
                     router.push(.spending, in: .activity)
                 } label: {
                     HStack(spacing: 3) {
-                        Text("See spending")
+                        Text("See Spending")
                             .foregroundStyle(Ink.secondary)
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.semibold))

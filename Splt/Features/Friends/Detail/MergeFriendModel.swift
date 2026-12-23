@@ -43,7 +43,7 @@ final class MergeFriendModel {
         } catch let error as MergeError {
             errorMessage = error.message
         } catch {
-            errorMessage = String(localized: "Something went wrong. Please try again.")
+            errorMessage = String(localized: "Something went wrong. Try again.")
         }
     }
 }

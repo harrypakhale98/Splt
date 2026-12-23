@@ -488,13 +488,13 @@ struct SyncCoordinatorTests {
 
     // MARK: Groups only on this phone
 
-    @Test func groupsAnotherAccountLeftHereAreCountedUnderUpToDate() throws {
+    @Test func groupsAnotherAccountLeftHereAreSaidUnderUpToDate() throws {
         let rig = try rig(expenses: false)
         let services = rig.device.services
         try rig.coordinator.begin(user: "_alice")
         rig.coordinator.markReady()
         let me = try #require(try services.people.me()).id
-        // not counted: the hidden group behind a friend, and a group deleted before the switch
+        // not counted: the hidden group behind a friend with nothing in it, and a group deleted before the switch
         try services.groups.create(SplitGroup(
             name: "Sam", symbol: "person.fill", currencyCode: "USD", kind: .friend, memberIDs: [me, rig.populated.sam.id]
         ))
@@ -505,15 +505,15 @@ struct SyncCoordinatorTests {
 
         try rig.coordinator.accountChanged(.switched(to: "_bob"))
         #expect(rig.device.adapter.metadata.isDetached(zoneName: rig.populated.zone))
-        #expect(rig.coordinator.status == .idleWithLocalGroups(1))
+        #expect(rig.coordinator.status == .idleWithLocalGroups)
 
-        // deleted here, it is no longer a group on this phone
+        // deleted here, it is no longer a group on this phone, and the friend's empty one is still nothing to say
         try services.groups.delete(id: rig.populated.group.id)
         try rig.coordinator.reconcile()
         #expect(rig.coordinator.status == .idle)
     }
 
-    @Test func aGroupWhoseICloudDataWasDeletedIsCountedAndItsEditsAreNotWaiting() throws {
+    @Test func aGroupWhoseICloudDataWasDeletedIsSaidAndItsEditsAreNotWaiting() throws {
         let rig = try rig()
         rig.coordinator.waitingGrace = .zero
         rig.coordinator.markReady()
@@ -522,12 +522,157 @@ struct SyncCoordinatorTests {
 
         let zone = CKRecordZone.ID(zoneName: rig.populated.zone, ownerName: CKCurrentUserDefaultName)
         try rig.coordinator.fetchedZones(modified: [], deleted: [(zone, .purged)])
-        #expect(rig.coordinator.status == .idleWithLocalGroups(1))
+        #expect(rig.coordinator.status == .idleWithLocalGroups)
 
         // a later edit stays on this phone, so it waits for nothing
         try rig.populated.addExpense("Lunch", cents: 800)
         try rig.coordinator.reconcile()
-        #expect(rig.coordinator.status == .idleWithLocalGroups(1))
+        #expect(rig.coordinator.status == .idleWithLocalGroups)
+    }
+
+    @Test func aLocalCopyThatICloudReportsDeletedIsNoLongerSaid() throws {
+        let rig = try rig()
+        rig.coordinator.waitingGrace = .zero
+        rig.coordinator.markReady()
+        try sendEverything(rig)
+        let zone = CKRecordZone.ID(zoneName: rig.populated.zone, ownerName: CKCurrentUserDefaultName)
+        try rig.coordinator.fetchedZones(modified: [], deleted: [(zone, .purged)])
+        #expect(rig.coordinator.status == .idleWithLocalGroups)
+
+        // as after a phone still on 1.0.0 sent the group back and it was deleted there: its records are
+        // retired here without an edit, and the reconcile that follows the save sees that they are
+        try rig.coordinator.fetchedZones(modified: [], deleted: [(zone, .deleted)])
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idle)
+    }
+
+    /// The hidden group behind Sam, kept on this phone only since its iCloud data was deleted. The
+    /// group everyone sees is still in iCloud, and nothing waits to be sent.
+    private func friendGroupOnlyOnThisPhone(_ rig: Rig) throws -> (group: SplitGroup, me: PersonID) {
+        let services = rig.device.services
+        try rig.coordinator.begin(user: "_alice")
+        rig.coordinator.waitingGrace = .zero
+        rig.coordinator.markReady()
+        let me = try #require(try services.people.me()).id
+        let friend = SplitGroup(
+            name: "Sam", symbol: "person.fill", currencyCode: "USD", kind: .friend, memberIDs: [me, rig.populated.sam.id]
+        )
+        try services.groups.create(friend)
+        try sendEverything(rig)
+        let zone = CKRecordZone.ID(zoneName: friend.id.description, ownerName: CKCurrentUserDefaultName)
+        try rig.coordinator.fetchedZones(modified: [], deleted: [(zone, .purged)])
+        #expect(rig.device.adapter.metadata.isDetached(zoneName: friend.id.description))
+        #expect(!rig.device.adapter.metadata.isDetached(zoneName: rig.populated.zone))
+        return (friend, me)
+    }
+
+    @Test func aFriendsHiddenGroupIsSaidOnlyWhileItHoldsALiveExpense() throws {
+        let rig = try rig()
+        let services = rig.device.services
+        let (friend, me) = try friendGroupOnlyOnThisPhone(rig)
+        // empty, it is on no list and holds nothing the person could miss
+        #expect(rig.coordinator.status == .idle)
+
+        // the first expense with that friend never reaches iCloud
+        let coffee = Expense(
+            groupID: friend.id, title: "Coffee", total: usdAmount(900), date: rig.device.clock.start,
+            paidBy: me, split: .equal(participants: [me, rig.populated.sam.id])
+        )
+        try services.expenses.add(coffee)
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idleWithLocalGroups)
+        #expect(SyncStatus.idleWithLocalGroups.detail == "Some groups or expenses are only on this iPhone.")
+
+        // a second one changes nothing, and neither does deleting one of the two
+        let tea = Expense(
+            groupID: friend.id, title: "Tea", total: usdAmount(400), date: rig.device.clock.start,
+            paidBy: me, split: .equal(participants: [me, rig.populated.sam.id])
+        )
+        try services.expenses.add(tea)
+        try services.expenses.delete(id: coffee.id)
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idleWithLocalGroups)
+
+        // the last one goes: a deleted expense is history, not something still to sync
+        try services.expenses.delete(id: tea.id)
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idle)
+
+        // and comes back with Restore
+        try services.expenses.restore(id: tea.id)
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idleWithLocalGroups)
+    }
+
+    @Test func aFriendsHiddenGroupIsSaidWhileItHoldsALivePayment() throws {
+        let rig = try rig()
+        let services = rig.device.services
+        let (friend, me) = try friendGroupOnlyOnThisPhone(rig)
+        #expect(rig.coordinator.status == .idle)
+
+        let payment = Payment(
+            groupID: friend.id, payer: rig.populated.sam.id, receiver: me, amount: usdAmount(500), date: rig.device.clock.start
+        )
+        try services.payments.record(payment)
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idleWithLocalGroups)
+
+        try services.payments.undo(id: payment.id)
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idle)
+
+        try services.payments.restore(id: payment.id)
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idleWithLocalGroups)
+    }
+
+    @Test func whatIsOnlyOnThisPhoneIsSaidAgainAtTheNextLaunch() throws {
+        let rig = try rig()
+        let (friend, me) = try friendGroupOnlyOnThisPhone(rig)
+        try rig.device.services.payments.record(Payment(
+            groupID: friend.id, payer: me, receiver: rig.populated.sam.id, amount: usdAmount(250), date: rig.device.clock.start
+        ))
+
+        let relaunched = SyncCoordinator(services: rig.device.services, adapter: rig.device.adapter)
+        #expect(relaunched.status == .idle)
+        try relaunched.begin(user: "_alice")
+        #expect(relaunched.status == .idleWithLocalGroups)
+    }
+
+    @Test func aBatchForAGroupInICloudDoesNotReadTheLocalCopiesAgain() throws {
+        let rig = try rig()
+        let services = rig.device.services
+        let (friend, me) = try friendGroupOnlyOnThisPhone(rig)
+        let coffee = Expense(
+            groupID: friend.id, title: "Coffee", total: usdAmount(900), date: rig.device.clock.start,
+            paidBy: me, split: .equal(participants: [me, rig.populated.sam.id])
+        )
+        try services.expenses.add(coffee)
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.status == .idleWithLocalGroups)
+        let looks = rig.coordinator.localCopyLooks
+
+        // another phone renames the dinner in the group that is in iCloud: the batch is applied and reconciled
+        let dinner = try #require(try services.expenses.expenses(in: rig.populated.group.id).first)
+        var newer = try #require(try rig.device.tracker.payload(recordType: .expense, recordName: dinner.id.description))
+        newer.modifiedAt = newer.modifiedAt.addingTimeInterval(3_600)
+        newer.fields.set("title", "Brunch")
+        let zone = rig.device.adapter.metadata.zoneID(forZoneName: rig.populated.zone)
+        let record = RecordMapper.record(for: newer, in: zone, systemFields: newer.systemFields)
+        let plans = rig.privateQueue.plans.count
+        try rig.coordinator.fetchedRecords(modifications: [record], deletions: [])
+        try rig.coordinator.reconcile()
+        #expect(try services.expenses.expenses(in: rig.populated.group.id).map(\.title) == ["Brunch"])
+        #expect(rig.privateQueue.plans.count == plans)
+        #expect(rig.coordinator.localCopyLooks == looks)
+        #expect(rig.coordinator.status == .idleWithLocalGroups)
+
+        // a change in the local copy itself is looked at, once
+        try services.expenses.delete(id: coffee.id)
+        try rig.coordinator.reconcile()
+        try rig.coordinator.reconcile()
+        #expect(rig.coordinator.localCopyLooks == looks + 1)
+        #expect(rig.coordinator.status == .idle)
     }
 
     @Test func signingOutShowsNoAccountAndSigningBackInClearsIt() throws {
@@ -964,10 +1109,10 @@ struct SyncStatusMachineTests {
         #expect(machine.status == .idle)
     }
 
-    @Test func groupsOnlyOnThisPhoneAreCountedOnlyWhenUpToDate() {
+    @Test func groupsOnlyOnThisPhoneAreSaidOnlyWhenUpToDate() {
         var machine = SyncStatusMachine()
-        machine.localOnlyGroups = 2
-        #expect(machine.status == .idleWithLocalGroups(2))
+        machine.hasLocalOnlyGroups = true
+        #expect(machine.status == .idleWithLocalGroups)
         machine.isWaitingToSend = true
         #expect(machine.status == .waitingToSend)
         machine.isWaitingToSend = false
@@ -977,7 +1122,7 @@ struct SyncStatusMachineTests {
         machine.isOnline = false
         #expect(machine.status == .offline)
         machine.isOnline = true
-        machine.localOnlyGroups = 0
+        machine.hasLocalOnlyGroups = false
         #expect(machine.status == .idle)
     }
 }

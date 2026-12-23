@@ -11,6 +11,7 @@ struct GroupSettingsView: View {
     var onGroupRemoved: () -> Void = {}
 
     @Environment(\.dataServices) private var services
+    @Environment(\.dismiss) private var dismiss
     @Environment(Router.self) private var router: Router?
 
     var body: some View {
@@ -27,6 +28,11 @@ struct GroupSettingsView: View {
             )
         } else {
             EmptyStateView.dataUnavailable
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", role: .close) { dismiss() }
+                    }
+                }
         }
     }
 }
@@ -89,6 +95,7 @@ private struct GroupSettingsForm: View {
                     systemImage: "person.3",
                     description: "This group may have been deleted."
                 )
+                .paperBackground()
             }
         }
         .navigationTitle("Group Settings")
@@ -257,7 +264,7 @@ private struct GroupSettingsForm: View {
                 if let data = try? await item.loadTransferable(type: Data.self) {
                     await model.setCover(data)
                 } else {
-                    model.errorMessage = String(localized: "That photo could not be loaded.")
+                    model.errorMessage = String(localized: "That photo couldn't be loaded.")
                 }
             }
         }
@@ -351,6 +358,8 @@ private struct GroupSettingsForm: View {
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .monospacedDigit()
+                            // typed here, so not the grey of a value that is only read
+                            .foregroundStyle(Ink.text)
                     }
                 }
             }

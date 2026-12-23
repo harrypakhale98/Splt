@@ -50,7 +50,7 @@ struct RaisedRows<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        Group(subviews: content) { rows in
+        Group(subviews: content.labeledContentStyle(InkValueStyle())) { rows in
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 row.raisedRow(RaisedPosition(index: index, count: rows.count), padding: padding)
             }
@@ -111,6 +111,9 @@ enum Depth {
     /// The space between a card's edge and the content of a row.
     static let rowPadding = EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
 
+    /// The least height of a row's part of its card, so the first, middle and last rows match.
+    static let rowMinHeight: CGFloat = 52
+
     /// The corner of every card, whether it is a `cardSurface()` or a run of `raisedRow()`s.
     static let cardRadius: CGFloat = 24
     /// The corner of smaller boxes on the page or on a card: buttons, tiles, chips, fields.
@@ -148,16 +151,18 @@ extension View {
         radius: CGFloat = Depth.cardRadius,
         padding: EdgeInsets = Depth.rowPadding
     ) -> some View {
-        listRowInsets(
-            EdgeInsets(
-                top: padding.top + (position.startsCard ? Depth.roomAbove : 0),
-                leading: padding.leading + Depth.pageMargin,
-                bottom: padding.bottom + (position.endsCard ? Depth.roomBelow : 0),
-                trailing: padding.trailing + Depth.pageMargin
+        frame(minHeight: max(0, Depth.rowMinHeight - padding.top - padding.bottom))
+            .labeledContentStyle(InkValueStyle())
+            .listRowInsets(
+                EdgeInsets(
+                    top: padding.top + (position.startsCard ? Depth.roomAbove : 0),
+                    leading: padding.leading + Depth.pageMargin,
+                    bottom: padding.bottom + (position.endsCard ? Depth.roomBelow : 0),
+                    trailing: padding.trailing + Depth.pageMargin
+                )
             )
-        )
-        .listRowBackground(RaisedRowBackground(position: position, radius: radius, dividerInset: padding.leading))
-        .listRowSeparator(.hidden)
+            .listRowBackground(RaisedRowBackground(position: position, radius: radius, dividerInset: padding.leading))
+            .listRowSeparator(.hidden)
     }
 
     /// Lifts just the card when a raised row's context menu opens, rather than the whole row.
@@ -183,6 +188,18 @@ extension View {
     /// initials keep their exact contrast. Apply to the filled circle, beneath any initials.
     func solidDisc(diameter: CGFloat) -> some View {
         modifier(SolidDisc(diameter: diameter))
+    }
+}
+
+/// Sets a labeled row's value in `Ink.secondary`. The system's own grey is only 3.4:1 on a card. A value
+/// that brings its own color, such as an amount, keeps it.
+private struct InkValueStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        LabeledContent {
+            configuration.content.foregroundStyle(Ink.secondary)
+        } label: {
+            configuration.label
+        }
     }
 }
 

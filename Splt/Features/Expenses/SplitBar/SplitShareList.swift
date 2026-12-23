@@ -14,6 +14,7 @@ struct SplitShareList: View {
     var hues: [PersonID: Int]?
 
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,17 +30,20 @@ struct SplitShareList: View {
     private func row(_ segment: SplitBarSegment) -> some View {
         let name = segment.id == currentPerson ? String(localized: "You") : segment.person.name
         let percent = data.scale > 0 ? Double(segment.weight) / Double(data.scale) * 100 : 0
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                identity(segment, name: name)
-                Spacer(minLength: 8)
-                amounts(segment, percent: percent)
-                if data.canDrag { steppers(segment, name: name) }
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                identity(segment, name: name)
-                amounts(segment, percent: percent)
-                if data.canDrag { steppers(segment, name: name) }
+        return Group {
+            // every row the same way at the largest text, or a short name alone would sit beside its amount
+            if typeSize.isAccessibilitySize {
+                stackedRow(segment, name: name, percent: percent)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        identity(segment, name: name)
+                        Spacer(minLength: 8)
+                        amounts(segment, percent: percent, alignment: .trailing)
+                        if data.canDrag { steppers(segment, name: name) }
+                    }
+                    stackedRow(segment, name: name, percent: percent)
+                }
             }
         }
         .padding(.vertical, 10)
@@ -62,6 +66,15 @@ struct SplitShareList: View {
         }
     }
 
+    private func stackedRow(_ segment: SplitBarSegment, name: String, percent: Double) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            identity(segment, name: name)
+            amounts(segment, percent: percent, alignment: .leading)
+            if data.canDrag { steppers(segment, name: name) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func identity(_ segment: SplitBarSegment, name: String) -> some View {
         HStack(spacing: 10) {
             if let hue = hues?[segment.id] {
@@ -73,8 +86,8 @@ struct SplitShareList: View {
         }
     }
 
-    private func amounts(_ segment: SplitBarSegment, percent: Double) -> some View {
-        VStack(alignment: .trailing, spacing: 0) {
+    private func amounts(_ segment: SplitBarSegment, percent: Double, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 0) {
             if let amount = segment.amount {
                 SignedAmount(money: amount).font(Typeface.figure)
                     .contentTransition(.numericText(value: Double(amount.minorUnits)))

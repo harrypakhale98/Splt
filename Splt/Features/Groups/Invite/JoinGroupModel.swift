@@ -65,7 +65,7 @@ final class JoinGroupModel {
     func join(as person: Person) {
         do {
             guard let me = try services.people.me() else {
-                errorMessage = String(localized: "Something went wrong. Please try again.")
+                errorMessage = String(localized: "Something went wrong. Try again.")
                 return
             }
             try merger.merge(person.id, into: me.id)
@@ -78,7 +78,7 @@ final class JoinGroupModel {
         } catch let error as MergeError {
             errorMessage = error.message
         } catch {
-            errorMessage = String(localized: "Something went wrong. Please try again.")
+            errorMessage = String(localized: "Something went wrong. Try again.")
         }
     }
 

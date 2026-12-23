@@ -146,7 +146,7 @@ final class SyncCoordinator {
         try adoptIdentity()
         showsShares = true
         publishShares()
-        countLocalOnlyGroups()
+        lookAtLocalCopies()
     }
 
     /// Sync is stopping or nobody is signed in, so this phone can no longer tell who has which group.
@@ -177,8 +177,8 @@ final class SyncCoordinator {
         try finishLeaves(givingUpOn: refused)
         let plan = try adapter.collectOutgoing()
         noteOutgoing(!plan.isEmpty)
-        // a group kept only on this phone may just have been deleted here
-        countLocalOnlyGroups()
+        // a group kept only on this phone may just have been deleted here, or the last expense in one
+        localCopyContentsMayHaveChanged()
         guard !plan.isEmpty else { return }
         // a change made here can be the row that says someone was removed, which their older rows stop counting at
         publishShares(recordsChangedIn: Set((plan.saves + plan.deletes).map(\.zoneID.zoneName)))
@@ -418,28 +418,67 @@ final class SyncCoordinator {
 
     // MARK: Groups only on this phone
 
-    /// The local copies the count was last made from.
-    private var countedLocalCopies: Set<String>?
-
-    /// Sync bookkeeping changes with every batch, so the groups are only counted again when the set of
-    /// local copies did.
-    private func localCopiesMayHaveChanged() {
-        guard adapter.metadata.detachedZones != countedLocalCopies else { return }
-        countLocalOnlyGroups()
+    /// What a look at the local copies goes by: which groups they are, and the balance cache's mark of
+    /// every change to a group, expense or payment in them.
+    private struct LocalCopies: Equatable {
+        var zones: Set<String>
+        var changes: BalanceCache.ChangeMark
     }
 
-    /// Counts the groups kept on this phone only: live groups that are in no zone of this iCloud account,
-    /// because another account left them here or their iCloud data was deleted. They never sync, and
-    /// "Up to Date" says so. The hidden group behind a friend is not one the person would count.
-    private func countLocalOnlyGroups() {
-        let copies = adapter.metadata.detachedZones
-        countedLocalCopies = copies
-        var count = 0
-        if let copies, !copies.isEmpty {
-            let groups = (try? services.groups.groups(includeArchived: true)) ?? []
-            count = groups.filter { $0.kind != .friend && copies.contains($0.id.description) }.count
+    /// The local copies as they were when the store was last read for them.
+    private var lookedAt: LocalCopies?
+    /// That read failed, so the next reconcile asks again whether or not anything changed.
+    private var lookFailed = false
+    /// How often the store was read for them. Tests check that a batch from iCloud adds nothing.
+    private(set) var localCopyLooks = 0
+
+    private var localCopies: LocalCopies {
+        let zones = adapter.metadata.detachedZones ?? []
+        let groups = Set(zones.compactMap(GroupID.init(uuidString:)))
+        return LocalCopies(zones: zones, changes: services.environment.balanceCache.changeMark(for: groups))
+    }
+
+    /// Sync bookkeeping changes many times with every batch, so the store is only read again when the
+    /// set of local copies did.
+    private func localCopiesMayHaveChanged() {
+        guard (adapter.metadata.detachedZones ?? []) != lookedAt?.zones else { return }
+        lookAtLocalCopies()
+    }
+
+    /// A reconcile follows every save, a batch from iCloud as much as an edit made here. So the store is
+    /// only read again when something in a local copy changed, which the balance cache hears of with
+    /// every edit, delete and undo: a batch for the groups that are in iCloud reads nothing. This is how
+    /// the first expense with a friend, or the last one going, changes what "Up to Date" says.
+    private func localCopyContentsMayHaveChanged() {
+        guard lookFailed || localCopies != lookedAt else { return }
+        lookAtLocalCopies()
+    }
+
+    /// Finds out whether anything is kept on this phone only: a live group that is in no zone of this
+    /// iCloud account, because another account left it here or its iCloud data was deleted. It never
+    /// syncs, and "Up to Date" says so. The hidden group behind a friend has no name and is on no list,
+    /// so it only counts while it holds an expense or payment that is not deleted. If the store cannot
+    /// be read, nothing is said until it can be.
+    private func lookAtLocalCopies() {
+        // the mark is taken before the read, so a write that lands meanwhile is looked at next time
+        let copies = localCopies
+        lookedAt = copies
+        lookFailed = false
+        var found = false
+        if !copies.zones.isEmpty {
+            localCopyLooks += 1
+            do {
+                found = try services.groups.groups(includeArchived: true).contains { group in
+                    guard copies.zones.contains(group.id.description) else { return false }
+                    if group.kind != .friend { return true }
+                    // the date of its newest live expense or payment, so nil when it holds neither
+                    return try services.groups.latestEntryDate(in: group.id) != nil
+                }
+            } catch {
+                lookFailed = true
+            }
         }
-        updateStatus { $0.localOnlyGroups = count }
+        updateStatus { $0.hasLocalOnlyGroups = found }
     }
 
     // MARK: Fetched

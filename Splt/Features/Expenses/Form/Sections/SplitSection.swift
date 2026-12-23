@@ -35,6 +35,7 @@ struct SplitSection: View {
                 Text(model.split.method.explanation)
             }
             .foregroundStyle(Ink.secondary)
+            .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
 
@@ -88,6 +89,7 @@ struct SharePreviewSection: View {
                 }
             } header: {
                 SectionHeader("Each person pays")
+                    .padding(.horizontal, Depth.pageMargin + 4)
             }
             .raisedSection()
         }

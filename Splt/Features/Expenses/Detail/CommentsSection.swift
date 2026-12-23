@@ -31,6 +31,8 @@ struct CommentsSection: View {
                     HStack(alignment: .bottom) {
                         TextField("Add a comment", text: $draft, axis: .vertical)
                             .lineLimit(1...5)
+                            // as tall as the button, so one line sits level with it
+                            .frame(minHeight: 44)
                             .submitLabel(.send)
                             .onSubmit(send)
                         Button(action: send) {

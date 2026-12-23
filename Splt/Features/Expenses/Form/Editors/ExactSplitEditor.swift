@@ -24,6 +24,7 @@ struct ExactSplitEditor: View {
             }
         } header: {
             SectionHeader("Amounts")
+                .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
     }

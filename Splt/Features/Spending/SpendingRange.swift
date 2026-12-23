@@ -16,10 +16,10 @@ enum SpendingRange: String, CaseIterable, Identifiable, Sendable {
     /// The menu's label.
     var title: String {
         switch self {
-        case .last12Months: String(localized: "Last 12 months")
-        case .thisYear: String(localized: "This year")
-        case .allTime: String(localized: "All time")
-        case .thisMonth: String(localized: "This month")
+        case .last12Months: String(localized: "Last 12 Months")
+        case .thisYear: String(localized: "This Year")
+        case .allTime: String(localized: "All Time")
+        case .thisMonth: String(localized: "This Month")
         }
     }
 

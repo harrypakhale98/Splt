@@ -94,7 +94,7 @@ final class ActivityModel {
             entries = try services.activity.entries(in: shownGroup, limit: limit)
             try loadRowActions()
         } catch {
-            errorMessage = String(localized: "Something went wrong. Please try again.")
+            errorMessage = String(localized: "Something went wrong. Try again.")
         }
         showMatches(atLeast: pageSize)
     }
@@ -111,7 +111,7 @@ final class ActivityModel {
             entries = try services.activity.entries(in: shownGroup, limit: limit)
             try loadRowActions()
         } catch {
-            errorMessage = String(localized: "Something went wrong. Please try again.")
+            errorMessage = String(localized: "Something went wrong. Try again.")
         }
         sentences = [:]
         filterGroups = groups.values
@@ -157,7 +157,7 @@ final class ActivityModel {
             do {
                 entries = try services.activity.entries(in: shownGroup, limit: limit)
             } catch {
-                errorMessage = String(localized: "Something went wrong. Please try again.")
+                errorMessage = String(localized: "Something went wrong. Try again.")
                 break
             }
             rebuildVisible()
@@ -166,7 +166,7 @@ final class ActivityModel {
         do {
             try loadRowActions()
         } catch {
-            errorMessage = String(localized: "Something went wrong. Please try again.")
+            errorMessage = String(localized: "Something went wrong. Try again.")
         }
     }
 
@@ -308,7 +308,7 @@ final class ActivityModel {
             try work()
             errorMessage = nil
         } catch {
-            errorMessage = String(localized: "Something went wrong. Please try again.")
+            errorMessage = String(localized: "Something went wrong. Try again.")
         }
         refresh()
     }

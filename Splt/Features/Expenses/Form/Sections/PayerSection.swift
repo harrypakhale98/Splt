@@ -43,7 +43,7 @@ struct PayerSection: View {
                         }
                     }
                     if let remaining = model.payerRemaining {
-                        RemainingRow(remaining: remaining, title: "Still to assign")
+                        RemainingRow(remaining: remaining)
                     }
                     if model.payer.selected.count > 1 {
                         Button("Split Evenly Between Payers", action: model.splitPaymentsEvenly)

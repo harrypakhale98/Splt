@@ -88,7 +88,7 @@ struct FullScreenReceiptView: View {
                     EmptyStateView(
                         title: "Receipt Unavailable",
                         systemImage: "doc.text.image",
-                        description: "The receipt photo could not be opened."
+                        description: "The receipt photo couldn't be opened."
                     )
                 } else {
                     Color.clear

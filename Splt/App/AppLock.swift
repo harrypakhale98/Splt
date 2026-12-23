@@ -131,7 +131,7 @@ private struct LockScreen: View {
                 .font(.system(size: 56, weight: .light))
                 .foregroundStyle(Ink.secondary)
                 .accessibilityHidden(true)
-            Text("Splt is Locked")
+            Text("Splt Is Locked")
                 .font(Typeface.heading)
                 .foregroundStyle(Ink.text)
             // while it is just covered, there is nothing to tap

@@ -31,6 +31,7 @@ struct ItemizedSplitEditor: View {
             }
         } header: {
             SectionHeader("Items")
+                .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
 
@@ -48,8 +49,11 @@ struct ItemizedSplitEditor: View {
             }
         } header: {
             SectionHeader("Tax, tip and discount")
+                .padding(.horizontal, Depth.pageMargin + 4)
         } footer: {
-            Text("These are shared in proportion to what each person ordered.").foregroundStyle(Ink.secondary)
+            Text("These are shared in proportion to what each person ordered.")
+                .foregroundStyle(Ink.secondary)
+                .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
     }
@@ -60,6 +64,8 @@ struct ItemizedSplitEditor: View {
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
+                // typed here, so not the grey of a value that is only read
+                .foregroundStyle(Ink.text)
         }
     }
 }

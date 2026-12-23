@@ -58,7 +58,7 @@ struct GroupExpenseRow: View {
             Image(systemName: expense.category.symbolName)
                 .font(.body)
                 .foregroundStyle(Ink.secondary)
-                .frame(width: 28, height: 28)
+                .frame(minWidth: 28, minHeight: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(expense.title)
@@ -140,7 +140,7 @@ struct GroupExpenseRow: View {
         } else if !summary.isCounted {
             parts.append(String(localized: "This expense can't be counted"))
         } else {
-            parts.append(String(localized: "You are not involved"))
+            parts.append(String(localized: "You're not involved"))
         }
         parts.append(expense.date.formatted(date: .long, time: .omitted))
         return parts.joined(separator: ". ")

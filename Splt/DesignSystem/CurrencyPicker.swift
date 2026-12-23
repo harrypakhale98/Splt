@@ -45,7 +45,7 @@ struct CurrencyPicker: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "Currency or Code")
+        .searchable(text: $query, prompt: "Search currencies")
     }
 
     private func row(_ option: CurrencyOption) -> some View {

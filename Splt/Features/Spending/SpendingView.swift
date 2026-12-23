@@ -189,7 +189,6 @@ private struct SpendingContent: View {
 
     private func header(_ title: LocalizedStringKey) -> some View {
         SectionHeader(title)
-            .padding(.horizontal, Depth.pageMargin + 4)
     }
 
     // MARK: Conversion

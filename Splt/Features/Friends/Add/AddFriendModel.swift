@@ -129,7 +129,7 @@ final class AddFriendModel {
         switch error as? Failure {
         case .emptyName: String(localized: "Enter a name first.")
         case .yourself: String(localized: "That invite is from you.")
-        default: String(localized: "Something went wrong. Please try again.")
+        default: String(localized: "Something went wrong. Try again.")
         }
     }
 }

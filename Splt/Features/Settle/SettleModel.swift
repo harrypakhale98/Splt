@@ -213,6 +213,40 @@ final class SettleModel {
         return MoneyTotals.sum(debts.map(\.amount))
     }
 
+    /// What several payments bring you or cost you in one currency.
+    struct DirectionTotal: Identifiable, Hashable, Sendable {
+        var isIncoming: Bool
+        var amount: Money
+
+        var id: String { "\(isIncoming ? "in" : "out")-\(amount.currencyCode)" }
+
+        var title: String { isIncoming ? String(localized: "You get") : String(localized: "You pay") }
+
+        /// The amount with its direction in words, for VoiceOver: "You get, $45.00".
+        func spoken(locale: Locale) -> String {
+            "\(title), \(MoneyFormatting.magnitudeString(amount, locale: locale))"
+        }
+    }
+
+    /// Both sides of several payments, one line per side and currency, never added or netted together. The
+    /// line worth most leads, and "You get" wins a tie. Empty when the payments all go one way, which
+    /// `totals` covers.
+    func directionTotals(unitValues: [String: Double] = [:]) -> [DirectionTotal] {
+        guard isBatch, let me else { return [] }
+        let incoming = MoneyTotals.sum(debts.filter { $0.creditor == me.id }.map(\.amount))
+        let outgoing = MoneyTotals.sum(debts.filter { $0.debtor == me.id }.map(\.amount))
+        guard !incoming.isEmpty, !outgoing.isEmpty else { return [] }
+        let lines = incoming.map { DirectionTotal(isIncoming: true, amount: $0) }
+            + outgoing.map { DirectionTotal(isIncoming: false, amount: $0) }
+        let weight = NetPosition.weigher(for: lines.map(\.amount), unitValues: unitValues)
+        return lines.sorted { lhs, rhs in
+            let left = weight(lhs.amount), right = weight(rhs.amount)
+            if left != right { return left > right }
+            if lhs.isIncoming != rhs.isIncoming { return lhs.isIncoming }
+            return lhs.amount.currencyCode < rhs.amount.currencyCode
+        }
+    }
+
     var canRecord: Bool {
         receipt == nil && !debts.isEmpty && (isBatch || (amount != nil && amountIssue == nil))
     }
@@ -332,6 +366,6 @@ enum SettleErrorMessage {
             default: break
             }
         }
-        return String(localized: "Something went wrong. Please try again.")
+        return String(localized: "Something went wrong. Try again.")
     }
 }

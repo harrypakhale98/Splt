@@ -50,7 +50,7 @@ enum SyncFailure: Equatable, Sendable {
         }
     }
 
-    static let genericMessage = String(localized: "Sync ran into a problem. Your changes are safe on this device and will be sent later.")
+    static let genericMessage = String(localized: "Sync ran into a problem. Your changes are safe on this iPhone and will be sent later.")
 
     /// What Settings should show, or nil when the failure does not need to be surfaced.
     /// For a failure that has no database, such as one at start, this is the wording for your own iCloud.
@@ -65,14 +65,14 @@ enum SyncFailure: Equatable, Sendable {
         case .quotaExceeded:
             switch scope {
             case .privateDatabase:
-                .error(String(localized: "Your iCloud storage is full. Free up space or buy more in Settings and Splt will finish syncing. Your changes are safe on this device."))
+                .error(String(localized: "Your iCloud storage is full. Free up space or buy more in the Settings app and Splt will finish syncing. Your changes are safe on this iPhone."))
             case .sharedDatabase:
-                .error(String(localized: "The group owner's iCloud storage is full. Your changes are safe on this device and will sync once they free up space."))
+                .error(String(localized: "The iCloud storage of the person who shared the group is full. Your changes are safe on this iPhone and will sync once they free up space."))
             }
         case .noAccount: .noAccount
         case .restricted: .restricted
         case .noPermission:
-            .error(String(localized: "You no longer have permission to change a shared group. Your changes are kept on this device."))
+            .error(String(localized: "You no longer have permission to change a shared group. Your changes are kept on this iPhone."))
         case .other(let message): .error(message)
         }
     }
@@ -97,7 +97,7 @@ extension SyncFailure {
         if let known = error as? SyncError { return known.localizedDescription }
         switch SyncFailure(error) {
         case .offline:
-            return String(localized: "You are offline. Try again when you are back online.")
+            return String(localized: "You're offline. Try again when you're back online.")
         case .noAccount:
             return SyncStatus.noAccount.detail
         case .restricted:
@@ -105,11 +105,11 @@ extension SyncFailure {
         case .quotaExceeded:
             return String(localized: "Your iCloud storage is full. Free up space and try again.")
         case .noPermission:
-            return String(localized: "You do not have permission to do that in this group.")
+            return String(localized: "You don't have permission to do that in this group.")
         case .zoneMissing, .itemMissing:
-            return String(localized: "That group could not be found in iCloud. It may have been deleted or is no longer shared.")
+            return String(localized: "That group couldn't be found in iCloud. It may have been deleted or is no longer shared.")
         case .conflict, .transient, .other:
-            return String(localized: "iCloud could not do that right now. Try again in a moment.")
+            return String(localized: "iCloud couldn't do that right now. Try again in a moment.")
         }
     }
 }

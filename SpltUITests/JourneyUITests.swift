@@ -121,6 +121,51 @@ final class JourneyUITests: XCTestCase {
         }
     }
 
+    /// Merging asks first. Two people in the same expense can't be merged, which is said once the question has gone.
+    @MainActor
+    func testMergingAFriendAsksFirst() {
+        let app = launchApp("-sampledata")
+        openTab("Friends", in: app)
+        app.buttons["Add Friend"].firstMatch.tap()
+        let name = app.textFields["Add by Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Hana Ito")
+        app.buttons["friend.add"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Hana Ito"].waitForExistence(timeout: 10))
+        goBack(in: app)
+
+        let placeholder = element(labelStartingWith: "Hana Sato", in: app)
+        reveal(placeholder, in: app)
+        placeholder.tap()
+        XCTAssertTrue(app.navigationBars["Hana Sato"].waitForExistence(timeout: 5))
+        chooseFromMore("Merge With…", in: app)
+
+        let question = app.alerts["Merge Hana Sato?"]
+        func pick(_ friend: String, answer: String) {
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", friend)).firstMatch
+            XCTAssertTrue(waitUntilHittable(row))
+            row.tap()
+            XCTAssertTrue(question.waitForExistence(timeout: 5))
+            question.buttons[answer].tap()
+            XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        }
+        pick("Hana Ito", answer: "Cancel")
+        XCTAssertTrue(app.navigationBars["Merge Hana Sato"].exists, "Cancel closed the list")
+
+        pick("Jonas Weber", answer: "Merge into Jonas Weber")
+        let refusal = app.alerts["Couldn't Merge"]
+        XCTAssertTrue(refusal.waitForExistence(timeout: 5), "nothing said why they can't be merged")
+        refusal.buttons["OK"].tap()
+
+        pick("Hana Ito", answer: "Merge into Hana Ito")
+        XCTAssertTrue(app.navigationBars["Hana Ito"].waitForExistence(timeout: 10), "the merge did not open who was kept")
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        goBack(in: app)
+        XCTAssertTrue(app.navigationBars["Friends"].waitForExistence(timeout: 5))
+        XCTAssertTrue(placeholder.waitForNonExistence(timeout: 5), "Hana Sato is still a friend")
+    }
+
     /// The list of recent searches used to push the field up out of sight, so searching again meant
     /// finding out that the list could be pulled down.
     @MainActor
@@ -151,14 +196,25 @@ final class JourneyUITests: XCTestCase {
     @MainActor
     func testDeepLinkOpensAGroup() {
         let app = launchApp("-sampledata")
-        let url = URL(string: "splt://group/00000000-0000-4000-8000-000000000101")!
-        XCUIDevice.shared.system.open(url)
+        openLisbonTripFromALink()
+        XCTAssertTrue(app.navigationBars["Lisbon Trip"].waitForExistence(timeout: 15))
+    }
 
+    /// The link swaps one group's page for another's, which used to leave the first group's on the screen.
+    @MainActor
+    func testDeepLinkOpensAGroupFromAnotherGroup() {
+        let app = launchApp("-sampledata")
+        openGroup("Flat 4B", in: app)
+        openLisbonTripFromALink()
+        XCTAssertTrue(app.navigationBars["Lisbon Trip"].waitForExistence(timeout: 15), "the link left the other group open")
+    }
+
+    @MainActor
+    private func openLisbonTripFromALink() {
+        XCUIDevice.shared.system.open(URL(string: "splt://group/00000000-0000-4000-8000-000000000101")!)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let confirm = springboard.buttons["Open"]
         if confirm.waitForExistence(timeout: 3) { confirm.tap() }
-
-        XCTAssertTrue(app.navigationBars["Lisbon Trip"].waitForExistence(timeout: 15))
     }
 
     @MainActor

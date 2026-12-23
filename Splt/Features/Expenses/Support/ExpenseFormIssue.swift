@@ -31,7 +31,7 @@ enum ExpenseFormIssue: Error, Equatable {
         }
         switch self {
         case .missingAmount: return String(localized: "Enter an amount to save.")
-        case .invalidAmount: return String(localized: "This amount does not fit the currency. Check the decimals.")
+        case .invalidAmount: return String(localized: "This amount doesn't fit the currency. Check the decimals.")
         case .missingTitle: return String(localized: "Add a title to save.")
         case .noPayer: return String(localized: "Choose who paid.")
         case .payersShort(let money): return String(localized: "\(amount(money)) of the payments is still missing.")
@@ -41,14 +41,14 @@ enum ExpenseFormIssue: Error, Equatable {
         case .splitOver(let money): return String(localized: "The split is \(amount(money)) over the total.")
         case .percentShort(let value): return String(localized: "\(percent(value)) is left to assign.")
         case .percentOver(let value): return String(localized: "The percentages are \(percent(value)) over 100%.")
-        case .negativeValue: return String(localized: "Values cannot be negative.")
+        case .negativeValue: return String(localized: "Values can't be negative.")
         case .noShares: return String(localized: "Give at least one person a share.")
         case .noItems: return String(localized: "Add at least one item.")
         case .itemWithoutPeople(let name): return String(localized: "Assign \(name) to someone.")
         case .negativeShare(let name): return String(localized: "The adjustments leave \(name) with a negative share.")
         case .owingOnRefund(let name): return String(localized: "The adjustments leave \(name) owing money on a refund.")
-        case .invalidNumber: return String(localized: "One of the numbers is not valid.")
-        case .invalidSplit: return String(localized: "This split does not add up.")
+        case .invalidNumber: return String(localized: "One of the numbers isn't valid.")
+        case .invalidSplit: return String(localized: "This split doesn't add up.")
         }
     }
 }

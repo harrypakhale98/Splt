@@ -58,6 +58,7 @@ struct RestoreBackupSheet: View {
     let file: OpenedBackup
 
     @Environment(\.dataServices) private var services
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -66,6 +67,11 @@ struct RestoreBackupSheet: View {
                     RestoreBackupContent(file: file, services: services)
                 } else {
                     EmptyStateView.dataUnavailable
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close", role: .close) { dismiss() }
+                            }
+                        }
                 }
             }
             .navigationTitle("Restore from Backup")
@@ -197,13 +203,16 @@ private struct RestoreBackupContent: View {
                     }
                 }
                 .disabled(!plan.canRestore)
+                // on the button, so the question points at what asked it
+                .confirmationDialog(
+                    "Restore Before iCloud Is Done?", isPresented: $confirmsEarlyRestore, titleVisibility: .visible
+                ) {
+                    Button("Restore Anyway") { restore() }
+                    Button("Wait", role: .cancel) {}
+                } message: {
+                    Text("Groups still on their way from iCloud may end up here twice.")
+                }
             }
-        }
-        .confirmationDialog("Restore Before iCloud Is Done?", isPresented: $confirmsEarlyRestore, titleVisibility: .visible) {
-            Button("Restore Anyway") { restore() }
-            Button("Wait", role: .cancel) {}
-        } message: {
-            Text("Groups still on their way from iCloud may end up here twice.")
         }
     }
 
@@ -229,6 +238,8 @@ private struct RestoreBackupContent: View {
                     Text("\(summary.groupsAlreadyHere) groups were already here.")
                         .font(.footnote)
                         .foregroundStyle(Ink.secondary)
+                        .listRowBackground(Ink.paper)
+                        .listRowSeparator(.hidden)
                 }
             }
             .paperSection()

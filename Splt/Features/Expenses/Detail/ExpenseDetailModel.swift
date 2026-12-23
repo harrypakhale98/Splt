@@ -257,7 +257,7 @@ final class ExpenseDetailModel {
             reload()
             return true
         } catch {
-            actionError = String(localized: "That did not work. Try again.")
+            actionError = String(localized: "That didn't work. Try again.")
             return false
         }
     }

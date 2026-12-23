@@ -49,8 +49,15 @@ final class SettleUndoCenter {
         for id in receipt.paymentIDs {
             do { try payments.undo(id: id) } catch { failed = true }
         }
-        present(.undone(failed ? String(localized: "Couldn't undo the payment") : String(localized: "Payment undone")))
+        present(.undone(Self.undoneMessage(count: receipt.paymentIDs.count, failed: failed)))
         return !failed
+    }
+
+    private static func undoneMessage(count: Int, failed: Bool) -> String {
+        guard count > 1 else {
+            return failed ? String(localized: "Couldn't undo the payment") : String(localized: "Payment undone")
+        }
+        return failed ? String(localized: "Couldn't undo all the payments") : String(localized: "\(count) payments undone")
     }
 
     func dismiss() {

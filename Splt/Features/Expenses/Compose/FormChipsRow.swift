@@ -6,7 +6,7 @@ enum FormSheet: String, Identifiable {
     case category, date, note, receipt, repeating, currency, more
     /// The receipt items alone, opened from the items tray.
     case items
-    /// Who is in the split, opened from "Edit people".
+    /// Who is in the split, opened from "Edit People".
     case people
 
     var id: String { rawValue }
@@ -108,7 +108,7 @@ struct FormChipsRow: View {
     private var dateText: String {
         if Calendar.current.isDateInToday(model.date) { return String(localized: "Today") }
         if Calendar.current.isDateInYesterday(model.date) { return String(localized: "Yesterday") }
-        return model.date.formatted(.dateTime.month(.abbreviated).day())
+        return ListDates.day(model.date)
     }
 
     /// `isAutomatic` marks a value Splt filled in by itself with a small sparkle, so it is easy to check.
@@ -154,8 +154,8 @@ extension RecurrenceFrequency {
         switch self {
         case .daily: String(localized: "Daily")
         case .weekly: String(localized: "Weekly")
-        case .biweekly: String(localized: "Every 2 weeks")
-        case .semiMonthly: String(localized: "Twice a month")
+        case .biweekly: String(localized: "Every 2 Weeks")
+        case .semiMonthly: String(localized: "Twice a Month")
         case .monthly: String(localized: "Monthly")
         case .quarterly: String(localized: "Quarterly")
         case .yearly: String(localized: "Yearly")

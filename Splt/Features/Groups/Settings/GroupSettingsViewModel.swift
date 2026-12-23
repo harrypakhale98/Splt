@@ -39,11 +39,11 @@ final class GroupSettingsViewModel {
 
         var message: String {
             guard canManageAccess else {
-                return String(localized: "Only the person who shared this group can end their access.")
+                return String(localized: "Removing someone here doesn't take the group off their phone. Only the person who shared the group can do that.")
             }
             return isCertain
-                ? String(localized: "They can see and change it until you remove them in Manage Access. An invite link lets them join again until only invited people can join.")
-                : String(localized: "If they joined, they can see and change it until you remove them in Manage Access. An invite link lets them join again until only invited people can join.")
+                ? String(localized: "They can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join.")
+                : String(localized: "If they joined, they can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join.")
         }
     }
 
@@ -239,7 +239,7 @@ final class GroupSettingsViewModel {
             try await groups.setCover(photo, for: groupID)
             try reloadMembers()
         } catch is UnreadablePhotoError {
-            errorMessage = String(localized: "That photo could not be loaded.")
+            errorMessage = String(localized: "That photo couldn't be loaded.")
         } catch {
             errorMessage = GroupErrorMessage.text(for: error)
         }
@@ -491,7 +491,7 @@ final class GroupSettingsViewModel {
             return String(localized: "You still have debts with other members. Settle up before leaving.")
         }
         if let title = myRow.recurringExpense {
-            return String(localized: "You are part of the recurring expense “\(title)”. Change or delete it before leaving.")
+            return String(localized: "You're part of the recurring expense “\(title)”. Change or delete it before leaving.")
         }
         return nil
     }

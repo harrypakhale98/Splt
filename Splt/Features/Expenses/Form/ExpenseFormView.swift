@@ -8,6 +8,7 @@ struct ExpenseFormView: View {
     var onSaved: (@MainActor (Expense) -> Void)?
 
     @Environment(\.dataServices) private var services
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         if let services {
@@ -17,6 +18,11 @@ struct ExpenseFormView: View {
                 EmptyStateView.dataUnavailable
                     .navigationTitle("Expense")
                     .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close", role: .close) { dismiss() }
+                        }
+                    }
             }
         }
     }
@@ -40,6 +46,8 @@ private struct ExpenseFormScreen: View {
     @State private var fineTune: PersonSelection?
     @State private var confirmsDiscard = false
     @State private var confirmsDuplicate = false
+    /// True from Save Anyway until the form closes, or the save fails, so a second tap can't ask or save again.
+    @State private var isSaving = false
     private let onSaved: (@MainActor (Expense) -> Void)?
 
     init(mode: ExpenseFormMode, services: DataServices, onSaved: (@MainActor (Expense) -> Void)? = nil) {
@@ -56,7 +64,7 @@ private struct ExpenseFormScreen: View {
                     EmptyStateView(
                         title: "Expense Not Found",
                         systemImage: "questionmark.circle",
-                        description: "The group or expense may have been removed."
+                        description: "The group or expense may have been deleted."
                     )
                 } else {
                     content
@@ -71,12 +79,9 @@ private struct ExpenseFormScreen: View {
         }
         .modifier(UnsavedChangesGuard(model: model, router: router))
         .onDisappear { router?.hasUnsavedForm = false }
-        .confirmationDialog("Discard Expense?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
-            Button("Discard Changes", role: .destructive) { dismiss() }
-            Button("Keep Editing", role: .cancel) {}
-        }
-        .confirmationDialog("Possible Duplicate", isPresented: $confirmsDuplicate, titleVisibility: .visible) {
-            Button("Save Anyway") { save() }
+        // an alert, since nothing on the form is left to point at once Save has been tapped
+        .alert("Possible Duplicate", isPresented: $confirmsDuplicate) {
+            Button("Save Anyway", action: saveAnyway)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(duplicateMessage)
@@ -237,8 +242,10 @@ private struct ExpenseFormScreen: View {
                     }
                 }
                 .padding(20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .paperBackground()
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done", role: .confirm) { keypadOpen = false } }
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { keypadOpen = false } }
                 }
             }
             .presentationDetents([.large])
@@ -249,7 +256,14 @@ private struct ExpenseFormScreen: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("Cancel", role: .cancel) {
+                // Save Anyway was just tapped, and the form is about to close by itself
+                guard !isSaving else { return }
                 if model.isDirty { confirmsDiscard = true } else { dismiss() }
+            }
+            // on the button, so the question comes from the tap it is about
+            .confirmationDialog("Discard Changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                Button("Discard Changes", role: .destructive) { dismiss() }
+                Button("Keep Editing", role: .cancel) {}
             }
         }
         ToolbarItemGroup(placement: .keyboard) {
@@ -270,13 +284,13 @@ private struct ExpenseFormScreen: View {
         switch model.mode {
         case .add: "New Expense"
         case .edit: "Edit Expense"
-        case .editRecurring: "Edit Recurring"
+        case .editRecurring: "Edit Recurring Expense"
         }
     }
 
     private var duplicateMessage: String {
         guard let match = model.possibleDuplicates.first else { return "" }
-        let date = match.date.formatted(date: .abbreviated, time: .omitted)
+        let date = ListDates.day(match.date)
         return String(localized: "\(match.title) for the same amount was added on \(date).")
     }
 
@@ -292,17 +306,30 @@ private struct ExpenseFormScreen: View {
         let fills = model.fillCount
         if focus == .title { focus = nil }
         if let fill = model.describeFromTitle() { await fill.value }
-        guard model.fillCount == fills else { return }
+        guard model.fillCount == fills, !isSaving else { return }
         if model.possibleDuplicates.isEmpty { save() } else { confirmsDuplicate = true }
     }
 
+    /// Saves once the question has left the screen, since the form can't close, or say why it didn't save,
+    /// while the alert is still closing.
+    private func saveAnyway() {
+        guard !isSaving else { return }
+        isSaving = true
+        Task {
+            await PresentedScreens.waitForAlertToClose()
+            save()
+        }
+    }
+
     private func save() {
+        isSaving = true
         do {
             let saved = try model.save()
             if !model.isEditing { ReviewPrompt.shared.expenseAdded() }
             onSaved?(saved)
             dismiss()
         } catch {
+            isSaving = false
             model.saveError = model.message(for: error)
         }
     }
@@ -314,7 +341,7 @@ private struct DuplicateBanner: View {
     var body: some View {
         if let match = model.possibleDuplicates.first {
             Label {
-                Text("\(match.title) for the same amount was added on \(match.date.formatted(date: .abbreviated, time: .omitted)).")
+                Text("\(match.title) for the same amount was added on \(ListDates.day(match.date)).")
                     .font(.footnote)
             } icon: {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(Ink.secondary)

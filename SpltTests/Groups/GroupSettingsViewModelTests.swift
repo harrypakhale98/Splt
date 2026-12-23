@@ -244,12 +244,12 @@ struct GroupSettingsViewModelTests {
         let mine = try #require(try removeSam(shared(["_me", "_sam"], isOwner: true)).keptAccess)
         #expect(mine.canManageAccess)
         #expect(mine.title == "Sam Still Has This Group")
-        #expect(mine.message == "They can see and change it until you remove them in Manage Access. An invite link lets them join again until only invited people can join.")
+        #expect(mine.message == "They can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join.")
         // only the owner can end it
         let joined = try #require(try removeSam(shared(["_owner", "_me", "_sam"], isOwner: false)).keptAccess)
         #expect(!joined.canManageAccess)
         #expect(joined.title == "Sam Still Has This Group")
-        #expect(joined.message == "Only the person who shared this group can end their access.")
+        #expect(joined.message == "Removing someone here doesn't take the group off their phone. Only the person who shared the group can do that.")
     }
 
     @Test func removingSomeoneWhoMayHaveJoinedOnlySaysTheyMayHaveTheGroup() throws {
@@ -257,7 +257,7 @@ struct GroupSettingsViewModelTests {
         let joined = try #require(try removeSam(shared(["_owner", "_me"], isOwner: false)).keptAccess)
         #expect(!joined.canManageAccess)
         #expect(joined.title == "Sam May Still Have This Group")
-        #expect(joined.message == "Only the person who shared this group can end their access.")
+        #expect(joined.message == "Removing someone here doesn't take the group off their phone. Only the person who shared the group can do that.")
 
         // the owner's phone can't either for an older friend whose iCloud user it never learned
         let fixture = try Fixture()
@@ -267,7 +267,7 @@ struct GroupSettingsViewModelTests {
         let mine = try #require(model.keptAccess)
         #expect(mine.canManageAccess)
         #expect(mine.title == "Sam May Still Have This Group")
-        #expect(mine.message == "If they joined, they can see and change it until you remove them in Manage Access. An invite link lets them join again until only invited people can join.")
+        #expect(mine.message == "If they joined, they can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join.")
     }
 
     @Test func someoneWithChangesOfTheirOwnMayHaveLostTheGroupSince() throws {

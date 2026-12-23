@@ -108,7 +108,7 @@ struct ExpenseRowView: View {
         } else if !summary.isCounted {
             parts.append(String(localized: "This expense can't be counted"))
         } else {
-            parts.append(String(localized: "You are not involved"))
+            parts.append(String(localized: "You're not involved"))
         }
         parts.append(date)
         return parts.joined(separator: ". ")

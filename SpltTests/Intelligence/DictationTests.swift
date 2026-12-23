@@ -105,7 +105,7 @@ struct DictationTests {
     @Test func dictationThatCannotStartIsExplained() async {
         let controller = DictationController(service: FakeDictation(permission: .granted))
         _ = await run(controller)
-        #expect(controller.notice?.contains("could not start") == true)
+        #expect(controller.notice?.contains("couldn't start") == true)
     }
 
     /// Listens until stopped, like the real service. A stop that comes before the start stops nothing. Unless it

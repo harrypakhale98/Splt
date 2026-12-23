@@ -41,7 +41,7 @@ extension ExpenseField {
         case .category: String(localized: "category")
         case .payers: String(localized: "payers")
         case .split: String(localized: "split")
-        case .note: String(localized: "notes")
+        case .note: String(localized: "note")
         case .group: String(localized: "group")
         case .receipt: String(localized: "receipt")
         case .location: String(localized: "location")

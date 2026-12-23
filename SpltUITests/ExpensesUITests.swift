@@ -114,6 +114,113 @@ final class ExpensesUITests: XCTestCase {
         XCTAssertEqual(rows.count, 1)
     }
 
+    /// The question about a duplicate is an alert, and the form can only close once it has gone.
+    @MainActor
+    func testSaveAnywayAddsTheDuplicateOnceAndClosesTheForm() {
+        let app = launchApp("-sampledata")
+        openGroup("Flat 4B", in: app)
+        app.buttons["Add Expense"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["New Expense"].waitForExistence(timeout: 5))
+        typeAmount("42", in: app)
+        let title = field("expense-title", in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("Gas\n")
+        field("expense-save", in: app).tap()
+
+        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gas'"))
+        XCTAssertTrue(app.navigationBars["New Expense"].waitForNonExistence(timeout: 10))
+        reveal(rows.firstMatch, in: app)
+        XCTAssertEqual(rows.count, 1)
+
+        rows.firstMatch.tap()
+        chooseFromMore("Duplicate", in: app)
+        XCTAssertTrue(app.navigationBars["New Expense"].waitForExistence(timeout: 5))
+        let save = field("expense-save", in: app)
+        XCTAssertTrue(waitUntilHittable(save))
+        save.tap()
+        let question = app.alerts["Possible Duplicate"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        question.buttons["Cancel"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["New Expense"].exists, "Cancel closed the form")
+
+        save.tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        question.buttons["Save Anyway"].tap()
+        XCTAssertTrue(app.navigationBars["New Expense"].waitForNonExistence(timeout: 10), "the form stayed open")
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+
+        goBack(in: app)
+        XCTAssertTrue(app.navigationBars["Flat 4B"].waitForExistence(timeout: 5))
+        reveal(rows.firstMatch, in: app)
+        XCTAssertEqual(rows.count, 2)
+    }
+
+    @MainActor
+    func testDeletingAnExpenseAsksFirst() {
+        let app = launchApp("-sampledata")
+        openGroup("Lisbon Trip", in: app)
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fado night'")).firstMatch
+        reveal(row, in: app)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Fado night"].waitForExistence(timeout: 5))
+
+        chooseFromMore("Delete", in: app)
+        let question = app.alerts["Delete Expense?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        question.buttons["Cancel"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Edit"].exists, "Cancel deleted the expense")
+
+        chooseFromMore("Delete", in: app)
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        question.buttons["Delete Expense"].tap()
+        XCTAssertTrue(app.staticTexts["Expense deleted"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+
+        goBack(in: app)
+        XCTAssertTrue(app.navigationBars["Lisbon Trip"].waitForExistence(timeout: 5))
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "the expense is still listed")
+        chooseFromMore("Activity", in: app)
+        let deleted = app.buttons.matching(NSPredicate(format: "label CONTAINS 'deleted Fado night'"))
+        XCTAssertTrue(deleted.firstMatch.waitForExistence(timeout: 5), visibleControls(in: app))
+        XCTAssertEqual(deleted.count, 1)
+    }
+
+    @MainActor
+    func testDeletingARecurringExpenseAsksFirst() {
+        let app = launchApp("-sampledata")
+        openGroup("Flat 4B", in: app)
+        chooseFromMore("Recurring Expenses", in: app)
+        let add = app.buttons["Add Recurring Expense"].firstMatch
+        XCTAssertTrue(waitUntilHittable(add))
+        add.tap()
+        typeAmount("40", in: app)
+        let title = field("expense-title", in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("Internet\n")
+        field("expense-save", in: app).tap()
+
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Internet'")).firstMatch
+        XCTAssertTrue(waitUntilHittable(row))
+        let question = app.alerts["Delete Recurring Expense?"]
+        for answer in ["Cancel", "Delete Recurring Expense"] {
+            row.press(forDuration: 1.2)
+            let delete = app.buttons["Delete"].firstMatch
+            XCTAssertTrue(waitUntilHittable(delete))
+            delete.tap()
+            XCTAssertTrue(question.waitForExistence(timeout: 5))
+            question.buttons[answer].tap()
+            XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+            if answer == "Cancel" { XCTAssertTrue(waitUntilHittable(row), "Cancel deleted it") }
+        }
+        XCTAssertTrue(app.staticTexts["No Recurring Expenses"].waitForExistence(timeout: 5))
+        XCTAssertFalse(row.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
     @MainActor
     func testTheAddFormCanMoveToAnotherGroup() {
         let app = launchApp("-sampledata")

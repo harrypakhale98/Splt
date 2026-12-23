@@ -4,9 +4,10 @@ import Foundation
 enum SyncStatus: Hashable, Sendable {
     /// Nothing waits to be sent and nothing is being sent or fetched.
     case idle
-    /// As `idle`, but this many groups are kept on this iPhone only and never sync: another iCloud
-    /// account left them here, or their data was deleted from iCloud.
-    case idleWithLocalGroups(Int)
+    /// As `idle`, but some groups are kept on this iPhone only and never sync: another iCloud account
+    /// left them here, or their data was deleted from iCloud. The hidden group behind a friend is one
+    /// of them only while it holds an expense or payment that is not deleted.
+    case idleWithLocalGroups
     case syncing
     /// Changes made here have not reached iCloud, for longer than a send takes, and nothing is wrong
     /// that the person could fix: sync tries again by itself.
@@ -50,28 +51,28 @@ enum SyncStatus: Hashable, Sendable {
         switch self {
         case .idle:
             String(localized: "Your groups are in sync across your devices and the people you share with.")
-        case .idleWithLocalGroups(let count):
-            String(localized: "\(count) groups are only on this iPhone.")
+        case .idleWithLocalGroups:
+            String(localized: "Some groups or expenses are only on this iPhone.")
         case .syncing:
             String(localized: "Sending and receiving changes.")
         case .waitingToSend:
             String(localized: "Some changes haven't reached iCloud yet. Splt keeps trying.")
         case .offline:
-            String(localized: "Changes are saved on this device and will sync when you are back online.")
+            String(localized: "Changes are saved on this iPhone and will sync when you're back online.")
         case .noAccount:
             String(localized: "Sign in to iCloud in the Settings app to share groups with friends.")
         case .restricted:
-            String(localized: "iCloud is restricted on this device, so groups stay on this device.")
+            String(localized: "iCloud is restricted on this iPhone, so groups stay here.")
         case .error(let message):
             message
         case .unavailable(.starting):
             String(localized: "Checking your iCloud account.")
         case .unavailable(.simulator):
-            String(localized: "Sync runs on iPhone. In the Simulator, your groups stay on this device.")
+            String(localized: "Sync runs on iPhone. In the Simulator, your groups stay here.")
         case .unavailable(.developerBuild):
-            String(localized: "Sync is off while testing. Your groups stay on this device.")
+            String(localized: "Sync is off while testing. Your groups stay on this iPhone.")
         case .unavailable(.notSetUp):
-            String(localized: "This copy was built without iCloud, so your groups stay on this device.")
+            String(localized: "This copy was built without iCloud, so your groups stay on this iPhone.")
         }
     }
 

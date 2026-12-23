@@ -79,10 +79,10 @@ private struct GroupImportContent: View {
                     step(4, "Come back here and choose the file.")
                 }
             } header: {
-                SectionHeader("Export Your Group")
+                SectionHeader("Export your group")
                     .padding(.horizontal, Depth.pageMargin + 4)
             } footer: {
-                Text("The file is read on this device and nothing is uploaded.")
+                Text("The file is read on this iPhone and nothing is uploaded.")
                     .sectionFooterStyle()
                     .padding(.horizontal, Depth.pageMargin + 4)
             }

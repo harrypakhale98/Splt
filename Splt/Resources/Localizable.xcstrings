@@ -742,7 +742,7 @@
     "%@. %@" : {
 
     },
-    "%@. The owners may have deleted them, stopped sharing or removed you, or you left them on another device. Ask for a new invite to any you still need." : {
+    "%@. The people who shared them may have deleted them, stopped sharing or removed you, or you left them on another device. Ask for a new invite to any you still need." : {
       "comment" : "Under \"Groups No Longer Shared With You\". %@ is the list of group names, such as \"Lisbon and Flat\". \"Them\" is the groups."
     },
     "%@: owes you %@" : {
@@ -800,29 +800,6 @@
     "%lld expenses so far." : {
 
     },
-    "%lld groups are only on this iPhone." : {
-      "comment" : "Under the iCloud sync status \"Up to Date\". These groups are never sent to iCloud.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld group is only on this iPhone."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld groups are only on this iPhone."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld groups were already here." : {
       "comment" : "Restore screen: groups in the backup that were already on this iPhone and were skipped.",
       "localizations" : {
@@ -870,6 +847,9 @@
           }
         }
       }
+    },
+    "%lld payments undone" : {
+
     },
     "%lld people owe you" : {
 
@@ -1190,9 +1170,6 @@
     "All settled up" : {
 
     },
-    "All time" : {
-
-    },
     "Allow Anyone with the Link" : {
 
     },
@@ -1259,8 +1236,8 @@
     "Anyone with the link can join and add expenses." : {
 
     },
-    "Anything that looks already added is unticked, so it isn't added twice." : {
-      "comment" : "Trip wrap-up, under the checklist of payments, after \"Untick anything that was only yours…\". Those rows say \"Looks already added\"."
+    "Anything that looks already added is off. It leaves To Split without being added again." : {
+      "comment" : "Trip wrap-up, under the checklist of payments, after \"Turn off anything that was only yours…\". Those rows say \"Looks already added\"."
     },
     "Appearance" : {
 
@@ -1316,7 +1293,7 @@
     "Balances" : {
 
     },
-    "Bank Texts and Emails" : {
+    "Bank texts and emails" : {
 
     },
     "Bank Transfer" : {
@@ -1343,7 +1320,7 @@
     "Blocked" : {
 
     },
-    "Blocked people also stay out of search and reminders on this device." : {
+    "Blocked people also stay out of search and reminders on this iPhone." : {
 
     },
     "Block…" : {
@@ -1442,7 +1419,7 @@
     "Celebration" : {
 
     },
-    "Changes are saved on this device and will sync when you are back online." : {
+    "Changes are saved on this iPhone and will sync when you're back online." : {
 
     },
     "Check Expense" : {
@@ -1586,9 +1563,6 @@
     "Couldn't Import" : {
 
     },
-    "Couldn't Join" : {
-
-    },
     "Couldn't Join Group" : {
 
     },
@@ -1602,6 +1576,9 @@
 
     },
     "Couldn't Record Payment" : {
+
+    },
+    "Couldn't Record Payments" : {
 
     },
     "Couldn't Save" : {
@@ -1618,6 +1595,9 @@
     },
     "Couldn't Undo" : {
       "comment" : "Alert title when Undo on a To Split swipe fails."
+    },
+    "Couldn't undo all the payments" : {
+
     },
     "Couldn't make the backup. Check that your iPhone has free space, then try again." : {
 
@@ -1668,9 +1648,6 @@
 
     },
     "Currency" : {
-
-    },
-    "Currency or Code" : {
 
     },
     "Custom Range" : {
@@ -1746,6 +1723,9 @@
     "Delete Group?" : {
 
     },
+    "Delete Recurring Expense" : {
+
+    },
     "Delete Recurring Expense?" : {
 
     },
@@ -1761,13 +1741,13 @@
     "Dictate or paste to fill in the form" : {
 
     },
-    "Dictation could not start. You can type instead." : {
+    "Dictation couldn't start. You can type instead." : {
 
     },
     "Dictation stopped before it could listen. You can try again." : {
       "comment" : "Under the expense title when the person stopped dictation before the microphone turned on. Nothing was heard."
     },
-    "Did not pay" : {
+    "Didn't pay" : {
 
     },
     "Difference from total" : {
@@ -1794,11 +1774,8 @@
     "Discard Changes" : {
 
     },
-    "Discard Expense?" : {
-
-    },
-    "Discard Group?" : {
-      "comment" : "Asked when closing New Group with something typed. The group hasn't been created yet."
+    "Discard Changes?" : {
+      "comment" : "Asked when closing a new or edited expense, or New Group, with something typed or changed."
     },
     "Discount" : {
 
@@ -1855,13 +1832,13 @@
     "Edit Items" : {
 
     },
+    "Edit People" : {
+
+    },
     "Edit Profile" : {
 
     },
-    "Edit Recurring" : {
-
-    },
-    "Edit people" : {
+    "Edit Recurring Expense" : {
 
     },
     "Education" : {
@@ -1916,9 +1893,6 @@
 
     },
     "Every 2 Weeks" : {
-
-    },
-    "Every 2 weeks" : {
 
     },
     "Every 3 Months" : {
@@ -2018,7 +1992,7 @@
     "Export" : {
 
     },
-    "Export Your Group" : {
+    "Export your group" : {
 
     },
     "Exported %@. Currency: %@" : {
@@ -2059,9 +2033,6 @@
 
     },
     "Fine Tune" : {
-
-    },
-    "Fine tune" : {
 
     },
     "Finished" : {
@@ -2313,8 +2284,17 @@
     "How much was it?" : {
 
     },
-    "If they joined, they can see and change it until you remove them in Manage Access. An invite link lets them join again until only invited people can join." : {
-      "comment" : "Under \"Maya May Still Have This Group\", for the person who shared the group. \"They\" is the person just removed and \"it\" is the group. Manage Access is a button in the same alert."
+    "iCloud couldn't do that right now. Try again in a moment." : {
+
+    },
+    "iCloud is restricted on this iPhone, so groups stay here." : {
+
+    },
+    "iCloud is restricted on this iPhone, so people can't be invited." : {
+      "comment" : "Invite section footer when iCloud is restricted, for example by Screen Time."
+    },
+    "iCloud is restricted on this iPhone, so shared groups can't be joined here." : {
+
     },
     "Import" : {
 
@@ -2325,32 +2305,32 @@
     "Importing it again would add every expense twice, so it is turned off." : {
 
     },
-    "In %@, you are owed %@ and owe %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "In %1$@, you are owed %2$@ and owe %3$@."
-          }
-        }
-      }
-    },
-    "In %@, you are owed %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "In %1$@, you are owed %2$@."
-          }
-        }
-      }
-    },
     "In %@, you owe %@." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "In %1$@, you owe %2$@."
+          }
+        }
+      }
+    },
+    "In %@, you're owed %@ and owe %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "In %1$@, you're owed %2$@ and owe %3$@."
+          }
+        }
+      }
+    },
+    "In %@, you're owed %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "In %1$@, you're owed %2$@."
           }
         }
       }
@@ -2377,9 +2357,6 @@
 
     },
     "Includes %@, in %@" : {
-
-    },
-    "Invitation" : {
 
     },
     "Invite" : {
@@ -2454,9 +2431,6 @@
     "Kept the people you chose." : {
 
     },
-    "Last 12 months" : {
-
-    },
     "Last 30 Days" : {
 
     },
@@ -2527,7 +2501,7 @@
     "Log the payment in ${text}" : {
 
     },
-    "Looks already added" : {
+    "Looks already added as “%@”" : {
       "comment" : "Trip wrap-up, under a payment that looks like an expense already in Splt. It is a guess."
     },
     "Made" : {
@@ -2599,7 +2573,7 @@
     "Message copied" : {
 
     },
-    "Microphone access is off for Splt. Turn it on in Settings, or type instead." : {
+    "Microphone access is off for Splt. Turn it on in the Settings app, or type instead." : {
 
     },
     "Mine" : {
@@ -2831,13 +2805,13 @@
     "Not settled up" : {
 
     },
+    "note" : {
+
+    },
     "Note" : {
 
     },
     "Note added" : {
-
-    },
-    "Notes" : {
 
     },
     "Nothing Matches" : {
@@ -2906,7 +2880,7 @@
     "One expense so far." : {
 
     },
-    "One of the numbers is not valid." : {
+    "One of the numbers isn't valid." : {
 
     },
     "One percent" : {
@@ -2923,9 +2897,6 @@
     },
     "Only people you invited can join this group. An invite link lets anyone who has it join and add expenses." : {
 
-    },
-    "Only the person who shared this group can end their access." : {
-      "comment" : "Under \"Maya Still Has This Group\", for someone who didn't share the group. \"Their\" is the person just removed."
     },
     "Only the person who shared this group can make a link anyone can join." : {
 
@@ -3029,7 +3000,7 @@
     "Other Currency" : {
 
     },
-    "Other Ways" : {
+    "Other ways" : {
 
     },
     "Other Ways to Send" : {
@@ -3054,9 +3025,6 @@
     "Paid" : {
 
     },
-    "Paid By" : {
-
-    },
     "Paid by" : {
 
     },
@@ -3069,16 +3037,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Paid by %1$@ on %2$@"
-          }
-        }
-      }
-    },
-    "Paid by %@ · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Paid by %1$@ · %2$@"
           }
         }
       }
@@ -3323,6 +3281,9 @@
     "Recent Expenses" : {
 
     },
+    "Record %lld Payments" : {
+
+    },
     "Record Payment" : {
 
     },
@@ -3337,9 +3298,6 @@
       }
     },
     "Recorded %lld payments" : {
-
-    },
-    "Recurring" : {
 
     },
     "Recurring Expenses" : {
@@ -3383,6 +3341,9 @@
     },
     "Remove Receipt" : {
 
+    },
+    "Removing someone here doesn't take the group off their phone. Only the person who shared the group can do that." : {
+      "comment" : "Under \"Maya Still Has This Group\", for someone who didn't share the group. The person removed may be the one who shared it."
     },
     "Rename" : {
 
@@ -3465,10 +3426,22 @@
     "Save or Share Backup" : {
 
     },
+    "Saved, but not sent. iCloud is restricted on this iPhone." : {
+
+    },
+    "Saved, but not sent. Sign back in to iCloud in the Settings app to send it." : {
+
+    },
+    "Saved. %@ will see it once it reaches iCloud." : {
+
+    },
+    "Saved. iCloud sync needs attention, so it may not have been sent yet. Account says what to do." : {
+
+    },
     "Saves a payment to Splt's To Split list so you can share it later. Use it in a Wallet automation in Shortcuts." : {
 
     },
-    "Say \"Split my last payment in Splt\" to Siri." : {
+    "Say “Split my last payment in Splt” to Siri." : {
 
     },
     "Say you paid for dinner with %@. Change who pays what below." : {
@@ -3511,7 +3484,7 @@
         }
       }
     },
-    "Scanned %lld items. The numbers do not fully add up, so check them against the receipt." : {
+    "Scanned %lld items. The numbers don't fully add up, so check them against the receipt." : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -3519,13 +3492,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Scanned %lld item. The numbers do not fully add up, so check them against the receipt."
+                  "value" : "Scanned %lld item. The numbers don't fully add up, so check them against the receipt."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Scanned %lld items. The numbers do not fully add up, so check them against the receipt."
+                  "value" : "Scanned %lld items. The numbers don't fully add up, so check them against the receipt."
                 }
               }
             }
@@ -3548,6 +3521,9 @@
         }
       }
     },
+    "Search currencies" : {
+
+    },
     "Search expenses" : {
 
     },
@@ -3557,7 +3533,7 @@
     "Search groups" : {
 
     },
-    "See spending" : {
+    "See Spending" : {
 
     },
     "Select, then choose who shared it" : {
@@ -3760,7 +3736,7 @@
     "Sign in to iCloud in the Settings app to share groups with friends." : {
 
     },
-    "Sign in to iCloud in the Settings app, then open the invitation again." : {
+    "Sign in to iCloud in the Settings app, then open the invite again." : {
 
     },
     "Simplify Debts" : {
@@ -3784,6 +3760,9 @@
     "Some changes haven't reached iCloud yet. Splt keeps trying." : {
       "comment" : "Under the iCloud sync status \"Waiting to Send\"."
     },
+    "Some groups or expenses are only on this iPhone." : {
+      "comment" : "Under the iCloud sync status \"Up to Date\". These are never sent to iCloud."
+    },
     "Someone" : {
 
     },
@@ -3805,7 +3784,7 @@
     "Something in this backup can't be restored, so nothing was changed." : {
 
     },
-    "Something went wrong. Please try again." : {
+    "Something went wrong. Try again." : {
 
     },
     "Spending" : {
@@ -3832,6 +3811,9 @@
     "Split" : {
 
     },
+    "Split · %@" : {
+
+    },
     "Split %@ with %@?" : {
 
     },
@@ -3851,9 +3833,6 @@
 
     },
     "Split Percentages Evenly" : {
-
-    },
-    "Split With" : {
 
     },
     "Split bar" : {
@@ -3904,7 +3883,7 @@
     "Splt can't reach iCloud right now, so your groups may not all be here yet." : {
       "comment" : "A quiet line under No Groups Yet when iCloud sync needs attention before this iPhone has ever read your groups from it."
     },
-    "Splt couldn't add %@. Please try again." : {
+    "Splt couldn't add %@. Try again." : {
 
     },
     "Splt couldn't find an amount. Type it in, and it waits in To Split until you split it." : {
@@ -3919,7 +3898,7 @@
     "Splt couldn't prepare the export. Try again." : {
 
     },
-    "Splt couldn't save that. Please try again." : {
+    "Splt couldn't save that. Try again." : {
 
     },
     "Splt couldn't save the restored data. Nothing was changed. Try again." : {
@@ -3937,7 +3916,7 @@
     "Splt group with %@" : {
 
     },
-    "Splt is Locked" : {
+    "Splt Is Locked" : {
 
     },
     "Splt is locked. Unlock it to continue." : {
@@ -3968,9 +3947,6 @@
 
     },
     "Stay" : {
-
-    },
-    "Still to assign" : {
 
     },
     "Stop dictating" : {
@@ -4024,16 +4000,16 @@
         }
       }
     },
-    "Sync is off while testing. Your groups stay on this device." : {
+    "Sync is off while testing. Your groups stay on this iPhone." : {
 
     },
     "Sync is still getting ready. Try again in a moment." : {
 
     },
-    "Sync ran into a problem. Your changes are safe on this device and will be sent later." : {
+    "Sync ran into a problem. Your changes are safe on this iPhone and will be sent later." : {
 
     },
-    "Sync runs on iPhone. In the Simulator, your groups stay on this device." : {
+    "Sync runs on iPhone. In the Simulator, your groups stay here." : {
 
     },
     "Syncing" : {
@@ -4072,19 +4048,19 @@
     "Text" : {
 
     },
-    "That did not work. Try again." : {
+    "That didn't work. Try again." : {
 
     },
-    "That group could not be found in iCloud. It may have been deleted or is no longer shared." : {
+    "That group couldn't be found in iCloud. It may have been deleted or is no longer shared." : {
 
     },
-    "That group could not be found." : {
+    "That group couldn't be found." : {
 
     },
     "That group is no longer available." : {
 
     },
-    "That image could not be read." : {
+    "That image couldn't be read." : {
 
     },
     "That invite is from you." : {
@@ -4105,10 +4081,10 @@
     "That person is no longer available." : {
 
     },
-    "That photo could not be loaded." : {
+    "That photo couldn't be loaded." : {
 
     },
-    "That scan could not be read." : {
+    "That scan couldn't be read." : {
 
     },
     "That's more than the %@ owed. Swap the direction to record an advance." : {
@@ -4147,7 +4123,7 @@
     "The biggest one" : {
 
     },
-    "The cover photo could not be opened." : {
+    "The cover photo couldn't be opened." : {
 
     },
     "The currency is now %@, from the receipt." : {
@@ -4162,7 +4138,7 @@
     "The date is now %@, from your note." : {
       "comment" : "Quick add notice when the note moved the expense's day. %@ is the date."
     },
-    "The expense could not be saved. Try again." : {
+    "The expense couldn't be saved. Try again." : {
 
     },
     "The expense for %@ changed after it was added, so Splt kept it. You can still delete it yourself." : {
@@ -4171,13 +4147,13 @@
     "The file has no expenses or payments that Splt can import." : {
 
     },
-    "The file is read on this device and nothing is uploaded." : {
+    "The file is read on this iPhone and nothing is uploaded." : {
 
     },
-    "The group or expense may have been removed." : {
+    "The group or expense may have been deleted." : {
 
     },
-    "The group owner's iCloud storage is full. Your changes are safe on this device and will sync once they free up space." : {
+    "The iCloud storage of the person who shared the group is full. Your changes are safe on this iPhone and will sync once they free up space." : {
 
     },
     "The link is made for %@, so joining keeps everything already added for %@." : {
@@ -4192,9 +4168,6 @@
     "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts." : {
 
     },
-    "The owner may have deleted it, stopped sharing or removed you, or you left it on another device. Ask them for a new invite if you still need it." : {
-      "comment" : "Under \"“Lisbon” Is No Longer Shared With You\". \"It\" is the group. Splt can't tell which of the three happened."
-    },
     "The payments are %@ too high." : {
 
     },
@@ -4203,6 +4176,9 @@
     },
     "The percentages are %@ over 100%%." : {
 
+    },
+    "The person who shared it may have deleted it, stopped sharing or removed you, or you left it on another device. Ask them for a new invite if you still need it." : {
+      "comment" : "Under \"“Lisbon” Is No Longer Shared With You\". \"It\" is the group. Splt can't tell which of the three happened."
     },
     "The photo shows on the group and in your list of groups. Without a photo, the symbol shows." : {
 
@@ -4213,13 +4189,13 @@
     "The receipt is attached, but no items could be read. Add them by hand." : {
 
     },
-    "The receipt photo could not be opened." : {
+    "The receipt photo couldn't be opened." : {
 
     },
     "The receipt photo hasn't arrived on this iPhone yet." : {
 
     },
-    "The reminder couldn't be saved. Please try again." : {
+    "The reminder couldn't be saved. Try again." : {
 
     },
     "The split is %@ over the total." : {
@@ -4246,13 +4222,19 @@
     "They appear in the same expense or payment, so Splt can't combine them automatically. Edit or delete that item first." : {
 
     },
-    "They can see and change it until you remove them in Manage Access. An invite link lets them join again until only invited people can join." : {
+    "They can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join." : {
       "comment" : "Under \"Maya Still Has This Group\", for the person who shared the group. \"They\" is the person just removed and \"it\" is the group. Manage Access is a button in the same alert."
     },
-    "They stay out of your friends, search and reminders on this device." : {
+    "They stay out of your friends, search and reminders on this iPhone." : {
+
+    },
+    "This amount doesn't fit the currency. Check the decimals." : {
 
     },
     "This Can't Be Split" : {
+
+    },
+    "This copy was built without iCloud, so your groups stay on this iPhone." : {
 
     },
     "This Link Doesn't Open" : {
@@ -4261,16 +4243,10 @@
     "This Month" : {
 
     },
-    "This amount does not fit the currency. Check the decimals." : {
-
-    },
     "This answers a balance link for %@ that was shared from another iPhone, or more than six months ago. Only the iPhone that shared the link can add it." : {
 
     },
     "This backup was made by a newer version of Splt. Update Splt, then try again. Nothing was changed." : {
-
-    },
-    "This copy was built without iCloud, so your groups stay on this device." : {
 
     },
     "This doesn't look like a CSV export Splt can read. %@" : {
@@ -4279,7 +4255,7 @@
     "This expense can't be counted" : {
       "comment" : "VoiceOver label for an expense row that can't be counted in balances."
     },
-    "This expense does not add up. Check the amounts and try again." : {
+    "This expense doesn't add up. Check the amounts and try again." : {
 
     },
     "This expense doesn't say who added it, so picks for %@ can't be added from a link. Edit the expense to change their items." : {
@@ -4288,7 +4264,7 @@
     "This expense in %@ was edited or deleted after the link was made. Share a new link so they can pick again." : {
 
     },
-    "This expense may have been removed." : {
+    "This expense may have been deleted." : {
 
     },
     "This file is too large to be a Splt backup. Nothing was changed." : {
@@ -4300,10 +4276,10 @@
     "This group has too many people to fit in a link." : {
 
     },
-    "This group is not shared." : {
+    "This group is only on this iPhone. It isn't in your iCloud, so it can't be shared." : {
 
     },
-    "This group is only on this device. It is not in your iCloud, so it cannot be shared." : {
+    "This group isn't shared." : {
 
     },
     "This group may have been deleted." : {
@@ -4312,7 +4288,7 @@
     "This group's invite link is off. Ask the person who shared the group to send the invite." : {
 
     },
-    "This invitation is not valid any more. Ask for a new one." : {
+    "This invite isn't valid anymore. Ask for a new one." : {
 
     },
     "This is already in %@." : {
@@ -4323,9 +4299,6 @@
     },
     "This looks like money paid back. Record it with Settle Up." : {
       "comment" : "Quick add notice: the note describes a repayment, so nothing is filled in."
-    },
-    "This month" : {
-
     },
     "This payment was undone on another device, but your change brought it back." : {
       "comment" : "Notice under a payment: a change on this phone brought back a payment undone on another device."
@@ -4342,13 +4315,10 @@
     "This records a payment the other way, such as an advance." : {
 
     },
-    "This split does not add up." : {
+    "This split doesn't add up." : {
 
     },
     "This was sent from a newer balance page than this version of Splt reads. Update Splt and open the link again." : {
-
-    },
-    "This year" : {
 
     },
     "Thumbs up" : {
@@ -4372,13 +4342,13 @@
     "To Settle Up" : {
 
     },
+    "To share groups with friends, open the Settings app, tap your name, choose iCloud and turn it on. Until then your groups stay on this iPhone." : {
+
+    },
     "To Split" : {
       "comment" : "The name of the list of payments still waiting to be split or marked Mine. Also the widget's name and the title of the evening notification that lists them."
     },
     "To settle" : {
-
-    },
-    "To share groups with friends, open the Settings app, tap your name, choose iCloud and turn it on. Until then your groups stay on this device." : {
 
     },
     "Today" : {
@@ -4394,9 +4364,6 @@
 
     },
     "Total Spent in %@" : {
-
-    },
-    "Total spent" : {
 
     },
     "Touch ID" : {
@@ -4432,6 +4399,9 @@
     "Try it" : {
 
     },
+    "Turn off anything that was only yours. The rest is added to %@, paid by you and split the group's usual way." : {
+
+    },
     "Turn On" : {
 
     },
@@ -4451,9 +4421,6 @@
 
     },
     "Twice a Month" : {
-
-    },
-    "Twice a month" : {
 
     },
     "Two people in the group are named %@. Rename one of them first." : {
@@ -4492,9 +4459,6 @@
     "Unread" : {
 
     },
-    "Untick anything that was only yours. The rest is added to %@, paid by you and split the group's usual way." : {
-
-    },
     "Until they add up to 100%, new expenses are split equally." : {
 
     },
@@ -4519,7 +4483,7 @@
     "Utilities" : {
 
     },
-    "Values cannot be negative." : {
+    "Values can't be negative." : {
 
     },
     "Venmo" : {
@@ -4627,6 +4591,9 @@
     "Working. Last payment caught %@." : {
 
     },
+    "Wrap Up" : {
+
+    },
     "Wrap Up %@" : {
 
     },
@@ -4660,30 +4627,6 @@
     "You and %@ paid" : {
 
     },
-    "You are not involved" : {
-
-    },
-    "You are offline. Try again when you are back online." : {
-
-    },
-    "You are owed %@" : {
-      "comment" : "VoiceOver label for a positive balance, the placeholder is an amount",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You are owed %@"
-          }
-        }
-      }
-    },
-    "You are part of the recurring expense “%@”. Change or delete it before leaving." : {
-
-    },
-    "You are settled up in %@." : {
-
-    },
     "You blocked this person, so there's no reminder." : {
 
     },
@@ -4702,16 +4645,16 @@
     "You can still split any expense differently." : {
 
     },
-    "You do not have permission to do that in this group." : {
+    "You don't have permission to do that in this group." : {
+
+    },
+    "You get" : {
 
     },
     "You get back %@" : {
 
     },
     "You joined this group, so you can't delete it. Leave it instead." : {
-
-    },
-    "You no longer have permission to change a shared group. Your changes are kept on this device." : {
 
     },
     "You owe" : {
@@ -4773,6 +4716,9 @@
         }
       }
     },
+    "You pay" : {
+
+    },
     "You pay %@" : {
 
     },
@@ -4797,11 +4743,17 @@
     "You're even: friends owe you %@, and you owe %@." : {
 
     },
+    "You're not involved" : {
+
+    },
     "You're offline, so Splt can't check iCloud for your groups yet." : {
       "comment" : "A quiet line under No Groups Yet when this iPhone is offline before it has ever read your groups from iCloud."
     },
     "You're offline, so this will send when you're back online." : {
       "comment" : "Remind sheet, after sending a reminder while offline."
+    },
+    "You're offline. Try again when you're back online." : {
+
     },
     "You're offline. You can invite people when you're back online." : {
       "comment" : "Invite section footer while the phone is offline."
@@ -4831,7 +4783,13 @@
     "You're owed %@. Settle up before leaving." : {
 
     },
+    "You're part of the recurring expense “%@”. Change or delete it before leaving." : {
+
+    },
     "You're settled up" : {
+
+    },
+    "You're settled up in %@." : {
 
     },
     "You've added %lld expenses by hand. Splt can catch Apple Pay payments as you pay, so they're waiting here." : {
@@ -4872,7 +4830,7 @@
     "Your friends are hidden or blocked. Bring them back from Hidden and Blocked." : {
 
     },
-    "Your groups and expenses could not be opened. Restart your iPhone and try again. Don't delete Splt, because that would remove them." : {
+    "Your groups and expenses couldn't be opened. Restart your iPhone and try again. Don't delete Splt, because that would remove them." : {
 
     },
     "Your groups are in sync across your devices and the people you share with." : {
@@ -4881,7 +4839,7 @@
     "Your iCloud storage is full. Free up space and try again." : {
 
     },
-    "Your iCloud storage is full. Free up space or buy more in Settings and Splt will finish syncing. Your changes are safe on this device." : {
+    "Your iCloud storage is full. Free up space or buy more in the Settings app and Splt will finish syncing. Your changes are safe on this iPhone." : {
 
     },
     "Your name couldn't be saved. Try again." : {
@@ -4947,9 +4905,6 @@
     "^[%lld payment](inflect: true) would settle this group." : {
 
     },
-    "^[%lld person](inflect: true)" : {
-
-    },
     "^[%lld person](inflect: true), ^[%lld expense](inflect: true), ^[%lld day](inflect: true)." : {
       "localizations" : {
         "en" : {
@@ -4980,6 +4935,9 @@
 
     },
     "all time" : {
+
+    },
+    "All Time" : {
 
     },
     "amount" : {
@@ -5048,16 +5006,7 @@
         }
       }
     },
-    "iCloud could not do that right now. Try again in a moment." : {
-
-    },
-    "iCloud is restricted on this device, so groups stay on this device." : {
-
-    },
-    "iCloud is restricted on this device, so people can't be invited." : {
-      "comment" : "Invite section footer when iCloud is restricted, for example by Screen Time."
-    },
-    "iCloud is restricted on this device, so shared groups cannot be joined here." : {
+    "iCloud sync isn't available in this build." : {
 
     },
     "iCloud is still bringing your groups to this iPhone." : {
@@ -5066,11 +5015,11 @@
     "iCloud is still bringing your groups to this iPhone. Restoring before it's done can add a second copy of a group that is on its way, so wait here until this goes away." : {
 
     },
-    "iCloud sync is not available in this build." : {
-
-    },
     "iCloud sync needs attention, so people can't be invited now. Account says what to do." : {
       "comment" : "Invite section footer when sync has an error. Account is the screen that explains the error."
+    },
+    "If they joined, they can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join." : {
+      "comment" : "Under \"Maya May Still Have This Group\", for the person who shared the group. \"They\" is the person just removed and \"it\" is the group. Manage Access is a button in the same alert."
     },
     "is owed %@" : {
 
@@ -5079,6 +5028,9 @@
 
     },
     "last 12 months" : {
+
+    },
+    "Last 12 Months" : {
 
     },
     "location" : {
@@ -5094,9 +5046,6 @@
 
     },
     "not involved" : {
-
-    },
-    "notes" : {
 
     },
     "on a schedule" : {
@@ -5205,6 +5154,9 @@
     "this year" : {
 
     },
+    "This Year" : {
+
+    },
     "tip %@" : {
 
     },
@@ -5224,6 +5176,9 @@
 
     },
     "you lent %@" : {
+
+    },
+    "You no longer have permission to change a shared group. Your changes are kept on this iPhone." : {
 
     },
     "you owe" : {

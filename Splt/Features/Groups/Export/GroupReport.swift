@@ -214,7 +214,7 @@ struct GroupReport: Equatable, Sendable {
         ]
         if !totals.isEmpty {
             for total in totals {
-                rows.append(ReportRow(.body, String(localized: "Total spent"), trailing: money(total)))
+                rows.append(ReportRow(.body, String(localized: "Total Spent"), trailing: money(total)))
             }
             rows.append(ReportRow(.spacer))
         }

@@ -104,7 +104,7 @@ struct RemindSheet: View {
             .alert("Couldn't Send", isPresented: $inAppFailed) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("The reminder couldn't be saved. Please try again.")
+                Text("The reminder couldn't be saved. Try again.")
             }
             .alert("Turn On Notifications", isPresented: $showsSettingsPrompt) {
                 // it opens Account, where the switch is, so it says so
@@ -134,9 +134,9 @@ struct RemindSheet: View {
         }
     }
 
-    /// Follows sync, so a reminder saved offline says it is sent once this iPhone is back online.
+    /// Follows sync, so a reminder that hasn't left this iPhone never says it was sent.
     private var inAppNote: String? {
-        inApp.note(name: ReminderMessage.firstName(friend.name), isOffline: SyncRuntime.shared.status == .offline)
+        inApp.note(name: ReminderMessage.firstName(friend.name), status: SyncRuntime.shared.status)
     }
 
     private func loadInApp() async {

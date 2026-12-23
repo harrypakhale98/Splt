@@ -93,7 +93,7 @@ struct GroupInviteSection: View {
         case .offline:
             return String(localized: "You're offline. You can invite people when you're back online.")
         case .restricted:
-            return String(localized: "iCloud is restricted on this device, so people can't be invited.")
+            return String(localized: "iCloud is restricted on this iPhone, so people can't be invited.")
         case .error:
             return String(localized: "iCloud sync needs attention, so people can't be invited now. Account says what to do.")
         case .unavailable:
