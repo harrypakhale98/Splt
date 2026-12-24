@@ -36,15 +36,20 @@ jobs:
         working-directory: Packages/SpltKit
         run: swift test
 
-      # an iPhone 17 on the runtime that matches the SDK, as in docs/development.md; the image also has
-      # other iPhones, like the Duo, that a plain "last iPhone" pick can land on
+      # an iPhone 17 on the newest iOS the image has one for. The image can get a new Xcode before the
+      # simulator that matches it, so this doesn't ask for the SDK's own version. It also has other
+      # iPhones, like the Duo, that a plain "last iPhone" pick can land on
       - name: Pick an iPhone simulator
         run: |
-          runtime="iOS-$(xcrun --sdk iphonesimulator --show-sdk-version | tr . -)"
-          udid=$(xcrun simctl list devices available -j \
-            | jq -r --arg rt "$runtime" '[.devices | to_entries[] | select(.key | endswith($rt)) | .value[] | select(.name == "iPhone 17")] | first | .udid // empty')
-          if [ -z "$udid" ]; then echo "::error::No iPhone 17 simulator for $runtime"; xcrun simctl list devices available; exit 1; fi
-          echo "SIMULATOR_ID=$udid" >> "$GITHUB_ENV"
+          pick=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[]
+              | (.key | capture("SimRuntime\\.iOS-(?<v>[0-9-]+)$").v) as $v
+              | .value[] | select(.name == "iPhone 17")
+              | {udid, version: ($v | split("-") | map(tonumber))}]
+            | max_by(.version) // empty | "\(.udid) \(.version | map(tostring) | join("."))"')
+          if [ -z "$pick" ]; then echo "::error::No iPhone 17 simulator"; xcrun simctl list devices available; exit 1; fi
+          echo "Using iPhone 17 on iOS ${pick#* } with the iOS $(xcrun --sdk iphonesimulator --show-sdk-version) SDK"
+          echo "SIMULATOR_ID=${pick%% *}" >> "$GITHUB_ENV"
 
       - name: Build the app and tests
         run: |
