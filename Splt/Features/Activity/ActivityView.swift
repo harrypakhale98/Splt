@@ -44,9 +44,19 @@ private struct ActivityContent: View {
     var body: some View {
         List {
             InboxSection(controller: inbox)
-            if !model.entries.isEmpty {
+            // a filter on a quiet group leaves no entries, and the header and picker stay so it can be changed
+            if !model.entries.isEmpty || model.isFiltering {
                 spendingHeader
                 typePicker
+            }
+            // a row, since over the list it would cover To Split, and the picker at the largest text sizes
+            if nothingMatches {
+                Section {
+                    nothingMatchesState
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
             }
             ActivityFeed(model: model) { router.push($0, in: .activity) }
         }
@@ -67,9 +77,24 @@ private struct ActivityContent: View {
         !InboxSection.hasContent(inbox.review, controller: inbox, manualAdds: manualAdds, offerDismissed: offerDismissed)
     }
 
+    /// True when a filter is on and hides everything.
+    private var nothingMatches: Bool {
+        model.didLoad && model.isFiltering && model.sections.isEmpty
+    }
+
+    private var nothingMatchesState: some View {
+        EmptyStateView(
+            title: "Nothing Matches",
+            systemImage: "line.3.horizontal.decrease.circle",
+            description: "Try a different filter.",
+            actionTitle: "Clear Filters",
+            action: { Motion.perform(Motion.smooth) { model.clearFilters() } }
+        )
+    }
+
     @ViewBuilder
     private var emptyState: some View {
-        if model.entries.isEmpty, model.didLoad, inboxIsEmpty {
+        if model.entries.isEmpty, !model.isFiltering, model.didLoad, inboxIsEmpty {
             // without a group, Add Expense could only ask for one, so this asks for it directly
             if model.hasGroupToAddTo {
                 EmptyStateView(
@@ -88,14 +113,6 @@ private struct ActivityContent: View {
                     action: { router.present(.newGroup) }
                 )
             }
-        } else if !model.entries.isEmpty, model.sections.isEmpty, model.didLoad {
-            EmptyStateView(
-                title: "Nothing Matches",
-                systemImage: "line.3.horizontal.decrease.circle",
-                description: "Try a different filter.",
-                actionTitle: "Clear Filters",
-                action: { Motion.perform(Motion.smooth) { model.clearFilters() } }
-            )
         }
     }
 
@@ -201,7 +218,8 @@ private struct ActivityContent: View {
     private var toolbar: some ToolbarContent {
         AccountToolbarItem()
         ToolbarItemGroup(placement: .primaryAction) {
-            if model.filterGroups.count > 1 { groupFilterMenu }
+            // a filter that is on always has the menu that takes it off
+            if model.filterGroups.count > 1 || model.groupFilter != nil { groupFilterMenu }
             Button("Mark All Read", systemImage: "envelope.open") { model.markAllRead() }
                 .disabled(model.unreadCount == 0)
         }

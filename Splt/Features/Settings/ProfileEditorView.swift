@@ -141,7 +141,8 @@ private struct HandleField: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(method == .zelle ? .emailAddress : .asciiCapable)
-                .foregroundStyle(Ink.secondary)
+                // typed here, so not the grey of a value that is only read
+                .foregroundStyle(Ink.text)
                 .onChange(of: text) { profile.setHandle(text, for: method) }
                 // picks up a handle changed elsewhere while this screen stays in the stack
                 .onChange(of: profile.handle(for: method)) { _, saved in

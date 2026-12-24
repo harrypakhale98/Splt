@@ -231,9 +231,13 @@ private struct ExpenseFormScreen: View {
             NavigationStack {
                 // in landscape the amount sits beside the pad, as four rows of keys and the amount do not fit on top of each other
                 (verticalSizeClass == .compact ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 16))) {
-                    Text(AmountKeypad.display(model.signedAmountText, locale: model.locale).isEmpty ? "0" : AmountKeypad.display(model.signedAmountText, locale: model.locale))
+                    let shown = AmountKeypad.display(model.signedAmountText, locale: model.locale)
+                    Text(shown.isEmpty ? AmountKeypad.digit(0, locale: model.locale) : shown)
                         .font(Typeface.hero(size: 48))
                         .monospacedDigit()
+                        .foregroundStyle(shown.isEmpty ? Ink.secondary : Ink.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
                     NumberPad(exponent: Currency.minorUnitExponent(for: model.currencyCode)) { key in
                         model.amountText = AmountKeypad.apply(
                             key, to: model.amountText, exponent: Currency.minorUnitExponent(for: model.currencyCode),

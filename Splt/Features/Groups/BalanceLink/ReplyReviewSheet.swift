@@ -76,7 +76,7 @@ struct ReplyReviewSheet: View {
         List {
             header(proposal)
             if case .expense(let expense, _, let shares) = proposal.item {
-                splitSection(expense, shares: shares, group: proposal.group)
+                splitSection(expense, shares: shares, in: proposal)
             }
             if case .picks(_, let picker, let items, let creator) = proposal.item {
                 picksSection(picker: picker, items: items, creator: creator)
@@ -136,14 +136,16 @@ struct ReplyReviewSheet: View {
     }
 
     /// Each person's share, as the expense screen lists them.
-    private func splitSection(_ expense: Expense, shares: [ReplyReviewModel.ShareLine], group: SplitGroup) -> some View {
+    private func splitSection(
+        _ expense: Expense, shares: [ReplyReviewModel.ShareLine], in proposal: ReplyReviewModel.Proposal
+    ) -> some View {
         Section {
             RaisedRows {
                 ForEach(shares) { line in
                     HStack {
-                        AvatarView(person: line.person, members: group.memberIDs, size: 28)
+                        AvatarView(person: line.person, members: proposal.group.memberIDs, size: 28)
                             .accessibilityHidden(true)
-                        Text(line.person.name)
+                        Text(proposal.name(of: line.person))
                         Spacer(minLength: 8)
                         MoneyLabel(money: line.amount).font(Typeface.figure)
                     }

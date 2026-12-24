@@ -115,6 +115,23 @@ struct ExpenseFilterTests {
         #expect(ListDates.monthTitle(utcDate(2026, 5, 1), calendar: calendar, locale: english) == "May 2026")
     }
 
+    @Test func aRangeOfDaysNamesTheYearOnlyWhenItIsNotThisOne() {
+        let english = GroupsTestCalendar.english
+        let now = utcDate(2026, 5, 15)
+        func range(_ start: Date, _ end: Date) -> String {
+            ListDates.range(start, end, now: now, calendar: calendar, locale: english)
+        }
+        let thisYear = range(utcDate(2026, 5, 2), utcDate(2026, 5, 6))
+        #expect(thisYear.contains("May 2") && thisYear.contains("6"))
+        #expect(!thisYear.contains("2026"))
+        #expect(range(utcDate(2025, 5, 2), utcDate(2025, 5, 6)).contains("2025"))
+        let newYear = range(utcDate(2025, 12, 30), utcDate(2026, 1, 2))
+        #expect(newYear.contains("2025") && newYear.contains("2026"))
+        // one day, or an end before the start, is still a day
+        #expect(range(utcDate(2026, 5, 2), utcDate(2026, 5, 2)) == "May 2")
+        #expect(range(utcDate(2026, 5, 2), utcDate(2026, 5, 1)) == "May 2")
+    }
+
     @Test func dayNumbersStartAtOne() {
         let start = utcDate(2026, 5, 8)
         #expect(ExpenseSectioning.dayNumber(of: utcDate(2026, 5, 8), tripStart: start, calendar: calendar) == 1)

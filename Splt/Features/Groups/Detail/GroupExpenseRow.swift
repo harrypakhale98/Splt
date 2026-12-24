@@ -125,7 +125,7 @@ struct GroupExpenseRow: View {
                 Circle()
                     .fill(PersonPalette.color(for: id, in: memberIDs))
                     .frame(width: 10, height: 10)
-                    .overlay { Circle().strokeBorder(Ink.paper, lineWidth: 1.5) }
+                    .overlay { Circle().strokeBorder(Ink.sheet, lineWidth: 1.5) }
             }
         }
         .accessibilityHidden(true)

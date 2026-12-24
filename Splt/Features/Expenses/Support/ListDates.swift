@@ -27,6 +27,17 @@ enum ListDates {
         month.formatted(base(calendar: calendar, locale: locale).month(.wide).year())
     }
 
+    /// Whole days from one to another: "Nov 14 – 18", with the year when either end isn't in this one.
+    static func range(
+        _ start: Date, _ end: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        var style = Date.IntervalFormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .month(.abbreviated).day()
+        if [start, end].contains(where: { !calendar.isDate($0, equalTo: now, toGranularity: .year) }) { style = style.year() }
+        // a range needs an end after its start, so one day gets a second
+        return (start..<max(end, start.addingTimeInterval(1))).formatted(style)
+    }
+
     private static func base(calendar: Calendar, locale: Locale) -> Date.FormatStyle {
         Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
     }

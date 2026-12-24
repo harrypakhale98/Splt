@@ -302,8 +302,7 @@ final class GroupDetailViewModel {
         case .anytime:
             break
         case .custom:
-            let end = max(filter.customEnd, filter.customStart.addingTimeInterval(1))
-            parts.append((filter.customStart..<end).formatted(.interval.day().month(.abbreviated).locale(locale)))
+            parts.append(ListDates.range(filter.customStart, filter.customEnd, calendar: calendar, locale: locale))
         default:
             parts.append(filter.period.title)
         }

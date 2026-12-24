@@ -56,6 +56,24 @@ struct ReceiptSection: View {
     }
 }
 
+/// Keeps a zoomed receipt on screen.
+enum ReceiptZoom {
+    /// The offset, moved back so the photo's edges never come inside the area it fills. Along a side where
+    /// the zoomed photo is still smaller than the area, it stays centered.
+    static func held(_ offset: CGSize, scale: CGFloat, photo: CGSize, in area: CGSize) -> CGSize {
+        guard photo.width > 0, photo.height > 0 else { return .zero }
+        let fit = min(area.width / photo.width, area.height / photo.height)
+        let most = CGSize(
+            width: max((photo.width * fit * scale - area.width) / 2, 0),
+            height: max((photo.height * fit * scale - area.height) / 2, 0)
+        )
+        return CGSize(
+            width: min(max(offset.width, -most.width), most.width),
+            height: min(max(offset.height, -most.height), most.height)
+        )
+    }
+}
+
 struct FullScreenReceiptView: View {
     let fileName: String
     let store: PhotoStore
@@ -68,6 +86,8 @@ struct FullScreenReceiptView: View {
     @State private var baseScale: CGFloat = 1
     @State private var offset: CGSize = .zero
     @State private var baseOffset: CGSize = .zero
+    /// The space the photo is fitted into, so a drag can stop at the photo's edges.
+    @State private var area: CGSize = .zero
 
     var body: some View {
         NavigationStack {
@@ -95,6 +115,12 @@ struct FullScreenReceiptView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                // turning the phone changes where the photo's edges are
+                area = size
+                offset = held(offset)
+                baseOffset = offset
+            }
             .background(Ink.photoBackdrop)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -116,10 +142,13 @@ struct FullScreenReceiptView: View {
 
     private var magnify: some Gesture {
         MagnifyGesture()
-            .onChanged { scale = min(max(baseScale * $0.magnification, 1), 6) }
+            .onChanged { value in
+                scale = min(max(baseScale * value.magnification, 1), 6)
+                offset = held(offset)
+            }
             .onEnded { _ in
                 baseScale = scale
-                if scale == 1 { offset = .zero; baseOffset = .zero }
+                baseOffset = offset
             }
     }
 
@@ -127,9 +156,15 @@ struct FullScreenReceiptView: View {
         DragGesture()
             .onChanged { value in
                 guard scale > 1 else { return }
-                offset = CGSize(width: baseOffset.width + value.translation.width, height: baseOffset.height + value.translation.height)
+                offset = held(CGSize(
+                    width: baseOffset.width + value.translation.width, height: baseOffset.height + value.translation.height
+                ))
             }
             .onEnded { _ in baseOffset = offset }
+    }
+
+    private func held(_ offset: CGSize) -> CGSize {
+        ReceiptZoom.held(offset, scale: scale, photo: image?.size ?? .zero, in: area)
     }
 
     private func reset() {

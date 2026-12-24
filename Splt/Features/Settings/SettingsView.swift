@@ -83,6 +83,7 @@ struct SettingsSections: View {
         } header: {
             SectionHeader("Data")
         }
+        .paperSection()
 
         BackupSection()
 
@@ -105,6 +106,7 @@ struct SettingsSections: View {
         } header: {
             SectionHeader("About")
         }
+        .paperSection()
     }
 
     /// Turning it on or off asks for Face ID first: on, so the lock is never on without a way to open it,
