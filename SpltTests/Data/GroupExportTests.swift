@@ -102,6 +102,23 @@ struct GroupExportTests {
         }
     }
 
+    @Test func importingWithNobodyNewLeavesTheGroupItselfUnsent() throws {
+        let fixture = try Fixture()
+        let context = fixture.services.environment.context
+        let record = try #require(try GroupRecord.find(recordName: fixture.group.id.description, in: context))
+        try fixture.services.makeChangeTracker().markSynced(
+            recordType: .group, recordName: record.recordName, sentModifiedAt: .distantFuture, systemFields: Data([1])
+        )
+        let csv = """
+        Date,Description,Category,Cost,Currency,Me,Sam
+        2025-03-14,Lunch,Dining out,20.00,USD,10.00,-10.00
+        """
+        let summary = try fixture.services.groups.importGroupCSV(csv, into: fixture.group.id)
+        #expect(summary.expensesAdded == 1)
+        #expect(summary.peopleAdded == 0)
+        #expect(!record.isDirty)
+    }
+
     @Test func importCreatesPlaceholdersForNewNamesAndAddsThemToTheGroup() throws {
         let fixture = try Fixture()
         let csv = """
