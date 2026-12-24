@@ -49,8 +49,8 @@ private struct ActivityContent: View {
                 spendingHeader
                 typePicker
             }
-            // over the list it would cover the payments in To Split, so there it is a row under them
-            if nothingMatches, !inboxIsEmpty {
+            // a row, since over the list it would cover To Split, and the picker at the largest text sizes
+            if nothingMatches {
                 Section {
                     nothingMatchesState
                         .frame(maxWidth: .infinity)
@@ -94,9 +94,7 @@ private struct ActivityContent: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if nothingMatches {
-            if inboxIsEmpty { nothingMatchesState }
-        } else if model.entries.isEmpty, model.didLoad, inboxIsEmpty {
+        if model.entries.isEmpty, !model.isFiltering, model.didLoad, inboxIsEmpty {
             // without a group, Add Expense could only ask for one, so this asks for it directly
             if model.hasGroupToAddTo {
                 EmptyStateView(
