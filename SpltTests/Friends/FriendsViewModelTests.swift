@@ -6,7 +6,9 @@ import Testing
 @Suite("Friends view model")
 struct FriendsViewModelTests {
     private func model(_ fixture: Fixture) -> FriendsViewModel {
-        FriendsViewModel(services: fixture.services, visibility: FriendVisibilityStore(defaults: isolatedDefaults()))
+        FriendsViewModel(
+            services: fixture.services, visibility: FriendVisibilityStore(defaults: isolatedDefaults()), reminders: idleReminders()
+        )
     }
 
     @Test func sectionsFollowTheBalances() throws {
@@ -98,7 +100,9 @@ struct FriendsViewModelTests {
 
     @Test func noFriendsMeansTheEmptyState() throws {
         let services = try DataServices.inMemory()
-        let model = FriendsViewModel(services: services, visibility: FriendVisibilityStore(defaults: isolatedDefaults()))
+        let model = FriendsViewModel(
+            services: services, visibility: FriendVisibilityStore(defaults: isolatedDefaults()), reminders: idleReminders()
+        )
         #expect(model.hasNoFriends)
         #expect(model.sections.isEmpty)
     }

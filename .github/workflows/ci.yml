@@ -36,15 +36,20 @@ jobs:
         working-directory: Packages/SpltKit
         run: swift test
 
-      # an iPhone 17 on the runtime that matches the SDK, as in docs/development.md; the image also has
-      # other iPhones, like the Duo, that a plain "last iPhone" pick can land on
+      # an iPhone 17 on the newest iOS the image has one for. The image can get a new Xcode before the
+      # simulator that matches it, so this doesn't ask for the SDK's own version. It also has other
+      # iPhones, like the Duo, that a plain "last iPhone" pick can land on
       - name: Pick an iPhone simulator
         run: |
-          runtime="iOS-$(xcrun --sdk iphonesimulator --show-sdk-version | tr . -)"
-          udid=$(xcrun simctl list devices available -j \
-            | jq -r --arg rt "$runtime" '[.devices | to_entries[] | select(.key | endswith($rt)) | .value[] | select(.name == "iPhone 17")] | first | .udid // empty')
-          if [ -z "$udid" ]; then echo "::error::No iPhone 17 simulator for $runtime"; xcrun simctl list devices available; exit 1; fi
-          echo "SIMULATOR_ID=$udid" >> "$GITHUB_ENV"
+          pick=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[]
+              | (.key | capture("SimRuntime\\.iOS-(?<v>[0-9-]+)$").v) as $v
+              | .value[] | select(.name == "iPhone 17")
+              | {udid, version: ($v | split("-") | map(tonumber))}]
+            | max_by(.version) // empty | "\(.udid) \(.version | map(tostring) | join("."))"')
+          if [ -z "$pick" ]; then echo "::error::No iPhone 17 simulator"; xcrun simctl list devices available; exit 1; fi
+          echo "Using iPhone 17 on iOS ${pick#* } with the iOS $(xcrun --sdk iphonesimulator --show-sdk-version) SDK"
+          echo "SIMULATOR_ID=${pick%% *}" >> "$GITHUB_ENV"
 
       - name: Build the app and tests
         run: |
@@ -75,6 +80,32 @@ jobs:
             xcrun simctl shutdown "$SIMULATOR_ID" || true
             run_tests
           fi
+
+      # now and then the app freezes or quits in the middle of the tests, in a different test each time.
+      # Xcode then starts it again and only names the test it was in, so print where the app was stuck
+      - name: Show why the app restarted during the tests
+        if: ${{ !cancelled() }}
+        run: |
+          log="$RUNNER_TEMP/app-tests.log"
+          if ! grep -q 'Restarting after unexpected exit' "$log" 2>/dev/null; then echo "It didn't restart."; exit 0; fi
+          echo "::warning::The app froze or quit during the tests and was started again. This step's log shows where."
+          out="$RUNNER_TEMP/restart"
+          for result in build/Logs/Test/*.xcresult; do
+            name=$(basename "$result" .xcresult)
+            mkdir -p "$out/$name"
+            xcrun xcresulttool export diagnostics --path "$result" --output-path "$out/$name/diagnostics" >/dev/null || true
+            xcrun xcresulttool export attachments --path "$result" --output-path "$out/$name/attachments" >/dev/null || true
+          done
+          find "$out" -type f -size +0 -not -path '*.logarchive/*' | sed "s|$out/||" | head -100
+          # crash reports, then the app's own part of each spindump
+          find "$out" -type f -name 'Splt*.ips' | head -3 | while IFS= read -r file; do
+            echo "::group::$(basename "$file")"; head -c 60000 "$file"; echo; echo "::endgroup::"
+          done
+          grep -rlE '^Process: +Splt ' "$out" | head -3 | while IFS= read -r file; do
+            echo "::group::$(basename "$file")"
+            awk '/^Process: /{ours = ($2 == "Splt")} ours && lines++ < 600' "$file"
+            echo "::endgroup::"
+          done
 
       # some tests write what the website checks itself against: the balance link fixtures and the
       # split bar demo's. If the app changed and those files came out different, commit them.
