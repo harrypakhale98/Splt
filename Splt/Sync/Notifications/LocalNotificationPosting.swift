@@ -39,6 +39,6 @@ struct SystemNotificationPoster: LocalNotificationPosting {
     }
 
     func withdraw(identifiers: [String]) {
-        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
+        NotificationRemovals.shared.start(delivered: identifiers)
     }
 }

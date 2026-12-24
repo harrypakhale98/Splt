@@ -58,11 +58,6 @@ protocol ReminderCenter {
 struct SystemReminderCenter: ReminderCenter {
     nonisolated static let linkKey = "link"
 
-    /// Takes requests out of the system's list. This can wait on the notification service.
-    var removePending: @Sendable ([String]) -> Void = { identifiers in
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
-    }
-
     func isAuthorized() async -> Bool {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         return settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
@@ -87,18 +82,12 @@ struct SystemReminderCenter: ReminderCenter {
     }
 
     func remove(identifier: String) async {
-        await Self.offMainActor(removePending, [identifier])
+        await NotificationRemovals.shared.finish(pending: [identifier])
     }
 
     func removeAll(withPrefix prefix: String) async {
         let waiting = await UNUserNotificationCenter.current().pendingNotificationRequests()
-        await Self.offMainActor(removePending, waiting.map(\.identifier).filter { $0.hasPrefix(prefix) })
-    }
-
-    /// Off the main actor, since a notification service that is slow to answer would freeze the app.
-    @concurrent
-    nonisolated private static func offMainActor(_ remove: @Sendable ([String]) -> Void, _ identifiers: [String]) async {
-        remove(identifiers)
+        await NotificationRemovals.shared.finish(pending: waiting.map(\.identifier).filter { $0.hasPrefix(prefix) })
     }
 
     func pending(withPrefix prefix: String) async -> [ReminderRequest] {
