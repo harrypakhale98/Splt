@@ -176,10 +176,8 @@ private struct ActivityContent: View {
                     .labelsHidden()
                     .accessibilityLabel("Show")
                 } else {
-                    Picker("Show", selection: $model.typeFilter.motion()) {
-                        ForEach(ActivityTypeFilter.allCases) { Text($0.shortTitle).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    // five equal segments would cut "Comments" short on most iPhones
+                    ContentWidthSegments(ActivityTypeFilter.allCases, selection: $model.typeFilter.motion()) { $0.shortTitle }
                 }
             }
             .listRowBackground(Color.clear)
@@ -200,18 +198,24 @@ private struct ActivityContent: View {
                 }
             }
         } label: {
-            Label(
-                "Filter",
-                systemImage: model.groupFilter != nil
+            // the filled icon is the only sign of a filter, so VoiceOver hears the group by name. It is in the
+            // label because a toolbar button doesn't pass on an accessibility value
+            Label {
+                if let name = filteredGroupName {
+                    Text("Filter: \(name)", comment: "VoiceOver, the Activity filter button while a filter is on. The placeholder is the group's name.")
+                } else {
+                    Text("Filter")
+                }
+            } icon: {
+                Image(systemName: model.groupFilter != nil
                     ? "line.3.horizontal.decrease.circle.fill"
-                    : "line.3.horizontal.decrease.circle"
-            )
+                    : "line.3.horizontal.decrease.circle")
+            }
         }
-        // the filled icon is the only sign of a filter, so VoiceOver hears the group by name
-        .accessibilityValue(
-            model.groupFilter.flatMap { id in model.filterGroups.first { $0.id == id }?.name }
-                ?? String(localized: "All Groups")
-        )
+    }
+
+    private var filteredGroupName: String? {
+        model.groupFilter.flatMap { id in model.filterGroups.first { $0.id == id }?.name }
     }
 
     @ToolbarContentBuilder
