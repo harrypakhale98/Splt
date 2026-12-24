@@ -93,10 +93,10 @@ jobs:
           for result in build/Logs/Test/*.xcresult; do
             name=$(basename "$result" .xcresult)
             mkdir -p "$out/$name"
-            xcrun xcresulttool export diagnostics --path "$result" --output-path "$out/$name/diagnostics" || true
-            xcrun xcresulttool export attachments --path "$result" --output-path "$out/$name/attachments" || true
+            xcrun xcresulttool export diagnostics --path "$result" --output-path "$out/$name/diagnostics" >/dev/null || true
+            xcrun xcresulttool export attachments --path "$result" --output-path "$out/$name/attachments" >/dev/null || true
           done
-          find "$out" -type f -size +0 | sed "s|$out/||" | head -100
+          find "$out" -type f -size +0 -not -path '*.logarchive/*' | sed "s|$out/||" | head -100
           # crash reports, then the app's own part of each spindump
           find "$out" -type f -name 'Splt*.ips' | head -3 | while IFS= read -r file; do
             echo "::group::$(basename "$file")"; head -c 60000 "$file"; echo; echo "::endgroup::"
