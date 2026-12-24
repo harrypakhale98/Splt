@@ -177,7 +177,11 @@ private struct ActivityContent: View {
                     .accessibilityLabel("Show")
                 } else {
                     // five equal segments would cut "Comments" short on most iPhones
-                    ContentWidthSegments(ActivityTypeFilter.allCases, selection: $model.typeFilter.motion()) { $0.shortTitle }
+                    ContentWidthSegments(
+                        String(localized: "Show"),
+                        options: ActivityTypeFilter.allCases,
+                        selection: $model.typeFilter.motion()
+                    ) { $0.shortTitle }
                 }
             }
             .listRowBackground(Color.clear)
