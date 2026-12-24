@@ -1,5 +1,6 @@
 import Foundation
 import SpltCore
+import Synchronization
 import Testing
 @testable import Splt
 
@@ -190,6 +191,17 @@ struct ReminderTests {
         let friend = Person(name: "Sam")
         await scheduler(center).cancel(for: friend.id)
         #expect(center.removed == [ReminderScheduler.identifier(for: friend.id)])
+    }
+
+    @Test func theSystemIsAskedToRemoveAReminderOffTheMainThread() async {
+        let calls = Mutex<[(identifiers: [String], onMain: Bool)]>([])
+        let center = SystemReminderCenter { identifiers in
+            calls.withLock { $0.append((identifiers, Thread.isMainThread)) }
+        }
+        await center.remove(identifier: "reminder.x")
+        let made = calls.withLock { $0 }
+        #expect(made.map { $0.identifiers } == [["reminder.x"]])
+        #expect(made.map { $0.onMain } == [false])
     }
 
     @Test func turningNotificationsOffDropsEveryReminder() async {
