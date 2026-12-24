@@ -81,6 +81,32 @@ jobs:
             run_tests
           fi
 
+      # now and then the app freezes or quits in the middle of the tests, in a different test each time.
+      # Xcode then starts it again and only names the test it was in, so print where the app was stuck
+      - name: Show why the app restarted during the tests
+        if: ${{ !cancelled() }}
+        run: |
+          log="$RUNNER_TEMP/app-tests.log"
+          if ! grep -q 'Restarting after unexpected exit' "$log" 2>/dev/null; then echo "It didn't restart."; exit 0; fi
+          echo "::warning::The app froze or quit during the tests and was started again. This step's log shows where."
+          out="$RUNNER_TEMP/restart"
+          for result in build/Logs/Test/*.xcresult; do
+            name=$(basename "$result" .xcresult)
+            mkdir -p "$out/$name"
+            xcrun xcresulttool export diagnostics --path "$result" --output-path "$out/$name/diagnostics" || true
+            xcrun xcresulttool export attachments --path "$result" --output-path "$out/$name/attachments" || true
+          done
+          find "$out" -type f -size +0 | sed "s|$out/||" | head -100
+          # crash reports, then the app's own part of each spindump
+          find "$out" -type f -name 'Splt*.ips' | head -3 | while IFS= read -r file; do
+            echo "::group::$(basename "$file")"; head -c 60000 "$file"; echo; echo "::endgroup::"
+          done
+          grep -rlE '^Process: +Splt ' "$out" | head -3 | while IFS= read -r file; do
+            echo "::group::$(basename "$file")"
+            awk '/^Process: /{ours = ($2 == "Splt")} ours && lines++ < 600' "$file"
+            echo "::endgroup::"
+          done
+
       # some tests write what the website checks itself against: the balance link fixtures and the
       # split bar demo's. If the app changed and those files came out different, commit them.
       - name: Check the website's fixtures match the app
