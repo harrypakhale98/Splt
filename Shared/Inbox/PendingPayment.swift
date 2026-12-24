@@ -227,11 +227,7 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
             payments[index].status = .pending
             payments[index].resolvedAt = nil
             // the Mine it takes back no longer counts toward muting the merchant
-            let key = payments[index].merchantKey
-            if var memory = merchants[key], memory.dismissCount > 0 {
-                memory.dismissCount -= 1
-                merchants[key] = memory
-            }
+            unlearnMine(payments[index])
             let revived = payments[index]
             prune(now: now)
             return (revived, true)
@@ -356,17 +352,22 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         payments[index].resolvedAt = nil
         // it came in again now, as one shared again does, so an old one isn't forgotten as soon as it is back
         payments[index].caughtAt = now
-        let key = payments[index].merchantKey
+        unlearnMine(payments[index])
+        return true
+    }
+
+    /// Takes back what marking a payment Mine taught about its merchant, if it taught anything.
+    private mutating func unlearnMine(_ payment: PendingPayment) {
+        let key = payment.merchantKey
         // a split or an Unmute since then has set the count back to nothing already
-        guard payments[index].mineCounted ?? true, !payments[index].isUnnamed,
-              var memory = merchants[key], memory.dismissCount > 0 else { return true }
+        guard payment.mineCounted ?? true, !payment.isUnnamed,
+              var memory = merchants[key], memory.dismissCount > 0 else { return }
         memory.dismissCount -= 1
         if memory.isMuted, memory.dismissCount < 2 {
             memory.isMuted = false
             memory.dismissCount = 0
         }
         merchants[key] = memory == MerchantMemory() ? nil : memory
-        return true
     }
 
     /// Marks waiting payments split again whose taken-back expense is live once more: someone edited it after

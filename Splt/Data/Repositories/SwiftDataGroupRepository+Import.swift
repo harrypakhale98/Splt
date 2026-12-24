@@ -21,7 +21,8 @@ extension SwiftDataGroupRepository {
                 record.memberIDs.append(id.rawValue)
                 added += 1
             }
-            env.tracker.recordEdit(record)
+            // the expenses are records of their own, so with nobody new the group itself hasn't changed
+            if added > 0 { env.tracker.recordEdit(record) }
 
             try SwiftDataExpenseRepository(env).insertBatch(
                 parsed.expenses, createdBy: try env.currentUser()?.personID

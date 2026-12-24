@@ -20,6 +20,9 @@ private struct GeneratesRecurringExpenses: ViewModifier {
         content
             .task(id: phase) {
                 guard phase == .active, let services else { return }
+                // one changed or deleted on another phone since must not be charged as it was
+                await SyncRuntime.shared.catchUp()
+                guard !Task.isCancelled else { return }
                 RecurringExpenseGenerator.run(services: services)
             }
             .task(id: services.map(ObjectIdentifier.init)) {

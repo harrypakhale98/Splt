@@ -35,7 +35,11 @@ final class FakeSyncEngine: SyncEngine {
         await beforeStop?()
     }
     func sendChanges() async throws { sendCount += 1 }
-    func fetchChanges() async throws { fetchCount += 1 }
+    var fetchError: (any Error)?
+    func fetchChanges() async throws {
+        fetchCount += 1
+        if let fetchError { throw fetchError }
+    }
 
     var shareError: any Error = SyncError.unavailable
     func share(group: GroupID, anyoneWithLink: Bool) async throws -> GroupShare {

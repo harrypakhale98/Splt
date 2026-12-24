@@ -341,6 +341,22 @@ struct SyncStoreAdapterTests {
         #expect(record.isDirty)
     }
 
+    @Test func aMissingCommentWaitsForTheServerToExplain() throws {
+        let populated = try PopulatedDevice()
+        try populated.addEverythingElse()
+        let cloud = FakeCloud()
+        try cloud.upload(from: populated.device)
+        let context = populated.device.tracker.context
+        let comment = try #require(try context.fetch(FetchDescriptor<CommentRecord>()).first)
+        try populated.device.services.comments.toggleReaction("👍", by: populated.me.id, on: comment.id)
+        let sent = try #require(try populated.device.outgoing().records.first { $0.recordType == "Comment" })
+        let outcome = try populated.device.adapter.saveFailed(record: sent, error: CKError(.unknownItem))
+        #expect(outcome.askServerAboutRecord)
+        #expect(!outcome.requeue)
+        #expect(comment.systemFields != nil)
+        #expect(comment.isDirty)
+    }
+
     @Test func aKnownPrivateZoneThatIsMissingWaitsForTheServerToExplain() throws {
         let populated = try PopulatedDevice()
         try populated.addExpense()

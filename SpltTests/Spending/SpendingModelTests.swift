@@ -124,4 +124,30 @@ struct SpendingModelTests {
         #expect(model.share == usdAmount(2_000))
         #expect(model.usedPinnedRate)
     }
+
+    @Test func takesNewRatesWhenTheDayChanges() async throws {
+        let clock = TestClock(start: now)
+        let provider = StubRatesProvider()
+        let cache = RatesCache(directory: nil, now: { clock.now() })
+        let rates = RatesService(provider: provider, cache: cache, now: { clock.now() })
+        let services = try DataServices.inMemory(rates: rates, now: { clock.now() })
+        let me = try services.people.ensureMe(name: "Me")
+        let trip = SplitGroup(name: "Lisbon", currencyCode: "EUR", memberIDs: [me.id])
+        try services.groups.create(trip)
+        // dated ahead, so it takes the latest rates both today and tomorrow
+        try services.expenses.add(Expense(
+            groupID: trip.id, title: "Hotel", total: Money(minorUnits: 1_000, currencyCode: "EUR"),
+            date: now.addingTimeInterval(3 * 86_400), paidBy: me.id, split: .equal(participants: [me.id])
+        ))
+        provider.setLatest(table("USD", fetchedAt: now, rates: ["EUR": Decimal(string: "0.8")!]), base: "USD")
+        let model = SpendingModel(services: services, defaults: makeStore(), leftGroups: LeftGroupsStore(defaults: makeStore()), now: { clock.now() })
+        await model.ratesLoaded()
+        #expect(model.share == usdAmount(1_250))
+
+        clock.advance(by: 86_400)
+        provider.setLatest(table("USD", fetchedAt: now.addingTimeInterval(86_400), rates: ["EUR": Decimal(string: "0.5")!]), base: "USD")
+        model.refresh()
+        await model.ratesLoaded()
+        #expect(model.share == usdAmount(2_000))
+    }
 }
