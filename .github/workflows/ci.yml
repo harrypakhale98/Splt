@@ -74,10 +74,14 @@ jobs:
               -only-testing:SpltTests \
               CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/app-tests.log"
           }
+          # a simulator still starting up can refuse to open the app it was just given, so wait until it is ready
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
           if ! run_tests; then
-            grep -qE 'before establishing connection|timed out while preparing to run tests' "$RUNNER_TEMP/app-tests.log" || exit 1
-            echo "::warning::The simulator never connected. Running the app tests once more."
+            # these all mean that no test ran
+            grep -qE 'before establishing connection|timed out while preparing to run tests|Unknown application display identifier' "$RUNNER_TEMP/app-tests.log" || exit 1
+            echo "::warning::The simulator never opened the app. Running the app tests once more."
             xcrun simctl shutdown "$SIMULATOR_ID" || true
+            xcrun simctl bootstatus "$SIMULATOR_ID" -b
             run_tests
           fi
 

@@ -82,13 +82,12 @@ struct SystemReminderCenter: ReminderCenter {
     }
 
     func remove(identifier: String) async {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
+        await NotificationRemovals.shared.finish(pending: [identifier])
     }
 
     func removeAll(withPrefix prefix: String) async {
-        let center = UNUserNotificationCenter.current()
-        let identifiers = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
-        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+        let waiting = await UNUserNotificationCenter.current().pendingNotificationRequests()
+        await NotificationRemovals.shared.finish(pending: waiting.map(\.identifier).filter { $0.hasPrefix(prefix) })
     }
 
     func pending(withPrefix prefix: String) async -> [ReminderRequest] {

@@ -112,7 +112,7 @@ enum PaymentNotifier {
         if NotificationPrivacy.isHidingDetails(store: store) {
             // ones already on screen can't be rewritten, so they go; the payments stay in To Split
             let shown = await center.deliveredNotificationIdentifiers().filter { isNudge($0) || $0 == digestID }
-            if !shown.isEmpty { center.removeDeliveredNotifications(withIdentifiers: shown) }
+            if !shown.isEmpty { await center.removeDeliveredNotifications(withIdentifiers: shown) }
         }
         await refreshPendingNudges(review: review, services: services, store: store, center: center)
     }
@@ -129,7 +129,7 @@ enum PaymentNotifier {
                   let trigger = request.trigger as? UNTimeIntervalNotificationTrigger else { continue }
             guard let id = (request.content.userInfo[paymentKey] as? String).flatMap(UUID.init(uuidString:)),
                   let row = review.row(for: id), row.alreadyAdded == nil else {
-                center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
+                await center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
                 continue
             }
             let fire = (request.content.userInfo[fireKey] as? TimeInterval).map(Date.init(timeIntervalSince1970:))
@@ -156,8 +156,7 @@ enum PaymentNotifier {
 
     static func cancel(_ id: UUID) {
         let ids = [identifier(for: id)]
-        center.removePendingNotificationRequests(withIdentifiers: ids)
-        center.removeDeliveredNotifications(withIdentifiers: ids)
+        NotificationRemovals.shared.start(pending: ids, delivered: ids)
     }
 
     /// One list at nine in the evening of what came in since nine the evening before, replaced whenever the
@@ -166,7 +165,7 @@ enum PaymentNotifier {
         _ review: InboxReview, calendar: Calendar = .current, store: UserDefaults = .standard,
         center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
     ) async {
-        center.removePendingNotificationRequests(withIdentifiers: [digestID])
+        await center.removePendingNotificationRequests(withIdentifiers: [digestID])
         guard isOn(store), let day = PendingPayment.digestDay(at: review.now, calendar: calendar) else { return }
         // by when it came in, not when it was paid, so one that comes in late is still in a summary, and only one
         let listed = review.toSplit.filter { day.contains($0.payment.arrivedAt) }
@@ -199,7 +198,7 @@ enum PaymentNotifier {
         // a reminder whose trip has nothing left to wrap up is taken back; the others stay, one for each trip
         let stale = await center.pendingNotificationRequests().map(\.identifier)
             .filter { $0.hasPrefix(wrapUpPrefix) && !keep.contains($0) }
-        if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }
+        if !stale.isEmpty { await center.removePendingNotificationRequests(withIdentifiers: stale) }
         for upcoming in wanted {
             let content = UNMutableNotificationContent()
             if NotificationPrivacy.isHidingDetails() {
@@ -220,7 +219,7 @@ enum PaymentNotifier {
     /// Drops every nudge, evening summary and trip wrap-up still waiting, for when Notifications is turned off.
     static func cancelAll() async {
         let pending = await center.pendingNotificationRequests().map(\.identifier)
-        center.removePendingNotificationRequests(withIdentifiers: scheduledByThis(among: pending))
+        await NotificationRemovals.shared.finish(pending: scheduledByThis(among: pending))
     }
 
     /// The identifiers among `identifiers` that this notifier posts.
@@ -313,11 +312,11 @@ enum PaymentNotificationActions {
 protocol PaymentNotificationCenter {
     func add(_ request: UNNotificationRequest) async throws
     func pendingNotificationRequests() async -> [UNNotificationRequest]
-    func removePendingNotificationRequests(withIdentifiers identifiers: [String])
+    func removePendingNotificationRequests(withIdentifiers identifiers: [String]) async
     func deliveredNotificationIdentifiers() async -> [String]
     /// The categories of the notifications on screen, whose buttons need them kept.
     func deliveredNotificationCategories() async -> [String]
-    func removeDeliveredNotifications(withIdentifiers identifiers: [String])
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String]) async
     func notificationCategories() async -> Set<UNNotificationCategory>
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
 }
@@ -334,8 +333,8 @@ struct SystemPaymentNotificationCenter: PaymentNotificationCenter {
         await center.pendingNotificationRequests()
     }
 
-    func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
-        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+    func removePendingNotificationRequests(withIdentifiers identifiers: [String]) async {
+        await NotificationRemovals.shared.finish(pending: identifiers)
     }
 
     func deliveredNotificationIdentifiers() async -> [String] {
@@ -346,8 +345,8 @@ struct SystemPaymentNotificationCenter: PaymentNotificationCenter {
         await center.deliveredNotifications().map(\.request.content.categoryIdentifier)
     }
 
-    func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
-        center.removeDeliveredNotifications(withIdentifiers: identifiers)
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String]) async {
+        await NotificationRemovals.shared.finish(delivered: identifiers)
     }
 
     func notificationCategories() async -> Set<UNNotificationCategory> {
