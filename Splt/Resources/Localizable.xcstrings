@@ -2029,6 +2029,9 @@
     "Filter" : {
 
     },
+    "Filter: %@" : {
+      "comment" : "VoiceOver, the Activity filter button while a filter is on. The placeholder is the group's name."
+    },
     "Finding the exchange rate" : {
 
     },

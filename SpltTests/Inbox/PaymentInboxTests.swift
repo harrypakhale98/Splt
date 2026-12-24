@@ -423,11 +423,12 @@ struct PaymentTextParserTests {
     }
 
     @Test func aLongLineOfAmountsIsReadQuickly() {
-        let start = Date()
+        // this thread's own work, not the clock: the other tests run at the same time, and waiting for them isn't slow reading
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         for unit in ["1.00 USD ", "USD 1.00 EUR ", "1 USD 2 "] {
             _ = PaymentTextParser.located(in: String(repeating: unit, count: 3_000), localCurrency: "USD")
         }
-        #expect(Date().timeIntervalSince(start) < 5)
+        #expect(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start < 5_000_000_000)
     }
 
     /// A foreign charge is split in the money it was spent in, not what the card turned it into.
