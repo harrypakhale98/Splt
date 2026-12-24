@@ -80,6 +80,29 @@ struct ActivityModelTests {
         #expect(model.visibleEntries.count == model.entries.count)
     }
 
+    /// The screen tells "nothing matches" from "no activity yet" by the filter, since a quiet group has no entries.
+    @Test func aFilterOnAQuietGroupIsStillAFilter() throws {
+        let (_, model, _) = try scene()
+        #expect(!model.isFiltering)
+        model.groupFilter = GroupID()
+        #expect(model.entries.isEmpty)
+        #expect(model.isFiltering)
+        model.clearFilters()
+        #expect(!model.isFiltering)
+        #expect(!model.entries.isEmpty)
+    }
+
+    @Test func aGroupYouLeftOffersNoPaymentAction() throws {
+        let (fixture, _, payment) = try scene()
+        let leftGroups = isolatedLeftGroups()
+        leftGroups.insert(fixture.group.id)
+        let model = ActivityModel(services: fixture.services, calendar: calendar, leftGroups: leftGroups)
+        let recorded = try #require(model.visibleEntries.first { $0.event.kind == .paymentRecorded })
+        #expect(model.paymentActions.isEmpty)
+        model.perform(.undo, on: recorded)
+        #expect(try fixture.services.payments.payment(id: payment.id)?.isDeleted == false)
+    }
+
     @Test func reachingTheEndLoadsOlderEntries() throws {
         let fixture = try Fixture()
         for title in ["Dinner", "Taxi", "Snacks", "Coffee", "Lunch"] {

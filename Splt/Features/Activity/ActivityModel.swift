@@ -142,7 +142,8 @@ final class ActivityModel {
     /// The group whose events are read from the store, or nil for all of them.
     private var shownGroup: GroupID? { onlyGroup ?? groupFilter }
 
-    private var isFiltering: Bool {
+    /// True while a filter is on. A quiet group then has no entries at all, which isn't the same as no activity.
+    var isFiltering: Bool {
         typeFilter != .all || groupFilter != nil
     }
 
@@ -236,7 +237,7 @@ final class ActivityModel {
     }
 
     func perform(_ action: PaymentAction, on entry: ActivityEntry) {
-        guard let payment = paymentID(of: entry) else { return }
+        guard paymentActions[entry.id] == action, let payment = paymentID(of: entry) else { return }
         perform {
             switch action {
             case .undo: try services.payments.undo(id: payment)
@@ -284,6 +285,7 @@ final class ActivityModel {
     }
 
     /// Only the newest event about a payment offers an action, so an old row never contradicts the current state.
+    /// Never in a group you left or are leaving, as with expenses.
     private func loadPaymentActions() throws -> [UUID: PaymentAction] {
         // the newest entry for each payment, then every payment in one query rather than one per row
         var newest: [(entry: UUID, payment: PaymentID)] = []
@@ -297,7 +299,7 @@ final class ActivityModel {
         )
         var actions: [UUID: PaymentAction] = [:]
         for (entry, id) in newest {
-            guard let payment = found[id] else { continue }
+            guard let payment = found[id], !(payment.groupID.map(leftGroups.contains) ?? false) else { continue }
             actions[entry] = payment.isDeleted ? .restore : .undo
         }
         return actions

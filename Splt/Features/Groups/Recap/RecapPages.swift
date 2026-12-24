@@ -257,10 +257,11 @@ struct RecapPayerPage: View {
             let percent = payer.percent.formatted(.percent.locale(locale))
             VStack(alignment: .leading, spacing: 14) {
                 RecapTitle(text: "Who paid the most")
-                HStack(spacing: 8) {
-                    ForEach(everyone, id: \.id) { person in
-                        AvatarView(name: person.name, id: person.id, members: members, size: 56)
-                    }
+                // a tie between many people shows smaller avatars rather than running off the page
+                ViewThatFits(in: .horizontal) {
+                    avatars(of: payer, size: 56)
+                    avatars(of: payer, size: 40)
+                    avatars(of: payer, size: 28)
                 }
                 .accessibilityHidden(true)
                 Text(recapPayerNames(payer, locale: locale))
@@ -296,6 +297,14 @@ struct RecapPayerPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func avatars(of payer: RecapStats.TopPayer, size: CGFloat) -> some View {
+        HStack(spacing: 8) {
+            ForEach(payer.everyone, id: \.id) { person in
+                AvatarView(name: person.name, id: person.id, members: members, size: size)
+            }
         }
     }
 }

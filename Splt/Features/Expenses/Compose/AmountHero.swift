@@ -12,6 +12,9 @@ struct AmountHero: View {
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 56
     @Environment(\.locale) private var locale
 
+    /// The figure stops growing here, and the caret and the symbol beside it stop with it.
+    private var figureSize: CGFloat { min(size, 80) }
+
     var body: some View {
         VStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -19,7 +22,7 @@ struct AmountHero: View {
                 Button(action: onTap) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(shown.isEmpty ? AmountKeypad.digit(0, locale: locale) : shown)
-                            .font(Typeface.hero(size: min(size, 80)))
+                            .font(Typeface.hero(size: figureSize))
                             .monospacedDigit()
                             .foregroundStyle(shown.isEmpty ? Ink.secondary : Ink.text)
                             .lineLimit(1)
@@ -31,7 +34,7 @@ struct AmountHero: View {
                         if keypadOpen {
                             Rectangle()
                                 .fill(Ink.text)
-                                .frame(width: 2, height: size * 0.6)
+                                .frame(width: 2, height: figureSize * 0.6)
                                 .accessibilityHidden(true)
                         }
                     }
@@ -84,7 +87,7 @@ struct AmountHero: View {
     /// larger target never pushes the amount off centre.
     private var symbolButton: some View {
         Text(symbol)
-            .font(Typeface.hero(size: size * 0.45))
+            .font(Typeface.hero(size: figureSize * 0.45))
             .foregroundStyle(Ink.secondary)
             .accessibilityHidden(true)
             .overlay {
@@ -138,7 +141,7 @@ struct AmountHero: View {
                 }
                 // an old or later rate says so, so the converted figure isn't taken as that day's
                 if let day = rateDay {
-                    Text("Rate from \(day.formatted(.dateTime.month(.abbreviated).day().year()))")
+                    Text("Rate from \(ListDates.day(day, locale: locale))")
                 }
             }
             .font(.footnote)

@@ -130,7 +130,8 @@ struct ToSplitWidgetView: View {
     private var countSentence: String {
         entry.count == 0
             ? String(localized: "Nothing to split")
-            : String(localized: "^[\(entry.count) payment](inflect: true) to split")
+            // a plain String keeps the brackets of the plural, so it goes through AttributedString
+            : String(AttributedString(localized: "^[\(entry.count) payment](inflect: true) to split").characters)
     }
 
     // MARK: Medium

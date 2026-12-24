@@ -191,9 +191,10 @@ final class SettleModel {
     }
 
     /// Moves the amount by whole steps, for the stepper and for VoiceOver. Never below one step.
+    /// A field with no amount in it counts from zero, so the buttons still work once it is cleared.
     func nudge(by steps: Int) {
-        guard let full = fullAmount, let current = amount else { return }
-        let (moved, overflow) = current.minorUnits.addingReportingOverflow(Int64(steps) * step)
+        guard let full = fullAmount else { return }
+        let (moved, overflow) = (amount?.minorUnits ?? 0).addingReportingOverflow(Int64(steps) * step)
         let units = max(overflow ? Int64.max : moved, step)
         if !isReversed, units >= full.minorUnits {
             amountMode = .full

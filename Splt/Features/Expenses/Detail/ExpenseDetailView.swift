@@ -156,7 +156,10 @@ private struct ExpenseDetailScreen: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button("Duplicate", systemImage: "plus.square.on.square") { showsDuplicate = true }
+                    // the copy goes in the same group, so without one there is nowhere to put it
+                    if expense.groupID != nil {
+                        Button("Duplicate", systemImage: "plus.square.on.square") { showsDuplicate = true }
+                    }
                     ShareLink(item: model.shareText, subject: Text(expense.title)) {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }

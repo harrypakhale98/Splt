@@ -124,8 +124,7 @@ struct GroupHeroSection: View {
         let people = String(AttributedString(localized: "^[\(count) member](inflect: true)").characters)
         if let saved = group.tripStart, let savedEnd = group.tripEnd {
             // noon on each saved day, so the range shows the days the trip was saved with wherever it is read
-            let start = TripDay.noon(saved), end = TripDay.noon(savedEnd)
-            let range = (start..<max(end, start.addingTimeInterval(1))).formatted(.interval.day().month(.abbreviated).locale(locale))
+            let range = ListDates.range(TripDay.noon(saved), TripDay.noon(savedEnd), locale: locale)
             return "\(range) · \(people)"
         }
         return "\(group.currencyCode) · \(people)"

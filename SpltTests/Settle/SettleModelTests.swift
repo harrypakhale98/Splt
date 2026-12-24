@@ -360,6 +360,22 @@ struct SettleModelTests {
         #expect(model.amount == usdAmount(100))
     }
 
+    @Test func steppingWorksOnceTheAmountIsCleared() throws {
+        let (fixture, debts) = try scene()
+        let debt = try #require(debts.first { $0.debtor == fixture.sam.id })
+        let model = model(fixture, debts: [debt])
+        model.setFraction(0.5)
+        for cleared in ["", "abc", "0"] {
+            model.amountText = cleared
+            #expect(model.amount == nil)
+            model.nudge(by: 2)
+            #expect(model.amount == usdAmount(200))
+        }
+        model.amountText = ""
+        model.nudge(by: -1)
+        #expect(model.amount == usdAmount(100))
+    }
+
     @Test func smallDebtsStepByTenthsAndAdvancesMayGoHigher() throws {
         let fixture = try Fixture()
         try fixture.addExpense("Gum", cents: 300)

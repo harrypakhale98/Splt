@@ -119,22 +119,30 @@ private struct RecurringRow: View {
     let model: RecurringExpensesModel
     let template: RecurringExpense
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // at accessibility sizes the amount goes under the title, so neither is squeezed, as in an expense row
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
         HStack(spacing: 12) {
             CategoryBadge(category: template.category)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(template.title).font(.headline)
-                Text(template.rule.frequency.title).font(.footnote).foregroundStyle(Ink.secondary)
-                Text(statusText).font(.caption).foregroundStyle(Ink.secondary)
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(template.title).font(.headline)
+                    Text(template.rule.frequency.title).font(.footnote).foregroundStyle(Ink.secondary)
+                    Text(statusText).font(.caption).foregroundStyle(Ink.secondary)
+                }
+                if !stacked { Spacer(minLength: 8) }
+                // a recurring refund keeps its minus sign so it never reads as spending
+                SignedAmount(money: template.total)
+                    .font(Typeface.figure)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .layoutPriority(1)
             }
-            Spacer(minLength: 8)
-            // a recurring refund keeps its minus sign so it never reads as spending
-            SignedAmount(money: template.total)
-                .font(Typeface.figure)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .layoutPriority(1)
+            if stacked { Spacer(minLength: 0) }
         }
         .opacity(template.isActive ? 1 : 0.6)
         .accessibilityElement(children: .ignore)

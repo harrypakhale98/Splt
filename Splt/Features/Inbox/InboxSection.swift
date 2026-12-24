@@ -239,38 +239,47 @@ struct InboxSection: View {
     }
 }
 
-/// One payment: where, when and where it would go on the left, the amount on the right.
+/// One payment: where, when and where it would go on the left, the amount on the right. At accessibility
+/// sizes the amount goes under them, so neither is squeezed.
 struct InboxRowView: View {
     let row: InboxReview.Row
     /// The group the payment would go to, named as To Split names it: a friend's own name for their direct group.
     let targetName: String?
     /// Grows with the symbol, so large text never pushes it out of its column.
     @ScaledMetric(relativeTo: .footnote) private var symbolWidth: CGFloat = 18
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: symbol)
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
                 .frame(width: symbolWidth)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(row.payment.merchant)
+            layout {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(row.payment.merchant)
+                        .font(.body)
+                        .foregroundStyle(Ink.text)
+                        .lineLimit(2)
+                    Text(caption)
+                        .font(.footnote)
+                        .foregroundStyle(Ink.secondary)
+                }
+                if !stacked { Spacer(minLength: 8) }
+                Text(MoneyFormatting.magnitudeString(row.payment.amount))
                     .font(.body)
+                    .monospacedDigit()
                     .foregroundStyle(Ink.text)
-                    .lineLimit(2)
-                Text(caption)
-                    .font(.footnote)
-                    .foregroundStyle(Ink.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .layoutPriority(1)
             }
-            Spacer(minLength: 8)
-            Text(MoneyFormatting.magnitudeString(row.payment.amount))
-                .font(.body)
-                .monospacedDigit()
-                .foregroundStyle(Ink.text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .layoutPriority(1)
+            if stacked { Spacer(minLength: 0) }
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())

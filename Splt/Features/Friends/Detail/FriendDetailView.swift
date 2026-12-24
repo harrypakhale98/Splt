@@ -99,6 +99,7 @@ private struct FriendDetailContent: View {
         .alert("Rename", isPresented: $showsRename) {
             TextField("Name", text: $newName)
             Button("Save") { model.rename(to: newName) }
+                .disabled(newName.tidied.isEmpty)
             Button("Cancel", role: .cancel) {}
         }
         .blockConfirmation(for: $blockTarget) { _ in setVisibility(.blocked) }
