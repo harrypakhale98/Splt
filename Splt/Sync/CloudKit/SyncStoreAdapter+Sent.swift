@@ -10,6 +10,9 @@ struct SaveFailureOutcome: Equatable {
     /// A zone the server once confirmed is now missing. A fetch has to tell why before it may come back:
     /// another device may have deleted the group.
     var askServerAbout: CKRecordZone.ID?
+    /// The server no longer has a record it once accepted, of a kind that is deleted outright. A fetch has to
+    /// tell why before it is sent as new: another device may have deleted it.
+    var askServerAboutRecord = false
     /// A shared zone that is gone, treated like a zone the owner deleted.
     var goneZone: CKRecordZone.ID?
     /// A zone the person deleted in their iCloud storage settings. It is not made again.
@@ -135,8 +138,12 @@ extension SyncStoreAdapter {
                 outcome.failure = .transient(retryAfter: nil)
             }
         case .itemMissing:
-            try forgetSystemFields(of: record.recordID)
-            outcome.requeue = true
+            if try canBeDeletedOutright(record.recordID) {
+                outcome.askServerAboutRecord = true
+            } else {
+                try forgetSystemFields(of: record.recordID)
+                outcome.requeue = true
+            }
         case .zoneMissing:
             let zone = record.recordID.zoneID
             if error.code == .userDeletedZone, zone.scope == .privateDatabase {
@@ -194,6 +201,25 @@ extension SyncStoreAdapter {
         model.systemFields = systemFields
         try tracker.save()
         return true
+    }
+
+    /// True for a comment, an activity row, a recurring expense or an item claim, which other devices delete
+    /// from the server. Expenses and payments are only marked deleted, and a person's copy is always put back.
+    private func canBeDeletedOutright(_ id: CKRecord.ID) throws -> Bool {
+        guard let type = try resolveType(of: id), type != .person else { return false }
+        return type.modelType.purgesConfirmedTombstones
+    }
+
+    /// Call once a fetch went through, with records the server said it no longer has. Those the fetch deleted
+    /// here stay deleted. The others are made ready to be sent as new, and returned.
+    func sendAsNew(_ ids: [CKRecord.ID]) throws -> [CKRecord.ID] {
+        try ids.filter { id in
+            guard let type = try resolveType(of: id),
+                  let model = try type.modelType.find(recordName: id.recordName, in: tracker.context),
+                  model.isDirty, model.pendingOperation == .save else { return false }
+            try forgetSystemFields(of: id)
+            return true
+        }
     }
 
     private func forgetSystemFields(of id: CKRecord.ID) throws {

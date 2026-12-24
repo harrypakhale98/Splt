@@ -36,6 +36,25 @@ struct GroupRepositoryTests {
         #expect(kinds.contains(.groupRenamed))
     }
 
+    @Test func savingAGroupWithNothingChangedSendsNothing() throws {
+        let fixture = try Fixture()
+        let context = fixture.services.environment.context
+        let record = try #require(try GroupRecord.find(recordName: fixture.group.id.description, in: context))
+        try fixture.services.makeChangeTracker().markSynced(
+            recordType: .group, recordName: record.recordName, sentModifiedAt: .distantFuture, systemFields: Data([1])
+        )
+        let modifiedAt = record.modifiedAt
+        try fixture.services.groups.update(fixture.group)
+        #expect(!record.isDirty)
+        #expect(record.modifiedAt == modifiedAt)
+
+        var edited = fixture.group
+        edited.symbol = "house.fill"
+        try fixture.services.groups.update(edited)
+        #expect(record.isDirty)
+        #expect(record.symbol == "house.fill")
+    }
+
     @Test func addingAMemberIsLoggedAndIdempotent() throws {
         let fixture = try Fixture()
         let alex = Person(name: "Alex")

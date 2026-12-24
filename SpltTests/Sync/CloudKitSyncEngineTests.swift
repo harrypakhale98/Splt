@@ -45,6 +45,24 @@ struct CloudKitSyncEngineTests {
         await rig.engine.stop()
     }
 
+    @Test func aStopWhileTheAccountIsLookedUpKeepsTheEngineStopped() async throws {
+        let rig = try Rig()
+        rig.backend.whileLookingUpUser = { [engine = rig.engine] in await engine.stop() }
+        await rig.engine.start()
+        #expect(rig.engine.syncers.isEmpty)
+        #expect(rig.backend.madeEngines.isEmpty)
+
+        rig.backend.whileLookingUpUser = nil
+        await rig.engine.start()
+        #expect(rig.backend.madeEngines == [.privateDatabase, .sharedDatabase])
+        await rig.engine.stop()
+    }
+
+    @Test func fetchingBeforeTheEnginesExistIsNotAFetchThatFoundNothing() async throws {
+        let rig = try Rig()
+        await #expect(throws: SyncError.notReady) { try await rig.engine.fetchChanges() }
+    }
+
     @Test func localDataIsQueuedOnceTheFirstFetchIsDone() async throws {
         let rig = try Rig()
         try rig.populated.addExpense()

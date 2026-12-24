@@ -658,9 +658,11 @@ final class SyncCoordinator {
         if !orphans.isEmpty { queues[scope]?.queue(OutgoingPlan(deletes: orphans)) }
         var failures: [SyncFailure] = []
         var missingZones: Set<CKRecordZone.ID> = []
+        var missingRecords: [CKRecord.ID] = []
         for failed in failedSaves {
             let outcome = try adapter.saveFailed(record: failed.record, error: failed.error)
             if let zone = outcome.askServerAbout { missingZones.insert(zone) }
+            if outcome.askServerAboutRecord { missingRecords.append(failed.record.recordID) }
             if outcome.requeue { queues[scope]?.queue(saves: [failed.record.recordID]) }
             if let zone = outcome.recreateZone { queues[scope]?.queue(zonesToSave: [zone]) }
             if let zone = outcome.goneZone { try fetchedZones(modified: [], deleted: [(zone, .deleted)]) }
@@ -685,10 +687,12 @@ final class SyncCoordinator {
                 failures.append(failure)
             }
         }
-        if !missingZones.isEmpty {
+        if !missingZones.isEmpty || !missingRecords.isEmpty {
             // This runs inside CKSyncEngine's delegate callback. A plain Task inherits that context, and
             // CKSyncEngine traps when a call made from it calls back into the delegate, as a fetch does.
-            Task.detached { [weak self] in await self?.settleMissingZones(missingZones, scope: scope) }
+            Task.detached { [weak self, missingZones, missingRecords] in
+                await self?.settleMissing(zones: missingZones, records: missingRecords, scope: scope)
+            }
         }
         noteResult(failures: failures, scope: scope)
         // No permission means the zone is no longer ours, so a leave has nothing more to wait for. In a
@@ -708,15 +712,19 @@ final class SyncCoordinator {
 
     /// A fetch reports a zone deleted elsewhere or lost by the server, and both are handled there. If the zone
     /// is still known afterwards nothing explains it, so it is treated as lost: the whole group is uploaded
-    /// again, never only the records whose save failed. If the fetch fails, the changes stay dirty and the
-    /// next attempt asks again.
-    private func settleMissingZones(_ zones: Set<CKRecordZone.ID>, scope: DatabaseScope) async {
+    /// again, never only the records whose save failed. In the same way the fetch deletes a record that was
+    /// deleted elsewhere, and one that is still here afterwards is sent as new. If the fetch fails, the changes
+    /// stay dirty and the next attempt asks again.
+    private func settleMissing(zones: Set<CKRecordZone.ID>, records: [CKRecord.ID], scope: DatabaseScope) async {
         guard let queue = queues[scope], (try? await queue.fetchChanges()) != nil else { return }
         var needsSend = false
         for zone in zones where adapter.metadata.isKnown(zoneName: zone.zoneName) {
             needsSend = (try? adapter.zoneDeleted(zone, reason: .lost)) == true || needsSend
         }
         if needsSend { try? reconcile() }
+        if let new = try? adapter.sendAsNew(records), !new.isEmpty { queues[scope]?.queue(saves: new) }
+        // one that was deleted elsewhere no longer waits to be sent
+        if !records.isEmpty { checkOutgoing() }
     }
 
     private func noteResult(failures: [SyncFailure], scope: DatabaseScope) {

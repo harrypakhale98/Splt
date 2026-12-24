@@ -211,6 +211,40 @@ final class SyncRuntime {
         }
     }
 
+    // MARK: Catching up
+
+    /// Fetches what changed elsewhere, for work that is wrong when it starts from old data, such as adding a
+    /// recurring expense that another phone has deleted. Returns once the fetch has ended. Without an answer
+    /// it returns after `limit`, so with no network the work is only a little later.
+    func catchUp(within limit: Duration = .seconds(5)) async {
+        let deadline = ContinuousClock.now + limit
+        let (ended, end) = AsyncStream.makeStream(of: Void.self)
+        // On its own, so leaving early never cuts a fetch short: that would show as a sync problem.
+        Task {
+            while ContinuousClock.now < deadline {
+                // at a cold launch the account is still being checked, and there is nothing to ask yet
+                if isRunning, engine.status != .unavailable(.starting) {
+                    do {
+                        try await engine.fetchChanges()
+                        break
+                    } catch SyncError.notReady {
+                        // the engine is still starting
+                    } catch {
+                        break
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            end.finish()
+        }
+        let timeout = Task {
+            try? await Task.sleep(until: deadline, clock: .continuous)
+            end.finish()
+        }
+        for await _ in ended {}
+        timeout.cancel()
+    }
+
     // MARK: Push
 
     /// Called when a silent push arrives. Returns true if it was a CloudKit change notification.

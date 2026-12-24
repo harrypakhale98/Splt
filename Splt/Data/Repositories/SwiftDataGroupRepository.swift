@@ -35,6 +35,15 @@ final class SwiftDataGroupRepository: GroupRepository {
         var group = group
         group.name = group.name.limited(to: RecordLimits.name)
         guard let record = try env.groupRecord(group.id) else { throw DataError.notFound("group \(group.id)") }
+        // Every save replaces the whole group on other phones, so one that changes nothing is not made.
+        let current = SplitGroup(record)
+        var wanted = group
+        // what `update` never writes
+        wanted.memberIDs = current.memberIDs
+        wanted.coverFileName = current.coverFileName
+        wanted.defaultSplit = current.defaultSplit
+        wanted.createdAt = current.createdAt
+        guard wanted != current else { return }
         let previousName = record.name
         let members = record.memberIDs
         record.update(from: group)

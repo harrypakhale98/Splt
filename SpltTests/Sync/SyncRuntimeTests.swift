@@ -209,6 +209,40 @@ struct SyncRuntimeTests {
         #expect(asked == 1)
     }
 
+    @Test func catchingUpWaitsForSyncToStartAndFetchesOnce() async throws {
+        let fake = FakeSyncEngine()
+        fake.fetchError = SyncError.notReady
+        let runtime = SyncRuntime(makeEngine: { _ in fake })
+        let catchingUp = Task { await runtime.catchUp(within: .seconds(60)) }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(fake.fetchCount == 0)
+
+        await runtime.start(services: try DataServices.inMemory())
+        #expect(await eventually { fake.fetchCount >= 1 })
+        fake.fetchError = nil
+        await catchingUp.value
+        let count = fake.fetchCount
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(fake.fetchCount == count)
+    }
+
+    @Test func catchingUpGivesUpAfterItsLimit() async {
+        // sync never starts here
+        let runtime = SyncRuntime(makeEngine: { _ in FakeSyncEngine() })
+        let began = ContinuousClock.now
+        await runtime.catchUp(within: .milliseconds(100))
+        #expect(ContinuousClock.now - began >= .milliseconds(90))
+    }
+
+    @Test func catchingUpOfflineReturnsAtOnce() async throws {
+        let fake = FakeSyncEngine()
+        fake.fetchError = CKError(.networkUnavailable)
+        let runtime = SyncRuntime(makeEngine: { _ in fake })
+        await runtime.start(services: try DataServices.inMemory())
+        await runtime.catchUp(within: .seconds(600))
+        #expect(fake.fetchCount == 1)
+    }
+
     @Test func pushesThatAreNotFromCloudKitAreIgnored() async {
         let runtime = SyncRuntime()
         #expect(await runtime.handleRemoteNotification(["aps": ["alert": "hello"]]) == false)

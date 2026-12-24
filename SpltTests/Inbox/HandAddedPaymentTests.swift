@@ -247,12 +247,46 @@ struct HandAddedPaymentTests {
         let caught = state.capture(merchant: "Nobu", amount: usd(9_000), date: now, source: .wallet, now: now).payment
         state.resolve(id: caught.id, as: .dismissed, now: now)
         state.capture(merchant: "Nobu", amount: usd(9_000), date: now.addingTimeInterval(60), source: .screenshot, now: now)
-        #expect(state.memory(for: caught)?.dismissCount == 0)
+        #expect(state.memory(for: caught) == nil)
         // the same payment marked Mine twice never mutes its merchant
         let muted = state.resolve(id: caught.id, as: .dismissed, now: now)
         #expect(!muted)
         #expect(state.memory(for: caught)?.dismissCount == 1)
         #expect(state.memory(for: caught)?.isMuted == false)
+    }
+
+    @Test func sharingAPaymentThatTaughtNothingLeavesTheCountAlone() {
+        var state = PaymentInboxState()
+        let payments = (0..<3).map { index in
+            state.capture(
+                merchant: "Nobu", amount: usd(9_000), date: now.addingTimeInterval(Double(index) * day), source: .wallet, now: now
+            ).payment
+        }
+        // turned off in a trip's wrap-up, which teaches nothing, then two marked Mine that mute the shop
+        state.resolve(id: payments[0].id, as: .dismissed, learns: false, now: now)
+        state.resolve(id: payments[1].id, as: .dismissed, now: now)
+        state.resolve(id: payments[2].id, as: .dismissed, now: now)
+        let shared = state.capture(
+            merchant: "Nobu", amount: usd(9_000), date: now.addingTimeInterval(60), source: .screenshot, now: now
+        )
+        #expect(shared.payment.id == payments[0].id)
+        #expect(state.memory(for: payments[0])?.dismissCount == 2)
+        #expect(state.memory(for: payments[0])?.isMuted == true)
+    }
+
+    @Test func sharingAPaymentMarkedMineLiftsTheMuteItCaused() {
+        var state = PaymentInboxState()
+        let payments = (0..<2).map { index in
+            state.capture(
+                merchant: "Nobu", amount: usd(9_000), date: now.addingTimeInterval(Double(index) * day), source: .wallet, now: now
+            ).payment
+        }
+        for payment in payments { state.resolve(id: payment.id, as: .dismissed, now: now) }
+        #expect(state.memory(for: payments[0])?.isMuted == true)
+        // as putting it back does: one Mine alone doesn't mute a shop
+        state.capture(merchant: "Nobu", amount: usd(9_000), date: now.addingTimeInterval(60), source: .screenshot, now: now)
+        #expect(state.payment(id: payments[0].id)?.status == .pending)
+        #expect(state.memory(for: payments[0])?.isMuted != true)
     }
 
     @Test func undoTakesBackOnlyWhatTheSwipeTaught() throws {

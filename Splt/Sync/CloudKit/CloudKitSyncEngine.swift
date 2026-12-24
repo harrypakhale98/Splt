@@ -35,6 +35,8 @@ final class CloudKitSyncEngine: SyncEngine {
     /// The last thing the network monitor said, kept while sync is not running and handed to the status once it is.
     @ObservationIgnored private var isOnline = true
     @ObservationIgnored private var isStarted = false
+    /// Moves on with every start and stop, so a start that waited for the account can tell it was overtaken.
+    @ObservationIgnored private var run = 0
     @ObservationIgnored private var isRereading = false
     @ObservationIgnored private var isReadingShares = false
     /// Called when changes arrive for a group someone else shared and this person is a member of it.
@@ -82,12 +84,18 @@ final class CloudKitSyncEngine: SyncEngine {
     func start() async {
         guard !isStarted else { return }
         isStarted = true
+        run += 1
+        let thisRun = run
         if connectivityTask == nil {
             connectivityTask = Task { [weak self, connectivity] in await self?.watchConnectivity(connectivity()) }
         }
         do {
-            try coordinator.begin(user: try await backend.userRecordName())
+            let user = try await backend.userRecordName()
+            // stopped while the answer was on its way, so there is nothing to begin
+            guard run == thisRun else { return }
+            try coordinator.begin(user: user)
         } catch {
+            guard run == thisRun else { return }
             isStarted = false
             publish(SyncFailure(error).status ?? .error(SyncFailure.genericMessage))
             coordinator.startFailed(error)
@@ -121,6 +129,7 @@ final class CloudKitSyncEngine: SyncEngine {
 
     func stop() async {
         isStarted = false
+        run += 1
         coordinator.end()
         coordinator.cancelRetry()
         connectivityTask?.cancel()
@@ -277,6 +286,8 @@ final class CloudKitSyncEngine: SyncEngine {
 
     /// Each database is fetched even when the other fails: groups you joined must not wait for your own.
     func fetchChanges() async throws {
+        // until the engines exist nothing is fetched, which is not the same as finding nothing new
+        guard !syncers.isEmpty else { throw SyncError.notReady }
         var firstError: (any Error)?
         for syncer in syncers {
             do {

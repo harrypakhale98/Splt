@@ -198,8 +198,9 @@ final class SwiftDataExpenseRepository: ExpenseRepository {
     func restore(id: ExpenseID) throws {
         guard let record = try env.expenseRecord(id) else { throw DataError.notFound("expense \(id)") }
         guard record.deletedAt != nil else { return }
-        env.tracker.restore(record)
+        // read first, so one this version can't read is left deleted
         let expense = try Expense(record)
+        env.tracker.restore(record)
         try env.log(.expenseRestored(Self.reference(expense)), groupID: expense.groupID)
         try env.save()
     }

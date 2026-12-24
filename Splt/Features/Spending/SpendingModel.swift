@@ -44,6 +44,8 @@ final class SpendingModel {
     /// Rate tables against `currencyCode`, by day as `yyyy-MM-dd`. Today's and later use `latestKey`.
     /// A key with no table is asked for again on the next refresh. RatesService spaces out retries after a failure.
     @ObservationIgnored private var tables: [String: RateTable] = [:]
+    /// The day the table under `latestKey` is for. The next day has rates of its own.
+    @ObservationIgnored private var latestDay = ""
     @ObservationIgnored private var ratesTask: Task<Void, Never>?
     @ObservationIgnored private var observer: ContainerChangeObserver?
     /// "This month" moves at midnight on the first.
@@ -93,6 +95,11 @@ final class SpendingModel {
         if code != currencyCode {
             currencyCode = code
             tables = [:]
+        }
+        let today = Self.today(now())
+        if today != latestDay {
+            latestDay = today
+            tables[Self.latestKey] = nil
         }
         me = try? services.people.me()?.id
         names = Dictionary(

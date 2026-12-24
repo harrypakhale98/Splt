@@ -483,6 +483,59 @@ struct DatabaseSyncerTests {
         #expect(rig.handle.savedRecordIDs == [record.recordID])
     }
 
+    /// A recurring expense that is in iCloud, and the save this phone is about to send for it after adding what came due.
+    private func pendingTemplate(_ rig: Rig) throws -> (stored: RecurringExpenseRecord, sent: CKRecord) {
+        try rig.populated.addEverythingElse()
+        try rig.cloud.upload(from: rig.device)
+        let start = rig.device.clock.start
+        try rig.device.services.recurring.createDueExpenses(through: start.addingTimeInterval(40 * 86_400))
+        let sent = try #require(try rig.device.outgoing().records.first { $0.recordType == "RecurringExpense" })
+        let stored = try #require(
+            try RecurringExpenseRecord.find(recordName: sent.recordID.recordName, in: rig.device.tracker.context)
+        )
+        return (stored, sent)
+    }
+
+    @Test func aRecurringExpenseDeletedOnAnotherPhoneIsNotSentBack() async throws {
+        let rig = try Rig()
+        let (stored, sent) = try pendingTemplate(rig)
+        // the phone hadn't heard of the delete yet, and hears of it in the fetch that asks why the record is gone
+        rig.handle.onFetch = { [syncer = rig.syncer, id = sent.recordID] in
+            syncer.handle(.fetchedRecords(modifications: [], deletions: [(id: id, recordType: "RecurringExpense")]))
+        }
+        fail(rig, sent, CKError(.unknownItem))
+        #expect(!rig.handle.savedRecordIDs.contains(sent.recordID))
+        #expect(await eventually { stored.deletedAt != nil })
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(!stored.isDirty)
+        #expect(!rig.handle.savedRecordIDs.contains(sent.recordID))
+        #expect(try rig.device.services.recurring.templates(in: rig.populated.group.id).isEmpty)
+    }
+
+    @Test func aRecurringExpenseTheServerLostIsSentAsNewOnceAFetchSaysNothing() async throws {
+        let rig = try Rig()
+        let (stored, sent) = try pendingTemplate(rig)
+        #expect(stored.systemFields != nil)
+        fail(rig, sent, CKError(.unknownItem))
+        #expect(await eventually { rig.handle.savedRecordIDs.contains(sent.recordID) })
+        #expect(rig.handle.fetchCount == 1)
+        #expect(stored.systemFields == nil)
+        #expect(stored.isDirty)
+    }
+
+    @Test func aMissingRecurringExpenseWaitsWhileTheServerCannotBeAsked() async throws {
+        let rig = try Rig()
+        let (stored, sent) = try pendingTemplate(rig)
+        rig.handle.fetchError = CKError(.networkUnavailable)
+        fail(rig, sent, CKError(.unknownItem))
+        #expect(await eventually { rig.handle.fetchCount == 1 })
+        try await Task.sleep(for: .milliseconds(50))
+        // still waiting and still known to iCloud, so the next attempt asks again
+        #expect(stored.isDirty)
+        #expect(stored.systemFields != nil)
+        #expect(!rig.handle.savedRecordIDs.contains(sent.recordID))
+    }
+
     @Test func aSuccessfulSendClearsAnEarlierProblem() throws {
         let rig = try Rig()
         let record = try rig.pendingExpenseRecord()

@@ -116,8 +116,12 @@ final class FakeCloudKitBackend: CloudKitBackend {
     /// the way a server that has lost nothing does for an engine that starts with no saved state.
     var store: (any SyncStateStore)?
 
+    /// Runs while the account is being looked up, for what can happen meanwhile.
+    var whileLookingUpUser: (@MainActor () async -> Void)?
+
     func userRecordName() async throws -> String {
-        try userResult.get()
+        await whileLookingUpUser?()
+        return try userResult.get()
     }
 
     /// What the server holds in each zone, for reading one again.

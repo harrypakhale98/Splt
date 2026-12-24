@@ -160,6 +160,23 @@ struct ExpenseRepositoryTests {
         #expect(latest.event.kind == .expenseRestored)
     }
 
+    @Test func anExpenseThatCannotBeReadStaysDeleted() throws {
+        let fixture = try Fixture()
+        let context = fixture.services.environment.context
+        // as an expense saved by a newer version might look: a split this version doesn't understand
+        let record = ExpenseRecord(
+            groupID: fixture.group.id.rawValue, title: "From the future", totalMinorUnits: 500, currencyCode: "USD",
+            date: fixture.clock.start, splitData: Data(#"{"futureSplit":{}}"#.utf8)
+        )
+        record.deletedAt = fixture.clock.start
+        context.insert(record)
+        try context.save()
+        #expect(throws: (any Error).self) { try fixture.services.expenses.restore(id: ExpenseID(rawValue: record.id)) }
+        // an unrelated save must not bring it back either
+        try fixture.addExpense("Dinner")
+        #expect(record.deletedAt != nil)
+    }
+
     @Test func deleteAndRestoreAreTrackedForSyncAsSaves() throws {
         let fixture = try Fixture()
         let expense = try fixture.addExpense()
