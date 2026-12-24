@@ -118,7 +118,8 @@ struct PopulatedDevice {
             payers: [me.id: usdAmount(90_000)], split: .equal(participants: [me.id, sam.id, priya.id]),
             rule: RecurrenceRule(
                 frequency: .monthly, startDate: device.clock.start, timeZone: TimeZone(identifier: "UTC")!
-            )
+            ),
+            createdAt: device.clock.start
         ))
         let tracker = device.tracker
         let claim = ItemClaimRecord(
