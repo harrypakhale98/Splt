@@ -206,28 +206,30 @@ private struct ExpenseFormScreen: View {
         #endif
         .onChange(of: focus) { _, new in if new != nil { closeKeypad() } }
         .safeAreaBar(edge: .bottom) {
-            VStack(spacing: isTight ? 0 : 8) {
-                if padIsInline {
-                    NumberPad(exponent: Currency.minorUnitExponent(for: model.currencyCode), keyHeight: keyHeight) { key in
-                        keysCanGrow = false
-                        model.amountText = AmountKeypad.apply(
-                            key, to: model.amountText, exponent: Currency.minorUnitExponent(for: model.currencyCode),
-                            locale: model.locale
-                        )
+            // while the title is typed in, the keyboard's Done is the one button, and Save comes back once it closes
+            if padIsInline || focus == nil {
+                VStack(spacing: isTight ? 0 : 8) {
+                    if padIsInline {
+                        NumberPad(exponent: Currency.minorUnitExponent(for: model.currencyCode), keyHeight: keyHeight) { key in
+                            keysCanGrow = false
+                            model.amountText = AmountKeypad.apply(
+                                key, to: model.amountText, exponent: Currency.minorUnitExponent(for: model.currencyCode),
+                                locale: model.locale
+                            )
+                        }
+                        .padding(.horizontal, 20)
+                        .motionTransition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    .padding(.horizontal, 20)
-                    .motionTransition(.move(edge: .bottom).combined(with: .opacity))
-                }
-                // at the largest sizes and in landscape the keyboard and this bar would leave almost nothing of the field being typed in
-                if focus == nil || !keypadUsesSheet {
-                    SaveBar(summary: model.summaryLine, hint: saveHint, canSave: model.canSave && !model.isReading) {
-                        Task { await saveWhenFilled() }
+                    if focus == nil {
+                        SaveBar(summary: model.summaryLine, hint: saveHint, canSave: model.canSave && !model.isReading) {
+                            Task { await saveWhenFilled() }
+                        }
                     }
                 }
+                .padding(.top, isPacked ? 4 : 8)
+                .background(Ink.paper)
+                .overlay(alignment: .top) { Rectangle().fill(Ink.hairline).frame(height: 1) }
             }
-            .padding(.top, isPacked ? 4 : 8)
-            .background(Ink.paper)
-            .overlay(alignment: .top) { Rectangle().fill(Ink.hairline).frame(height: 1) }
         }
         .sheet(isPresented: Binding(
             get: { keypadOpen && keypadUsesSheet }, set: { if !$0 { keypadOpen = false } }

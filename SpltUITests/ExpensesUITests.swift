@@ -94,6 +94,29 @@ final class ExpensesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Edit"].exists)
     }
 
+    /// On iOS 26.0 Save slid down behind the keyboard's Done row after a paste, where a tap did nothing. Now only
+    /// Done shows while the title is typed in.
+    @MainActor
+    func testSaveStepsAsideForTheKeyboard() {
+        let app = launchInGroup(named: "Road Trip", member: "Alex")
+
+        app.buttons["Add Expense"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["New Expense"].waitForExistence(timeout: 5))
+        let save = field("expense-save", in: app)
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "the number pad keeps Save under it")
+        typeAmount("42", in: app)
+
+        let title = field("expense-title", in: app)
+        title.tap()
+        title.typeText("Gas")
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5), "Save showed over the keyboard")
+
+        app.toolbars.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(waitUntilHittable(save), "Save did not come back")
+        save.tap()
+        XCTAssertTrue(app.navigationBars["New Expense"].waitForNonExistence(timeout: 10))
+    }
+
     @MainActor
     func testADoubleTapOnSaveAddsOneExpense() {
         let app = launchInGroup(named: "Road Trip", member: "Alex")
