@@ -140,7 +140,9 @@ struct PersonDeletionTests {
         let hana = Person(name: "Hana", kind: .placeholder)
         try fixture.services.people.add(hana)
         visibility.set(.hidden, for: hana.id)
-        let model = FriendDetailModel(friendID: hana.id, services: fixture.services, visibility: visibility)
+        let model = FriendDetailModel(
+            friendID: hana.id, services: fixture.services, visibility: visibility, reminders: idleReminders()
+        )
         #expect(model.canDelete)
         #expect(model.delete())
         #expect(try fixture.services.people.person(id: hana.id) == nil)

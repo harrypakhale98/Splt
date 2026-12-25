@@ -242,7 +242,10 @@ struct FriendDetailModelTests {
         let fixture = try Fixture()
         let store = FriendVisibilityStore(defaults: isolatedDefaults())
         store.set(state, for: fixture.sam.id)
-        return (FriendDetailModel(friendID: fixture.sam.id, services: fixture.services, visibility: store), store, fixture.sam.id)
+        let model = FriendDetailModel(
+            friendID: fixture.sam.id, services: fixture.services, visibility: store, reminders: idleReminders()
+        )
+        return (model, store, fixture.sam.id)
     }
 
     /// Hide on a blocked friend's page made them hidden, which took the block back without saying so.

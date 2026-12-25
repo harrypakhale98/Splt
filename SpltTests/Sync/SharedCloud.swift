@@ -103,7 +103,6 @@ final class SharedCloud {
                     continue
                 }
                 if records[key] == nil, phone.seen[key] != nil {
-                    phone.seen[key] = nil
                     refused.append((record, CKError(.unknownItem)))
                     continue
                 }
@@ -124,8 +123,23 @@ final class SharedCloud {
                 phone.seen[key] = nil
             }
             try adapter.didSend(saved: saved, deleted: plan.deletes)
+            var missing: [CKRecord.ID] = []
             for failure in refused {
-                _ = try adapter.saveFailed(record: failure.record, error: failure.error)
+                let outcome = try adapter.saveFailed(record: failure.record, error: failure.error)
+                let id = failure.record.recordID
+                if outcome.askServerAboutRecord {
+                    missing.append(id)
+                } else if failure.error.code == .unknownItem {
+                    phone.seen[Key(zone: id.zoneID.zoneName, name: id.recordName)] = nil
+                }
+            }
+            // as the app does: fetch first, which hands over a delete, and send as new only what is still here
+            if !missing.isEmpty {
+                try fetch(to: phone)
+                for id in try adapter.sendAsNew(missing) {
+                    // still here, so iCloud takes it as new, also from a zone this phone's fetch leaves out
+                    phone.seen[Key(zone: id.zoneID.zoneName, name: id.recordName)] = nil
+                }
             }
         }
         Issue.record("\(phone.user) never ran out of changes to send")
@@ -168,5 +182,41 @@ final class SharedCloud {
                 try send(from: phone)
             }
         }
+    }
+}
+
+@MainActor
+@Suite("The fake iCloud")
+struct SharedCloudTests {
+    /// Where the app asks the server before it sends a missing record again, the fake has to as well.
+    @Test func aRecurringExpenseDeletedElsewhereStaysDeletedWhenALateEditArrives() throws {
+        let cloud = SharedCloud(owner: "_alice")
+        let alice = try Phone(user: "_alice", start: 1_750_000_000)
+        let ben = try Phone(user: "_ben", start: 1_750_001_000)
+        for phone in [alice, ben] { cloud.attach(phone) }
+        let me = try alice.makeProfile(name: "Alice")
+        let group = SplitGroup(name: "Flat", currencyCode: "USD", memberIDs: [me.id], createdAt: alice.device.clock.start)
+        try alice.services.groups.create(group)
+        var rent = RecurringExpense(
+            groupID: group.id, title: "Rent", total: usdAmount(90_000), category: .rent,
+            payers: [me.id: usdAmount(90_000)], split: .equal(participants: [me.id]),
+            rule: RecurrenceRule(
+                frequency: .monthly, startDate: alice.device.clock.start, timeZone: TimeZone(identifier: "UTC")!
+            ),
+            createdAt: alice.device.clock.start
+        )
+        try alice.services.recurring.add(rent)
+        alice.device.adapter.updateMetadata { $0.ownedShares = [group.id.description] }
+        try cloud.send(from: alice)
+        try cloud.fetch(to: ben)
+
+        try alice.services.recurring.delete(id: rent.id)
+        try cloud.send(from: alice)
+        rent.title = "Rent and bills"
+        try ben.services.recurring.update(rent)
+        try cloud.send(from: ben)
+
+        #expect(cloud.fields(zone: group.id.description, name: rent.id.uuidString) == nil)
+        #expect(try ben.services.recurring.templates(in: group.id).isEmpty)
     }
 }
