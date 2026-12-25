@@ -35,6 +35,7 @@ private struct SettleUpContent: View {
     @State private var model: SettleModel
     @State private var ceremony = SettleCeremony.idle
     @State private var payWithFailed = false
+    @State private var confirmsDiscard = false
     @State private var detent = PresentationDetent.large
     /// Set once the undo banner is up, so closing the sheet can't show it twice.
     @State private var bannerShown = false
@@ -95,6 +96,7 @@ private struct SettleUpContent: View {
                 Text("\(model.method.title) isn't installed or can't be opened here. You can copy the amount to use somewhere else, or record the payment now and pay later.")
             }
         }
+        .guardsUnsavedWork { model.hasUnsavedWork }
         // A swipe down or the VoiceOver escape gesture closes the sheet without Done.
         .onDisappear { showBanner() }
         .presentationDetents([.large, receiptDetent], selection: $detent)
@@ -104,7 +106,14 @@ private struct SettleUpContent: View {
     private var toolbar: some ToolbarContent {
         if !hasRecorded {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel", role: .cancel) { dismiss() }
+                Button("Cancel", role: .cancel) {
+                    if model.hasUnsavedWork { confirmsDiscard = true } else { dismiss() }
+                }
+                // on Cancel itself, so the question points at the button that asked
+                .confirmationDialog("Discard Changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                    Button("Discard Changes", role: .destructive) { dismiss() }
+                    Button("Keep Editing", role: .cancel) {}
+                }
             }
         } else if ceremony.finished, voiceOverOn {
             // The sheet closes by itself, except under VoiceOver, which needs a way out.
@@ -167,7 +176,10 @@ private struct SettleUpContent: View {
                 }
             }
             if let website = model.method.websiteURL {
-                Button("Open \(model.method.title) Website") { openURL(website) }
+                Button("Open \(model.method.title) Website") {
+                    model.wentToPay = true
+                    openURL(website)
+                }
             }
             if model.canRecord {
                 Button("Record Payment") {
@@ -185,6 +197,8 @@ private struct SettleUpContent: View {
     private func payWith(_ url: URL) async {
         if await PayWithLauncher().launch(url) == .unavailable {
             payWithFailed = true
+        } else {
+            model.wentToPay = true
         }
     }
 

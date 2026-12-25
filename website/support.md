@@ -39,7 +39,7 @@ Yes, if it exports a group as a CSV file. Export the group from that app, save t
 
 To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they show as Not on Splt yet in the group. If they join later with an invite made by Invite next to their name, they can take that name over, so their history carries over.
 
-A friend without an iPhone can still see the balances. Open the group and tap the share button at the top, Share as a Link. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. It's a snapshot and won't change after you send it, so send a new link when you want them to see newer balances. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link. Open it on the iPhone that made the balance link, within six months of sharing that link. No other iPhone can add it. Nothing changes until you check it in Splt.
+A friend without an iPhone can still see the balances. Open the group and tap Share as a Link, at the top of the group or under More. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. It's a snapshot and won't change after you send it, so send a new link when you want them to see newer balances. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link. Open it on the iPhone that made the balance link, within six months of sharing that link. No other iPhone can add it. Nothing changes until you check it in Splt.
 
 ### How do I invite people and see who has joined?
 
@@ -140,7 +140,7 @@ Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts au
 These are payments Splt keeps but doesn't ask you about. Tap Everything Else, below the other payments, to see them. You can still split them or choose Mine. A payment goes there when:
 
 - it has been waiting for more than a week,
-- the same shop charged you the same amount at least 20 days apart, like a subscription, or
+- the same shop charged you the same amount at least 20 days apart, like a subscription (a shop you've split with is still asked about, unless you marked that same charge Mine), or
 - the shop is muted.
 
 ### How do I mute or unmute a shop?

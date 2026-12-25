@@ -86,6 +86,15 @@ struct JoinInviteTests {
         #expect(JoinInvite(url: page) == expected)
     }
 
+    /// One character can carry enough combining marks to stop the app when drawn. A name cut down to nothing is no name.
+    @Test func aNameThatIsOneVeryLongCharacterIsDropped() {
+        let long = "\u{0627}" + String(repeating: "\u{064E}", count: 11_000)
+        let invite = JoinInvite(shareURL: shareURL, personID: PersonID(), name: long)
+
+        #expect(invite.name == nil)
+        #expect(invite.url.query()?.contains("name=") == false)
+    }
+
     @Test func findsTheInviteInAPastedMessage() throws {
         let (fixture, hana) = try scene()
         let page = try BalanceLink.url(for: try snapshot(fixture, inviting: hana.id))

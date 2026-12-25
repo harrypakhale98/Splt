@@ -23,6 +23,7 @@ private struct ExpenseDetailScreen: View {
     @State private var model: ExpenseDetailModel
     @State private var showsEditor = false
     @State private var showsDuplicate = false
+    @State private var picksItems = false
     @State private var confirmsDelete = false
     @State private var translating: String?
     @State private var deleteCount = 0
@@ -75,6 +76,7 @@ private struct ExpenseDetailScreen: View {
         .closingSheetsOnLink {
             showsEditor = false
             showsDuplicate = false
+            picksItems = false
         }
         .translationPresentation(isPresented: Binding(
             get: { translating != nil }, set: { if !$0 { translating = nil } }
@@ -111,15 +113,15 @@ private struct ExpenseDetailScreen: View {
             }
             ShareBreakdownSection(model: model, expense: expense)
             if model.showsItemPicks, let split = model.itemizedSplit {
-                ItemPicksSection(model: model, split: split)
+                ItemPicksSection(model: model, split: split, isPicking: $picksItems)
             }
             PaidBySection(model: model)
             ReceiptSection(model: model)
             if !expense.note.isEmpty {
                 Section {
-                    RaisedRows { Text(expense.note) }
+                    RaisedRows { Text(expense.note.drawable) }
                 } header: {
-                    SectionHeader("Note")
+                    SectionHeader("Note").plainListHeader()
                 }
             }
             if model.isPartOfRecurring, let groupID = expense.groupID {
@@ -130,7 +132,7 @@ private struct ExpenseDetailScreen: View {
                         }
                     }
                 } header: {
-                    SectionHeader("Repeats")
+                    SectionHeader("Repeats").plainListHeader()
                 }
             }
             CommentsSection(model: model) { translating = $0 }
@@ -150,7 +152,7 @@ private struct ExpenseDetailScreen: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if let expense = model.expense, !model.isDeleted {
+        if let expense = model.editableExpense {
             ToolbarItem(placement: .primaryAction) {
                 Button("Edit") { showsEditor = true }
             }
@@ -174,7 +176,7 @@ private struct ExpenseDetailScreen: View {
 }
 
 private struct DeletedBanner: View {
-    /// Nil when the expense can't come back, because you left its group.
+    /// Nil when the expense can't come back, because you left its group or the group was deleted.
     let undo: (() -> Void)?
 
     var body: some View {

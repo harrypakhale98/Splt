@@ -4,13 +4,19 @@ import SpltCore
 extension ExpenseFormModel {
     // MARK: Who's in
 
+    /// The receipt item a tap on a person chip assigns. Nil in the other methods, and while no item is
+    /// selected or the selected one has been deleted.
+    var itemToAssign: ItemDraft? {
+        guard split.method == .itemized else { return nil }
+        return split.items.first { $0.id == selectedItemID }
+    }
+
     /// Tapping a person chip: includes or removes them, or assigns the selected receipt item.
     func tapPerson(_ id: PersonID) {
-        if let item = selectedItemID, split.method == .itemized {
-            assign(id, to: item)
-        } else {
-            toggleParticipant(id)
-        }
+        guard split.method == .itemized else { return toggleParticipant(id) }
+        // With no item to assign, nothing changes: who is in the split doesn't show here, and would only
+        // turn up changed in another method.
+        if let item = itemToAssign { assign(id, to: item.id) }
     }
 
     func selectEveryone() {

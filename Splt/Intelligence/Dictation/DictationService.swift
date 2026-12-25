@@ -53,7 +53,9 @@ actor SpeechDictationService: Dictating {
         var generation: Int
         var engine: AVAudioEngine
         var analyzer: SpeechAnalyzer
+        var analyzerFormat: AVAudioFormat
         var input: AsyncStream<AnalyzerInput>.Continuation
+        var observers: [any NSObjectProtocol]
     }
 
     /// Bumped by every start and stop. A run whose number is no longer current gives up at its next
@@ -108,9 +110,7 @@ actor SpeechDictationService: Dictating {
             // The microphone is on: finish the audio so the last words still arrive. Once the analyzer
             // has finished, the results end and so does the run.
             self.live = nil
-            live.engine.stop()
-            live.engine.inputNode.removeTap(onBus: 0)
-            live.input.finish()
+            turnOff(live)
             do {
                 try await live.analyzer.finalizeAndFinishThroughEndOfInput()
             } catch {
@@ -158,23 +158,17 @@ actor SpeechDictationService: Dictating {
                 return
             }
 
-            let converter = AudioBufferConverter(from: inputFormat, to: analyzerFormat)
-            engine.inputNode.installTap(
-                onBus: 0,
-                bufferSize: 4096,
-                format: inputFormat,
-                block: Self.tapHandler(converter: converter, continuation: inputContinuation)
+            // watched from before the start, so a change right after it is not missed
+            let session = Live(
+                generation: number, engine: engine, analyzer: analyzer, analyzerFormat: analyzerFormat,
+                input: inputContinuation, observers: observe(engine, generation: number)
             )
-            engine.prepare()
-            do {
-                try engine.start()
-            } catch {
-                engine.inputNode.removeTap(onBus: 0)
-                inputContinuation.finish()
+            guard startMicrophone(of: session) else {
+                turnOff(session)
                 await analyzer.cancelAndFinishNow()
                 return
             }
-            live = Live(generation: number, engine: engine, analyzer: analyzer, input: inputContinuation)
+            live = session
             // the microphone is on: only from here can anything be heard
             output.yield(.listening)
 
@@ -193,11 +187,73 @@ actor SpeechDictationService: Dictating {
         format.sampleRate > 0 && format.channelCount > 0
     }
 
+    /// Whether a tap in `format` fits the microphone the phone has now. A tap at another rate ends the app, as
+    /// when headphones went in or out since the format was read.
+    nonisolated static func canTap(_ format: AVAudioFormat, on hardware: AVAudioFormat) -> Bool {
+        canRecord(from: format) && canRecord(from: hardware) && format.sampleRate == hardware.sampleRate
+    }
+
+    /// Whether another app or a call has just taken the microphone.
+    nonisolated static func beginsInterruption(_ notification: Notification) -> Bool {
+        guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return false }
+        return AVAudioSession.InterruptionType(rawValue: type) == .began
+    }
+
+    /// Taps the microphone and turns it on. Its format is read here, with no await before the tap, since plugging
+    /// in or taking out headphones changes it. False when there is no microphone to use.
+    private func startMicrophone(of session: Live) -> Bool {
+        let input = session.engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard Self.canTap(format, on: input.inputFormat(forBus: 0)) else { return false }
+        let converter = AudioBufferConverter(from: format, to: session.analyzerFormat)
+        input.installTap(
+            onBus: 0,
+            bufferSize: 4096,
+            format: format,
+            block: Self.tapHandler(converter: converter, continuation: session.input)
+        )
+        session.engine.prepare()
+        do {
+            try session.engine.start()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func turnOff(_ session: Live) {
+        session.observers.forEach { NotificationCenter.default.removeObserver($0) }
+        session.engine.stop()
+        session.engine.inputNode.removeTap(onBus: 0)
+        session.input.finish()
+    }
+
+    /// The engine stops by itself when the microphone changes, and the system stops it for a call. Without
+    /// these the form would say it is listening while nothing is heard.
+    private func observe(_ engine: AVAudioEngine, generation number: Int) -> [any NSObjectProtocol] {
+        let center = NotificationCenter.default
+        return [
+            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+                Task { await self?.microphoneChanged(generation: number) }
+            },
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] notification in
+                guard Self.beginsInterruption(notification) else { return }
+                // ends as the stop button does: the words heard so far stay and fill the form
+                Task { await self?.stop(generation: number) }
+            }
+        ]
+    }
+
+    /// Goes on listening with the new microphone, or ends dictation with the words heard so far.
+    private func microphoneChanged(generation number: Int) async {
+        guard let live, live.generation == number, !live.engine.isRunning else { return }
+        live.engine.inputNode.removeTap(onBus: 0)
+        if !startMicrophone(of: live) { await stop(generation: number) }
+    }
+
     private func tearDown(generation number: Int) {
         if let live, live.generation == number {
-            live.engine.stop()
-            live.engine.inputNode.removeTap(onBus: 0)
-            live.input.finish()
+            turnOff(live)
             self.live = nil
         }
         guard sessionOwner == number else { return }

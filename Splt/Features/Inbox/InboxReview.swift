@@ -12,8 +12,8 @@ enum PaymentPriority: Int, Comparable, Sendable {
     static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
-/// Decides how loudly to ask about a payment. Big or shared-looking payments get a nudge, muted
-/// merchants and subscriptions stay quiet, and the rest wait in the list.
+/// Decides how loudly to ask about a payment. Big or shared-looking payments and shops you split with get a
+/// nudge, muted merchants and subscriptions stay quiet, and the rest wait in the list.
 struct PaymentScorer: Sendable {
     var calendar: Calendar = .current
     /// The days of a trip that covers the payment. Anything paid on a trip is likely shared.

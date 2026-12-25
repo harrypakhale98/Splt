@@ -9,8 +9,7 @@ extension Ink {
 extension View {
     /// Puts a screen on paper, including lists and forms that draw their own background.
     func paperBackground() -> some View {
-        scrollContentBackground(.hidden)
-            .background(Ink.paper.ignoresSafeArea())
+        modifier(PaperBackground())
     }
 
     /// The one style for a section's label: small, secondary, in the case it was written in.
@@ -21,10 +20,50 @@ extension View {
             .textCase(nil)
     }
 
+    /// The backing for a section header in a plain List. Such a header stays at the top while its rows scroll
+    /// under it, and on iOS 26 it has no background of its own, so the rows would show through the words. Put it
+    /// on every header in a list with `.listStyle(.plain)`. Grouped lists don't pin theirs and don't need it.
+    func plainListHeader() -> some View {
+        modifier(PlainListHeader())
+    }
+
     /// The one color for the note under a section. A Form's own footer grey is only 3.3:1 on paper
     /// in light mode, too faint for small text.
     func sectionFooterStyle() -> some View {
         foregroundStyle(Ink.secondary)
+    }
+}
+
+private extension EnvironmentValues {
+    /// The appearance of the page a list is on, whatever the bars above it switch to.
+    @Entry var pageColorScheme: ColorScheme?
+}
+
+private struct PaperBackground: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .background(Ink.paper.ignoresSafeArea())
+            .environment(\.pageColorScheme, colorScheme)
+    }
+}
+
+private struct PlainListHeader: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.pageColorScheme) private var pageColorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Depth.pageMargin + 4)
+            .padding(.vertical, 6)
+            .background(Ink.paper)
+            // when something dark, such as Settle Up, scrolls under the bar, the system turns the bar and the
+            // header pinned below it dark, which would put a black strip across a light page
+            .environment(\.colorScheme, pageColorScheme ?? colorScheme)
+            .listRowInsets(EdgeInsets())
     }
 }
 

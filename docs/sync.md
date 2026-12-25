@@ -63,6 +63,7 @@ CloudKit gives everyone in a shared zone write access to the whole zone, and any
 - An item claim only counts on an expense in its own group.
 - A zone with the name of a group on this device but another owner is ignored, so edits never go to it.
 - Amounts larger than the app itself allows, and modified dates more than ten years ahead, are refused.
+- The date an expense or payment happened on is not checked, so no record is refused for it. Spending lists at most fifty years of months under All Time, and counts anything older in the first of them.
 - Each device makes a recurring expense's occurrences itself, so a template only catches up on the last year, at most 100 expenses each time the app opens.
 - A person record cannot delete anyone, and only your own devices can rename you here. Deleting a person's copy, even in a group you own and shared, never removes someone who is still in a group on your device: the copy is uploaded again.
 - A file name on a synced expense can only ever point at a receipt photo, and one on a synced group only at a cover photo.

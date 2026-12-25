@@ -203,7 +203,10 @@ final class InboxController {
         let before = inbox.state.memory(for: row.payment)
         let wasWaiting = inbox.payment(id: row.payment.id)?.status == .pending
         let muted = inbox.dismiss(row.payment.id)
-        if wasWaiting {
+        if wasWaiting, inbox.payment(id: row.payment.id)?.status == .pending {
+            errorTitle = String(localized: "Couldn't Save")
+            errorMessage = String(localized: "Splt couldn't save that. Try again.")
+        } else if wasWaiting {
             let message = muted
                 ? String(localized: "Splt won't ask about \(row.payment.merchant) again.")
                 : String(localized: "Marked Mine.")

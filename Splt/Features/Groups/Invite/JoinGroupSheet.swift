@@ -24,7 +24,7 @@ struct JoinGroupSheet: View {
                     Section {
                         RaisedRows { row(invited, detail: model.invitedLine) }
                     } header: {
-                        SectionHeader("Invited as")
+                        SectionHeader("Invited as").plainListHeader()
                     }
                 }
                 Section {
@@ -41,7 +41,7 @@ struct JoinGroupSheet: View {
                 } header: {
                     // with nobody first, the title already asks
                     if model.invited != nil {
-                        SectionHeader("Someone else")
+                        SectionHeader("Someone else").plainListHeader()
                     }
                 } footer: {
                     Text("You've already joined. To choose later, open the invite again.")

@@ -153,7 +153,7 @@ struct ReplyReviewSheet: View {
                 }
             }
         } header: {
-            SectionHeader("Split")
+            SectionHeader("Split").plainListHeader()
         } footer: {
             Text(SplitMethod(expense.split).title)
                 .font(.footnote)
@@ -179,7 +179,7 @@ struct ReplyReviewSheet: View {
                 }
             }
         } header: {
-            SectionHeader("Items")
+            SectionHeader("Items").plainListHeader()
         } footer: {
             Group {
                 if let creator {

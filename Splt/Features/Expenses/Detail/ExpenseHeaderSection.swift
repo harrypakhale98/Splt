@@ -74,7 +74,7 @@ struct PaidBySection: View {
                     }
                 }
             } header: {
-                SectionHeader("Paid by")
+                SectionHeader("Paid by").plainListHeader()
             }
         }
     }

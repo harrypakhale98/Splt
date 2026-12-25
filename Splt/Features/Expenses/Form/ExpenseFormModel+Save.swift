@@ -151,6 +151,10 @@ extension ExpenseFormModel {
         if case DataError.invalidExpense = error {
             return String(localized: "This expense doesn't add up. Check the amounts and try again.")
         }
+        // it, or its group, was deleted on another phone while the form was open, so trying again can't work
+        if case DataError.notFound = error {
+            return String(localized: "The group or expense may have been deleted.")
+        }
         return String(localized: "The expense couldn't be saved. Try again.")
     }
 

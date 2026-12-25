@@ -298,6 +298,7 @@ private struct GroupDetailContent: View {
             Text(model.group?.name ?? "")
                 .font(.headline)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         ToolbarItemGroup(placement: .primaryAction) {
             if model.segment == .expenses { filterMenu }
@@ -305,15 +306,14 @@ private struct GroupDetailContent: View {
                 showsAddExpense = true
             }
         }
-        if let group = model.group, group.memberIDs.contains(where: { $0 != model.me?.id }) {
-            ToolbarItem(placement: .primaryAction) {
-                Button("Share as a Link", systemImage: "square.and.arrow.up") { showsBalanceLink = true }
-            }
-        }
         ToolbarItemGroup(placement: .secondaryAction) {
             // a friend's one-to-one group stays the two of you
             if model.group?.kind != .friend {
                 addPeopleButton
+            }
+            // in here rather than in the bar, where a fourth button leaves no room for the group's name
+            if let group = model.group, group.memberIDs.contains(where: { $0 != model.me?.id }) {
+                Button("Share as a Link", systemImage: "square.and.arrow.up") { showsBalanceLink = true }
             }
             Button("Activity", systemImage: "list.bullet.rectangle") {
                 router.push(.groupActivity(model.groupID.rawValue))

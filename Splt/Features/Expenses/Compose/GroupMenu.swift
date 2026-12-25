@@ -49,6 +49,8 @@ struct GroupAndPayerLine: View {
     let model: ExpenseFormModel
     var onPayerChange: () -> Void = {}
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         let groups = model.switchableGroups
         if groups.isEmpty {
@@ -63,8 +65,8 @@ struct GroupAndPayerLine: View {
                         .accessibilityHidden(true)
                     PaidByMenu(model: model, onChange: onPayerChange)
                 }
-                // the two 44 point tap areas overlap a little so the lines read as a pair
-                VStack(spacing: -20) {
+                // the two 44 point tap areas overlap a little so the lines read as a pair; the largest text fills them
+                VStack(spacing: typeSize.isAccessibilitySize ? 0 : -20) {
                     GroupMenu(model: model, groups: groups)
                     PaidByMenu(model: model, onChange: onPayerChange)
                 }

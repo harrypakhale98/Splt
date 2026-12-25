@@ -25,6 +25,9 @@ final class SettleModel {
     private(set) var debts: [Debt]
     /// True once the balance moved while the sheet was open, so the sheet can say so.
     private(set) var balanceChanged = false
+    /// True when the one debt here is gone but isn't paid: it runs the other way now, or simplifying moved it
+    /// to someone else. The sheet then never says it is settled.
+    private(set) var debtMoved = false
     var amountMode: AmountMode = .full {
         didSet { if amountMode == .partial, amountText.isEmpty { amountText = fullAmount?.plainString(locale: locale) ?? "" } }
     }
@@ -38,6 +41,8 @@ final class SettleModel {
     }
     private(set) var receipt: SettleReceipt?
     var errorMessage: String?
+    /// Set once a payment app or its website was opened from here, so the payment made there isn't forgotten.
+    var wentToPay = false
 
     private(set) var me: Person?
     private(set) var peopleByID: [PersonID: Person] = [:]
@@ -53,6 +58,8 @@ final class SettleModel {
     @ObservationIgnored private var isWriting = false
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let locale: Locale
+    /// The date the sheet opened with, to tell a picked one from it.
+    @ObservationIgnored private let openedOn: Date
 
     init(
         route: SettleRoute,
@@ -68,6 +75,7 @@ final class SettleModel {
         self.defaults = defaults
         self.locale = locale
         self.date = now
+        self.openedOn = now
         self.method = defaults.string(forKey: Self.methodKey).flatMap(SettleMethod.init(rawValue:)) ?? .cash
         me = try? services.people.me()
         peopleByID = Dictionary(
@@ -83,18 +91,41 @@ final class SettleModel {
     func followBalances() {
         guard receipt == nil, !isWriting, let balances = try? groups.balances(for: route.groupID) else { return }
         let current = balances.suggestedSettlements
-        let updated = isBatch ? current.filter { debt in me.map { debt.involves($0.id) } ?? false } : debts.compactMap { debt in
+        // looked up from the debt the sheet opened with, so one that went and came back, as when a payment is
+        // undone or changes arrive one by one, is found again
+        let updated = isBatch ? current.filter { debt in me.map { debt.involves($0.id) } ?? false } : route.debts.compactMap { debt in
             current.first {
                 $0.debtor == debt.debtor && $0.creditor == debt.creditor && $0.amount.currencyCode == debt.amount.currencyCode
             }
         }
-        guard updated != debts else { return }
+        let moved = updated.isEmpty && !isBatch && route.debts.contains { debt in
+            current.contains { Self.isLeft($0, of: debt, simplified: balances.simplifiesDebts) }
+        }
+        guard updated != debts || moved != debtMoved else { return }
         debts = updated
+        debtMoved = moved
         balanceChanged = true
         // a payment the other way may be more than the debt, as an advance, so only the usual way is capped
         if amountMode == .partial, !isReversed, let full = fullAmount, let typed = amount, typed.minorUnits > full.minorUnits {
             amountText = full.plainString(locale: locale)
         }
+    }
+
+    /// Whether `other` shows that `debt`, which is gone, may not be paid. Simplified debts move from person to
+    /// person, so there anything whoever owed it still owes counts, even one they already owed, and the sheet only
+    /// says the balance changed. Otherwise only what is between the same two people counts.
+    private static func isLeft(_ other: Debt, of debt: Debt, simplified: Bool) -> Bool {
+        guard other.amount.currencyCode == debt.amount.currencyCode, other.involves(debt.debtor) else { return false }
+        return simplified || other.involves(debt.creditor)
+    }
+
+    /// Whether closing the sheet would lose something: an amount, direction, day or note set here, or a payment
+    /// started in another app and not recorded yet. Nothing once it is recorded, or when nothing is left to record.
+    var hasUnsavedWork: Bool {
+        guard receipt == nil, !debts.isEmpty else { return false }
+        return amountMode == .partial || isReversed || wentToPay
+            || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !Calendar.current.isDate(date, inSameDayAs: openedOn)
     }
 
     // MARK: What is being paid
@@ -174,7 +205,8 @@ final class SettleModel {
 
     /// Pays this share of the debt, rounded to the step. Everything above 98 percent means all of it.
     func setFraction(_ value: Double) {
-        guard let full = fullAmount else { return }
+        // NaN passes through the clamp below and would crash as an Int64
+        guard let full = fullAmount, !value.isNaN else { return }
         // The other way there is no share of the debt to pick, only an amount to type.
         guard !isReversed else {
             amountMode = .partial
@@ -300,9 +332,10 @@ final class SettleModel {
 
     // MARK: Pay with
 
-    /// The address that the "Pay with" button opens. Only when you are the one paying.
+    /// The address that the "Pay with" button opens. Only when you are the one paying, and never for an
+    /// amount this sheet won't record.
     var payWithURL: URL? {
-        guard method.supportsPayWith, let amount, let payer, payer == me?.id, let receiver else { return nil }
+        guard method.supportsPayWith, amountIssue == nil, let amount, let payer, payer == me?.id, let receiver else { return nil }
         return method.paymentURL(
             amount: amount, note: note, recipient: peopleByID[receiver]?.contactHint
         )

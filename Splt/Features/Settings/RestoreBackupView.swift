@@ -16,9 +16,12 @@ final class RestoreBackupModel {
     private(set) var step: Step = .reading
     @ObservationIgnored private var document: BackupDocument?
     private let restorer: BackupRestorer
+    /// Waited for between showing "Restoring…" and starting the work, in place of a short pause. For tests.
+    private let showProgress: (@MainActor () async -> Void)?
 
-    init(services: DataServices) {
+    init(services: DataServices, showProgress: (@MainActor () async -> Void)? = nil) {
         restorer = BackupRestorer(environment: services.environment)
+        self.showProgress = showProgress
     }
 
     func load(_ url: URL) async {
@@ -34,9 +37,21 @@ final class RestoreBackupModel {
         }
     }
 
-    func restore() {
+    /// Restores what was read. The restore itself is one piece of work on the main actor, where the
+    /// store and its change tracker live, and it ends in one save, so nothing else can save half of it.
+    /// It holds the screen up while it runs. So "Restoring…" is put on screen first: without the wait,
+    /// the work would start before the screen had drawn it, and the plan would sit there as if stuck.
+    func restore() async {
         guard let document, case .ready = step else { return }
         step = .restoring
+        if let showProgress {
+            await showProgress()
+        } else {
+            // long enough for the screen to draw once
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        // another file opened meanwhile has the screen now, and this one is not restored behind it
+        guard step == .restoring else { return }
         do {
             step = .done(try restorer.restore(document))
             self.document = nil
@@ -74,7 +89,7 @@ struct RestoreBackupSheet: View {
                         }
                 }
             }
-            .navigationTitle("Restore from Backup")
+            .navigationTitle("Restore Backup")
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationBackground(Ink.paper)
@@ -106,10 +121,15 @@ private struct RestoreBackupContent: View {
     @ViewBuilder
     private var content: some View {
         switch model.step {
-        case .reading, .restoring:
-            ProgressView(model.step == .reading ? "Reading Backup…" : "Restoring…")
+        case .reading:
+            ProgressView("Reading Backup…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .toolbar { cancel }
+        case .restoring:
+            // no Cancel and no swipe down: a restore is one save, and it can't be stopped part way
+            ProgressView("Restoring…")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .interactiveDismissDisabled()
         case .failed(let message):
             EmptyStateView(
                 title: "Can't Restore This File",
@@ -157,7 +177,7 @@ private struct RestoreBackupContent: View {
                     }
                     .font(.subheadline)
                 } header: {
-                    SectionHeader(notChecked == nil ? "Waiting for iCloud" : "iCloud Sync")
+                    SectionHeader(notChecked == nil ? "Waiting for iCloud" : "iCloud Sync").plainListHeader()
                 }
                 .paperSection()
             }
@@ -171,7 +191,7 @@ private struct RestoreBackupContent: View {
                     count("Photos", plan.photos)
                 }
             } header: {
-                SectionHeader("In the backup")
+                SectionHeader("In the backup").plainListHeader()
             }
             .paperSection()
 
@@ -187,7 +207,7 @@ private struct RestoreBackupContent: View {
                 }
                 .font(.subheadline)
             } header: {
-                SectionHeader("What happens")
+                SectionHeader("What happens").plainListHeader()
             }
             .paperSection()
         }
@@ -217,8 +237,10 @@ private struct RestoreBackupContent: View {
     }
 
     private func restore() {
-        model.restore()
-        if case .done = model.step { restoreCount += 1 }
+        Task {
+            await model.restore()
+            if case .done = model.step { restoreCount += 1 }
+        }
     }
 
     private func doneList(_ summary: BackupRestorer.Summary) -> some View {
@@ -232,7 +254,7 @@ private struct RestoreBackupContent: View {
                     count("Photos", summary.photos)
                 }
             } header: {
-                SectionHeader("Restored")
+                SectionHeader("Restored").plainListHeader()
             } footer: {
                 if summary.groupsAlreadyHere > 0 {
                     Text("\(summary.groupsAlreadyHere) groups were already here.")

@@ -107,7 +107,7 @@ private struct BackupContent: View {
                     }
                 }
             } header: {
-                SectionHeader("Backup")
+                SectionHeader("Backup").plainListHeader()
             } footer: {
                 Text(footer)
                     .font(.footnote)

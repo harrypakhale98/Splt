@@ -8,6 +8,8 @@ struct ActivityRowView: View {
     let text: String
     let groupName: String?
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Circle()
@@ -24,10 +26,13 @@ struct ActivityRowView: View {
                     .foregroundStyle(Ink.secondary)
             }
             Spacer(minLength: 8)
-            Image(systemName: entry.event.kind.symbol)
-                .font(.footnote)
-                .foregroundStyle(Ink.secondary)
-                .accessibilityHidden(true)
+            // at the largest sizes the mark would squeeze the words until they break
+            if !dynamicTypeSize.isAccessibilitySize {
+                Image(systemName: entry.event.kind.symbol)
+                    .font(.footnote)
+                    .foregroundStyle(Ink.secondary)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())

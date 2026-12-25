@@ -106,6 +106,14 @@ check("the script never writes HTML, stores anything or talks to the network", (
   }
 });
 
+check("no calculator needs a browser newer than its BigInt, or it would show its first numbers for good", () => {
+  for (const file of ["money.js", "calculator.js", "rent-split.js", "rental-split.js", "split-by-item.js", "who-owes-who.js"]) {
+    const code = readFileSync(join(site, "assets", file), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    // Chrome 86 and Safari 14; Chrome 80 and Safari 13.1; Chrome 85 and Safari 14
+    for (const newer of ["replaceChildren", "??", "?.", "||=", "replaceAll("]) assert.ok(!code.includes(newer), `${file} uses ${newer}`);
+  }
+});
+
 if (failures > 0) {
   console.log(`\n${failures} failed`);
   process.exit(1);

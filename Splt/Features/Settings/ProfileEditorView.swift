@@ -35,7 +35,7 @@ struct ProfileEditorView: View {
                         .accessibilityIdentifier("profile.name")
                 }
             } header: {
-                SectionHeader("Name")
+                SectionHeader("Name").plainListHeader()
             } footer: {
                 note("Friends see this name in groups and when you invite them. It stays on your devices.")
             }

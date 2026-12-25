@@ -349,6 +349,51 @@ await check("reads amounts the way people type them", () => {
   }
 });
 
+await check("refuses an amount it can't read for certain, as the app does", () => {
+  for (const typed of [
+    "12 50", "1 23", "12 5", "1234 567", "0 500", "12  500", "12'50", "1 234 56", "1 234.5.6", "5k", "5 k", "1.5k", "k5", "12a",
+    "(5)", "($12.50)", "5-", "$-5", "\u20135", "5/2", "50%", "#5", "5 + 5", "1.2.3", "."
+  ]) {
+    assert.equal(page$.parseAmount(typed, 2), null, typed);
+  }
+  for (const [typed, minor] of [
+    ["1 234", 123400], ["1\u202F234,50", 123450], ["1'234.50", 123450], ["1\u2019234.50", 123450], ["12 345 678", 1234567800],
+    ["12.-", 1200], ["Fr. 12.\u2013", 1200], ["R 50", 5000], ["R$12.50", 1250], ["A$ 5", 500], ["Rs.12", 1200], ["12.50 EUR", 1250], ["+5", 500]
+  ]) {
+    assert.equal(page$.parseAmount(typed, 2), minor, typed);
+  }
+  assert.equal(page$.parseAmount("999999999999.99", 2), 99999999999999);
+});
+
+// The calculators' reader is checked against the app's own MoneyParserTests, so the page has to agree with it.
+await check("reads amounts exactly as the calculators' copy of the app's reader does (40,000 seeded amounts)", () => {
+  const box = { Intl };
+  vm.runInNewContext(readFileSync(join(here, "..", "..", "assets", "money.js"), "utf8"), box);
+  const { parseMinor, separatorsFor } = box.SpltMoney;
+  let seed = 20261223;
+  const next = (count) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return Math.floor((seed / 4294967296) * count); };
+  const pieces = ["0", "1", "5", "12", "50", "234", "500", "007", ".", ",", ".", ",", " ", "'", "\u2019", "\u00A0", "-", "\u2212", "(", ")", "+", "k", "R", "Rs", "EUR", "$", "\u20AC", "\u0665", "%"];
+  let readable = 0;
+  try {
+    for (const locale of ["en-GB", "de-DE", "fr-FR", "de-CH", "es-ES", "en-IN", "pt-BR", "ar-KW"]) {
+      page$.setLocale(locale);
+      const marks = separatorsFor(locale);
+      for (let turn = 0; turn < 5000; turn++) {
+        const typed = Array.from({ length: 1 + next(6) }, () => pieces[next(pieces.length)]).join("");
+        const digits = [0, 2, 3][next(3)];
+        const minor = parseMinor(typed, digits, marks);
+        // the calculators stop at a billion, and only they take a zero
+        if (minor === null && page$.parseAmount(typed, digits) > 100000000000) continue;
+        assert.equal(page$.parseAmount(typed, digits), minor || null, `${locale} ${digits} digits "${typed}"`);
+        if (minor) readable++;
+      }
+    }
+  } finally {
+    page$.setLocale("en-GB");
+  }
+  assert.ok(readable > 4000, `only ${readable} amounts could be read`);
+});
+
 await check("reads amounts typed in Arabic-Indic and Persian digits", () => {
   assert.equal(page$.parseAmount("\u0661\u0662\u066B\u0665\u0660", 2), 1250);
   assert.equal(page$.parseAmount("\u06F2\u06F5", 2), 2500);
@@ -586,7 +631,6 @@ class FakeNode {
     };
   }
   appendChild(child) { this.children.push(child); return child; }
-  replaceChildren(...children) { this.children = children; }
   setAttribute(key, value) { this.attributes[key] = String(value); }
   addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
   focus() {}
@@ -695,7 +739,7 @@ await check("invite views date their balances like the balance views", async () 
 
 // Runs the whole page on `raw` in the browser named in `agents`, so the checks tap from view to view as a
 // visitor does. `focused` is the tag last given focus.
-async function openPage(agent, raw) {
+async function openPage(agent, raw, browser = {}) {
   const [userAgent, maxTouchPoints] = agents[agent];
   const copied = [];
   const root = new FakeNode("main");
@@ -717,7 +761,8 @@ async function openPage(agent, raw) {
     window: {
       location: { hash: "#" + pack(raw), href: "https://splt-app.com/b/" }, addEventListener() {}, scrollTo() {},
       localStorage: { getItem: () => null, setItem() {}, removeItem() {} }
-    }
+    },
+    ...browser
   };
   opened.window = context.window;
   opened.tap = (label) => {
@@ -827,6 +872,32 @@ await check("Get Splt copies the picked person's own join link, which keeps thei
   const onSplt = await drawOn("iPhone", (main) => page$.drawJoin(main, friend, noState), (root) => tap(getSplt(root)));
   assert.deepEqual(onSplt.copied, [plain]);
   assert.deepEqual(appLinks(onSplt.root).map((link) => link.href), [plain]);
+});
+
+await check("an invite's list keeps names readable: words wrap, and each currency has its own line", async () => {
+  const raw = { ...valid, c: [["EUR", 2], ["USD", 2]], m: [["A", 0, 0], ["B", 1, 0], ["C", 2, 0]],
+    x: [[1, 0, 5000, 0], [1, 2, 250, 0], [1, 0, 1234567, 1], [0, 2, 700, 0], [0, 2, 800, 1]], k: [inviteShare, [[1, joinID], [2, joinID]]] };
+  const snapshot = await page$.decodeFragment(pack(raw));
+  const { root } = await drawOn("iPhone", (main) => page$.drawJoinPicker(main, snapshot, noState));
+  const sides = nodesIn(root).filter((node) => node.className === "side")
+    .map((side) => side.children.map((line) => [line.className, line.textContent]));
+  assert.deepEqual(sides, [
+    [["amt owe", "€52.50"], ["amt owe", "US$12,345.67"], ["dir", "you owe"]],
+    [["amt owed", "€9.50"], ["amt owed", "US$8.00"], ["dir", "you're owed"]]
+  ]);
+  const css = readFileSync(join(here, "..", "balance.css"), "utf8");
+  const rule = (name) => css.match(new RegExp(`^\\.${name} \\{([^}]*)\\}`, "m"))[1];
+  for (const name of ["amt", "dir"]) assert.ok(!rule(name).includes("nowrap"), `.${name} can't wrap`);
+  assert.match(rule("side"), /max-width: \d+%/);
+  assert.match(rule("side"), /min-width: min-content/, "a figure is never cut or split while it fits");
+});
+
+await check("a browser too old to read a link says so instead of staying blank", async () => {
+  // FakeNode has no replaceChildren either, as in those browsers
+  const opened = await openPage("Android", valid, { DecompressionStream: undefined });
+  assert.ok(opened.root.textContent.includes("This browser can't read the link."));
+  const code = script.replace(/^\s*\/\/.*$/gm, "");
+  assert.ok(!/replaceChildren|\?\?|\?\.[A-Za-z[(]|\|\|=|\/[^/\n]*\\p\{[^/\n]*\/u/.test(code), "the script uses something they can't run");
 });
 
 await check("a reply opened away from an iPhone or iPad has no button that can't open", async () => {

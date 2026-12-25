@@ -9,6 +9,7 @@ import WidgetKit
 final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
+        PasteGuard.shared.install()
         let model = ShareModel(context: extensionContext)
         let host = UIHostingController(rootView: ShareView(model: model))
         addChild(host)
@@ -32,6 +33,10 @@ final class ShareModel {
     var paidAt: PaymentDate?
     /// The day shown in the sheet: the day that was read, or today when nothing was.
     var pickedDay = Date()
+    /// The payment couldn't be saved, so the sheet stays open to try again.
+    var saveFailed = false
+    /// The payment was split before, so nothing was added.
+    var isAlreadySplit = false
 
     private let context: NSExtensionContext?
 
@@ -67,7 +72,7 @@ final class ShareModel {
            let data = await Self.data(from: provider, type: .image),
            // A camera photo keeps its turn in its metadata, so it is turned upright before reading.
            // A full-size photo is also too large for an extension's memory, so it is read smaller.
-           let image = UprightImage.make(data, maximumPixels: 4_000) {
+           let image = UprightImage.makeForExtension(data) {
             fill(await ScreenshotPaymentReader.read(image))
         } else if let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) }),
                   let data = await Self.data(from: provider, type: .plainText),
@@ -98,8 +103,21 @@ final class ShareModel {
         guard let amount else { return }
         let now = Date()
         let name = merchant, paid = PaymentDate.resolved(read: paidAt, pickedDay: pickedDay, now: now)
-        PaymentInboxFile.shared.captureByHand(merchant: name, amount: amount, date: paid.date, timeKnown: paid.hasTime, now: now)
+        guard let saved = PaymentInboxFile.shared.captureByHand(
+            merchant: name, amount: amount, date: paid.date, timeKnown: paid.hasTime, now: now
+        ) else {
+            saveFailed = true
+            return
+        }
+        guard saved.status != .split else {
+            isAlreadySplit = true
+            return
+        }
         WidgetCenter.shared.reloadAllTimelines()
+        finish()
+    }
+
+    func finish() {
         context?.completeRequest(returningItems: nil)
     }
 
@@ -173,6 +191,16 @@ struct ShareView: View {
                     Button("Add") { model.save() }
                         .disabled(model.amount == nil)
                 }
+            }
+            .alert("Couldn't Save", isPresented: $model.saveFailed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Splt couldn't save that. Try again.")
+            }
+            .alert("Already Added", isPresented: $model.isAlreadySplit) {
+                Button("OK", role: .cancel) { model.finish() }
+            } message: {
+                Text("You already split this payment, so nothing was added.")
             }
         }
         // the extension has no asset catalog, so without this its buttons fall back to system blue

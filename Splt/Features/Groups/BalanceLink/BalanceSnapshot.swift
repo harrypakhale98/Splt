@@ -582,6 +582,7 @@ extension BalanceSnapshot: Codable {
         let people = members.indices
         guard !currencies.isEmpty, !members.isEmpty else { throw FormatError.invalid("empty") }
         guard sharedBy == -1 || people.contains(sharedBy) else { throw FormatError.invalid("sharer") }
+        guard BalanceReply.times.contains(createdAt.timeIntervalSince1970) else { throw FormatError.invalid("time") }
         for transfer in transfers {
             guard people.contains(transfer.from), people.contains(transfer.to),
                   currencies.indices.contains(transfer.currency) else { throw FormatError.invalid("transfer") }

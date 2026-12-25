@@ -52,7 +52,7 @@ struct SyncStatusSectionContent: View {
             .accessibilityElement(children: .combine)
             .raisedRow()
         } header: {
-            SectionHeader("Sync")
+            SectionHeader("Sync").plainListHeader()
         } footer: {
             Text(SyncStatusPresentation.detail(for: status))
                 .font(.footnote)

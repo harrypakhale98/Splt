@@ -98,7 +98,9 @@ struct JoinInvite: Hashable, Sendable {
     private static func tidy(_ name: String) -> String? {
         let flat = name.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
         guard !flat.isEmpty else { return nil }
-        return String(flat.prefix(BalanceSnapshot.nameLimit))
+        // cut by length too: one character can carry enough combining marks to stop the app when it's drawn
+        let cut = String(flat.prefix(BalanceSnapshot.nameLimit)).cut(toUnits: BalanceSnapshot.nameLimit * 20)
+        return cut.isEmpty ? nil : cut
     }
 
     private static func isInvitePage(_ url: URL) -> Bool {

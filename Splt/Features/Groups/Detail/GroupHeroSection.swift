@@ -84,8 +84,14 @@ struct GroupHeroSection: View {
             }
         }
         .fullScreenCover(isPresented: $showsCover) {
-            if let cover { CoverPhotoViewer(fileName: cover) }
+            // always the viewer, since it holds the only Close, even once the photo is gone
+            CoverPhotoViewer(fileName: cover)
         }
+        // someone else can remove the photo while it is open here
+        .onChange(of: cover) { _, cover in
+            if cover == nil { showsCover = false }
+        }
+        .closingSheetsOnLink { showsCover = false }
     }
 
     /// "2 of 5 joined", quiet under the strip of members. A tap opens the member list in Group Settings.

@@ -53,7 +53,11 @@ struct FormChipsRow: View {
                     showsScanner = false
                     Task { await model.importReceipt(pageImages: pages) }
                 },
-                onCancel: { showsScanner = false }
+                onCancel: { showsScanner = false },
+                onFail: {
+                    showsScanner = false
+                    model.scannerFailed()
+                }
             )
             .ignoresSafeArea()
         }
@@ -70,15 +74,22 @@ struct FormChipsRow: View {
     @ViewBuilder
     private var receiptChip: some View {
         if model.isScanning {
-            HStack(spacing: 6) {
-                ProgressView().controlSize(.small)
-                Text("Reading…")
+            // Save waits for the scan, so a slow one can be given up here
+            Menu {
+                Button("Cancel", systemImage: "xmark") { model.cancelScan() }
+            } label: {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text("Reading…")
+                }
+                .font(.subheadline)
+                .foregroundStyle(Ink.secondary)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
             }
-            .font(.subheadline)
-            .foregroundStyle(Ink.secondary)
-            .frame(minHeight: 44)
-            .accessibilityElement(children: .combine)
+            .buttonStyle(.plain)
             .accessibilityLabel("Reading the receipt")
+            .accessibilityIdentifier("chip-reading")
         } else if model.receipt.isEmpty {
             Menu {
                 if DocumentCameraView.isSupported {

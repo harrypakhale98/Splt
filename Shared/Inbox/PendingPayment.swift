@@ -206,7 +206,10 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         let name = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         let candidate = PendingPayment(
             id: UUID(),
-            merchant: name.isEmpty ? String(localized: "Card Payment") : String(name.prefix(80)),
+            // 80 characters, and no more than 400 code points: one character can carry any number of combining marks
+            merchant: name.isEmpty
+                ? String(localized: "Card Payment")
+                : String(String.UnicodeScalarView(name.prefix(80).unicodeScalars.prefix(400))),
             amount: amount,
             date: date,
             caughtAt: now,
@@ -395,11 +398,17 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
         merchants[merchantKey] = memory
     }
 
-    /// The same merchant charged the same amount at least 20 days apart: a subscription or a bill, not something to share.
+    /// The same merchant charged the same amount at least 20 days apart: a subscription or a bill, not something to
+    /// share. At a merchant you have split with, only one you marked Mine says that, so rent or a dinner you share
+    /// every month is still asked about.
     func isRecurring(_ payment: PendingPayment) -> Bool {
-        !payment.isUnnamed && payments.contains {
-            $0.id != payment.id && $0.merchantKey == payment.merchantKey && $0.amount == payment.amount
-                && abs($0.date.timeIntervalSince(payment.date)) >= 20 * 86_400
+        guard !payment.isUnnamed else { return false }
+        let key = payment.merchantKey
+        let hasSplit = (merchants[key]?.splitCount ?? 0) > 0
+        // making a key is slow, so it comes last: made for every pair, it held up a list of a few hundred payments
+        return payments.contains {
+            $0.amount == payment.amount && abs($0.date.timeIntervalSince(payment.date)) >= 20 * 86_400
+                && $0.id != payment.id && (!hasSplit || $0.status == .dismissed) && $0.merchantKey == key
         }
     }
 

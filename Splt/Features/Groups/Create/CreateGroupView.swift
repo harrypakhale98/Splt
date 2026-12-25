@@ -194,7 +194,7 @@ private struct CreateGroupForm: View {
         .onChange(of: model.name) { model.nameChanged() }
         .onChange(of: model.tripStart) { model.tripStartChanged() }
         .contactPicker(isPresented: $showsContacts) { contact in
-            guard model.addContact(contact) else { return }
+            guard model.addContact(contact) else { return sayWhyOnceContactsClose() }
             contactsAdded += 1
             ContactAdded.confirm(contact.name)
         }
@@ -253,6 +253,7 @@ private struct CreateGroupForm: View {
                                 model.removeMembers(at: IndexSet(integer: index))
                             }
                         }
+                        .tint(Ink.whiteLabelFill)
                     }
                 }
 
@@ -315,6 +316,17 @@ private struct CreateGroupForm: View {
 
     private var alreadyAddedBinding: Binding<Bool> {
         Binding(get: { model.alreadyAddedMessage != nil }, set: { if !$0 { model.alreadyAddedMessage = nil } })
+    }
+
+    /// An alert raised while the contact picker is still up or closing is lost, so the reason a contact wasn't
+    /// added waits until the picker has gone.
+    private func sayWhyOnceContactsClose() {
+        let reason = model.alreadyAddedMessage
+        model.alreadyAddedMessage = nil
+        Task {
+            await PresentedScreens.waitForContactPickerToClose()
+            model.alreadyAddedMessage = reason
+        }
     }
 
     private func addTypedMember() {

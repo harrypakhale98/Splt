@@ -21,7 +21,7 @@ struct ShareBreakdownSection: View {
                 }
             }
         } header: {
-            SectionHeader("Split · \(SplitMethod(expense.split).title)")
+            SectionHeader("Split · \(SplitMethod(expense.split).title)").plainListHeader()
         }
     }
 }

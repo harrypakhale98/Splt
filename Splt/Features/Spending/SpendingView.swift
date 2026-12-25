@@ -188,7 +188,7 @@ private struct SpendingContent: View {
     }
 
     private func header(_ title: LocalizedStringKey) -> some View {
-        SectionHeader(title)
+        SectionHeader(title).plainListHeader()
     }
 
     // MARK: Conversion

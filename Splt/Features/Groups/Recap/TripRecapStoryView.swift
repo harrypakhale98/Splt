@@ -53,7 +53,8 @@ struct TripRecapStoryView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .ignoresSafeArea()
+            // up and down only: past iPhone Duo's side rail the pages are wider than the pager, and open shifted
+            .ignoresSafeArea(edges: .vertical)
         }
         .overlay(alignment: .top) {
             VStack(spacing: 0) {
@@ -61,6 +62,8 @@ struct TripRecapStoryView: View {
                     .motion(Motion.smooth, value: page)
                 header(count: pages.count)
             }
+            // a page taller than the screen scrolls under this and the buttons below, not through their words
+            .background { Ink.paper.ignoresSafeArea(edges: .top).allowsHitTesting(false) }
         }
         .overlay(alignment: .bottom) { footer }
         .accessibilityAction(.escape) { dismiss() }
@@ -84,6 +87,7 @@ struct TripRecapStoryView: View {
                 Text("Recap")
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
+                    .allowsHitTesting(false)
                 Spacer()
                 Button("Close", systemImage: "xmark") { dismiss() }
                     .labelStyle(.iconOnly)
@@ -103,8 +107,10 @@ struct TripRecapStoryView: View {
             VStack(spacing: 12) { hideToggle; shareButton }
         }
         .padding(.horizontal, 20)
+        .padding(.top, 12)
         .padding(.bottom, 20)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .background { Ink.paper.ignoresSafeArea(edges: .bottom).allowsHitTesting(false) }
     }
 
     private var hideToggle: some View {

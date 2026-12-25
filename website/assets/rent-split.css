@@ -8,3 +8,9 @@
 .rent .mate > .mate-name { flex-basis: 150px; }
 .rent .mate > .calc-remove { margin-left: auto; }
 .rent .hint { margin-top: 10px; }
+
+/* On a small phone the table is set a little tighter, so four columns fit with a long currency sign */
+@media (max-width: 374px) {
+  .prose .rent .sums :is(th, td), .prose .rent .sums tbody th { padding-right: 6px; }
+  .prose .rent .sums tbody :is(th, td) { font-size: 13px; letter-spacing: -.08px; }
+}

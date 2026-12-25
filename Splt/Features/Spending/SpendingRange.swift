@@ -33,8 +33,14 @@ enum SpendingRange: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// The most months all time lists one by one: fifty years. An expense's date is not checked when it
+    /// arrives from another phone, and one dated in the year 1 would ask for some 24,000 months, each
+    /// with a bar to draw. `SpendingSummary` counts anything older in the first month, so no amount is lost.
+    static let mostMonths = 600
+
     /// The first instant of every month the range covers, oldest first. All time starts at the month of
-    /// `earliest`, the oldest expense, and is just this month when there is none.
+    /// `earliest`, the oldest expense, no more than `mostMonths` back, and is just this month when
+    /// there is none.
     func months(now: Date, earliest: Date?, calendar: Calendar) -> [Date] {
         guard let current = calendar.dateInterval(of: .month, for: now)?.start else { return [] }
         let first: Date
@@ -46,7 +52,10 @@ enum SpendingRange: String, CaseIterable, Identifiable, Sendable {
         case .thisYear:
             first = calendar.dateInterval(of: .year, for: now)?.start ?? current
         case .allTime:
-            let start = earliest.flatMap { calendar.dateInterval(of: .month, for: $0)?.start } ?? current
+            let oldest = calendar.date(byAdding: .month, value: 1 - Self.mostMonths, to: current)
+                .flatMap { Self.start(of: $0, calendar: calendar) } ?? current
+            // a date before the oldest month is never handed to the calendar, however far back it is
+            let start = earliest.map { $0 < oldest ? oldest : (Self.start(of: $0, calendar: calendar) ?? current) } ?? current
             first = min(start, current)
         }
         var months: [Date] = []

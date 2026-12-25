@@ -46,12 +46,13 @@ private struct RecurringExpensesScreen: View {
                         }
                         .swipeActions(edge: .trailing) {
                             Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = template }
+                                .tint(Ink.whiteLabelFill)
                         }
                         .swipeActions(edge: .leading) {
                             Button(template.isActive ? "Pause" : "Resume", systemImage: template.isActive ? "pause" : "play") {
                                 model.setActive(!template.isActive, for: template)
                             }
-                            .tint(Ink.secondary)
+                            .tint(Ink.whiteLabelFill)
                         }
                     }
                 }
@@ -145,6 +146,8 @@ private struct RecurringRow: View {
             if stacked { Spacer(minLength: 0) }
         }
         .opacity(template.isActive ? 1 : 0.6)
+        // a plain button takes taps only where something is drawn, which left out the space before the amount
+        .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenText)
         .accessibilityHint("Opens the recurring expense to edit")

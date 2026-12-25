@@ -58,10 +58,21 @@ final class ExpenseFormModel {
     var isRefund = false
     var amountText = ""
     var currencyCode = "USD" { didSet { fieldWasSet(.currency) } }
-    var title = ""
+    /// Holds as much as a description or a pasted bank text is read from. Saving keeps less: `RecordLimits.name`.
+    var title = "" {
+        didSet {
+            let fitted = title.limited(to: Self.longestNote).drawable
+            if fitted != title { title = fitted }
+        }
+    }
     var category: ExpenseCategory = .general
     var date: Date { didSet { if date != oldValue { fieldWasSet(.date) } } }
-    var note = ""
+    var note = "" {
+        didSet {
+            let fitted = note.drawable
+            if fitted != note { note = fitted }
+        }
+    }
     var payer = PayerState() { didSet { fieldWasSet(.payer) } }
     var participants: Set<PersonID> = []
     var split = SplitEditorState()
@@ -93,6 +104,16 @@ final class ExpenseFormModel {
     @ObservationIgnored var autoPeople: PeopleChoice?
     /// True once the person chose who paid, even the one already there. A fill then leaves the payer alone.
     @ObservationIgnored var payerPickedByHand = false
+    /// True once the person picked the day, or opened an expense already saved with one. A receipt scan then
+    /// leaves it alone, unless a fill has changed it since. See `isChosen(_:)`.
+    @ObservationIgnored var datePickedByHand = false
+    /// The currency the person picked, or the one a saved expense opened with. Kept as its code, so a currency
+    /// that a group switch or a fill set since is not taken for theirs.
+    @ObservationIgnored var pickedCurrency: String?
+    /// The title typed before dictation began. The words heard go after it.
+    @ObservationIgnored var titleBeforeDictation = ""
+    /// The title as dictation last left it.
+    @ObservationIgnored var dictatedTitle: String?
     /// What the last fill changed, for its Undo. Nil when it changed nothing or was undone.
     @ObservationIgnored var fillUndo: FillUndo?
     /// The form as the last fill left it; its notice shows only while the form still matches.
@@ -112,6 +133,8 @@ final class ExpenseFormModel {
     var possibleDuplicates: [Expense] = []
     var isScanning = false
     var scanNotice: String?
+    /// The receipt being read, so it can be canceled.
+    @ObservationIgnored var scanTask: Task<Void, Never>?
     /// Why the split kept its method when another was picked. See `methodNotice`.
     var splitNotice: MethodNotice?
     var saveCount = 0
@@ -130,6 +153,8 @@ final class ExpenseFormModel {
         snapshot = Snapshot(self)
         autoPeople = PeopleChoice(self)
         payerPickedByHand = false
+        datePickedByHand = isEditing
+        pickedCurrency = isEditing ? currencyCode : nil
     }
 
     // MARK: Derived values
@@ -252,6 +277,7 @@ final class ExpenseFormModel {
 
     func changeCurrency(to code: String) {
         currencyCode = code.uppercased()
+        pickedCurrency = currencyCode
     }
 
     func clearReceipt() {

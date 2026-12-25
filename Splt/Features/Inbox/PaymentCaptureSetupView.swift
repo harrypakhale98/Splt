@@ -42,7 +42,7 @@ struct PaymentCaptureSetupView: View {
                     status
                 }
             } header: {
-                SectionHeader("Apple Pay")
+                SectionHeader("Apple Pay").plainListHeader()
             } footer: {
                 footnote("Not every till tells Wallet about a payment, and Mac and iPad payments aren't sent, so add anything missed by hand.")
             }
@@ -66,7 +66,7 @@ struct PaymentCaptureSetupView: View {
                         }
                     }
                 } header: {
-                    SectionHeader("Reminders")
+                    SectionHeader("Reminders").plainListHeader()
                 } footer: {
                     footnote("Splt sends one list in the evening, and a nudge a while after a big or shared-looking payment. On a trip, the nudge comes right away.")
                 }
@@ -80,7 +80,7 @@ struct PaymentCaptureSetupView: View {
                     step(3, "Add Splt's Log Payment from Text action and give it the message.")
                 }
             } header: {
-                SectionHeader("Bank texts and emails")
+                SectionHeader("Bank texts and emails").plainListHeader()
             } footer: {
                 footnote("Splt skips one-time codes, offers and refunds, and never keeps the text, only the shop and the amount.")
             }
@@ -98,7 +98,7 @@ struct PaymentCaptureSetupView: View {
                 .font(.subheadline)
                 .foregroundStyle(Ink.text)
             } header: {
-                SectionHeader("Other ways")
+                SectionHeader("Other ways").plainListHeader()
             }
             .paperSection()
 
@@ -123,7 +123,7 @@ struct PaymentCaptureSetupView: View {
                         }
                     }
                 } header: {
-                    SectionHeader("Muted")
+                    SectionHeader("Muted").plainListHeader()
                 } footer: {
                     footnote("Payments from these places still arrive, under Everything Else, without a nudge.")
                 }

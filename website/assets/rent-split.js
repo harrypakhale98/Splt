@@ -146,6 +146,12 @@
     return node;
   }
 
+  // Not replaceChildren, which Chrome before 86 and Safari before 14 don't have
+  function fill(node, children) {
+    node.textContent = "";
+    node.append(...children);
+  }
+
   function update() {
     const checked = form.querySelector('[name="method"]:checked');
     const method = checked ? checked.value : "size";
@@ -201,7 +207,7 @@
     else result = calculate(rent.value, method, people);
 
     if (result.error) {
-      rows.replaceChildren(...people.map((person) => {
+      fill(rows, people.map((person) => {
         const tr = document.createElement("tr");
         tr.append(cell("th", person.name), cell("td", "–"), cell("td", "–"), cell("td", "–", "", !bySize));
         return tr;
@@ -214,7 +220,7 @@
     const money = shares.every((share) => share % scale === 0)
       ? (minor) => whole.format(minor / scale)
       : (minor) => format.format(minor / scale);
-    rows.replaceChildren(...people.map((person, index) => {
+    fill(rows, people.map((person, index) => {
       const share = shares[index];
       const tr = document.createElement("tr");
       tr.append(

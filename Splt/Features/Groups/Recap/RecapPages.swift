@@ -316,6 +316,7 @@ struct RecapCategoriesPage: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private func color(at index: Int) -> Color {
         Ink.text.opacity([1, 0.7, 0.5, 0.35, 0.2][index % 5])
@@ -339,20 +340,30 @@ struct RecapCategoriesPage: View {
             .motion(Motion.reveal, value: active)
             VStack(spacing: 10) {
                 ForEach(Array(stats.categories.enumerated()), id: \.element.id) { index, share in
-                    HStack(spacing: 10) {
+                    // large text has no room beside the category, so its figures go underneath it
+                    let stacked = typeSize.isAccessibilitySize
+                    HStack(alignment: stacked ? .firstTextBaseline : .center, spacing: 10) {
                         Circle().fill(color(at: index)).frame(width: 12, height: 12)
-                        Label(share.category.title, systemImage: share.category.symbolName)
-                            .font(.body)
-                        Spacer(minLength: 4)
-                        Text(share.percent.formatted(.percent.locale(locale)))
-                            .font(.body)
-                            .monospacedDigit()
-                        if !hidesAmounts {
-                            Text(MoneyFormatting.string(share.amount, locale: locale))
-                                .font(.subheadline)
-                                .monospacedDigit()
-                                .foregroundStyle(Ink.secondary)
+                        let layout = stacked
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                            : AnyLayout(HStackLayout(spacing: 10))
+                        layout {
+                            Label(share.category.title, systemImage: share.category.symbolName)
+                                .font(.body)
+                            if !stacked { Spacer(minLength: 4) }
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Text(share.percent.formatted(.percent.locale(locale)))
+                                    .font(.body)
+                                    .monospacedDigit()
+                                if !hidesAmounts {
+                                    Text(MoneyFormatting.string(share.amount, locale: locale))
+                                        .font(.subheadline)
+                                        .monospacedDigit()
+                                        .foregroundStyle(Ink.secondary)
+                                }
+                            }
                         }
+                        if stacked { Spacer(minLength: 0) }
                     }
                     .accessibilityElement(children: .combine)
                 }

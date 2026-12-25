@@ -9,9 +9,11 @@ struct AccountView: View {
     @State private var profile = AccountProfile.shared
     @State private var summary = AccountSummary()
     @State private var showsEditor = false
+    @State private var importHoldsWork = false
 
     var body: some View {
         @Bindable var router = router
+        let isUnsaved = importHoldsWork
 
         NavigationStack(path: $router.accountPath) {
             List {
@@ -20,7 +22,7 @@ struct AccountView: View {
                         .raisedRow()
                 }
 
-                SettingsSections()
+                SettingsSections(importHoldsWork: $importHoldsWork)
             }
             .listStyle(.plain)
             .listRowSeparatorTint(Ink.hairline)
@@ -37,11 +39,16 @@ struct AccountView: View {
             .navigationDestination(isPresented: $showsEditor) {
                 ProfileEditorView(profile: profile)
             }
-            .onAppear { summary = AccountSummary.load(from: services) }
+            .onAppear {
+                summary = AccountSummary.load(from: services)
+                // back at the top, so Import is closed
+                importHoldsWork = false
+            }
             .sheet(item: $router.openedBackup) { file in
                 RestoreBackupSheet(file: file)
             }
         }
+        .guardsUnsavedWork { isUnsaved }
         .presentationBackground(Ink.paper)
     }
 }

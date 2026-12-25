@@ -7,12 +7,13 @@ import UIKit
 extension ExpenseFormModel {
     // MARK: Describe it
 
-    private static let longestNote = 1_000
+    static let longestNote = 1_000
 
     /// Reads the "Describe it" note and fills the form. The model is optional: the rules parser
     /// always answers, so this works without the on-device language model. `keepingAmount` leaves an
     /// amount already typed on the number pad as it is. With `onlyIfTitleIs`, the result is dropped when
-    /// the title changed while the note was being read, so a slow read never overwrites newer typing.
+    /// the title changed while the note was being read, so a slow read never overwrites newer typing. An amount
+    /// typed or a currency picked while it was being read stays too.
     ///
     /// `paid` is what the payment reader found in the same text. When the note gives the same number, the
     /// payment reader's currency stands: it reads "$" and "Rs" against the group's own currency.
@@ -23,6 +24,7 @@ extension ExpenseFormModel {
         defer { endReading() }
         let others = members.filter { $0.id != me?.id }.map(\.name)
         let context = QuickAddContext(candidateNames: others, defaultCurrencyCode: currencyCode)
+        let started = (amountText: amountText, currencyCode: currencyCode)
         var draft = await dependencies.parser.parse(text, context: context)
         guard !Task.isCancelled else { return }
         if let expected, title.trimmingCharacters(in: .whitespacesAndNewlines) != expected { return }
@@ -30,7 +32,14 @@ extension ExpenseFormModel {
             draft.amount = paid
             draft.currencyHint = paid.currencyCode
         }
-        if keepingAmount {
+        if currencyCode != started.currencyCode, isChosen(.currency), draft.amount?.currencyCode != currencyCode {
+            // a bare number is in the currency picked meanwhile; one written in another currency is left out
+            let bare = draft.currencyHint == nil ? draft.amount.map { AmountInput.text(for: $0, locale: locale) } : nil
+            draft.amount = bare.flatMap { AmountInput.money($0, currencyCode: currencyCode, locale: locale) }
+            draft.currencyHint = nil
+        }
+        let typedSince = amountText != started.amountText && !AmountInput.isBlank(amountText)
+        if keepingAmount || typedSince {
             draft.amount = nil
             draft.currencyHint = nil
             draft.amountCountsPeople = false
@@ -394,6 +403,22 @@ extension ExpenseFormModel {
         filled.append(String(localized: "split"))
     }
 
+    // MARK: Dictation
+
+    /// Dictation begins. A title already typed stays, and the words heard go after it. Words an earlier dictation
+    /// left, or a title the last fill wrote, make way for the new ones.
+    func beginDictation() {
+        if let dictatedTitle, title == dictatedTitle { return }
+        let filled = fillUndo.map { $0.before.title != $0.after.title && $0.after.title == title } ?? false
+        titleBeforeDictation = filled ? "" : title.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Puts everything heard so far in the title.
+    func hear(_ words: String) {
+        title = [titleBeforeDictation, words].filter { !$0.isEmpty }.joined(separator: " ")
+        dictatedTitle = title
+    }
+
     // MARK: Category detection
 
     /// Works out the category a moment after the title stops changing and sets it, unless the person
@@ -470,75 +495,108 @@ extension ExpenseFormModel {
     /// Scans a photo from the library or the camera and fills the itemized editor. The spinner shows
     /// while the photo is still loading, and a second pick during a scan is ignored.
     func importReceipt(loading load: @escaping @Sendable () async -> Data?) async {
-        guard beginScan() else { return }
-        defer { isScanning = false }
-        guard let data = await load() else {
-            scanNotice = String(localized: "That photo couldn't be loaded.")
-            return
+        await scan { model in
+            let data = await load()
+            guard !Task.isCancelled else { return }
+            guard let data else {
+                model.scanNotice = String(localized: "That photo couldn't be loaded.")
+                return
+            }
+            await model.read(pages: [data], unreadable: String(localized: "That image couldn't be read."))
         }
-        await read(pages: [data], unreadable: String(localized: "That image couldn't be read."))
     }
 
     /// Scans a photo given as image data.
     func importReceipt(imageData: Data) async {
-        guard beginScan() else { return }
-        defer { isScanning = false }
-        await read(pages: [imageData], unreadable: String(localized: "That image couldn't be read."))
+        await scan { await $0.read(pages: [imageData], unreadable: String(localized: "That image couldn't be read.")) }
     }
 
     /// Scans the pages of a document camera result, in reading order.
     func importReceipt(pageImages: [UIImage]) async {
-        guard beginScan() else { return }
-        defer { isScanning = false }
-        // encoding full size camera pages takes a while, so it happens away from the main actor
-        let pages = await Task.detached(priority: .userInitiated) {
-            pageImages.compactMap { $0.jpegData(compressionQuality: 0.9) }
-        }.value
-        await read(pages: pages, unreadable: String(localized: "That scan couldn't be read."))
+        await scan { model in
+            let pages = await Self.encoded(pageImages)
+            await model.read(pages: pages, unreadable: String(localized: "That scan couldn't be read."))
+        }
     }
 
     /// Scans the pages of a document camera result, given as image data in reading order.
     func importReceipt(pages: [Data]) async {
-        guard beginScan() else { return }
-        defer { isScanning = false }
-        await read(pages: pages, unreadable: String(localized: "That scan couldn't be read."))
+        await scan { await $0.read(pages: pages, unreadable: String(localized: "That scan couldn't be read.")) }
     }
 
-    /// Starts a scan, or returns false while one is running so its items are never overwritten.
-    private func beginScan() -> Bool {
-        guard !isScanning else { return false }
+    /// The document camera stopped with an error, and closes.
+    func scannerFailed() {
+        scanNotice = String(localized: "That scan couldn't be read.")
+    }
+
+    /// Runs one scan at a time: another one is ignored while it lasts, so its items are never overwritten.
+    private func scan(_ work: @escaping @MainActor (ExpenseFormModel) async -> Void) async {
+        guard !isScanning else { return }
         isScanning = true
         scanNotice = nil
-        return true
+        let task = Task { await work(self) }
+        scanTask = task
+        await task.value
+        // a canceled scan can end after the next one has begun
+        guard scanTask == task else { return }
+        scanTask = nil
+        isScanning = false
+    }
+
+    /// Gives up the scan running now. The form stays as it is, with no photo added.
+    func cancelScan() {
+        scanTask?.cancel()
+        scanTask = nil
+        isScanning = false
+    }
+
+    /// Encoding full size camera pages takes a while, so it happens away from the main actor.
+    @concurrent
+    private nonisolated static func encoded(_ images: [UIImage]) async -> [Data] {
+        images.compactMap { image in autoreleasepool { image.jpegData(compressionQuality: 0.9) } }
+    }
+
+    /// The photo to keep with the expense, showing every page. Nil when no page is an image.
+    @concurrent
+    private nonisolated static func photo(of pages: [Data]) async -> Data? {
+        let compressed = pages.compactMap { page in autoreleasepool { PhotoStore.compressed(page) } }
+        return compressed.count > 1 ? PhotoStore.stitched(compressed) ?? compressed.first : compressed.first
     }
 
     private func read(pages: [Data], unreadable: String) async {
-        // shrinking, decoding and stitching photos is slow, so none of it runs on the main actor
-        let prepared = await Task.detached(priority: .userInitiated) { () -> (pages: [Data], images: [CGImage], photo: Data?) in
-            let compressed = pages.compactMap { PhotoStore.compressed($0) }
-            // the full photo is read, since the small copy kept with the expense blurs small print
-            let images = pages.compactMap { ReceiptImage.readable($0) }
-            let photo = compressed.count > 1 ? PhotoStore.stitched(compressed) : compressed.first
-            return (compressed, images, photo)
-        }.value
-        guard !prepared.pages.isEmpty else {
-            scanNotice = unreadable
+        // shrinking and stitching photos is slow, so none of it runs on the main actor
+        guard let photo = await Self.photo(of: pages) else {
+            if !Task.isCancelled { scanNotice = unreadable }
             return
         }
-        let scanner = dependencies.scanner(currencyCode)
-        let parsed = await scanner.scan(prepared.images)
+        guard !Task.isCancelled else { return }
+        // the full photos are read, since the small copy kept with the expense blurs small print
+        let parsed = await dependencies.scanner(currencyCode).scan(pages: pages)
         guard !Task.isCancelled else { return }
         // The items come from every page, so the photo kept with them shows every page too.
-        receipt.pendingImage = prepared.photo ?? prepared.pages.first
+        receipt.pendingImage = photo
         // the items arrive as a switch to Items would bring them
         Motion.perform(Motion.snappy) { apply(receipt: parsed) }
     }
 
+    /// Fills the form from a scan. Items someone is already on are never replaced, and neither is a day or a
+    /// currency the person chose.
     func apply(receipt parsed: ParsedReceipt) {
+        guard !split.items.contains(where: { !$0.assignees.isEmpty }) else {
+            scanNotice = String(localized: "The receipt is attached. The items you already assigned stay as they are.")
+            return
+        }
         let charged = parsed.items.filter { !$0.total.isNegative }
         let lineDiscounts = parsed.items.reduce(Int64(0)) { $0 + max(-$1.total.minorUnits, 0) }
         guard !charged.isEmpty else {
             scanNotice = String(localized: "The receipt is attached, but no items could be read. Add them by hand.")
+            return
+        }
+        let otherCurrency = parsed.currencyCode != currencyCode
+        let keepsCurrency = otherCurrency && isChosen(.currency)
+        // the receipt's numbers would replace an amount that is right in the person's currency with a wrong one
+        if keepsCurrency, let total, !total.isZero {
+            scanNotice = String(localized: "The receipt is attached. It's in \(parsed.currencyCode), so its prices weren't filled in.")
             return
         }
         // the form as it was, so a scan that replaces a typed amount can say so and Undo can go back to it
@@ -548,12 +606,11 @@ extension ExpenseFormModel {
         let typed = total
         if let merchant = parsed.merchant, title.trimmingCharacters(in: .whitespaces).isEmpty { title = merchant }
         var changedDay: Date?
-        if let receiptDate = parsed.date {
+        if let receiptDate = parsed.date, !isChosen(.date) {
             if !Calendar.current.isDate(receiptDate, inSameDayAs: date) { changedDay = receiptDate }
             date = receiptDate
         }
-        let changedCurrency = parsed.currencyCode != currencyCode
-        currencyCode = parsed.currencyCode
+        if !keepsCurrency { currencyCode = parsed.currencyCode }
         split.items = charged.map {
             ItemDraft(name: $0.name, amountText: AmountInput.text(for: $0.total, locale: locale), assignees: [])
         }
@@ -580,7 +637,9 @@ extension ExpenseFormModel {
             let day = changedDay.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))
             notice += " " + String(localized: "The date is now \(day), from the receipt.")
         }
-        if changedCurrency {
+        if keepsCurrency {
+            notice += " " + String(localized: "The receipt is in \(parsed.currencyCode), but the currency you chose was kept.")
+        } else if otherCurrency {
             notice += " " + String(localized: "The currency is now \(parsed.currencyCode), from the receipt.")
         }
         scanNotice = notice
@@ -685,7 +744,10 @@ struct FillUndo {
             model.categoryTitle = before.category.title
         }
         if now.date == after.date {
+            // putting it back is not a pick
+            let picked = model.datePickedByHand
             model.date = before.date
+            model.datePickedByHand = picked
             putBackSparkle(.date, in: model)
         }
         if now.participants == after.participants { model.participants = before.participants }

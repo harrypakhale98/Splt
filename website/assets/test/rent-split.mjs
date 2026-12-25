@@ -257,6 +257,12 @@ check("the style uses only ink.css colors, moves nothing, and leaves the control
   assert.ok(!/button|focus|placeholder|presets|min-height|border-radius/.test(rules), "rent-split.css styles a control of its own");
 });
 
+check("the table is set tighter on a small phone, so its last column isn't cut", () => {
+  const small = css.match(/@media \(max-width: 374px\) \{([\s\S]*?)\n\}/)[1];
+  assert.match(small, /\.sums :is\(th, td\)[^{]*\{ padding-right: 6px; \}/);
+  assert.match(small, /\.sums tbody :is\(th, td\) \{ font-size: 13px;/);
+});
+
 if (failures > 0) {
   console.log(`\n${failures} failed`);
   process.exit(1);

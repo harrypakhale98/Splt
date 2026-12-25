@@ -15,6 +15,8 @@ struct SplitShareList: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Grows with the symbol, so large text never pushes it out of its circle.
+    @ScaledMetric(relativeTo: .footnote) private var stepSize: CGFloat = 32
 
     var body: some View {
         VStack(spacing: 0) {
@@ -115,7 +117,7 @@ struct SplitShareList: View {
         Image(systemName: symbol)
             .font(.footnote)
             .foregroundStyle(Ink.text)
-            .frame(width: 32, height: 32)
+            .frame(width: stepSize, height: stepSize)
             .overlay { Circle().strokeBorder(Ink.hairline) }
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(.rect)

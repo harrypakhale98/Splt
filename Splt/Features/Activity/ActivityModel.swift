@@ -199,7 +199,7 @@ final class ActivityModel {
             sentenceLocale = locale
         }
         if let sentence = sentences[entry.id] { return sentence }
-        let sentence = GroupActivityText(currentPerson: me?.id, names: names, locale: locale).sentence(for: entry)
+        let sentence = GroupActivityText(currentPerson: me?.id, names: names, locale: locale).sentence(for: entry).drawable
         sentences[entry.id] = sentence
         return sentence
     }

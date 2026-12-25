@@ -97,8 +97,15 @@ final class ExpenseDetailModel {
     }
 
     var isDeleted: Bool { expense?.isDeleted ?? false }
+    /// The expense while it can be edited, shared and deleted: nil once it is deleted or can't be found.
+    var editableExpense: Expense? { failed || isDeleted ? nil : expense }
     /// Never in a group you left or are leaving, as in Activity: it would come back where you no longer are.
-    var canRestore: Bool { isDeleted && !(expense?.groupID.map(leftGroups.contains) ?? false) }
+    /// Never in a deleted group either: it would come back where nobody can see it.
+    var canRestore: Bool {
+        guard !failed, isDeleted else { return false }
+        guard let groupID = expense?.groupID else { return true }
+        return group != nil && !leftGroups.contains(groupID)
+    }
 
     /// What happened to the change made here, in a sentence.
     var conflictText: String? {
@@ -216,6 +223,8 @@ final class ExpenseDetailModel {
     }
 
     func undoDelete() {
+        // the group can have gone since the last reload
+        reload()
         guard canRestore else { return }
         perform { try services.expenses.restore(id: expenseID) }
     }

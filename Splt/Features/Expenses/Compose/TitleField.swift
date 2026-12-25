@@ -7,11 +7,12 @@ import SwiftUI
 /// category found for the title but not set is offered beside it.
 struct TitleField: View {
     @Bindable var model: ExpenseFormModel
+    /// The form's, so Save can wait for the last words.
+    let dictation: DictationController
     var focus: FocusState<ExpenseFormField?>.Binding
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
-    @State private var dictation = DictationController()
 
     private var isAdding: Bool {
         if case .add = model.mode { return true }
@@ -77,7 +78,7 @@ struct TitleField: View {
                         model.title = model.title.split(whereSeparator: \.isNewline).joined(separator: " ")
                         focus.wrappedValue = nil
                     }
-                    model.titleDidChange()
+                    titleChanged()
                 }
                 .accessibilityIdentifier("expense-title")
                 .modifier(DescribeHint(isAdding: isAdding))
@@ -87,7 +88,7 @@ struct TitleField: View {
                 .multilineTextAlignment(alignment)
                 .submitLabel(.done)
                 .focused(focus, equals: .title)
-                .onChange(of: model.title) { model.titleDidChange() }
+                .onChange(of: model.title) { titleChanged() }
                 .accessibilityIdentifier("expense-title")
                 .modifier(DescribeHint(isAdding: isAdding))
         }
@@ -160,7 +161,8 @@ struct TitleField: View {
         .font(.body)
         .foregroundStyle(Ink.secondary)
         .buttonStyle(.borderless)
-        .frame(width: 44, height: 44)
+        // grows with the symbol, which at the largest text is taller than 44 points and ran into the line below
+        .frame(minWidth: 44, minHeight: 44)
         .contentShape(.rect)
     }
 
@@ -232,13 +234,20 @@ struct TitleField: View {
         return lines
     }
 
+    private func titleChanged() {
+        // typed while the microphone is on: the typing wins, so nothing heard later replaces it
+        if dictation.isActive, model.title != model.dictatedTitle { dictation.cancel() }
+        model.titleDidChange()
+    }
+
     /// The model owns the fill, so Save can wait for it and a second blur never starts another.
     private func fill() {
         model.describeFromTitle()
     }
 
     private func toggleDictation() {
-        dictation.toggle(locale: locale, update: { model.title = $0 }, finished: {
+        if !dictation.isActive { model.beginDictation() }
+        dictation.toggle(locale: locale, update: { model.hear($0) }, finished: {
             // leaving the field fills the form, so only fill here when it was not in the field
             if focus.wrappedValue == .title { focus.wrappedValue = nil } else { fill() }
         })

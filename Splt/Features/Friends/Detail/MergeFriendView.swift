@@ -29,14 +29,14 @@ struct MergeFriendView: View {
                     Section {
                         RaisedRows { rows(model.suggestions) }
                     } header: {
-                        SectionHeader("Possible matches")
+                        SectionHeader("Possible matches").plainListHeader()
                     }
                 }
                 if !model.others.isEmpty {
                     Section {
                         RaisedRows { rows(model.others) }
                     } header: {
-                        SectionHeader("Everyone else")
+                        SectionHeader("Everyone else").plainListHeader()
                     }
                 }
             }

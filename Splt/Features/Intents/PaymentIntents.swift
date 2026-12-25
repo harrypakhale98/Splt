@@ -33,7 +33,9 @@ struct LogPaymentIntent: AppIntent {
         guard let money = PaymentAmount.money(amount.amount, currencyCode: amount.currencyCode) else {
             throw IntentError(.badAmount)
         }
-        await PaymentInbox.shared.capture(merchant: merchant ?? "", amount: money, date: date ?? Date(), source: .wallet)
+        guard await PaymentInbox.shared.capture(merchant: merchant ?? "", amount: money, date: date ?? Date(), source: .wallet) != nil else {
+            throw IntentError(.saveFailed)
+        }
         return .result()
     }
 }
@@ -61,10 +63,11 @@ struct LogPaymentTextIntent: AppIntent {
         var merchant = parsed.merchant
         if merchant == nil { merchant = await MerchantGuesser.guess(from: limited) }
         // the day and time the text gives, or now
-        await PaymentInbox.shared.capture(
+        let saved = await PaymentInbox.shared.capture(
             merchant: merchant ?? "", amount: parsed.amount, date: parsed.date?.date ?? Date(), source: .text,
             timeKnown: parsed.date?.hasTime ?? true
         )
+        guard saved != nil else { throw IntentError(.saveFailed) }
         return .result()
     }
 }

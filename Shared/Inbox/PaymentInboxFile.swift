@@ -32,15 +32,16 @@ struct PaymentInboxFile: Sendable {
     }
 
     /// Reads, changes and writes the file in one step, so the app and an extension never overwrite each other.
-    /// Returns nil and writes nothing when the file is there but can't be read right now.
+    /// Nil when nothing was saved: the file is there but can't be read right now, or writing it failed, as with no
+    /// space left. The file is then as it was, so say so rather than act as if the change was made.
     @discardableResult
     func update<Result>(_ change: (inout PaymentInboxState) -> Result) -> Result? {
         var result: Result?
         var error: NSError?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forMerging, error: &error) { url in
             guard var state = Self.decode(at: url) else { return }
-            result = change(&state)
-            Self.write(state, to: url)
+            let changed = change(&state)
+            if Self.write(state, to: url) { result = changed }
         }
         return result
     }
@@ -66,18 +67,23 @@ struct PaymentInboxFile: Sendable {
         return state
     }
 
-    private static func write(_ state: PaymentInboxState, to url: URL) {
-        guard let data = try? JSONEncoder().encode(state) else { return }
+    /// False when it couldn't be saved. The write is atomic, so the file is then as it was.
+    private static func write(_ state: PaymentInboxState, to url: URL) -> Bool {
+        guard let data = try? JSONEncoder().encode(state) else { return false }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return true
+        } catch {
+            return false
+        }
     }
 }
 
 extension PaymentInboxFile {
     /// Saves a payment added by hand, as the share sheet does. One shared again waits a week from now, so the
     /// widgets count it again even if the app had set it aside as too old, until the app next looks at it.
-    /// Nil when the file can't be read right now.
-    @discardableResult
+    /// Nil when it couldn't be saved. A payment that comes back split was split before, so nothing was added.
     func captureByHand(
         merchant: String, amount: Money, date: Date, timeKnown: Bool, now: Date,
         defaults: UserDefaults = PaymentInboxFile.sharedDefaults

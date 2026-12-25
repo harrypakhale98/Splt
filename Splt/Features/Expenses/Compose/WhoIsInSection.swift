@@ -21,10 +21,8 @@ struct WhoIsInSection: View {
     }
 
     private var headline: LocalizedStringKey {
-        if let item = model.split.items.first(where: { $0.id == model.selectedItemID }) {
-            return "Assign \(model.itemName(item))"
-        }
-        return "Who had it"
+        if let item = model.itemToAssign { return "Assign \(model.itemName(item))" }
+        return model.split.items.isEmpty ? "Who had it" : "Select an item, then who had it"
     }
 
     private func chip(for person: Person, members: [PersonID]) -> some View {
@@ -37,6 +35,8 @@ struct WhoIsInSection: View {
             model.tapPerson(person.id)
             onChange()
         }
+        // before the menu, so holding a person still sets who paid
+        .disabled(model.split.method == .itemized && model.itemToAssign == nil)
         .contextMenu {
             Button("Paid by \(model.displayName(for: person.id))", systemImage: "banknote") {
                 model.makeSolePayer(person.id)
@@ -64,8 +64,7 @@ struct WhoIsInSection: View {
 
     private func isHighlighted(_ id: PersonID) -> Bool {
         if model.split.method == .itemized {
-            guard let item = model.split.items.first(where: { $0.id == model.selectedItemID }) else { return false }
-            return item.assignees.contains(id)
+            return model.itemToAssign?.assignees.contains(id) ?? false
         }
         return model.participants.contains(id)
     }

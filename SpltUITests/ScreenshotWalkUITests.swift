@@ -85,6 +85,7 @@ final class ScreenshotWalkUITests: XCTestCase {
         shot("06b-expense-history")
         goBack(in: app)
 
+        app.buttons["More"].firstMatch.tap()
         let link = app.buttons["Share as a Link"].firstMatch
         if link.waitForExistence(timeout: 5) {
             link.tap()

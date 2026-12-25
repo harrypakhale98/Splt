@@ -20,6 +20,14 @@ extension ReceiptTextRecognizing {
 /// result simply has no items, and the caller falls back to manual entry.
 protocol ReceiptScanning: Sendable {
     func scan(_ images: [CGImage]) async -> ParsedReceipt
+    /// Reads photos given as image data, one after another.
+    func scan(pages: [Data]) async -> ParsedReceipt
+}
+
+extension ReceiptScanning {
+    func scan(pages: [Data]) async -> ParsedReceipt {
+        await scan(pages.compactMap { ReceiptImage.readable($0) })
+    }
 }
 
 /// Recognises text with the Vision document request and falls back to the plain text request.
@@ -116,22 +124,39 @@ struct VisionReceiptScanner: ReceiptScanning {
     /// better of the two is kept.
     @concurrent
     func scan(_ images: [CGImage]) async -> ParsedReceipt {
+        await scan(count: images.count) { images[$0] }
+    }
+
+    /// Decodes each page only while it is read. A page held at reading size takes about 50 MB, so all the
+    /// pages of a long receipt at once could use up the phone's memory.
+    @concurrent
+    func scan(pages: [Data]) async -> ParsedReceipt {
+        await scan(count: pages.count) { index in autoreleasepool { ReceiptImage.readable(pages[index]) } }
+    }
+
+    private func scan(count: Int, page: @Sendable (Int) -> CGImage?) async -> ParsedReceipt {
         var pages: [[ReceiptTextLine]] = []
-        var straightenedPages: [Int] = []
-        for image in images {
+        /// Where each cut out page is in `pages`, and which photo it came from.
+        var straightenedPages: [(page: Int, photo: Int)] = []
+        var photos = 0
+        for index in 0..<count {
             if Task.isCancelled { break }
+            guard let image = page(index) else { continue }
+            photos += 1
             if let lines = try? await recognizer.recognizeStraightenedLines(in: image), !lines.isEmpty {
-                straightenedPages.append(pages.count)
+                straightenedPages.append((pages.count, index))
                 pages.append(lines)
             } else if let lines = try? await recognizer.recognizeLines(in: image), !lines.isEmpty {
                 pages.append(lines)
             }
         }
         var parsed = parse(pages)
-        if !straightenedPages.isEmpty, !parsed.isConsistent, pages.count == images.count, !Task.isCancelled {
+        if !straightenedPages.isEmpty, !parsed.isConsistent, pages.count == photos, !Task.isCancelled {
             var whole = pages
-            for index in straightenedPages {
-                if let lines = try? await recognizer.recognizeLines(in: images[index]), !lines.isEmpty {
+            for (index, photo) in straightenedPages {
+                if Task.isCancelled { break }
+                guard let image = page(photo) else { continue }
+                if let lines = try? await recognizer.recognizeLines(in: image), !lines.isEmpty {
                     whole[index] = lines
                 }
             }

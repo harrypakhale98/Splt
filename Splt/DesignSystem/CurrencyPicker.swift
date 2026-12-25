@@ -26,12 +26,12 @@ struct CurrencyPicker: View {
                 Section {
                     RaisedRows { ForEach(top) { row($0) } }
                 } header: {
-                    SectionHeader(pinnedHeader)
+                    SectionHeader(pinnedHeader).plainListHeader()
                 }
                 Section {
                     RaisedRows { ForEach(rest) { row($0) } }
                 } header: {
-                    SectionHeader("All currencies")
+                    SectionHeader("All currencies").plainListHeader()
                 }
             }
         }

@@ -153,6 +153,9 @@ enum SplitBarMath {
         _ divider: Int, toFraction fraction: Double, weights: [Int64], scale: Int64,
         totalMinor: Int64? = nil, unitMinor: Int64 = 100, freeStep: Int64, thresholdBasisPoints: Int64
     ) -> SplitBarDrag {
+        guard let raw = position(of: fraction, scale: scale) else {
+            return SplitBarDrag(weights: weights, snappedTo: nil, didChange: false)
+        }
         let count = weights.count
         let threshold = max(scale * thresholdBasisPoints / basisPoints, 1)
         let prefix = weights.indices.contains(divider) ? weights[..<divider].reduce(0, +) : 0
@@ -161,11 +164,16 @@ enum SplitBarMath {
             totalMinor: totalMinor, unitMinor: unitMinor,
             spaceIsMinorUnits: totalMinor != nil, threshold: threshold
         )
-        let raw = Int64((min(max(fraction, 0), 1) * Double(scale)).rounded())
         return drag(
             divider: divider, to: raw, weights: weights, detents: detents, freeStep: freeStep,
             minimum: minimumSegment(count: count, scale: scale), threshold: threshold
         )
+    }
+
+    /// Where `fraction` of the bar's width falls in its space, kept inside the bar. Nil when it is not a number,
+    /// which `Int64` would crash on, so such a drag moves nothing.
+    private static func position(of fraction: Double, scale: Int64) -> Int64? {
+        Int64(exactly: (min(max(fraction, 0), 1) * Double(scale)).rounded())
     }
 
     /// Drags a divider in a bar of whole shares. When neighbours are too coarse to move smoothly,
@@ -181,7 +189,9 @@ enum SplitBarMath {
         let multiplier = max(Int64(1), (Int64(8) + pair - 1) / pair)
         let scaledWeights = weights.map { $0 * multiplier }
         let scale = scaledWeights.reduce(0, +)
-        let raw = Int64((min(max(fraction, 0), 1) * Double(scale)).rounded())
+        guard let raw = position(of: fraction, scale: scale) else {
+            return SplitBarDrag(weights: weights, snappedTo: nil, didChange: false)
+        }
         let equal = equalBoundaries(count: weights.count, scale: scale)
         let detents = equal.indices.contains(divider) ? [SplitBarDetent(position: equal[divider], kind: .equal)] : []
         var result = drag(

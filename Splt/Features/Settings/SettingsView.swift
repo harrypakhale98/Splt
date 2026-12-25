@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The preference, sync, import, backup and about sections of the Account screen.
 struct SettingsSections: View {
+    /// Whether Import, pushed from here, holds matching that isn't imported yet.
+    @Binding var importHoldsWork: Bool
     @Environment(Router.self) private var router
     @Environment(AppLock.self) private var lock
     @Environment(\.scenePhase) private var scenePhase
@@ -45,7 +47,7 @@ struct SettingsSections: View {
                     .onAppear(perform: refreshLock)
             }
         } header: {
-            SectionHeader("Preferences")
+            SectionHeader("Preferences").plainListHeader()
         } footer: {
             // nothing at all when there is nothing to say, so no empty element is left for VoiceOver
             if permission.isBlocked || !lockAvailable || preferences.biometricLockEnabled {
@@ -77,11 +79,11 @@ struct SettingsSections: View {
                 }
                 .accessibilityIdentifier("account.catchPayments")
                 NavigationLink("Import") {
-                    GroupImportView()
+                    GroupImportView(hasUnsavedWork: $importHoldsWork)
                 }
             }
         } header: {
-            SectionHeader("Data")
+            SectionHeader("Data").plainListHeader()
         }
         .paperSection()
 
@@ -104,7 +106,7 @@ struct SettingsSections: View {
                 .accessibilityIdentifier("account.welcomeTour")
             }
         } header: {
-            SectionHeader("About")
+            SectionHeader("About").plainListHeader()
         }
         .paperSection()
     }

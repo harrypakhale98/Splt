@@ -73,8 +73,11 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: 2px 
 [tabindex="-1"]:focus { outline: none; }
 [tabindex="-1"]:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }
 .chev { flex: none; color: var(--tertiary); }
-.amt { font-family: var(--serif); font-variant-numeric: tabular-nums; font-size: 17px; letter-spacing: 0; text-align: right; white-space: nowrap; }
-.dir { font-size: 13px; letter-spacing: -.08px; text-align: right; color: var(--secondary); white-space: nowrap; }
+/* The right side of a row. Words wrap and leave the name most of the row; a figure stays on one line and
+   the side grows to fit it, up to the width of a small phone's row. */
+.side { max-width: 42%; min-width: min-content; text-align: right; }
+.amt { font-family: var(--serif); font-variant-numeric: tabular-nums; font-size: 17px; letter-spacing: 0; max-width: calc(100vw - 160px); overflow-wrap: break-word; margin-left: auto; }
+.dir { font-size: 13px; letter-spacing: -.08px; color: var(--secondary); overflow-wrap: anywhere; }
 
 /* A person's disc */
 

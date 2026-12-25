@@ -188,9 +188,9 @@ final class ExpensesUITests: XCTestCase {
         XCTAssertEqual(deleted.count, 1)
     }
 
+    /// Adds a recurring expense called Internet to a sample group and returns its row.
     @MainActor
-    func testDeletingARecurringExpenseAsksFirst() {
-        let app = launchApp("-sampledata")
+    private func addRecurringInternet(in app: XCUIApplication) -> XCUIElement {
         openGroup("Flat 4B", in: app)
         chooseFromMore("Recurring Expenses", in: app)
         let add = app.buttons["Add Recurring Expense"].firstMatch
@@ -205,6 +205,38 @@ final class ExpensesUITests: XCTestCase {
 
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Internet'")).firstMatch
         XCTAssertTrue(waitUntilHittable(row))
+        return row
+    }
+
+    @MainActor
+    func testARecurringRowOpensFromItsBlankMiddle() {
+        let app = launchApp("-sampledata")
+        let row = addRecurringInternet(in: app)
+        // past the end of the short title and before the amount, where nothing is drawn
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
+        XCTAssertTrue(app.navigationBars["Edit Recurring Expense"].waitForExistence(timeout: 5), "the tap did nothing")
+    }
+
+    /// The form's promise: with the number pad up, the whole split bar still shows above it.
+    @MainActor
+    func testTheNumberPadLeavesTheSplitBarInView() {
+        let app = launchApp("-sampledata")
+        openGroup("Lisbon Trip", in: app)
+        app.buttons["Add Expense"].firstMatch.tap()
+        let key = app.buttons["key-1"]
+        XCTAssertTrue(waitUntilHittable(key))
+        let bar = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Split bar'")).firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        // the pad and the sheet finish rising before the frames are compared
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        XCTAssertGreaterThan(bar.frame.height, 40)
+        XCTAssertLessThanOrEqual(bar.frame.maxY, key.frame.minY, "the pad covers the split bar")
+    }
+
+    @MainActor
+    func testDeletingARecurringExpenseAsksFirst() {
+        let app = launchApp("-sampledata")
+        let row = addRecurringInternet(in: app)
         let question = app.alerts["Delete Recurring Expense?"]
         for answer in ["Cancel", "Delete Recurring Expense"] {
             row.press(forDuration: 1.2)

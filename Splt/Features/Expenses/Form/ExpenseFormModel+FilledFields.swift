@@ -27,6 +27,17 @@ extension ExpenseFormModel {
     func fieldWasSet(_ field: FilledField) {
         guard fillStart == nil else { return }
         if field == .payer { payerPickedByHand = true }
+        if field == .date { datePickedByHand = true }
         if filledFields.contains(field) { filledFields.remove(field) }
+    }
+
+    /// True when the person chose this field and no fill has changed it since.
+    func isChosen(_ field: FilledField) -> Bool {
+        let picked = switch field {
+        case .date: datePickedByHand
+        case .currency: pickedCurrency == currencyCode
+        case .payer: payerPickedByHand
+        }
+        return picked && !filledFields.contains(field)
     }
 }

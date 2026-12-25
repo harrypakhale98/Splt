@@ -94,13 +94,19 @@ struct NaturalSearchParser {
         ]
         for (phrase, range) in named {
             if let found = find(phrase, in: tokens), let value = range() {
-                use(&tokens, found)
-                filter.period = value
+                let isSince = found.lowerBound > 0 && words(tokens)[found.lowerBound - 1] == "since"
+                use(&tokens, isSince ? found.lowerBound - 1..<found.upperBound : found)
+                filter.period = isSince ? Self.since(value) : value
                 return
             }
         }
         if readRecent(&tokens, into: &filter, startOfToday: startOfToday, tomorrow: tomorrow) { return }
         readMonthAndYear(&tokens, into: &filter)
+    }
+
+    /// "since March" is from the start of March on, not March alone.
+    private static func since(_ period: Range<Date>) -> Range<Date> {
+        period.lowerBound..<Date.distantFuture
     }
 
     private func interval(_ component: Calendar.Component, offset: Int) -> Range<Date>? {
@@ -154,7 +160,7 @@ struct NaturalSearchParser {
             guard let start = gregorian.date(from: DateComponents(year: year, month: month, day: 1)),
                   let end = gregorian.date(byAdding: .month, value: 1, to: start) else { continue }
             use(&tokens, range)
-            filter.period = start..<end
+            filter.period = index > 0 && all[index - 1] == "since" ? Self.since(start..<end) : start..<end
             return
         }
         for (index, word) in all.enumerated() {
@@ -165,7 +171,7 @@ struct NaturalSearchParser {
             // a bare number far from now is a price or a code: "rent 2000"
             guard hasIn || (currentYear - 15...currentYear + 1).contains(year) else { continue }
             use(&tokens, hasIn ? index - 1..<index + 1 : index..<index + 1)
-            filter.period = start..<end
+            filter.period = index > 0 && all[index - 1] == "since" ? Self.since(start..<end) : start..<end
             return
         }
     }

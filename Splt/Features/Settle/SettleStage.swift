@@ -139,8 +139,7 @@ struct SettleStage: View {
                     track.isSideways = abs(value.translation.width) > abs(value.translation.height)
                 }
                 guard track.isSideways == true else { return }
-                let detent = apply(value.location, geometry, width: width)
-                if detent != track.detent {
+                if let detent = apply(value.location, geometry, width: width), detent != track.detent {
                     track.detent = detent
                     Haptics.play(.detent)
                 }
@@ -155,10 +154,12 @@ struct SettleStage: View {
     }
 
     /// Sets the amount from a point on the stage and returns the nearest quarter, for the detent haptic.
-    private func apply(_ location: CGPoint, _ geometry: SettleArcGeometry, width: CGFloat) -> Int {
+    /// Nil, with nothing set, for a point that isn't a number, which would crash as an Int.
+    private func apply(_ location: CGPoint, _ geometry: SettleArcGeometry, width: CGFloat) -> Int? {
         // a gesture's x runs from the left even where the layout is mirrored
         let x = layoutDirection == .rightToLeft ? width - location.x : location.x
         let share = geometry.fraction(atX: x)
+        guard !share.isNaN else { return nil }
         onFraction(share)
         return Int((share * 4).rounded())
     }

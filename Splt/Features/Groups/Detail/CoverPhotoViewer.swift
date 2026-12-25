@@ -1,9 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// A group's cover photo, whole, on black. Done closes it.
+/// A group's cover photo, whole, on black. Close closes it.
 struct CoverPhotoViewer: View {
-    let fileName: String
+    /// Nil once the photo has been removed from the group. One already on screen stays until the viewer closes.
+    let fileName: String?
     var store: PhotoStore = .covers
 
     @Environment(\.dismiss) private var dismiss
@@ -41,7 +42,11 @@ struct CoverPhotoViewer: View {
         }
         .preferredColorScheme(.dark)
         .task(id: fileName) {
-            let store = store, fileName = fileName
+            guard let fileName else {
+                didLoad = true
+                return
+            }
+            let store = store
             image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
                 guard let data = store.image(named: fileName), let image = UIImage(data: data) else { return nil }
                 return image.preparingForDisplay() ?? image

@@ -45,7 +45,11 @@ extension ExpenseFormModel {
             return
         }
         let key = rateKey
-        if fetchedRates?.key == key, fetchedRates?.rates != nil { return }
+        if fetchedRates?.key == key, fetchedRates?.rates != nil {
+            // back to a rate already found, while the lookup for the one in between was cancelled
+            isFindingRate = false
+            return
+        }
         isFindingRate = true
         let code = currencyCode
         let day = date

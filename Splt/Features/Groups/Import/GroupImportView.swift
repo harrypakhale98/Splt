@@ -2,33 +2,65 @@ import SpltCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Imports a group's CSV export as a new group. Settings pushes it, and the empty Groups screen and the tour open it as a sheet.
+/// Import in a sheet of its own, from the empty Groups screen and the tour. It opens the new group itself, which
+/// closes this sheet.
+struct GroupImportSheet: View {
+    @State private var hasUnsavedWork = false
+
+    var body: some View {
+        let isUnsaved = hasUnsavedWork
+        NavigationStack {
+            GroupImportView(isSheet: true, hasUnsavedWork: $hasUnsavedWork)
+        }
+        .guardsUnsavedWork { isUnsaved }
+    }
+}
+
+/// Imports a group's CSV export as a new group. Settings pushes it, and `GroupImportSheet` holds it.
 struct GroupImportView: View {
     /// Called with the new group. Without it the group opens in the Groups tab.
     var onImported: ((GroupID) -> Void)?
+    /// True as the first screen of a sheet, which Cancel closes. Pushed, it has Back until there is work to lose.
+    var isSheet = false
+    /// Whether the screen holds matching that isn't imported yet, for `guardsUnsavedWork` on the sheet around it.
+    @Binding var hasUnsavedWork: Bool
 
     @Environment(\.dataServices) private var services
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         if let services {
-            GroupImportContent(services: services, onImported: onImported)
+            GroupImportContent(services: services, isSheet: isSheet, hasUnsavedWork: $hasUnsavedWork, onImported: onImported)
         } else {
             EmptyStateView.dataUnavailable
             .navigationTitle("Import")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if isSheet {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", role: .close) { dismiss() }
+                    }
+                }
+            }
         }
     }
 }
 
 private struct GroupImportContent: View {
+    let isSheet: Bool
+    @Binding var hasUnsavedWork: Bool
     let onImported: ((GroupID) -> Void)?
 
     @Environment(Router.self) private var router
+    @Environment(\.dismiss) private var dismiss
     @State private var model: GroupImportViewModel
     @State private var showsPicker = false
     @State private var importCount = 0
+    @State private var confirmsDiscard = false
 
-    init(services: DataServices, onImported: ((GroupID) -> Void)?) {
+    init(services: DataServices, isSheet: Bool, hasUnsavedWork: Binding<Bool>, onImported: ((GroupID) -> Void)?) {
+        self.isSheet = isSheet
+        _hasUnsavedWork = hasUnsavedWork
         self.onImported = onImported
         let currency = UserDefaults.standard.string(forKey: Preferences.Key.defaultCurrency)
             ?? Preferences.systemCurrencyCode
@@ -47,6 +79,14 @@ private struct GroupImportContent: View {
         .paperBackground()
         .navigationTitle("Import")
         .navigationBarTitleDisplayMode(.inline)
+        // Back, and the swipe that goes with it, would drop the matching without asking
+        .navigationBarBackButtonHidden(model.hasUnsavedWork)
+        .toolbar {
+            if isSheet || model.hasUnsavedWork {
+                ToolbarItem(placement: .cancellationAction) { cancelButton }
+            }
+        }
+        .onChange(of: model.hasUnsavedWork) { _, unsaved in hasUnsavedWork = unsaved }
         .fileImporter(
             isPresented: $showsPicker,
             allowedContentTypes: [.commaSeparatedText, .plainText],
@@ -65,6 +105,21 @@ private struct GroupImportContent: View {
             Text(model.errorMessage ?? "")
         }
         .haptic(.success, trigger: importCount)
+    }
+
+    private var cancelButton: some View {
+        Button("Cancel", role: .cancel) {
+            if model.hasUnsavedWork { confirmsDiscard = true } else { dismiss() }
+        }
+        // on Cancel itself, so the question points at the button that asked
+        .confirmationDialog("Discard Changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive) {
+                // Account stays open when this screen is pushed there, so nothing is held back any more
+                hasUnsavedWork = false
+                dismiss()
+            }
+            Button("Keep Editing", role: .cancel) {}
+        }
     }
 
     // MARK: Instructions
@@ -247,6 +302,10 @@ private struct GroupImportContent: View {
     private func performImport() {
         guard let id = model.performImport() else { return }
         importCount += 1
+        // imported, so nothing holds links back, the new group's own among them. One that was waiting opens now
+        // and wins over the group, as after any other form.
+        hasUnsavedWork = false
+        if router.formWasSaved() { return }
         open(id)
     }
 
@@ -265,7 +324,7 @@ private struct GroupImportContent: View {
 
 #if DEBUG
 #Preview {
-    NavigationStack { GroupImportView() }
+    GroupImportSheet()
         .environment(Router())
         .environment(\.dataServices, SampleData.previewServices())
 }

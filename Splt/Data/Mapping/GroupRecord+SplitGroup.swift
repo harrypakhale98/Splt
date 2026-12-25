@@ -6,7 +6,7 @@ extension SplitGroup {
         // once each, even if an older copy stored someone twice
         var seen: Set<UUID> = []
         self.init(
-            id: record.groupID, name: record.name, symbol: record.symbol, currencyCode: record.currencyCode,
+            id: record.groupID, name: record.name.fittedName, symbol: record.symbol, currencyCode: record.currencyCode,
             kind: record.kind, memberIDs: record.memberIDs.filter { seen.insert($0).inserted }.map { PersonID(rawValue: $0) },
             simplifiesDebts: record.simplifiesDebts, isArchived: record.isArchived,
             tripStart: record.tripStart, tripEnd: record.tripEnd,

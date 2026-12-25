@@ -144,7 +144,7 @@
     let groupCharacter = null;
     if (spaceGrouped) {
       if (dots.length + commas.length > 1) return null;
-      decimalIndex = dots.concat(commas)[0] ?? null;
+      if (dots.length + commas.length === 1) decimalIndex = dots.concat(commas)[0];
     } else if (dots.length && commas.length) {
       const decimalIsDot = dots[dots.length - 1] > commas[commas.length - 1];
       const decimals = decimalIsDot ? dots : commas;
@@ -160,7 +160,7 @@
       }
     }
 
-    const integerRegion = body.slice(0, decimalIndex ?? body.length);
+    const integerRegion = body.slice(0, decimalIndex === null ? body.length : decimalIndex);
     let fraction = decimalIndex === null ? [] : body.slice(decimalIndex + 1);
     if (!fraction.every(isDigit)) return null;
     let integerDigits;

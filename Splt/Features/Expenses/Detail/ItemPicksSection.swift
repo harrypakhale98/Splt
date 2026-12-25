@@ -5,7 +5,8 @@ import SwiftUI
 struct ItemPicksSection: View {
     let model: ExpenseDetailModel
     let split: ItemizedSplit
-    @State private var isPicking = false
+    /// Held by the screen, which closes the sheet when a link opens.
+    @Binding var isPicking: Bool
 
     var body: some View {
         Section {
@@ -22,7 +23,7 @@ struct ItemPicksSection: View {
                 }
             }
         } header: {
-            SectionHeader("Items")
+            SectionHeader("Items").plainListHeader()
         } footer: {
             if let name = model.waitingForName {
                 Text("Waiting for \(name) to update the split.")
@@ -73,6 +74,7 @@ struct PickItemsSheet: View {
     private let initial: Set<UUID>
     @State private var selected: Set<UUID>
     @Environment(\.dismiss) private var dismiss
+    @Environment(Router.self) private var router: Router?
 
     init(items: [SplitItem], initial: Set<UUID>, creator: String?, save: @escaping (Set<UUID>) -> Void) {
         self.items = items
@@ -92,7 +94,7 @@ struct PickItemsSheet: View {
                         }
                     }
                 } header: {
-                    SectionHeader("What did you have?")
+                    SectionHeader("What did you have?").plainListHeader()
                 } footer: {
                     Group {
                         if let creator {
@@ -125,6 +127,9 @@ struct PickItemsSheet: View {
                 }
             }
         }
+        // a link waits while the picks differ from the saved ones, instead of closing the sheet and losing them
+        .onChange(of: selected != initial) { _, isChanged in router?.hasUnsavedForm = isChanged }
+        .onDisappear { router?.hasUnsavedForm = false }
     }
 
     private func row(_ item: SplitItem) -> some View {

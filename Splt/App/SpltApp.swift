@@ -13,6 +13,7 @@ struct SpltApp: App {
     init() {
         NotificationCoordinator.shared.install()
         Typeface.installNavigationTitles()
+        PasteGuard.shared.install()
     }
 
     var body: some Scene {

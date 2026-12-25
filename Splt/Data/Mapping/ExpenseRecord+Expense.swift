@@ -8,14 +8,14 @@ extension Expense {
         let split: SplitDefinition
         do {
             payers = try RecordCoding.decodeKept([PersonID: Money].self, from: record.payersData)
-            split = try RecordCoding.decodeKept(SplitDefinition.self, from: record.splitData)
+            split = try RecordCoding.decodeKept(SplitDefinition.self, from: record.splitData).withFittedItemNames
         } catch {
             throw DataError.corruptRecord("expense \(record.recordName)")
         }
         self.init(
             id: ExpenseID(rawValue: record.id),
             groupID: record.groupID.map { GroupID(rawValue: $0) },
-            title: record.title,
+            title: record.title.fittedName,
             total: Money(minorUnits: record.totalMinorUnits, currencyCode: record.currencyCode),
             date: record.date,
             category: ExpenseCategory(rawValue: record.categoryRaw) ?? .other,
@@ -24,6 +24,16 @@ extension Expense {
             note: record.note,
             deletedAt: record.deletedAt
         )
+    }
+}
+
+extension SplitDefinition {
+    /// The items' names are stored inside the split, so they are cut here, as the title is.
+    var withFittedItemNames: SplitDefinition {
+        guard case .itemized(var itemized) = self,
+              itemized.items.contains(where: { $0.name.utf8.count > RecordLimits.name }) else { return self }
+        for index in itemized.items.indices { itemized.items[index].name = itemized.items[index].name.fittedName }
+        return .itemized(itemized)
     }
 }
 

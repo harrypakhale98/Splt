@@ -52,6 +52,8 @@ final class GroupImportViewModel {
     @ObservationIgnored private let history: GroupImportHistory
     @ObservationIgnored private var text = ""
     @ObservationIgnored private var fingerprint = ""
+    /// What the file filled in, to tell a match, name or currency changed since.
+    @ObservationIgnored private var filled: (name: String, currencyCode: String, mappings: [MemberMapping])?
 
     init(services: DataServices, history: GroupImportHistory = GroupImportHistory(), defaultCurrencyCode: String) {
         groups = services.groups
@@ -97,6 +99,7 @@ final class GroupImportViewModel {
             existingGroupID = history.groupID(forFingerprint: fingerprint).flatMap { id in
                 (try? groups.group(id: id)) == nil ? nil : id
             }
+            filled = (groupName, currencyCode, mappings)
             errorMessage = nil
             step = .preview
             return true
@@ -104,6 +107,13 @@ final class GroupImportViewModel {
             errorMessage = GroupErrorMessage.text(for: error)
             return false
         }
+    }
+
+    /// Whether closing the import would lose something: a match, the name or the currency changed since the file
+    /// was read. A file on its own is quick to choose again. Nothing once it is imported.
+    var hasUnsavedWork: Bool {
+        guard step == .preview, existingGroupID == nil, let filled else { return false }
+        return groupName != filled.name || currencyCode != filled.currencyCode || mappings != filled.mappings
     }
 
     /// Goes back to choosing a file. Nothing has been written yet.

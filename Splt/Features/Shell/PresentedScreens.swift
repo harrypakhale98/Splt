@@ -1,3 +1,4 @@
+import ContactsUI
 import UIKit
 
 /// What is showing over the app's own screens. SwiftUI drops or delays an alert or sheet that is raised
@@ -15,6 +16,13 @@ enum PresentedScreens {
         // the button's action can run before the alert has started to close
         try? await Task.sleep(for: .milliseconds(50))
         for _ in 0..<40 where stack.contains(where: { $0 is UIAlertController }) {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    /// Returns once the contact picker has left the screen after a pick. Two seconds at most, as above.
+    static func waitForContactPickerToClose() async {
+        for _ in 0..<40 where stack.contains(where: { $0 is CNContactPickerViewController }) {
             try? await Task.sleep(for: .milliseconds(50))
         }
     }

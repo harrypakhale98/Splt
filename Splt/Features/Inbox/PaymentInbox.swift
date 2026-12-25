@@ -73,21 +73,29 @@ final class PaymentInbox {
         state.payment(id: id)
     }
 
-    /// Saves a payment with its category already worked out, so the nudge and a quick split use it.
+    /// Saves a payment, then works out its category. It is saved first, since the language model can take seconds
+    /// and the system may stop the intent that caught the payment before then. Nil when it couldn't be saved.
     @discardableResult
     func capture(
         merchant: String, amount: Money, date: Date, source: PendingPayment.Source, timeKnown: Bool = true
     ) async -> PendingPayment? {
-        let category = await detectCategory(merchant: merchant)
         let now = now()
+        let remembered = rememberedCategory(merchant: merchant)
         guard let result = file.update({
             $0.capture(
-                merchant: merchant, amount: amount, date: date, source: source, category: category, timeKnown: timeKnown, now: now
+                merchant: merchant, amount: amount, date: date, source: source, category: remembered, timeKnown: timeKnown, now: now
             )
         }) else { return nil }
         reload()
-        if result.isNew { afterChange(new: result.payment) }
-        return result.payment
+        guard result.isNew else { return result.payment }
+        let isNudged = afterChange(new: result.payment)
+        guard result.payment.category == nil, let category = await detectCategory(merchant: merchant) else { return result.payment }
+        file.update { $0.setCategory(category, for: result.payment.id) }
+        reload()
+        // the category can make it one worth a nudge. One nudged already isn't nudged again, as on a trip, where
+        // the first may be on screen by now.
+        afterChange(new: isNudged ? nil : payment(id: result.payment.id))
+        return payment(id: result.payment.id) ?? result.payment
     }
 
     /// Marks a payment as yours alone. Returns true when its merchant has just been muted.
@@ -96,10 +104,11 @@ final class PaymentInbox {
     @discardableResult
     func dismiss(_ id: UUID, learns: Bool = true, canMute: Bool = true) -> Bool {
         let now = now()
-        let muted = file.update { $0.resolve(id: id, as: .dismissed, learns: learns, canMute: canMute, now: now) } ?? false
+        let muted = file.update { $0.resolve(id: id, as: .dismissed, learns: learns, canMute: canMute, now: now) }
         reload()
-        afterChange(resolved: id)
-        return muted
+        // one that couldn't be saved still waits, so its nudge stays
+        afterChange(resolved: muted == nil ? nil : id)
+        return muted ?? false
     }
 
     /// Records the expense made from a payment, by the form or a quick split.
@@ -222,12 +231,17 @@ final class PaymentInbox {
         fillMissingCategories()
     }
 
+    /// The category you chose for this merchant last time. Nil for a payment with no merchant name.
+    private func rememberedCategory(merchant: String) -> ExpenseCategory? {
+        PendingPayment.isUnnamed(merchant) ? nil : state.merchants[MerchantKey.make(merchant)]?.category
+    }
+
     /// The merchant's category: what you chose for it last time, else what the detector finds.
     /// Nil for a payment with no merchant name, or when nothing fits.
     private func detectCategory(merchant: String) async -> ExpenseCategory? {
         guard !PendingPayment.isUnnamed(merchant) else { return nil }
+        if let remembered = rememberedCategory(merchant: merchant) { return remembered }
         let name = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let remembered = state.merchants[MerchantKey.make(name)]?.category { return remembered }
         return await categories.suggest(title: name, merchant: name).map { ExpenseCategory($0.category) }
     }
 
@@ -283,8 +297,10 @@ final class PaymentInbox {
         }
     }
 
-    private func afterChange(new: PendingPayment? = nil, resolved: UUID? = nil) {
-        guard runsEffects else { return }
+    /// Brings the notifications and widgets in line with the inbox. True when `new` is one worth a nudge.
+    @discardableResult
+    private func afterChange(new: PendingPayment? = nil, resolved: UUID? = nil) -> Bool {
+        guard runsEffects else { return false }
         if let resolved { PaymentNotifier.cancel(resolved) }
         let defaults = PaymentInboxFile.sharedDefaults
         let hidesDetails = NotificationPrivacy.isHidingDetails()
@@ -293,12 +309,13 @@ final class PaymentInbox {
             snapshot.hidesDetails = hidesDetails
             snapshot.save(to: defaults)
             WidgetCenter.shared.reloadTimelines(ofKind: SpltWidgetKind.inbox)
-            return
+            return false
         }
         let review = InboxReview(state: state, services: services, now: now())
         ToSplitSnapshot(review, services: services, hidesDetails: hidesDetails).save(to: defaults)
         WidgetCenter.shared.reloadTimelines(ofKind: SpltWidgetKind.inbox)
         notify { await PaymentNotifier.follow(review, new: new?.id, services: services) }
+        return new.flatMap { review.row(for: $0.id) }?.priority == .high
     }
 }
 

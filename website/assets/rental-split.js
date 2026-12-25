@@ -160,10 +160,16 @@
     return node;
   }
 
+  // Not replaceChildren, which Chrome before 86 and Safari before 14 don't have
+  function fill(node, children) {
+    node.textContent = "";
+    node.append(...children);
+  }
+
   function showNothing(message) {
     out("per").textContent = "–";
     out("detail").textContent = message;
-    out("shares").replaceChildren();
+    fill(out("shares"), []);
     out("check").textContent = "";
   }
 
@@ -203,7 +209,7 @@
     const honorCount = result.guests.filter((guest) => guest.honored).length;
     out("per").textContent = money(result.perNight);
     out("detail").textContent = perNightDetail(result, money);
-    out("shares").replaceChildren(...result.guests.map((guest, index) => {
+    fill(out("shares"), result.guests.map((guest, index) => {
       const item = element("li");
       const line = element("p", "share");
       line.append(element("span", "", guests[index].name), element("span", "figure", money(guest.total)));

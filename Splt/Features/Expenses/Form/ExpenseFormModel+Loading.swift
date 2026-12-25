@@ -61,7 +61,10 @@ extension ExpenseFormModel {
 
     func configure(group: SplitGroup, extra: [PersonID]) throws {
         self.group = group
-        let ids = group.memberIDs + extra.filter { !group.memberIDs.contains($0) }.sorted()
+        // `extra` can name someone twice, as when a person who has left both paid and shares the cost. The form
+        // lists each person once, and the split bar crashes on a second copy.
+        var seen: Set<PersonID> = []
+        let ids = (group.memberIDs + extra.sorted()).filter { seen.insert($0).inserted }
         members = try services.people.people(ids: ids)
         currencyCode = group.currencyCode
     }

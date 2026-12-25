@@ -10,6 +10,11 @@
 .ic-item { padding: 14px 0; border-top: .5px solid var(--hairline); }
 .ic-item:first-child { padding-top: 0; border-top: 0; }
 .ic-item-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 6.5em) auto; align-items: end; gap: 8px; }
+/* on a small phone the item's name gets a line of its own, over its price and Remove */
+@media (max-width: 374px) {
+  .ic-item-top { grid-template-columns: minmax(0, 1fr) auto; }
+  .ic-item-top > .ic-grow { grid-column: 1 / -1; }
+}
 
 /* What each person pays: a table, and on a phone a card per person */
 @media (max-width: 520px) {

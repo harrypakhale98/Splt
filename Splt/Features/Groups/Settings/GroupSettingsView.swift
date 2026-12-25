@@ -101,9 +101,15 @@ private struct GroupSettingsForm: View {
         .navigationTitle("Group Settings")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done", action: save)
-                    .disabled(!model.canSave)
+            if model.group != nil {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", action: save)
+                        .disabled(!model.canSave)
+                }
+            } else {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", role: .close) { dismiss() }
+                }
             }
         }
         // a swipe would drop a saveable edit, so only Done closes it then; an edit that can't be
@@ -119,7 +125,7 @@ private struct GroupSettingsForm: View {
         .inviteSheet($inviteRequest, services: services, onClose: reloadSharing)
         .manageAccessSheet(access, onClose: reloadSharing)
         .contactPicker(isPresented: $showsContacts) { contact in
-            guard model.addMember(named: contact.name, contactHint: contact.contactHint) else { return }
+            guard model.addMember(named: contact.name, contactHint: contact.contactHint) else { return sayWhyOnceContactsClose() }
             contactsAdded += 1
             ContactAdded.confirm(contact.name)
         }
@@ -386,6 +392,7 @@ private struct GroupSettingsForm: View {
                             Button("Remove", systemImage: "person.badge.minus", role: .destructive) {
                                 model.remove(row)
                             }
+                            .tint(Ink.whiteLabelFill)
                         }
                     }
                     // where the joined line on the group screen opens the sheet
@@ -485,6 +492,17 @@ private struct GroupSettingsForm: View {
         Task { await model.loadSharing(using: sharing) }
     }
 
+    /// An alert raised while the contact picker is still up or closing is lost, so the reason a contact wasn't
+    /// added waits until the picker has gone.
+    private func sayWhyOnceContactsClose() {
+        let reason = model.errorMessage
+        model.errorMessage = nil
+        Task {
+            await PresentedScreens.waitForContactPickerToClose()
+            model.errorMessage = reason
+        }
+    }
+
     private func addTypedMember() {
         model.addTypedMember(newMemberName)
         newMemberName = ""
@@ -507,6 +525,8 @@ private struct GroupSettingsForm: View {
     }
 
     private func save() {
+        // deleted on another phone while this was open: the sheet now says so, and can be closed
+        guard model.checkGroupExists() else { return }
         // a name typed but not added yet would be lost with the sheet
         guard model.addLeftoverMember(newMemberName) else { return }
         newMemberName = ""

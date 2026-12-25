@@ -142,7 +142,7 @@ private struct FriendsContent: View {
                 Section {
                     rows(summaries)
                 } header: {
-                    SectionHeader(title)
+                    SectionHeader(title).plainListHeader()
                 }
             } else {
                 // the hero and the rows already say it, so no header repeats it, as on Groups
@@ -183,19 +183,19 @@ private struct FriendsContent: View {
                         Button("Settle Up", systemImage: "checkmark.circle") {
                             settleRequest = model.settleRequest(for: summary)
                         }
-                        .tint(Ink.text)
+                        .tint(Ink.whiteLabelFill)
                     }
                 }
                 .swipeActions(edge: .trailing) {
                     Button("Hide", systemImage: "eye.slash") {
                         Motion.perform { model.setState(.hidden, for: summary.id) }
                     }
-                    .tint(Ink.secondary)
+                    .tint(Ink.whiteLabelFill)
                     if summary.balance.contains(where: \.isPositive) {
                         Button("Remind", systemImage: "bell") {
                             remindTarget = RemindTarget(summary: summary, model: model)
                         }
-                        .tint(Ink.text)
+                        .tint(Ink.whiteLabelFill)
                     }
                 }
                 .raisedContextMenuShape()

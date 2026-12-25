@@ -82,9 +82,18 @@ struct SpendingSummary: Equatable, Sendable {
         var buckets: [String: Bucket] = [:]
         let target = target?.uppercased()
 
-        for expense in live where expense.date >= first && expense.date < end {
-            guard let month = calendar.dateInterval(of: .month, for: expense.date)?.start,
-                  let index = monthIndex[month] else { continue }
+        // All time lists at most `SpendingRange.mostMonths` months. An expense dated before the first of
+        // them still counts, in that first month, so the figures cover everything the range names.
+        let countsOlder = range == .allTime
+        for expense in live where expense.date < end && (countsOlder || expense.date >= first) {
+            let index: Int
+            if expense.date < first {
+                index = 0
+            } else {
+                guard let month = calendar.dateInterval(of: .month, for: expense.date)?.start,
+                      let found = monthIndex[month] else { continue }
+                index = found
+            }
             let code = expense.total.currencyCode
             let mine = me.flatMap { try? expense.shares().share(for: $0) } ?? .zero(currencyCode: code)
             let bucketCode = target ?? code

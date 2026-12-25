@@ -21,7 +21,7 @@ struct BackupSection: View {
                 .accessibilityIdentifier("account.restore")
             }
         } header: {
-            SectionHeader("Backup")
+            SectionHeader("Backup").plainListHeader()
         } footer: {
             Text("A backup is a file you keep. Splt never uploads it anywhere.")
                 .font(.footnote)

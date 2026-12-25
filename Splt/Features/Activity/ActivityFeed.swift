@@ -25,12 +25,7 @@ struct ActivityFeed: View {
             } header: {
                 Text(model.title(for: section, locale: locale))
                     .sectionHeaderStyle()
-                    // a pinned plain header has no backing of its own, so rows would draw through the date
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Depth.pageMargin + 4)
-                    .padding(.vertical, 6)
-                    .background(Ink.paper)
-                    .listRowInsets(EdgeInsets())
+                    .plainListHeader()
             }
         }
     }
@@ -47,7 +42,7 @@ struct ActivityFeed: View {
         .swipeActions(edge: .leading) {
             if !entry.isRead {
                 Button("Read", systemImage: "envelope.open") { model.markRead(entry) }
-                    .tint(Ink.text)
+                    .tint(Ink.whiteLabelFill)
             }
         }
         .swipeActions(edge: .trailing) { rowAction(for: entry) }
@@ -66,7 +61,7 @@ struct ActivityFeed: View {
     private func rowAction(for entry: ActivityEntry) -> some View {
         if model.restorableExpenses.contains(entry.id) {
             Button("Restore Expense", systemImage: "arrow.uturn.forward") { Motion.perform { model.restoreExpense(on: entry) } }
-                .tint(Ink.text)
+                .tint(Ink.whiteLabelFill)
         } else {
             paymentAction(for: entry)
         }
@@ -78,10 +73,10 @@ struct ActivityFeed: View {
         case .undo:
             // the new entry slides in as the To Split rows above move when swiped
             Button("Undo Payment", systemImage: "arrow.uturn.backward") { Motion.perform { model.perform(.undo, on: entry) } }
-                .tint(Ink.owe)
+                .tint(Ink.whiteLabelFill)
         case .restore:
             Button("Restore Payment", systemImage: "arrow.uturn.forward") { Motion.perform { model.perform(.restore, on: entry) } }
-                .tint(Ink.text)
+                .tint(Ink.whiteLabelFill)
         case nil:
             EmptyView()
         }

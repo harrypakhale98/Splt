@@ -21,6 +21,7 @@ struct ItemizedSplitEditor: View {
                                     model.removeItems(at: IndexSet(integer: index))
                                 }
                             }
+                            .tint(Ink.whiteLabelFill)
                         }
                 }
                 Button {

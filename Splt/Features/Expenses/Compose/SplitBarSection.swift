@@ -11,6 +11,9 @@ struct PersonSelection: Identifiable {
 /// on the bar still opens Fine Tune.
 struct SplitBarSection: View {
     @Bindable var model: ExpenseFormModel
+    /// On a short screen with the number pad up: the parts sit closer, and the line under the bar waits until
+    /// the pad is down, as only its top edge would show.
+    var isTight = false
     var onFineTune: (PersonID) -> Void
     var onEditPeople: () -> Void
     var onInteract: () -> Void
@@ -22,7 +25,7 @@ struct SplitBarSection: View {
     @AppStorage("expenses.splitBarDragged") private var hasDragged = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: isTight ? 8 : 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 SectionHeader("Split")
                 Spacer()
@@ -81,7 +84,9 @@ struct SplitBarSection: View {
                         onStep: { person, increase in model.adjustShare(of: person, increase: increase) },
                         onTap: onFineTune
                     )
-                    caption(data)
+                    // large text makes the bar taller, and the pad would cover its lower edge
+                    .dynamicTypeSize(...(isTight ? DynamicTypeSize.large : .accessibility5))
+                    if !isTight { caption(data) }
                 }
             } else {
                 Text(isItemized

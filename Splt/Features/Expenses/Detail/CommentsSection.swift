@@ -48,7 +48,7 @@ struct CommentsSection: View {
                 }
             }
         } header: {
-            SectionHeader("Comments")
+            SectionHeader("Comments").plainListHeader()
         }
     }
 
@@ -77,7 +77,7 @@ private struct CommentRow: View {
                     .font(.caption)
                     .foregroundStyle(Ink.secondary)
             }
-            Text(comment.text)
+            Text(comment.text.drawable)
             reactions
         }
         .padding(.vertical, 2)

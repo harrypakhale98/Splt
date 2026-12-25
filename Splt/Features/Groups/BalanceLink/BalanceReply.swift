@@ -29,6 +29,10 @@ struct BalanceReply: Equatable, Sendable {
     static let titleLimit = 60
     /// A trillion in the currency's main unit, the same ceiling the app's amount fields use.
     static let maxAmountMajor: Int64 = 1_000_000_000_000
+    /// When a reply or a balance link can say it was made, in seconds since 1970: up to the end of the
+    /// year 9999. No clock gives a time outside it, and one far outside could not be written back as
+    /// whole seconds.
+    static let times: ClosedRange<TimeInterval> = 0...253_402_300_799
 
     enum Kind: Equatable, Sendable {
         case expense(title: String, day: String, payer: Int, participants: [Int])
@@ -107,7 +111,8 @@ extension BalanceReply {
     static func date(_ day: String, calendar: Calendar = .current) -> Date? {
         let calendar = calendar.gregorian
         let parts = day.split(separator: "-").compactMap { Int($0) }
-        guard day.count == 10, parts.count == 3 else { return nil }
+        // a year past 9999, or one written with a minus sign that `split` would drop, is not a day anyone spent on
+        guard day.count == 10, day.first?.isNumber == true, parts.count == 3, (1...9999).contains(parts[0]) else { return nil }
         let components = DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)
         guard let date = calendar.date(from: components) else { return nil }
         let back = calendar.dateComponents([.year, .month, .day], from: date)
@@ -197,13 +202,20 @@ extension BalanceReply: Codable {
         try validate()
     }
 
+    /// Whether `text` is there and short enough to draw. One character can carry thousands of combining marks, and
+    /// a long enough run of them stops the app when it's laid out, so its UTF-16 length is checked too.
+    private static func fits(_ text: String, characters: Int) -> Bool {
+        (1...characters).contains(text.count) && text.utf16.count <= characters * 20
+    }
+
     /// Checks everything that can be checked without the group, so a reader never has to guess.
     func validate() throws {
         guard BalanceSnapshot.isReplyToken(token) else { throw FormatError.invalid("token") }
-        guard (1...200).contains(groupName.count) else { throw FormatError.invalid("group") }
+        guard Self.fits(groupName, characters: 200) else { throw FormatError.invalid("group") }
+        guard Self.times.contains(createdAt.timeIntervalSince1970) else { throw FormatError.invalid("time") }
         let members = 0..<1_000
         guard people.allSatisfy(members.contains) else { throw FormatError.invalid("person") }
-        guard names.keys.allSatisfy(members.contains), names.values.allSatisfy({ (1...100).contains($0.count) })
+        guard names.keys.allSatisfy(members.contains), names.values.allSatisfy({ Self.fits($0, characters: 100) })
         else { throw FormatError.invalid("names") }
         guard currencyCode.count == 3, currencyCode.allSatisfy({ $0.isASCII && $0.isUppercase }),
               Locale.Currency.isoCurrencies.contains(Locale.Currency(currencyCode)),
@@ -212,14 +224,15 @@ extension BalanceReply: Codable {
         var ceiling = Self.maxAmountMajor
         for _ in 0..<digits { ceiling = ceiling.multipliedReportingOverflow(by: 10).partialValue }
         if case .items = kind {
-            // a receipt's items can include a discount, so picks may add up to nothing or less
-            guard abs(amount) <= ceiling else { throw FormatError.invalid("amount") }
+            // a receipt's items can include a discount, so picks may add up to nothing or less.
+            // The sizes are compared, because `abs` stops the app on the lowest number an Int64 holds.
+            guard amount.magnitude <= ceiling.magnitude else { throw FormatError.invalid("amount") }
         } else {
             guard amount > 0, amount <= ceiling else { throw FormatError.invalid("amount") }
         }
         switch kind {
         case .expense(let title, let day, _, let participants):
-            guard (1...200).contains(title.count) else { throw FormatError.invalid("title") }
+            guard Self.fits(title, characters: 200) else { throw FormatError.invalid("title") }
             guard Self.date(day, calendar: Calendar(identifier: .gregorian)) != nil else { throw FormatError.invalid("day") }
             guard !participants.isEmpty, Set(participants).count == participants.count else {
                 throw FormatError.invalid("participants")

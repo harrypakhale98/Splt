@@ -59,11 +59,7 @@ struct InboxSection: View {
             } header: {
                 Text("To Split")
                     .sectionHeaderStyle()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Depth.pageMargin + 4)
-                    .padding(.vertical, 6)
-                    .background(Ink.paper)
-                    .listRowInsets(EdgeInsets())
+                    .plainListHeader()
             }
         }
     }
@@ -98,9 +94,9 @@ struct InboxSection: View {
         }
         .buttonStyle(.plain)
         .swipeActions(edge: .leading) {
-            if let targetName { splitButton(row, with: targetName).tint(Ink.owed) }
+            if let targetName { splitButton(row, with: targetName).tint(Ink.whiteLabelFill) }
         }
-        .swipeActions(edge: .trailing) { mineButton(row).tint(Ink.secondary) }
+        .swipeActions(edge: .trailing) { mineButton(row).tint(Ink.whiteLabelFill) }
         .raisedContextMenuShape(padding: Self.rowPadding)
         .contextMenu {
             if let targetName { splitButton(row, with: targetName) }

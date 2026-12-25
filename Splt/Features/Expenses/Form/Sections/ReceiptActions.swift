@@ -31,7 +31,11 @@ struct ReceiptActions: View {
                     showsScanner = false
                     Task { await model.importReceipt(pageImages: pages) }
                 },
-                onCancel: { showsScanner = false }
+                onCancel: { showsScanner = false },
+                onFail: {
+                    showsScanner = false
+                    model.scannerFailed()
+                }
             )
             .ignoresSafeArea()
         }

@@ -50,7 +50,7 @@ struct ReceiptSection: View {
                     }
                 }
             } header: {
-                SectionHeader("Receipt")
+                SectionHeader("Receipt").plainListHeader()
             }
         }
     }

@@ -3,7 +3,7 @@ import SpltCore
 extension Person {
     init(_ record: PersonRecord) {
         self.init(
-            id: record.personID, name: record.name, contactHint: record.contactHint, kind: record.kind,
+            id: record.personID, name: record.name.fittedName, contactHint: record.contactHint, kind: record.kind,
             claimedByCloudUserID: record.claimedByCloudUserID, avatarSeed: record.avatarSeed,
             createdAt: record.createdAt
         )

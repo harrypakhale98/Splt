@@ -73,7 +73,7 @@ private struct GroupsListContent: View {
                             row(summary)
                         }
                     } header: {
-                        SectionHeader("Settled up")
+                        SectionHeader("Settled up").plainListHeader()
                     }
                 }
                 if model.foldsSettled {
@@ -93,7 +93,7 @@ private struct GroupsListContent: View {
                         row(summary)
                     }
                 } header: {
-                    SectionHeader("Archived")
+                    SectionHeader("Archived").plainListHeader()
                 }
             }
         }
@@ -179,10 +179,10 @@ private struct GroupsListContent: View {
                 Button("Restore", systemImage: "tray.and.arrow.up") {
                     Motion.perform { model.restore(summary.group.id) }
                 }
-                .tint(Ink.secondary)
+                .tint(Ink.whiteLabelFill)
             } else {
                 Button("Archive", systemImage: "archivebox") { archive(summary.group) }
-                    .tint(Ink.secondary)
+                    .tint(Ink.whiteLabelFill)
             }
         }
         .raisedContextMenuShape()

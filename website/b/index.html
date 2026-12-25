@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dpuRtp2OhER5VPp8SinQCR2Qo2zTfVZBBvLvU0bwyOs='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Y4bqtnOMswkWGxkWmoqqqudnnhGnOD5ojpbFvUvmmAg='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -306,35 +306,94 @@ function separators() {
   return marks;
 }
 
-// Text with digits from other scripts, like Arabic-Indic and Persian, as ASCII digits, as the app
-// reads them. Arabic decimal marks become a point and Arabic grouping marks a comma. Direction marks go.
-function normalizeAmount(text) {
+// Typed text as single characters, with the marks people use for the same thing made one: dashes, Arabic
+// marks, spaces, quotes and digits from other scripts, like Arabic-Indic and Persian. Direction marks go.
+// `own` is a grouping mark only this browser's locale uses, read as the comma it stands for.
+function normalizeAmount(text, own) {
   return Array.from(text.replace(/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")).map((ch) => {
+    if (/[\u2212\u2013\u2014]/.test(ch)) return "-";
     if (ch === "\u066B") return ".";
-    if (ch === "\u066C" || ch === "\u060C") return ",";
-    if (ch > "\u007f" && /\p{Nd}/u.test(ch)) {
+    if (/[\u066C\u060C\u2E41\u07F8]/.test(ch)) return ",";
+    if (/[\u00A0\u202F\u2009\u3000]/.test(ch)) return " ";
+    if (ch === "\u2018" || ch === "\u2019") return "'";
+    if (ch === own) return ",";
+    if (ch > "\u007f" && isUnicode("Nd", ch)) {
       const value = Number.parseInt(ch.normalize("NFKD"), 10);
       if (Number.isInteger(value)) return String(value);
       // every script's digits run 0 to 9 in order, so a digit's value is how far it is from its run's start
       const code = ch.codePointAt(0);
       let back = 0;
-      while (back < 64 && /\p{Nd}/u.test(String.fromCodePoint(code - back - 1))) back++;
+      while (back < 64 && isUnicode("Nd", String.fromCodePoint(code - back - 1))) back++;
       return String(back % 10);
     }
     return ch;
-  }).join("");
+  });
 }
 
-// An amount as typed, in minor units, or null, read the way the app reads it. "24.50", "24,50",
-// "1,234.50" and "1.234,50" all work. A lone separator before exactly three digits groups thousands
-// when the browser groups with it or the currency has no minor units; otherwise it is the decimal
-// point, and more decimals than the currency has are refused unless they are zeros.
+// Whether a character is in a Unicode category. Built when it's used: written as a literal, a browser
+// that doesn't know \p couldn't run any of this page, not even to say it can't read the link.
+function isUnicode(category, ch) {
+  return new RegExp("\\p{" + category + "}", "u").test(ch);
+}
+
+// Whether the text around the number says negative, or null when it holds more than currency symbols,
+// currency codes and signs. "5k" is refused for its lone letter, which is only fine as part of a symbol,
+// like A$ or R$, or as the rand (R) or quetzal (Q) before a space.
+function readSign(before, after) {
+  const around = [...before, ...after];
+  let minuses = 0;
+  let letters = 0;
+  let last = "";
+  for (const [index, ch] of [...around, " "].entries()) {
+    if (isUnicode("L", ch)) { letters++; last = ch; continue; }
+    const symbol = isUnicode("Sc", ch);
+    if (letters === 1 && !symbol && !(ch === " " && index < around.length && "RQ".includes(last))) return null;
+    letters = 0;
+    if (ch === "-") minuses++;
+    else if (!symbol && !/[+(). ]|\s/.test(ch)) return null;
+  }
+  if (minuses > 1) return null;
+  return minuses === 1 || (before.includes("(") && after.includes(")"));
+}
+
+// The largest amount the app reads, in minor units (MoneyParser.maximumMinorUnits).
+const MAX_AMOUNT = 1e15;
+
+// An amount as typed, in minor units, or null, read as SpltCore's MoneyParser reads it in the app; the
+// tests hold it to the calculators' copy in assets/money.js. "24.50", "24,50", "1,234.50", "1.234,50" and
+// "1 234,50" all work. A lone separator before exactly three digits groups thousands when the browser
+// groups with it or the currency has no minor units; otherwise it is the decimal point, and more decimals
+// than the currency has are refused unless they are zeros. Spaces and apostrophes only group thousands,
+// so "12 50" is refused. So is anything negative, as "-5" and "(5)" are.
 function parseAmount(value, digits) {
-  if (typeof value !== "string" || /[-\u2212]/.test(value)) return null;
+  if (typeof value !== "string") return null;
   // an Arabic decimal mark is always the decimal point, so it never groups thousands
   const arabicDecimal = value.includes("\u066B");
-  value = normalizeAmount(value);
-  const clean = value.replace(/[\s\u00A0\u202F'\u2019]/g, "").replace(/^[^\d.,]+|[^\d.,]+$/g, "");
+  const marks = separators();
+  const own = Array.from(marks.group).length === 1 && marks.group > "\u007f" && !/\s/.test(marks.group) ? marks.group : null;
+  const chars = normalizeAmount(value, own);
+  const isDigit = (ch) => /^[0-9]$/.test(ch);
+  const isMark = (ch) => ch === "." || ch === ",";
+  let start = chars.findIndex(isDigit);
+  if (start < 0) return null;
+  let end = chars.length;
+  while (!isDigit(chars[end - 1])) end--;
+  // a mark at either edge belongs to the number, as in ".5" and "24.", unless it ends a word, as in "Rs.5"
+  if (start > 0 && isMark(chars[start - 1]) && (start === 1 || !isUnicode("L", chars[start - 2]))) start--;
+  let rest = end;
+  if (end < chars.length && isMark(chars[end]) && (end + 1 === chars.length || !isUnicode("L", chars[end + 1]))) {
+    end++;
+    // Swiss prices write whole francs as "12.-": that dash means no cents, not a minus
+    rest = chars[end] === "-" ? end + 1 : end;
+  }
+  if (readSign(chars.slice(0, start), chars.slice(rest)) !== false) return null;
+
+  let clean = chars.slice(start, end).join("");
+  const spaced = /[ ']/.test(clean);
+  if (spaced) {
+    if (!/^[1-9]\d{0,2}([ ']\d{3})+([.,]\d*)?$/.test(clean)) return null;
+    clean = clean.replace(/[ ']/g, "");
+  }
   if (!/^[\d.,]+$/.test(clean)) return null;
   const dots = clean.split(".").length - 1;
   const commas = clean.split(",").length - 1;
@@ -352,11 +411,8 @@ function parseAmount(value, digits) {
   } else if (dots + commas === 1) {
     const at = dots > 0 ? clean.indexOf(".") : clean.indexOf(",");
     const mark = clean[at];
-    const marks = separators();
-    const decimalMark = normalizeAmount(marks.decimal);
-    const groupMark = normalizeAmount(marks.group);
-    const grouping = !arabicDecimal && at >= 1 && at <= 3 && clean[0] !== "0" && clean.length - at - 1 === 3 &&
-      (digits === 0 || (decimalMark !== mark && groupMark === mark));
+    const grouping = !spaced && !arabicDecimal && at >= 1 && at <= 3 && clean[0] !== "0" && clean.length - at - 1 === 3 &&
+      (digits === 0 || (normalizeAmount(marks.decimal, own)[0] !== mark && normalizeAmount(marks.group, own)[0] === mark));
     if (grouping) group = mark; else decimalAt = at;
   }
   const integer = decimalAt >= 0 ? clean.slice(0, decimalAt) : clean;
@@ -376,11 +432,10 @@ function parseAmount(value, digits) {
     if (/[^0]/.test(fraction.slice(digits))) return null;
     fraction = fraction.slice(0, digits);
   }
-  if (whole === "" && fraction === "") return null;
   const major = Number(whole || "0");
   if (major >= 1e12) return null;
   const minor = major * Math.pow(10, digits) + Number(fraction.padEnd(digits, "0") || "0");
-  return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
+  return minor > 0 && minor <= MAX_AMOUNT ? minor : null;
 }
 
 // An amount in minor units as a plain number to type over: 8420 with 2 digits is "84.20", or "84,20"
@@ -624,6 +679,11 @@ function add(parent, ...children) {
   return parent;
 }
 
+// Not replaceChildren: browsers too old to read a link lack it, and they still need to be told so.
+function clear(node) {
+  node.textContent = "";
+}
+
 const SVG = "http://www.w3.org/2000/svg";
 
 function icon(kind, size) {
@@ -690,10 +750,13 @@ function rowButton(onClick, inset) {
   return button;
 }
 
-function amountCell(figure, words, tone) {
-  const cell = el("div");
-  add(cell, el("div", "amt" + (tone ? " " + tone : ""), figure), words ? el("div", "dir", words) : null);
-  return cell;
+// The right side of a row: a figure, or a list of them with one currency to a line, and words under it.
+function amountCell(figures, words, tone) {
+  const cell = el("div", "side");
+  for (const figure of Array.isArray(figures) ? figures : [figures]) {
+    if (figure !== null) cell.appendChild(el("div", "amt" + (tone ? " " + tone : ""), figure));
+  }
+  return add(cell, words ? el("div", "dir", words) : null);
 }
 
 function getSplt(snapshot) {
@@ -880,16 +943,17 @@ function onIPhoneOrIPad() {
 
 function inviteLine(snapshot, index) {
   const { pays, gets, paysTotal, getsTotal } = describePerson(snapshot, index);
+  const figures = (totals) => totals.map((part) => money(snapshot, part.amount, part.currency));
   if (pays.length === 1) {
     const other = snapshot.members[pays[0].to];
     return amountCell(money(snapshot, pays[0].amount, pays[0].currency), "you owe " + other.name, "owe");
   }
-  if (pays.length > 1) return amountCell(paysTotal.map((part) => money(snapshot, part.amount, part.currency)).join(" + "), "you owe", "owe");
+  if (pays.length > 1) return amountCell(figures(paysTotal), "you owe", "owe");
   if (gets.length === 1) {
     const other = snapshot.members[gets[0].from];
     return amountCell(money(snapshot, gets[0].amount, gets[0].currency), other.name + " owes you", "owed");
   }
-  if (gets.length > 1) return amountCell(getsTotal.map((part) => money(snapshot, part.amount, part.currency)).join(" + "), "you're owed", "owed");
+  if (gets.length > 1) return amountCell(figures(getsTotal), "you're owed", "owed");
   return amountCell(null, "settled up", null);
 }
 
@@ -1471,7 +1535,7 @@ async function start() {
       trouble = error instanceof LinkProblem ? error.kind : "broken";
     }
     if (turn !== drawing) return;
-    root.replaceChildren();
+    clear(root);
     if (trouble) drawProblem(root, trouble);
     else drawReply(root, reply, payload);
     window.scrollTo(0, 0);
@@ -1486,7 +1550,7 @@ async function start() {
     }
   }
   if (turn !== drawing) return;
-  root.replaceChildren();
+  clear(root);
   if (problem) { drawProblem(root, problem); return; }
 
   document.title = snapshot.name + " · Splt";
@@ -1500,7 +1564,7 @@ async function start() {
   let firstDraw = true;
   // keepFocus leaves focus to the caller, for a redraw of the same view
   const draw = (keepFocus) => {
-    root.replaceChildren();
+    clear(root);
     if (state.view === "join") drawJoin(root, snapshot, state);
     else if (state.view === "joinPicker") drawJoinPicker(root, snapshot, state);
     else if (state.view === "everyone") drawEveryone(root, snapshot, state);

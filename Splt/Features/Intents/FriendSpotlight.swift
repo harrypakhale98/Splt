@@ -46,6 +46,8 @@ struct SystemFriendSearchIndex: FriendSearchIndex {
     func replaceAll(with items: [CSSearchableItem]) async throws {
         let index = CSSearchableIndex.default()
         try await index.deleteSearchableItems(withDomainIdentifiers: [FriendSpotlight.domain])
+        // a newer update took over, and its friends are the ones to show
+        try Task.checkCancellation()
         guard !items.isEmpty else { return }
         try await index.indexSearchableItems(items)
     }
@@ -58,6 +60,9 @@ struct FriendIndexer: Sendable {
     @discardableResult
     func update(friends: [Person], blocked: Set<PersonID>) async -> Int {
         let items = friends.filter { FriendSpotlight.isIndexed($0, blocked: blocked) }.map(FriendSpotlight.item(for:))
+        // A newer update may have replaced this one, such as turning on the Face ID lock, which clears the index,
+        // and these names must not go back in after it.
+        guard !Task.isCancelled else { return 0 }
         do {
             try await index.replaceAll(with: items)
             return items.count

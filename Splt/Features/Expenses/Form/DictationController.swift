@@ -79,7 +79,8 @@ final class DictationController {
                 }
                 if case .heard(let text) = event {
                     heardSomething = true
-                    update(text)
+                    // after a cancel the person is typing, so words that arrive late never land on that
+                    if !skipsFinish { update(text) }
                 }
             }
             isPreparing = false
@@ -107,6 +108,18 @@ final class DictationController {
         // stopping while getting ready: no line about getting ready now
         slowStart?.cancel()
         Task { [service] in await service.stop() }
+    }
+
+    /// Stops listening and waits for the last words and the fill they start, so Save stores all of them. Words
+    /// that take longer than `limit` are left out.
+    func finish(within limit: Duration = .seconds(3)) async {
+        guard isActive else { return }
+        stop()
+        let end = ContinuousClock.now + limit
+        while isActive, ContinuousClock.now < end, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        cancel()
     }
 
     /// Stops listening without filling in the form, for when the person leaves the field or the screen.

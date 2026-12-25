@@ -54,15 +54,7 @@ private struct RootTabs: View {
             case .account:
                 AccountView()
             case .importGroup:
-                // the import opens the new group itself, which closes this sheet
-                NavigationStack {
-                    GroupImportView()
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Cancel", role: .cancel) { router.sheet = nil }
-                            }
-                        }
-                }
+                GroupImportSheet()
             case .reviewReply:
                 if let services, let packed = router.pendingReply {
                     // a second reply opened while one shows replaces it

@@ -11,9 +11,9 @@ struct ExpenseHistorySection: View {
                 RaisedRows {
                     ForEach(model.historyLines(locale: locale)) { line in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(line.text)
+                            Text(line.text.drawable)
                             if let detail = line.detail {
-                                Text(detail).font(.footnote).foregroundStyle(Ink.secondary)
+                                Text(detail.drawable).font(.footnote).foregroundStyle(Ink.secondary)
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -26,7 +26,7 @@ struct ExpenseHistorySection: View {
                         .foregroundStyle(Ink.secondary)
                 }
             } header: {
-                SectionHeader("History")
+                SectionHeader("History").plainListHeader()
             }
         }
     }

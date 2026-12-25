@@ -131,6 +131,8 @@ final class GroupSettingsViewModel {
             // noon on the saved day, so the pickers show the day the trip was saved with here too
             tripStart = loaded.tripStart.map { TripDay.noon($0, calendar: calendar) } ?? now()
             tripEnd = (loaded.tripEnd ?? loaded.tripStart).map { TripDay.noon($0, calendar: calendar) } ?? tripStart
+            // a trip without dates shows today, which isn't an edit until it is changed
+            if loaded.tripStart == nil { filledFrom?.tripStart = TripDay.stored(tripStart, calendar: calendar) }
             if let pinned = loaded.pinnedRate {
                 pinsRate = true
                 rateCurrencyCode = pinned.from == loaded.currencyCode ? pinned.to : pinned.from
@@ -196,16 +198,18 @@ final class GroupSettingsViewModel {
         return true
     }
 
-    /// True when a field differs from what is saved, so the sheet isn't swiped away with the edit lost.
+    /// True when a field was changed here, so the sheet isn't swiped away with the edit lost. Like `save()`, it
+    /// compares with what the fields were filled from: a name that synced in since isn't an edit.
     var hasFieldEdits: Bool {
-        guard let group else { return false }
+        guard self.group != nil, let group = filledFrom else { return false }
         if trimmedName != group.name || symbol != group.symbol || currencyCode.uppercased() != group.currencyCode {
             return true
         }
         if hasSplitEdits { return true }
         guard isTrip else { return false }
         if let start = group.tripStart, !isSameDay(start, tripStart) { return true }
-        if let end = group.tripEnd, !isSameDay(end, tripEnd) { return true }
+        // a trip with no end shows its start there
+        if let end = group.tripEnd ?? group.tripStart, !isSameDay(end, tripEnd) { return true }
         return rateEdited(since: group)
     }
 
@@ -258,12 +262,27 @@ final class GroupSettingsViewModel {
         TripDay.normalized(saved, calendar: calendar) == TripDay.stored(picked, calendar: calendar)
     }
 
-    /// Saves the name, symbol, currency, trip dates, pinned rate and default split.
+    /// False once the group is gone, as when another phone deleted it while the sheet was open. There is nothing
+    /// left to save onto, so the sheet then says so and can be closed, instead of holding on to the edits.
+    func checkGroupExists() -> Bool {
+        do {
+            guard try groups.group(id: groupID) == nil else { return true }
+            group = nil
+            return false
+        } catch {
+            // it couldn't be read, which says nothing about the group; saving reports it
+            return true
+        }
+    }
+
+    /// Saves the name, symbol, currency, trip dates, pinned rate and default split. Writes nothing when none of
+    /// them was changed here.
     func save() throws {
         guard let opened = filledFrom, canSave else { return }
         // only the fields changed here go onto the group as it is now, so whatever synced in while the
         // sheet was open, like archiving, Simplify Debts or another member's new dates, is kept
-        var edited = try groups.group(id: groupID) ?? opened
+        let current = try groups.group(id: groupID) ?? opened
+        var edited = current
         let code = currencyCode.uppercased()
         if trimmedName != opened.name { edited.name = trimmedName }
         if symbol != opened.symbol { edited.symbol = symbol }
@@ -282,7 +301,9 @@ final class GroupSettingsViewModel {
                 edited.pinnedRate = pinsRate ? rate.map { PinnedRate(from: rateCurrencyCode, to: code, rate: $0) } : nil
             }
         }
-        try groups.update(edited)
+        // a write stamps the whole group as changed now, which beats another member's rename or new person that
+        // hasn't arrived here yet, so Done with nothing changed must not write
+        if edited != current { try groups.update(edited) }
         // what the sheet shows now is the new starting point: a second save then only writes what changes after
         // this one, and leaves alone what synced in, which the sheet doesn't show
         var shown = opened

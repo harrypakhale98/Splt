@@ -50,6 +50,10 @@ struct OnboardingView: View {
                 }
                 .padding(.horizontal, OnboardingLayout.margin)
                 .padding(.vertical, 16)
+                // it stays on screen, so at the largest sizes it must leave room for the page above it
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .background(Ink.paper)
+                .overlay(alignment: .top) { Rectangle().fill(Ink.hairline).frame(height: 1) }
             }
             .toolbar {
                 if page.showsSkip {

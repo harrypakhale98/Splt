@@ -3372,6 +3372,9 @@
     "Restore Anyway" : {
 
     },
+    "Restore Backup" : {
+
+    },
     "Restore Before iCloud Is Done?" : {
 
     },
@@ -3382,9 +3385,6 @@
 
     },
     "Restore Payment" : {
-
-    },
-    "Restore from Backup" : {
 
     },
     "Restore from Backup…" : {
@@ -3537,6 +3537,9 @@
 
     },
     "See Spending" : {
+
+    },
+    "Select an item, then who had it" : {
 
     },
     "Select, then choose who shared it" : {
@@ -4120,6 +4123,9 @@
     "The backup holds every group, expense, payment and comment you can see. There are no receipt or group photos to include." : {
 
     },
+    "The balance changed while you were here. Open Settle Up again to see what's owed now." : {
+
+    },
     "The balance changed while you were here. The amounts are up to date." : {
 
     },
@@ -4190,6 +4196,15 @@
 
     },
     "The receipt is attached, but no items could be read. Add them by hand." : {
+
+    },
+    "The receipt is attached. It's in %@, so its prices weren't filled in." : {
+
+    },
+    "The receipt is attached. The items you already assigned stay as they are." : {
+
+    },
+    "The receipt is in %@, but the currency you chose was kept." : {
 
     },
     "The receipt photo couldn't be opened." : {
@@ -4623,6 +4638,9 @@
     },
     "You already reminded %@ in Splt today. You can again tomorrow." : {
 
+    },
+    "You already split this payment, so nothing was added." : {
+      "comment" : "Share sheet: under \"Already Added\", when the payment in the screenshot or text was split before."
     },
     "You and %@ are settled up." : {
 

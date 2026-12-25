@@ -88,7 +88,7 @@ private struct SearchContent: View {
                     }
                 }
             } header: {
-                SectionHeader("People")
+                SectionHeader("People").plainListHeader()
             }
         }
         if !model.groups.isEmpty {
@@ -110,7 +110,7 @@ private struct SearchContent: View {
                     }
                 }
             } header: {
-                SectionHeader("Groups")
+                SectionHeader("Groups").plainListHeader()
             }
         }
         if !model.expenses.isEmpty {
@@ -123,7 +123,7 @@ private struct SearchContent: View {
                     }
                 }
             } header: {
-                SectionHeader("Expenses")
+                SectionHeader("Expenses").plainListHeader()
             }
         }
         if model.hasMore {
@@ -169,6 +169,7 @@ private struct SearchContent: View {
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
+                .plainListHeader()
             }
         }
     }

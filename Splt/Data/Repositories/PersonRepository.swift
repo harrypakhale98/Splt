@@ -8,7 +8,7 @@ protocol PersonRepository {
     /// Returns the current user, creating the profile with `name` on first use.
     @discardableResult func ensureMe(name: String) throws -> Person
     func person(id: PersonID) throws -> Person?
-    /// People in the order of `ids`. Unknown ids are skipped.
+    /// People in the order of `ids`. Unknown ids are skipped, and an id listed twice gives its person once.
     func people(ids: [PersonID]) throws -> [Person]
     /// Everyone, sorted by name.
     func allPeople() throws -> [Person]

@@ -12,15 +12,12 @@ struct SettleControls: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.balanceChanged {
-                Label(
-                    model.debts.isEmpty ? "This is already settled up." : "The balance changed while you were here. The amounts are up to date.",
-                    systemImage: "arrow.triangle.2.circlepath"
-                )
-                .font(.footnote)
-                .foregroundStyle(Ink.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 8)
-                .accessibilityIdentifier("settle.balanceChanged")
+                Label(changeNote, systemImage: "arrow.triangle.2.circlepath")
+                    .font(.footnote)
+                    .foregroundStyle(Ink.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("settle.balanceChanged")
             }
             if model.isBatch {
                 plan
@@ -31,6 +28,12 @@ struct SettleControls: View {
             detailsSection
             payWithButton
         }
+    }
+
+    private var changeNote: LocalizedStringKey {
+        if !model.debts.isEmpty { return "The balance changed while you were here. The amounts are up to date." }
+        if model.debtMoved { return "The balance changed while you were here. Open Settle Up again to see what's owed now." }
+        return "This is already settled up."
     }
 
     // MARK: Amount

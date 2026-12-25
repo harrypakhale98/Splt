@@ -293,6 +293,12 @@ check("the style uses ink.css colors only, lays out rows only and never moves", 
   assert.ok(!/button|focus|placeholder|accent-color|\.calc-(add|remove|chip)/.test(body), "split-by-item.css styles a control of its own");
 });
 
+check("on a small phone an item's name has a line of its own", () => {
+  const small = css.match(/@media \(max-width: 374px\) \{([\s\S]*?)\n\}/)[1];
+  assert.match(small, /\.ic-item-top \{ grid-template-columns: minmax\(0, 1fr\) auto; \}/);
+  assert.match(small, /\.ic-item-top > \.ic-grow \{ grid-column: 1 \/ -1; \}/);
+});
+
 if (failures > 0) {
   console.log(`\n${failures} failed`);
   process.exit(1);

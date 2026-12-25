@@ -8,7 +8,7 @@ extension RecurringExpense {
         let rule: RecurrenceRule
         do {
             payers = try RecordCoding.decode([PersonID: Money].self, from: record.payersData)
-            split = try RecordCoding.decode(SplitDefinition.self, from: record.splitData)
+            split = try RecordCoding.decode(SplitDefinition.self, from: record.splitData).withFittedItemNames
             rule = try RecordCoding.decode(RecurrenceRule.self, from: record.ruleData)
         } catch {
             throw DataError.corruptRecord("recurring expense \(record.recordName)")
@@ -16,7 +16,7 @@ extension RecurringExpense {
         self.init(
             id: record.id,
             groupID: record.groupID.map { GroupID(rawValue: $0) },
-            title: record.title,
+            title: record.title.fittedName,
             total: Money(minorUnits: record.totalMinorUnits, currencyCode: record.currencyCode),
             category: ExpenseCategory(rawValue: record.categoryRaw) ?? .other,
             payers: payers,

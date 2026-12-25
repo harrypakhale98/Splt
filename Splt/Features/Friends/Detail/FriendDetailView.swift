@@ -156,7 +156,7 @@ private struct FriendDetailContent: View {
                     }
                 }
             } header: {
-                SectionHeader("By group")
+                SectionHeader("By group").plainListHeader()
             }
         }
     }
@@ -182,7 +182,7 @@ private struct FriendDetailContent: View {
                         }
                     }
                 } header: {
-                    Text(model.timelineTitle(section, locale: locale)).sectionHeaderStyle()
+                    Text(model.timelineTitle(section, locale: locale)).sectionHeaderStyle().plainListHeader()
                 }
             }
         }
@@ -198,7 +198,7 @@ private struct FriendDetailContent: View {
                     }
                 }
             } header: {
-                SectionHeader("Payments")
+                SectionHeader("Payments").plainListHeader()
             }
         }
     }
@@ -306,10 +306,10 @@ private struct PaymentRow: View {
         .swipeActions {
             if payment.isDeleted {
                 Button("Restore Payment", systemImage: "arrow.uturn.forward") { Motion.perform { model.restore(payment) } }
-                    .tint(Ink.text)
+                    .tint(Ink.whiteLabelFill)
             } else {
                 Button("Undo Payment", systemImage: "arrow.uturn.backward") { Motion.perform { model.undo(payment) } }
-                    .tint(Ink.owe)
+                    .tint(Ink.whiteLabelFill)
             }
         }
     }
@@ -330,7 +330,7 @@ private struct PaymentRow: View {
                     .minimumScaleFactor(0.6)
                     .layoutPriority(1)
             }
-            Text(verbatim: caption)
+            Text(verbatim: caption.drawable)
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
         }

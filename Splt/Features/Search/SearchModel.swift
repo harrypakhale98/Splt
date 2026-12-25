@@ -30,6 +30,8 @@ final class SearchModel {
     @ObservationIgnored private var refreshScheduled = false
     /// How the model read the current question, kept so a refresh does not have to ask it again.
     @ObservationIgnored private var modelReading: (text: String, filter: SearchFilter)?
+    /// The expenses whose own words match the current text, newest first.
+    @ObservationIgnored private var textMatches: [Expense] = []
 
     /// How many results show at first, and how many more each Show More adds.
     static let resultLimit = 40
@@ -90,7 +92,7 @@ final class SearchModel {
         guard hasSearched, !text.isEmpty else { return }
         startAgain(for: text)
         _ = searchByRules(text)
-        if let modelReading, modelReading.text == text { apply(modelReading.filter) }
+        if let modelReading, modelReading.text == text { apply(modelReading.filter, keeping: textMatches) }
     }
 
     /// Shows the next results of the current search, with what the model read kept.
@@ -137,7 +139,7 @@ final class SearchModel {
             let blocked = visibility.ids(in: .blocked)
             people = base.people.prefix(limit).filter { !$0.isMe && !blocked.contains($0.id) }
             groups = base.groups.prefix(limit).filter { $0.kind != .friend }
-            let textMatches = base.expenses
+            textMatches = base.expenses
             let filter = NaturalSearchParser(people: known, now: now(), calendar: calendar, locale: locale).parse(text)
             if filter.isStructured {
                 apply(filter)
@@ -172,10 +174,12 @@ final class SearchModel {
         let filter = SearchIntentValidator(people: known, now: now(), calendar: calendar).filter(from: reading, query: text)
         guard filter.isStructured else { return }
         modelReading = (text, filter)
-        apply(filter)
+        apply(filter, keeping: textMatches)
     }
 
-    private func apply(_ filter: SearchFilter) {
+    /// Shows what the filter matches. The model can misread a question, so what it finds is shown together with
+    /// the expenses in `keeping`, which the plain words had found already.
+    private func apply(_ filter: SearchFilter, keeping kept: [Expense] = []) {
         let allGroups = (try? services.groups.groups(includeArchived: true)) ?? []
         let groupNames = Dictionary(allGroups.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let names = peopleByID.mapValues(\.name)
@@ -189,6 +193,8 @@ final class SearchModel {
             let inGroup = (try? services.expenses.expenses(in: group.id, includeDeleted: false)) ?? []
             found += inGroup.filter { filter.matches($0, groupName: groupNames[group.id], names: names, scale: scale, locale: locale) }
         }
+        let matched = Set(found.map(\.id))
+        found += kept.filter { !matched.contains($0.id) }
         show(found.sorted { ($0.date, $0.id) > ($1.date, $1.id) })
     }
 
@@ -212,6 +218,7 @@ final class SearchModel {
         people = []
         groups = []
         expenses = []
+        textMatches = []
         hasMoreNames = false
         hasMoreExpenses = false
         hasSearched = false

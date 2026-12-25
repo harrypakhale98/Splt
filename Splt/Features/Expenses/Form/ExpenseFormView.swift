@@ -48,6 +48,7 @@ private struct ExpenseFormScreen: View {
     @State private var confirmsDuplicate = false
     /// True from Save Anyway until the form closes, or the save fails, so a second tap can't ask or save again.
     @State private var isSaving = false
+    @State private var dictation = DictationController()
     private let onSaved: (@MainActor (Expense) -> Void)?
 
     init(mode: ExpenseFormMode, services: DataServices, onSaved: (@MainActor (Expense) -> Void)? = nil) {
@@ -119,6 +120,9 @@ private struct ExpenseFormScreen: View {
     private var padIsInline: Bool { keypadOpen && !keypadUsesSheet }
     private var isSnug: Bool { formHeight < 840 }
     private var isPacked: Bool { padIsInline && isSnug }
+    /// iPhone SE and iPhone Duo, where the keys at their lowest still covered half the split bar. The rows are
+    /// 44 points tall for a finger, so they need no more space between them.
+    private var isTight: Bool { padIsInline && formHeight < 700 }
 
     /// The room under the form's last row, with the pad at its present height. Below zero, the form is taller than the screen.
     /// The container is what shows between the navigation bar and the pad, as both are bars at its edges.
@@ -141,7 +145,7 @@ private struct ExpenseFormScreen: View {
 
     private var content: some View {
         ScrollView {
-            VStack(spacing: isPacked ? 12 : 24) {
+            VStack(spacing: isTight ? 4 : isPacked ? 12 : 24) {
                 if !model.possibleDuplicates.isEmpty {
                     DuplicateBanner(model: model)
                 }
@@ -151,7 +155,7 @@ private struct ExpenseFormScreen: View {
                         .foregroundStyle(Ink.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                VStack(spacing: 8) {
+                VStack(spacing: isTight ? 0 : 8) {
                     AmountHero(model: model, keypadOpen: keypadOpen && !keypadUsesSheet) {
                         Motion.perform(Motion.settle) { keypadOpen.toggle() }
                         focus = nil
@@ -160,7 +164,7 @@ private struct ExpenseFormScreen: View {
                         focus = nil
                         sheet = .currency
                     }
-                    TitleField(model: model, focus: $focus)
+                    TitleField(model: model, dictation: dictation, focus: $focus)
                     GroupAndPayerLine(model: model) { closeKeypad() }
                 }
                 if model.split.method == .itemized {
@@ -171,7 +175,7 @@ private struct ExpenseFormScreen: View {
                         sheet = .items
                     }
                 }
-                SplitBarSection(model: model, onFineTune: { fineTune = PersonSelection(id: $0) }, onEditPeople: { sheet = .people }) {
+                SplitBarSection(model: model, isTight: isTight, onFineTune: { fineTune = PersonSelection(id: $0) }, onEditPeople: { sheet = .people }) {
                     closeKeypad()
                     focus = nil
                 }
@@ -202,7 +206,7 @@ private struct ExpenseFormScreen: View {
         #endif
         .onChange(of: focus) { _, new in if new != nil { closeKeypad() } }
         .safeAreaBar(edge: .bottom) {
-            VStack(spacing: 8) {
+            VStack(spacing: isTight ? 0 : 8) {
                 if padIsInline {
                     NumberPad(exponent: Currency.minorUnitExponent(for: model.currencyCode), keyHeight: keyHeight) { key in
                         keysCanGrow = false
@@ -308,6 +312,7 @@ private struct ExpenseFormScreen: View {
     /// changed anything the form stays open so the person sees what it filled before anything is stored.
     private func saveWhenFilled() async {
         let fills = model.fillCount
+        await dictation.finish()
         if focus == .title { focus = nil }
         if let fill = model.describeFromTitle() { await fill.value }
         guard model.fillCount == fills, !isSaving else { return }

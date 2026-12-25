@@ -33,7 +33,10 @@ final class SwiftDataPersonRepository: PersonRepository {
             try env.context.fetch(descriptor).filter { wanted.contains($0.id) }.map { ($0.personID, Person($0)) },
             uniquingKeysWith: { first, _ in first }
         )
-        return ids.compactMap { byID[$0] }
+        // each person once, at the first place their id has: callers key dictionaries by these people,
+        // and an id that is listed twice would stop the app there
+        var listed: Set<PersonID> = []
+        return ids.compactMap { listed.insert($0).inserted ? byID[$0] : nil }
     }
 
     func allPeople() throws -> [Person] {
