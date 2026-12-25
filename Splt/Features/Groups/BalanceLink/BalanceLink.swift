@@ -9,13 +9,20 @@ enum BalanceLink {
     /// The static page that reads the link, on the app's website (`website/b/`, served by GitHub Pages).
     static let pageURL = URL(string: "https://splt-app.com/b/")!
 
+    /// Where an invite points. With Splt installed the link opens the app, through the site's
+    /// apple-app-site-association file. Without it, or with an older version, a small page there passes the
+    /// same link on to `pageURL`. It has an address of its own because balance links stay in the browser.
+    static let invitePageURL = URL(string: "https://join.splt-app.com/")!
+
     /// What starts a reply after the page's `#`, so the page shows a reply instead of balances.
     static let replyPrefix = "r."
-
 
     /// The longest snapshot a link carries, in characters after the `#`. Messaging apps and every
     /// current browser handle far more, but a shorter link is easier to send and to trust.
     static let maxFragmentLength = 6_000
+
+    /// The longest fragment read, the same as on the page. Anyone can write a link.
+    static let maxReadableLength = 12_000
 
     /// The most a link decodes to, so a crafted one can't ask for a huge buffer.
     static let maxJSONBytes = 256 * 1024
@@ -26,13 +33,15 @@ enum BalanceLink {
         case malformed
     }
 
-    /// The link for a snapshot. Drops the oldest expenses first when the link would be too long.
+    /// The link for a snapshot, on the invite address when it carries an invite. Drops the oldest expenses
+    /// first when the link would be too long.
     static func url(for snapshot: BalanceSnapshot) throws -> URL {
         var snapshot = snapshot
         while true {
             let fragment = try fragment(for: snapshot)
             if fragment.count <= maxFragmentLength {
-                var components = URLComponents(url: pageURL, resolvingAgainstBaseURL: false)!
+                let page = snapshot.isInvite ? invitePageURL : pageURL
+                var components = URLComponents(url: page, resolvingAgainstBaseURL: false)!
                 components.fragment = fragment
                 guard let url = components.url else { throw LinkError.malformed }
                 return url
@@ -54,9 +63,9 @@ enum BalanceLink {
         return base64URL(try deflate(json))
     }
 
-    /// Reads a link's fragment back. The app never needs this; it keeps the format honest in tests.
+    /// Reads a link's fragment back, for an invite opened or pasted in the app.
     static func snapshot(fromFragment fragment: String) throws -> BalanceSnapshot {
-        guard let packed = data(base64URL: fragment) else { throw LinkError.malformed }
+        guard fragment.utf8.count <= maxReadableLength, let packed = data(base64URL: fragment) else { throw LinkError.malformed }
         return try JSONDecoder().decode(BalanceSnapshot.self, from: try inflate(packed))
     }
 

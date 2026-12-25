@@ -57,9 +57,6 @@ struct GroupInviteSection: View {
                     }
                 }
             }
-        } header: {
-            SectionHeader("Invite")
-                .padding(.horizontal, Depth.pageMargin + 4)
         } footer: {
             if let footer = Self.footer(for: runtime.status, canInvite: canInvite, isSharedByMe: isSharedByMe) {
                 Text(footer)
@@ -82,7 +79,7 @@ struct GroupInviteSection: View {
     static func footer(for status: SyncStatus, canInvite: Bool, isSharedByMe: Bool) -> String? {
         if canInvite {
             return isSharedByMe
-                ? String(localized: "Use Manage Access to choose who can join, remove people or stop sharing. Letting only invited people join removes everyone who joined with a link.")
+                ? String(localized: "Use Manage Access to choose who can join, remove people or stop sharing. If you stop letting anyone with the link join, everyone who joined with it is removed.")
                 : nil
         }
         switch status {

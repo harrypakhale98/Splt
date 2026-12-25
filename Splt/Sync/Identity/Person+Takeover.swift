@@ -19,3 +19,15 @@ extension Person {
         claimedByCloudUserID == userRecordName || CloudIdentity.personID(forUserRecordName: userRecordName) == id
     }
 }
+
+extension DataServices {
+    /// The same for one group. Who joined as a name is known group by group (`ClaimedPlaceholders.joined`): a
+    /// name someone joined as in another group is still free in this one.
+    func canBeTakenOver(_ person: Person, in group: GroupID, by claimant: Person?) -> Bool {
+        var here = person
+        here.claimedByCloudUserID = claimedPlaceholders.whoJoined(
+            as: person.id.description, in: group.description, recordSays: person.claimedByCloudUserID
+        )
+        return here.canBeTakenOver(by: claimant)
+    }
+}

@@ -27,7 +27,7 @@ No. Your Apple Account is your identity and there is nothing to sign up for. You
 
 ### Is there an iPad, Mac or Android app?
 
-Splt is made for iPhone. Friends on any phone or computer can see a group's balances with a balance link. It's a snapshot, so it doesn't change after you send it.
+Splt is made for iPhone. Friends on any phone or computer can see a group's balances with a balance link. It's a snapshot, so it doesn't change after you send it. An invite shows the balances too, but joining a group needs an iPhone.
 
 ### Can I bring my groups from another app?
 
@@ -37,27 +37,33 @@ Yes, if it exports a group as a CSV file. Export the group from that app, save t
 
 ### Do my friends need Splt?
 
-To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they show as Not on Splt yet in the group. If they join later with an invite made by Invite next to their name, they can take that name over, so their history carries over.
+To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they show as Not on Splt yet in the group. In versions after 1.7, that says Added by name. If they join later with an invite made by Invite next to their name, they can take that name over, so their history carries over.
 
-A friend without an iPhone can still see the balances. Open the group and tap Share as a Link, at the top of the group or under More. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. It's a snapshot and won't change after you send it, so send a new link when you want them to see newer balances. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link. Open it on the iPhone that made the balance link, within six months of sharing that link. No other iPhone can add it. Nothing changes until you check it in Splt.
+A friend without an iPhone can still see the balances. Open the group and tap Share as a Link, at the top of the group or under More. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. It's a snapshot and won't change after you send it, so send a new link when you want them to see newer balances. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link. Open it on the iPhone that made the balance link, within six months of sharing that link. No other iPhone can add it. Nothing changes until you check it in Splt. Anyone who has the link can send something back under any name on it, and Splt can't check who sent it. So check with your friend if you're not sure.
+
+In versions after 1.7, an invite can do this too. A friend on Android or a computer can't join, but they can see the balances and send things back. To turn that off, turn off Let Them Send Expenses Back before you send the invite.
 
 ### How do I invite people and see who has joined?
 
 You need iCloud to invite people. Some buttons depend on your version of Splt. To see yours, open Account and look under About.
 
-- **One person.** In Group Settings, tap Invite next to them. That link is made for them. You can also start from a friend's page, for someone you added by name. In Splt 1.7, open the menu at the top and tap Invite and their name. They need to be in a group with you. In versions after 1.7, tap Not on Splt yet · Invite.
+- **One person.** In Group Settings, tap Invite next to them. That link is made for them. You can also start from a friend's page, for someone you added by name. In Splt 1.7, open the menu at the top and tap Invite and their name. They need to be in a group with you. In versions after 1.7, tap Added by name · Invite.
 - **Everyone who hasn't joined.** In Splt 1.7, open Group Settings and tap Invite Everyone. It shows when at least two people are waiting. In versions after 1.7, tap Invite People. Both make one link for the group chat.
 - **Someone you haven't added.** In Splt 1.7, open Group Settings and tap Link or QR Code. In versions after 1.7, tap Invite People.
 
 You can send an invite, copy it or show it as a QR code. Someone you added by name picks their name when they join, and keeps everything already added for them. If they close that question without picking, they have still joined. They can open the invite again to pick their name.
 
+If the person joining has a version of Splt after 1.7, tapping an invite made in a version after 1.7 opens Splt. It asks before they join, and can show the group's name and who shared it. Otherwise the invite opens in the browser. On an iPhone, they can get Splt or join from there.
+
+In versions after 1.7, if Splt can't open an invite because you're offline or not signed in to iCloud, it keeps the invite for up to a week. Tap Try Again, or open Splt again later. It always asks before you join.
+
 If the person joining has Splt 1.7 or earlier, a link from Link or QR Code doesn't ask which name is theirs, so the group would list them twice. For someone you added by name, use Invite next to their name.
 
 After you create a group, Invite Your Group lists everyone who hasn't joined. Tap Invite next to one person, or the button at the bottom to send one link to the group chat. The button says Invite Everyone in Splt 1.7, and Invite People in versions after that. When only one person is waiting, it says Invite and their name.
 
-Anyone who has one of these links can join with it, even one made for someone else. An invite link also shows the balances and recent expenses inside it, without joining. Send it only to people you trust. See [Invite links](/privacy#invite-links).
+Anyone who has one of these links can join with it, even one made for someone else. Opened in a browser, an invite link also shows the balances and recent expenses inside it, without joining. Send it only to people you trust. See [Invite links](/privacy#invite-links).
 
-In Group Settings, someone you added by name shows Not on Splt yet, and a friend who uses Splt but hasn't accepted the group shows Hasn't joined yet. The group screen shows how many have joined, like 2 of 5 joined, until everyone has. Hasn't joined yet shows only on the iPhone of the person who made the group. The count shows there too, and others in the group can see it when everyone who hasn't joined was added by name. Neither shows while iCloud is off.
+In Group Settings, someone you added by name shows Not on Splt yet, or Added by name in versions after 1.7. A friend who uses Splt but hasn't accepted the group shows Hasn't joined yet. The group screen shows how many have joined, like 2 of 5 joined, until everyone has. Hasn't joined yet shows only on the iPhone of the person who made the group. The count shows there too, and others in the group can see it when everyone who hasn't joined was added by name. Neither shows while iCloud is off.
 
 ### How do I stop people joining, or remove someone?
 
@@ -74,6 +80,8 @@ Someone who hasn't joined has no access to end, so Remove is enough. If you sent
 
 An invite link you already sent still shows the balances inside it. That can't be taken back.
 
+In versions after 1.7, links you shared before can stop bringing things back. That happens once your iPhone knows that only invited people can join, that sharing stopped or that someone was removed. Expenses, payments and item picks sent back from those links can't be added any more. Share a new link so friends can send them again.
+
 ### How do I leave, delete or archive a group?
 
 All three are at the bottom of Group Settings. You see Leave Group or Delete Group, never both.
@@ -81,6 +89,13 @@ All three are at the bottom of Group Settings. You see Leave Group or Delete Gro
 - **Leave Group** is for a group someone else shared with you. You stop seeing it, and the others keep it. You can't leave while you owe money, are owed money or are part of a recurring expense. Settle up first, and change or delete the recurring expense.
 - **Delete Group** is for a group of your own. It removes the group, with every expense and payment, for everyone in it. This can't be undone. You can't leave a group you shared. To keep it just for you, open Group Settings and stop sharing in Invite with iCloud. In versions after 1.7, it's in Manage Access. The group then goes from everyone else's iPhone and stays on yours.
 - **Archive Group** is for anyone in the group, and it puts the group away for everyone. The group moves to Archived, at the bottom of Groups. Nothing is deleted and its balances still count, but its recurring expenses pause. Restore Group brings it back for everyone.
+
+### How do I edit or delete a friend?
+
+Open the friend in Friends, then open the menu at the top.
+
+- **Edit.** In versions after 1.7, tap Edit to change their name, or to add or change their phone number or email. If they use Splt, only they can change their name. In Splt 1.7, tap Rename to change the name.
+- **Delete.** In versions after 1.7, tap Delete Friend. It shows only when you share nothing with them, such as a group, an expense or a payment. This can't be undone. If it isn't there, tap Hide to take them off your list.
 
 ### Why is sync not working?
 

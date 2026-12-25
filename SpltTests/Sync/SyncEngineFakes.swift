@@ -91,6 +91,11 @@ final class FakeShareDatabase: ShareDatabase, @unchecked Sendable {
         lock.withLock { records[record.recordID] = record }
     }
 
+    /// As when the record is deleted from another device.
+    func remove(_ id: CKRecord.ID) {
+        lock.withLock { records[id] = nil }
+    }
+
     func contains(_ id: CKRecord.ID) -> Bool {
         lock.withLock { records[id] != nil }
     }

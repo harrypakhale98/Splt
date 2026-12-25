@@ -5,6 +5,8 @@ import Foundation
 /// Supported forms: `splt://group/<uuid>`, `splt://friend/<uuid>`, `splt://settle/<friend uuid>`,
 /// `splt://add-expense`, `splt://activity`, `splt://friends`, `splt://payment/<uuid>`, `splt://invite?name=<name>&id=<uuid>`,
 /// `splt://join?share=<iCloud invite link>&as=<person uuid>` and `splt://reply?d=<balance reply>`.
+/// Two links on the web open Splt too: an invite, `https://join.splt-app.com/#<invite>`, and a reply,
+/// `https://splt-app.com/b/#r.<reply>`.
 enum DeepLink: Hashable, Sendable {
     static let scheme = "splt"
 
@@ -22,6 +24,8 @@ enum DeepLink: Hashable, Sendable {
     case invite(FriendInvite)
     /// Joins a group as the person the invite was made for.
     case join(JoinInvite)
+    /// A `splt://join` link that can't be read. It says so instead of doing nothing.
+    case brokenJoin
     /// An expense or a payment a friend sent back from a balance link, still packed. It is read in the
     /// review sheet, so a broken one says so there instead of doing nothing.
     case reply(String)
@@ -33,6 +37,10 @@ enum DeepLink: Hashable, Sendable {
     init?(url: URL) {
         if let packed = Self.webReply(url) {
             self = .reply(packed)
+            return
+        }
+        if url.scheme?.lowercased() == "https", let invite = JoinInvite(url: url) {
+            self = .join(invite)
             return
         }
         guard url.scheme?.lowercased() == Self.scheme else { return nil }
@@ -61,9 +69,8 @@ enum DeepLink: Hashable, Sendable {
         case ("invite", 1):
             guard let invite = FriendInvite(url: url) else { return nil }
             self = .invite(invite)
-        case ("join", 1):
-            guard let invite = JoinInvite(url: url) else { return nil }
-            self = .join(invite)
+        case ("join", _):
+            self = JoinInvite(url: url).map(DeepLink.join) ?? .brokenJoin
         case ("reply", 1):
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             guard let packed = items.first(where: { $0.name == "d" })?.value, !packed.isEmpty,
@@ -75,8 +82,23 @@ enum DeepLink: Hashable, Sendable {
         }
     }
 
-    /// The reply in a balance page link, or nil for any other link. Only replies open Splt: a balance
-    /// link itself stays in the browser, so a friend with the app still sees the page.
+    /// The page that shows a link on Splt's website when the app can't read it, or nil for a link anywhere else.
+    /// The page says what is wrong, and it can read an invite from a newer version, whose Join button then
+    /// opens this one.
+    static func webPage(for url: URL) -> URL? {
+        guard url.scheme?.lowercased() == "https", let host = url.host(percentEncoded: false)?.lowercased() else { return nil }
+        let isInvite = host == BalanceLink.invitePageURL.host()
+        guard isInvite || webHosts.contains(host),
+              var page = URLComponents(url: isInvite ? BalanceLink.pageURL : url, resolvingAgainstBaseURL: false)
+        else { return nil }
+        // iOS hands a reply's address to Splt, so without its reply it can't come straight back here
+        let fragment = url.fragment(percentEncoded: false)
+        page.fragment = fragment?.hasPrefix(BalanceLink.replyPrefix) == true ? nil : fragment
+        return page.url
+    }
+
+    /// The reply in a balance page link, or nil for any other link. A balance link itself stays in the
+    /// browser, so a friend with the app still sees the page.
     private static func webReply(_ url: URL) -> String? {
         guard url.scheme?.lowercased() == "https", let host = url.host(percentEncoded: false)?.lowercased(),
               webHosts.contains(host), url.path(percentEncoded: false) == "/b/",
@@ -98,6 +120,7 @@ enum DeepLink: Hashable, Sendable {
         case .payment(let id): URL(string: "\(Self.scheme)://payment/\(id.uuidString)")!
         case .invite(let invite): invite.url
         case .join(let invite): invite.url
+        case .brokenJoin: URL(string: "\(Self.scheme)://join")!
         case .reply(let packed): Self.replyURL(packed)
         }
     }

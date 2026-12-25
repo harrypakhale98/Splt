@@ -56,6 +56,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--text); outline-
 
 .snapline { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; }
 .snapline svg { flex: none; margin-top: 2px; }
+.snapline + .card { margin-top: 12px; }
 
 /* Cards and rows */
 
@@ -131,6 +132,9 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: 2px 
   .primary:not(:disabled):active { opacity: .7; }
 }
 .note { margin-top: 16px; }
+.next { margin-top: 10px; }
+.next:empty { display: none; }
+.have { margin-top: 18px; }
 
 /* Sending an expense or a payment back */
 

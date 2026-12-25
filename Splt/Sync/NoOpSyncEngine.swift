@@ -26,6 +26,10 @@ final class NoOpSyncEngine: SyncEngine {
         throw SyncError.unavailable
     }
 
+    func existingShare(of group: GroupID) async throws -> GroupShare {
+        throw SyncError.unavailable
+    }
+
     func isSharedInviteOnly(group: GroupID) async throws -> Bool {
         throw SyncError.unavailable
     }

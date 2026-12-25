@@ -21,6 +21,7 @@ final class JoinGroupModel {
     var errorMessage: String?
 
     @ObservationIgnored private let services: DataServices
+    @ObservationIgnored private let group: GroupID
     @ObservationIgnored private let merger: any PlaceholderMerging
     @ObservationIgnored private let profile: AccountProfile
 
@@ -29,6 +30,7 @@ final class JoinGroupModel {
         profile: AccountProfile = .shared
     ) {
         self.services = services
+        self.group = claim.group
         self.merger = merger ?? LivePlaceholderMerger(services: services)
         self.profile = profile
         let group = try? services.groups.group(id: claim.group)
@@ -48,8 +50,8 @@ final class JoinGroupModel {
         // now, and is never offered either. One you joined as yourself, from another device or before a
         // reinstall, still is.
         let isForSomeoneOnSplt = claim.person.flatMap { try? services.people.person(id: $0) }
-            .map { !$0.canBeTakenOver(by: me) } ?? false
-        let waiting = isForSomeoneOnSplt ? [] : members.filter { $0.canBeTakenOver(by: me) }
+            .map { !services.canBeTakenOver($0, in: claim.group, by: me) } ?? false
+        let waiting = isForSomeoneOnSplt ? [] : members.filter { services.canBeTakenOver($0, in: claim.group, by: me) }
         invited = claim.person.flatMap { person in waiting.first { $0.id == person } }
         others = waiting.filter { $0.id != invited?.id }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         if let invited {
@@ -68,15 +70,26 @@ final class JoinGroupModel {
                 errorMessage = String(localized: "Something went wrong. Try again.")
                 return
             }
+            // Someone else may have joined as them here while this was on the screen. The name can still be
+            // free in another group, where taking it is not what was asked.
+            if let current = try services.people.person(id: person.id), !services.canBeTakenOver(current, in: group, by: me) {
+                throw MergeError.notAPlaceholder
+            }
             try merger.merge(person.id, into: me.id)
             // someone who never chose a name keeps the one the group knows them by, not "You"
             if !profile.hasChosenName || me.name == String(localized: "You") {
-                try? profile.takeInvitedName(person.name, people: services.people)
+                // Two people can pick the same name at the same moment, and only one of them gets it. So the
+                // name waits until iCloud has taken this phone's word, and sync gives it to them then. With
+                // nothing to wait for, it is theirs at once.
+                let waits = !profile.hasChosenName && services.claimedPlaceholders.noteNameWanted(
+                    person.name, earlier: me.name, in: group.description, for: person.id.rawValue
+                )
+                if !waits { try? profile.takeInvitedName(person.name, people: services.people) }
             }
             didJoin = true
             errorMessage = nil
         } catch let error as MergeError {
-            errorMessage = error.message
+            errorMessage = error.joiningMessage(as: person.name)
         } catch {
             errorMessage = String(localized: "Something went wrong. Try again.")
         }

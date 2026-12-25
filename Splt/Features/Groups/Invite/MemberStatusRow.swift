@@ -11,7 +11,7 @@ struct MemberStatusRow: View {
     /// The group's members in order, so the disc keeps the color it has everywhere in the group.
     let memberIDs: [PersonID]
     let status: MemberStatus
-    /// Sends this person an invite. Shown only while they are waiting; nil never shows it.
+    /// Opens this person's invite. Shown only while they are waiting; nil never shows it.
     var invite: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -34,7 +34,7 @@ struct MemberStatusRow: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            .accessibilityHint("Sends \(person.name) a link made for them")
+            .accessibilityHint("Shows an invite made for \(person.name)")
             .accessibilityIdentifier("member.invite")
         } else {
             label(inviteBelow: false)
@@ -78,7 +78,7 @@ struct MemberStatusRow: View {
     private var statusLine: some View {
         switch status {
         case .notOnSplt:
-            Text("Not on Splt yet")
+            Text("Added by name")
         case .notJoinedYet:
             Text("Hasn't joined yet", comment: "Member status: this person uses Splt but hasn't accepted this group yet.")
         case .joined, .unknown:
@@ -97,5 +97,11 @@ enum GroupInvites {
         if arguments.contains("-sampledata"), !arguments.contains("-samplesync") { return true }
         #endif
         return SyncRuntime.shared.status.isConnected
+    }
+
+    /// Why nobody can be invited now, or nil while people can be.
+    @MainActor
+    static var unavailableReason: String? {
+        GroupInviteSection.footer(for: SyncRuntime.shared.status, canInvite: canSend, isSharedByMe: false)
     }
 }

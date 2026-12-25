@@ -49,6 +49,9 @@
     "%@ (left)" : {
 
     },
+    "%@ is no longer in this group. You're in the group under your own name." : {
+
+    },
     "%@ May Still Have This Group" : {
       "comment" : "Alert title after removing someone from a group's member list, when this iPhone can't tell whether they joined. %@ is their name."
     },
@@ -615,6 +618,9 @@
     "%@ set it to repeat %@" : {
 
     },
+    "%@ shared this group. Only join groups from people you know. They'll see your iCloud name, and the group's expenses will appear in Splt." : {
+
+    },
     "%@ shares" : {
       "comment" : "A person's share count with a fraction, such as 1.5"
     },
@@ -635,6 +641,9 @@
       }
     },
     "%@ undid a payment" : {
+
+    },
+    "%@ uses Splt, so only they can change their name." : {
 
     },
     "%@ uses Splt, so they pick their own items in the app. Picks from a link are for friends who can't open the group in Splt." : {
@@ -931,6 +940,9 @@
     "@username" : {
 
     },
+    "^[%lld group](inflect: true) will be added as your own, in your iCloud. People in them who aren't you are added as new people, and pick their name when they join." : {
+
+    },
     "A backup is a file you keep. Splt never uploads it anywhere." : {
 
     },
@@ -1119,6 +1131,15 @@
         }
       }
     },
+    "Added by name" : {
+      "comment" : "Under a name added by hand: nobody has joined Splt as this person yet. They may use Splt already. Shown in the member list, Search, Siri, Shortcuts and Spotlight."
+    },
+    "Added by name · Invite" : {
+      "comment" : "On a friend's page, for someone nobody has joined as yet. The whole line is a button that sends them an invite."
+    },
+    "Added from a link. It says %@ sent it, which Splt can't check." : {
+
+    },
     "Adds an expense you paid and splits it the group's usual way." : {
 
     },
@@ -1236,6 +1257,9 @@
     "Anyone with the link can join and add expenses." : {
 
     },
+    "Anyone with the link can send you an expense, a payment or their item picks as a link, which you check on this iPhone before it's added." : {
+
+    },
     "Anything that looks already added is off. It leaves To Split without being added again." : {
       "comment" : "Trip wrap-up, under the checklist of payments, after \"Turn off anything that was only yours…\". Those rows say \"Looks already added\"."
     },
@@ -1285,9 +1309,6 @@
 
     },
     "Backup" : {
-
-    },
-    "Balance Link" : {
 
     },
     "Balances" : {
@@ -1361,6 +1382,9 @@
     },
     "By month · your share" : {
 
+    },
+    "Couldn't Join as %@" : {
+      "comment" : "Alert title in \"Which One Are You?\", after joining the group worked and taking over this name didn't."
     },
     "CSV" : {
 
@@ -1705,6 +1729,9 @@
     "Delete" : {
 
     },
+    "Delete %@?" : {
+      "comment" : "Alert title before deleting a friend. The placeholder is the friend's first name."
+    },
     "Delete Comment" : {
 
     },
@@ -1715,6 +1742,9 @@
 
     },
     "Delete Expense?" : {
+
+    },
+    "Delete Friend…" : {
 
     },
     "Delete Group" : {
@@ -1769,6 +1799,9 @@
 
     },
     "Direct expenses" : {
+
+    },
+    "Direct expenses (%@)" : {
 
     },
     "Discard Changes" : {
@@ -1829,6 +1862,9 @@
     "Edit Expense" : {
 
     },
+    "Edit Friend" : {
+
+    },
     "Edit Items" : {
 
     },
@@ -1839,6 +1875,9 @@
 
     },
     "Edit Recurring Expense" : {
+
+    },
+    "Edit…" : {
 
     },
     "Education" : {
@@ -1857,6 +1896,9 @@
 
     },
     "Enter a name first." : {
+
+    },
+    "Enter a phone number or an email address." : {
 
     },
     "Enter an amount to add to someone's share, or a minus amount to take off. Everything else is split equally." : {
@@ -2044,6 +2086,9 @@
     "Food" : {
 
     },
+    "For sending them invites and paying them. People in your groups don't see it." : {
+
+    },
     "Friend" : {
       "comment" : "Title of a single friend screen",
       "extractionState" : "manual",
@@ -2097,6 +2142,9 @@
       }
     },
     "From" : {
+
+    },
+    "From a Link" : {
 
     },
     "Fuel" : {
@@ -2222,12 +2270,6 @@
     "Heart" : {
 
     },
-    "Hi %@, I've added you on Splt. Join to see what you owe and add expenses too." : {
-
-    },
-    "Hi %@, I've added you to %@ on Splt. Join to see what you owe and add expenses too." : {
-
-    },
     "Hi %@, a reminder that I'm owed %@ for %@. Thanks." : {
       "localizations" : {
         "en" : {
@@ -2248,7 +2290,13 @@
         }
       }
     },
-    "Hi everyone, I've added you to %@ on Splt. Open the link to join. If it asks, pick your name." : {
+    "Hi %@, join %@ on Splt to see who owes what and add expenses too." : {
+
+    },
+    "Hi %@, join me on Splt to see who owes what and add expenses too." : {
+
+    },
+    "Hi everyone, join %@ on Splt to see who owes what and add expenses too. If it asks, pick your name." : {
 
     },
     "Hidden" : {
@@ -2297,6 +2345,9 @@
       "comment" : "Invite section footer when iCloud is restricted, for example by Screen Time."
     },
     "iCloud is restricted on this iPhone, so shared groups can't be joined here." : {
+
+    },
+    "If they joined, they can see and change it until you remove them in Manage Access. They could still join again while anyone with the link can join." : {
 
     },
     "Import" : {
@@ -2386,7 +2437,7 @@
     "It may have been cut short when it was copied. Ask for it to be sent again." : {
 
     },
-    "It names someone the balance link didn't. Ask for it to be sent again." : {
+    "It names someone the link didn't. Ask for it to be sent again." : {
 
     },
     "Item" : {
@@ -2396,6 +2447,9 @@
 
     },
     "Items" : {
+
+    },
+    "Joining needs an iPhone, but the link shows the balances on any phone." : {
 
     },
     "JSON" : {
@@ -2423,6 +2477,9 @@
       "comment" : "Subject of an invite to a friend for your one-to-one expenses with them."
     },
     "Join me on Splt to see who owes what and add expenses too." : {
+
+    },
+    "Join “%@”?" : {
 
     },
     "Keep Editing" : {
@@ -2766,6 +2823,12 @@
     "Nobody Hidden" : {
 
     },
+    "Nobody can send anything back from the link's page. They can still join." : {
+
+    },
+    "Nobody is matched to you yet. Choose You for your own name, or you're added to the group as one more person." : {
+
+    },
     "Nobody owes anything." : {
 
     },
@@ -2797,12 +2860,6 @@
 
     },
     "Not involved" : {
-
-    },
-    "Not on Splt yet" : {
-      "comment" : "Under a name added by hand: this person doesn't have Splt yet. Shown in the member list, Search, Siri, Shortcuts and Spotlight."
-    },
-    "Not on Splt yet · Invite" : {
 
     },
     "Not settled up" : {
@@ -2898,13 +2955,13 @@
     "Only people who haven't joined Splt can be merged." : {
 
     },
-    "Only people you invited can join this group. An invite link lets anyone who has it join and add expenses." : {
+    "Only people you add in Manage Access can join this group. An invite link lets anyone who has it join and add expenses." : {
 
     },
-    "Only the person who shared this group can make a link anyone can join." : {
+    "Only the person who shared this group can make a link anyone can join. Ask them to send the invite." : {
 
     },
-    "Only the person who shared this group can manage who has access." : {
+    "Only the person who shared this group can manage who has access. Ask them to change it." : {
 
     },
     "Only you get this notification." : {
@@ -2976,6 +3033,9 @@
     "Opens the recurring expense to edit" : {
 
     },
+    "Opens this friend" : {
+
+    },
     "Opens your last payment waiting in To Split, ready to split, or To Split when none is waiting." : {
 
     },
@@ -3008,6 +3068,9 @@
     },
     "Other Ways to Send" : {
 
+    },
+    "Our balances" : {
+      "comment" : "Subject of a shared link with the balances of two people."
     },
     "Owes you" : {
 
@@ -3153,6 +3216,9 @@
 
     },
     "Pets" : {
+
+    },
+    "Phone or Email" : {
 
     },
     "Photo" : {
@@ -3347,9 +3413,6 @@
     },
     "Removing someone here doesn't take the group off their phone. Only the person who shared the group can do that." : {
       "comment" : "Under \"Maya Still Has This Group\", for someone who didn't share the group. The person removed may be the one who shared it."
-    },
-    "Rename" : {
-
     },
     "Rent" : {
 
@@ -3563,16 +3626,7 @@
     "Sending and receiving changes." : {
 
     },
-    "Sends %@ a link made for them" : {
-
-    },
     "Sends payments caught during this Focus to one group, such as a trip." : {
-
-    },
-    "Sent by %@ from a balance link" : {
-
-    },
-    "Sent by %@ from a balance link on %@. Nothing is added until you tap below, and you can edit or delete it afterwards." : {
 
     },
     "Sent. %@ will see it in Splt." : {
@@ -3636,6 +3690,9 @@
 
     },
     "Shared by %@" : {
+
+    },
+    "Shared Expenses" : {
 
     },
     "Shares" : {
@@ -3727,6 +3784,9 @@
     "Shown" : {
 
     },
+    "Shows an invite made for %@" : {
+
+    },
     "Shows the breakdown" : {
 
     },
@@ -3763,6 +3823,9 @@
     "So the others in %@ know who you are." : {
       "comment" : "Under \"What's Your Name?\". %@ is the group's name."
     },
+    "So the people you invite know who you are." : {
+
+    },
     "Some changes haven't reached iCloud yet. Splt keeps trying." : {
       "comment" : "Under the iCloud sync status \"Waiting to Send\"."
     },
@@ -3770,6 +3833,9 @@
       "comment" : "Under the iCloud sync status \"Up to Date\". These are never sent to iCloud."
     },
     "Someone" : {
+
+    },
+    "Someone has already joined as %@. You're in the group under your own name." : {
 
     },
     "Someone Is Missing" : {
@@ -4060,7 +4126,7 @@
     "That group couldn't be found in iCloud. It may have been deleted or is no longer shared." : {
 
     },
-    "That group couldn't be found." : {
+    "That group couldn't be found. If someone else shared it, ask them for a new invite." : {
 
     },
     "That group is no longer available." : {
@@ -4094,6 +4160,12 @@
 
     },
     "That's more than the %@ owed. Swap the direction to record an advance." : {
+
+    },
+    "That's your own name, so nobody was added. If it's someone else, type a name that tells you apart." : {
+
+    },
+    "That's your own name. For someone else with the same name, add their last name too." : {
 
     },
     "The Receipt Changed" : {
@@ -4163,6 +4235,9 @@
 
     },
     "The iCloud storage of the person who shared the group is full. Your changes are safe on this iPhone and will sync once they free up space." : {
+
+    },
+    "The invite link for %@ was closed, or someone was removed from the group, after this link was shared. Share a new link so they can send it again." : {
 
     },
     "The link is made for %@, so joining keeps everything already added for %@." : {
@@ -4240,13 +4315,16 @@
     "They appear in the same expense or payment, so Splt can't combine them automatically. Edit or delete that item first." : {
 
     },
-    "They can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join." : {
-      "comment" : "Under \"Maya Still Has This Group\", for the person who shared the group. \"They\" is the person just removed and \"it\" is the group. Manage Access is a button in the same alert."
+    "They can see and change it until you remove them in Manage Access. They could still join again while anyone with the link can join." : {
+
     },
     "They stay out of your friends, search and reminders on this iPhone." : {
 
     },
     "This amount doesn't fit the currency. Check the decimals." : {
+
+    },
+    "This answers a link for %@ that was shared from another iPhone, or more than six months ago. Only the iPhone that shared the link can add it." : {
 
     },
     "This Can't Be Split" : {
@@ -4255,13 +4333,16 @@
     "This copy was built without iCloud, so your groups stay on this iPhone." : {
 
     },
+    "This group isn't shared anymore. Ask the person who shared it to share it again." : {
+
+    },
     "This Link Doesn't Open" : {
 
     },
-    "This Month" : {
+    "This Link Has Ended" : {
 
     },
-    "This answers a balance link for %@ that was shared from another iPhone, or more than six months ago. Only the iPhone that shared the link can add it." : {
+    "This Month" : {
 
     },
     "This backup was made by a newer version of Splt. Update Splt, then try again. Nothing was changed." : {
@@ -4306,13 +4387,22 @@
     "This group's invite link is off. Ask the person who shared the group to send the invite." : {
 
     },
+    "This invite is too long for a QR code. Go back and send the link instead." : {
+
+    },
     "This invite isn't valid anymore. Ask for a new one." : {
+
+    },
+    "This invite link is broken or was cut short. Ask for a new one." : {
 
     },
     "This is already in %@." : {
 
     },
     "This is already settled up." : {
+
+    },
+    "This link says %@ sent it on %@. Splt can't check that. Nothing is added until you tap below, and you can edit or delete it afterwards." : {
 
     },
     "This looks like money paid back. Record it with Settle Up." : {
@@ -4331,6 +4421,9 @@
 
     },
     "This records a payment the other way, such as an advance." : {
+
+    },
+    "This says %@ sent it for %@, which Splt can't check. It answers a link shared from another iPhone, or more than six months ago. Only the iPhone that shared the link can add it." : {
 
     },
     "This split doesn't add up." : {
@@ -4492,8 +4585,8 @@
     "Use Items Total as Amount" : {
 
     },
-    "Use Manage Access to choose who can join, remove people or stop sharing. Letting only invited people join removes everyone who joined with a link." : {
-      "comment" : "Invite section footer for the owner of a shared group. Manage Access is the button name."
+    "Use Manage Access to choose who can join, remove people or stop sharing. If you stop letting anyone with the link join, everyone who joined with it is removed." : {
+
     },
     "Use the number pad to change it" : {
 
@@ -4570,6 +4663,9 @@
     "What was it for?" : {
 
     },
+    "What we owe each other, from Splt." : {
+
+    },
     "What's Your Name?" : {
       "comment" : "Alert title after joining a group, for someone who hasn't given a name. A name field is below it."
     },
@@ -4639,6 +4735,9 @@
     "You already reminded %@ in Splt today. You can again tomorrow." : {
 
     },
+    "You and %@ are both in the same expense or payment. Edit or delete it, then open the invite again." : {
+
+    },
     "You already split this payment, so nothing was added." : {
       "comment" : "Share sheet: under \"Already Added\", when the payment in the screenshot or text was split before."
     },
@@ -4666,7 +4765,10 @@
     "You can still split any expense differently." : {
 
     },
-    "You don't have permission to do that in this group." : {
+    "You don't have permission to do that in this group. Ask the person who shared it." : {
+
+    },
+    "You don't share a group or any expenses. This can't be undone." : {
 
     },
     "You get" : {
@@ -4752,16 +4854,25 @@
     "You still have debts with other members. Settle up before leaving." : {
 
     },
+    "You still share something with this person, so they can't be deleted." : {
+
+    },
     "You stop seeing this group. The others keep it." : {
 
     },
     "You're all settled up." : {
 
     },
+    "You're already in this group." : {
+
+    },
     "You're even" : {
 
     },
     "You're even: friends owe you %@, and you owe %@." : {
+
+    },
+    "You're matched to both %@ and %@. Match each person once." : {
 
     },
     "You're not involved" : {
@@ -4908,9 +5019,6 @@
     "^[%lld expense](inflect: true) with ^[%lld friend](inflect: true)" : {
 
     },
-    "^[%lld group](inflect: true) will be added as your own, in your iCloud. People in them who aren't you are added as new people, and can be claimed when they join." : {
-
-    },
     "^[%lld member](inflect: true)" : {
 
     },
@@ -5038,9 +5146,6 @@
     },
     "iCloud sync needs attention, so people can't be invited now. Account says what to do." : {
       "comment" : "Invite section footer when sync has an error. Account is the screen that explains the error."
-    },
-    "If they joined, they can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join." : {
-      "comment" : "Under \"Maya May Still Have This Group\", for the person who shared the group. \"They\" is the person just removed and \"it\" is the group. Manage Access is a button in the same alert."
     },
     "is owed %@" : {
 

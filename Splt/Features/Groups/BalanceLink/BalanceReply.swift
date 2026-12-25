@@ -247,10 +247,8 @@ extension BalanceReply: Codable {
         }
     }
 
-    /// On one line and trimmed, so a crafted name can't break a row.
+    /// On one line, with nothing that turns text around, so a crafted name can't break a row or a sentence.
     private static func flat(_ text: String) -> String {
-        text.components(separatedBy: .controlCharacters).joined(separator: " ")
-            .components(separatedBy: .newlines).joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        text.onOneLine
     }
 }

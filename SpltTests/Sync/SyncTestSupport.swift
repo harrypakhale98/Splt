@@ -46,6 +46,24 @@ final class FakeSyncEngine: SyncEngine {
         throw shareError
     }
 
+    func existingShare(of group: GroupID) async throws -> GroupShare {
+        throw shareError
+    }
+
+    /// What reading an invite link finds, or the error it fails with. With neither, the link reads as an
+    /// invite that says nothing about its group.
+    var readInvitation: ((URL, JoinAs?) -> ShareInvitation)?
+    var readError: (any Error)?
+    private(set) var readLinks: [URL] = []
+    /// Runs while a link is being read, to hold the answer back.
+    var whileReading: (@MainActor () async -> Void)?
+    func invitation(for url: URL, claim: JoinAs?) async throws -> ShareInvitation {
+        readLinks.append(url)
+        await whileReading?()
+        if let readError { throw readError }
+        return readInvitation?(url, claim) ?? ShareInvitation(shareURL: url, claim: claim, groupName: nil, sharedBy: nil)
+    }
+
     var acceptError: (any Error)?
     var sharedInviteOnly = false
     func isSharedInviteOnly(group: GroupID) async throws -> Bool { sharedInviteOnly }

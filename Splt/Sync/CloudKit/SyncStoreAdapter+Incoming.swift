@@ -43,6 +43,10 @@ extension SyncStoreAdapter {
         var queueAdds: Set<PersonCopyKey> = []
         var attachmentSlots: [String: [String: String?]] = [:]
         var photosToSend: Set<Int> = []
+        /// Who joined as a name, as each group's copy of it says.
+        var joined: [(key: PersonCopyKey, user: String)] = []
+        /// Copies that lost to a delete made on this device, in case a group in this fetch wants the person back.
+        var held: [String: HeldCopy] = [:]
 
         for record in modifications where !isImpostor(record.recordID.zoneID) {
             if let share = record as? CKShare {
@@ -64,7 +68,31 @@ extension SyncStoreAdapter {
                 copyUpdates.append((key, PersonCopy(systemFields: payload.systemFields, sentModifiedAt: payload.modifiedAt)))
                 payload.zoneName = nil
                 payload.systemFields = nil
-                if let local = try PersonRecord.find(recordName: payload.recordName, in: tracker.context) {
+                let local = try PersonRecord.find(recordName: payload.recordName, in: tracker.context)
+                // a name taken over on this device stays deleted here, whatever its copy says
+                if let local, local.isNameTakenOver, tracker.claimedPlaceholders.person(for: local.id) != nil {
+                    if try nameTakenHereArrived(local, copy: payload, in: record.recordID.zoneID) {
+                        report.requeue.append(record.recordID)
+                    }
+                    continue
+                }
+                // Its record here is dropped a month after iCloud took the delete, while its copy stays in the
+                // group for the other phones. That copy must not come back here as a name nobody joined as.
+                if local == nil, let id = UUID(uuidString: payload.recordName), tracker.claimedPlaceholders.person(for: id) != nil {
+                    continue
+                }
+                // Who joined as a name is noted even when the rest of the copy is older than what is here,
+                // such as a rename made before this phone heard. It goes back out with the name.
+                if let user = takeWhoJoined(from: &payload, local: local, in: key.zoneName) { joined.append((key, user)) }
+                if let local {
+                    if local.deletedAt != nil, local.kind != .me, !payload.modifiedAt.isLaterEdit(than: local.modifiedAt),
+                       (held[payload.recordName]?.payload.modifiedAt ?? .distantPast) <= payload.modifiedAt {
+                        var copy = payload
+                        keepWhoTheyAre(&copy, local: local, record: record)
+                        held[payload.recordName] = HeldCopy(payload: copy, key: key, id: record.recordID)
+                    }
+                    // one taken over elsewhere is only looked at again when its copy has changed
+                    if local.isNameTakenOver, !local.isDirty, !payload.modifiedAt.isLaterEdit(than: local.modifiedAt) { continue }
                     let isForgedMe = local.kind == .me && !isFromMe(record)
                     // other devices keep a forged copy for its date and send it back, so my answer has to be later still
                     if isForgedMe, payload.modifiedAt > local.modifiedAt {
@@ -133,6 +161,13 @@ extension SyncStoreAdapter {
                 metadata.personQueue.formUnion(queueAdds)
             }
         }
+        for (key, user) in joined {
+            tracker.claimedPlaceholders.noteJoined(user, as: key.recordName, in: key.zoneName)
+        }
+        // a group that arrived can list someone deleted on this device, who is then a person here again
+        let taken = try bringBackDeletedPeople(listedBy: payloads.filter { $0.recordType == .group }.map(\.recordName), held: held)
+        if !taken.isEmpty { report.requeue.removeAll { taken.contains($0) } }
+        try settleTakenNames()
         return report
     }
 
@@ -206,10 +241,11 @@ extension SyncStoreAdapter {
         if CloudIdentity.personID(forUserRecordName: author).rawValue == person { return true }
         guard let local = try PersonRecord.find(recordName: person.uuidString, in: tracker.context) else { return false }
         // someone who joined in place of a person added by name keeps that person's id
-        if local.claimedByCloudUserID == author { return true }
+        let joined = local.kind == .placeholder ? whoJoined(as: local, in: payload.zoneName) : local.claimedByCloudUserID
+        if joined == author { return true }
         // a friend without the app picks from a balance link, and a member saves the picks for them.
         // Anyone else is on Splt, even before their own iCloud record arrives here, and picks as themselves.
-        return local.kind == .placeholder && local.claimedByCloudUserID == nil && local.deletedAt == nil
+        return local.kind == .placeholder && joined == nil && local.deletedAt == nil
     }
 
     /// Anyone in a group can rewrite a person in it, which is how a name added by hand gets fixed. Which
@@ -218,15 +254,25 @@ extension SyncStoreAdapter {
     /// what this device already had. The same goes for turning a real person into a name added by hand:
     /// a name can be picked for and taken over by others, so only the person's own devices could ever
     /// say that, and they never do. (The phone or email "Pay with" uses is never taken from a record.)
+    ///
+    /// For a real person this device has no iCloud user for, a record somebody else saved is only believed
+    /// when it names the user their id is made from (`CloudIdentity`). Everyone on Splt has that id, in
+    /// every version, and no member can make one up. Any other user is left out: kept, it would let the
+    /// member who wrote it pass for that person from then on, and say they are a name someone joined as,
+    /// which goes from this device once no group lists it.
+    ///
+    /// A name added by hand is not looked after here. Who joined as it is noted group by group
+    /// (`takeWhoJoined`), before this is called.
     private func keepWhoTheyAre(_ payload: inout SyncPayload, local: PersonRecord, record: CKRecord) {
         guard !isFromMe(record), let author = lastModifier(record) else { return }
         let isThemselves = local.claimedByCloudUserID == author
             || CloudIdentity.personID(forUserRecordName: author).rawValue.uuidString == payload.recordName.uppercased()
-            // someone joining in place of a person added by name says so in this same record
-            || (local.claimedByCloudUserID == nil && payload.fields.string("claimedByCloudUserID") == author)
         guard !isThemselves else { return }
-        if let claimed = local.claimedByCloudUserID, payload.fields.string("claimedByCloudUserID") != claimed {
-            payload.fields.set("claimedByCloudUserID", claimed)
+        let said = payload.fields.string("claimedByCloudUserID")
+        if let claimed = local.claimedByCloudUserID {
+            if said != claimed { payload.fields.set("claimedByCloudUserID", claimed) }
+        } else if local.kind != .placeholder, let said, CloudIdentity.personID(forUserRecordName: said).rawValue != local.id {
+            payload.fields.set("claimedByCloudUserID", nil as String?)
         }
         if local.kind != .placeholder, payload.fields.string("kind") == PersonKind.placeholder.rawValue {
             payload.fields.set("kind", local.kindRaw)
@@ -264,7 +310,9 @@ extension SyncStoreAdapter {
             $0.setCopy(nil, zoneName: zone, recordName: id.recordName)
             $0.personQueue.remove(PersonCopyKey(zoneName: zone, recordName: id.recordName))
         }
-        // someone else removing their copy from a shared group does not remove the person from this device
+        // Someone else removing their copy from a shared group does not remove the person from this device.
+        // It is what deleting a friend looks like on the phone of whoever shared the group, and the name
+        // here is this person's own. A name someone joined as goes another way: its copy stays and says so.
         guard id.zoneID.scope == .privateDatabase, metadata.zonesHoldingCopy(of: id.recordName).isEmpty,
               let local = try PersonRecord.find(recordName: id.recordName, in: tracker.context),
               local.kind != .me else { return nil }

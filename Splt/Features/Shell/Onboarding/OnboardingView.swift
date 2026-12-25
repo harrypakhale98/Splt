@@ -29,6 +29,13 @@ struct OnboardingView: View {
                 .navigationDestination(for: OnboardingPage.self) { screen($0) }
         }
         .accessibilityIdentifier("onboarding")
+        // an invite opened now ends the tour, as a pasted one does, instead of waiting unseen behind it
+        .task(id: router?.inviteDuringTour) {
+            guard let invite = router?.inviteDuringTour else { return }
+            // the invite can be what launched Splt, and the tour can't close while it is still opening
+            await PresentedScreens.waitUntilOpened()
+            if !Task.isCancelled { accept(invite) }
+        }
     }
 
     private func screen(_ page: OnboardingPage) -> some View {
@@ -101,9 +108,10 @@ struct OnboardingView: View {
     }
 
     private func join(_ invite: JoinInvite) {
-        // the name page was skipped, so take the name the invite was made for over a guess from the device
-        if let name = invite.name, !profile.hasChosenName { profile.displayName = name }
-        finish()
+        // The name page was skipped, so no name is saved: not the one the invite was made for, which is
+        // only theirs once they have joined as that person, and not a guess from the device, which
+        // would count as chosen and keep that name from being taken then.
+        finish(savingName: false)
         router?.open(.join(invite))
     }
 
@@ -114,8 +122,11 @@ struct OnboardingView: View {
     }
 
     private func finish() {
-        profile.save()
-        if let services { try? profile.applyName(to: services.people) }
+        finish(savingName: true)
+    }
+
+    private func finish(savingName: Bool) {
+        profile.endTour(savingName: savingName, people: services?.people)
         preferences.onboardingCompleted = true
         dismiss()
     }

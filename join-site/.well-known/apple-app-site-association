@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["DUHVN68KBA.com.harrypakhale.splt"],
+        "components": [
+          {
+            "/": "*",
+            "comment": "Every link here is an invite, so Splt opens them all. Without Splt, the page forwards to splt-app.com."
+          }
+        ]
+      }
+    ]
+  }
+}

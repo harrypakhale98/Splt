@@ -325,6 +325,9 @@ struct UntrustedRecordTests {
         let hana = Person(name: "Hana", kind: .placeholder)
         try people.add(bob)
         try people.add(hana)
+        // Bob is in the group his copy comes from. A name someone joined as that no group lists goes from
+        // the phone (`NameTakenOverTests`), which is not what this is about.
+        try victim.device.services.groups.addMember(bob.id, to: victim.shared.id)
         try FakeCloud().upload(from: victim.device)
         var author = "_mallory"
         victim.adapter.lastModifier = { _ in author }
@@ -361,6 +364,73 @@ struct UntrustedRecordTests {
         )
         try victim.adapter.applyFetched(modifications: [mine], deletions: [])
         #expect(try people.person(id: bob.id)?.kind == .placeholder)
+    }
+
+    /// A name someone joined as goes from the phone once no group lists it and nothing names it. So a member
+    /// who writes that they joined as a real person must not make them such a name: a friend in no group,
+    /// with no expense to their name, would be taken off this phone. Nor may the member's iCloud user stay
+    /// on the friend: the same record arriving again would then seem to come from the friend's own device.
+    @Test func aMemberCannotTakeARealFriendOffThePhoneBySayingTheyJoinedAsThem() throws {
+        let victim = try Victim()
+        let people = victim.device.services.people
+        // a friend this phone has no iCloud user for, in no group and named by nothing
+        let zed = Person(name: "Zed", contactHint: "zed@example.com", kind: .friend)
+        try people.add(zed)
+        try FakeCloud().upload(from: victim.device)
+        victim.adapter.lastModifier = { _ in "_mallory" }
+
+        func forged(daysLater days: Double) -> CKRecord {
+            var fields = personFields(zed, name: "Zed")
+            fields.set("kind", PersonKind.placeholder.rawValue)
+            fields.set("claimedByCloudUserID", "_mallory")
+            return victim.crafted(
+                .person, name: zed.id.description, in: victim.sharedZone, at: Date().addingTimeInterval(days * 86_400), fields: fields
+            )
+        }
+        func zedIsStillAFriend(_ when: Comment) throws {
+            let stored = try people.person(id: zed.id)
+            #expect(stored != nil, when)
+            #expect(stored?.kind == .friend, when)
+            #expect(stored?.claimedByCloudUserID == nil, when)
+            #expect(stored?.contactHint == "zed@example.com", when)
+            #expect(try people.friends().contains { $0.id == zed.id }, when)
+            #expect(victim.adapter.metadata.sweptNames?.contains(zed.id.description) != true, when)
+        }
+
+        try victim.adapter.applyFetched(modifications: [forged(daysLater: 1)], deletions: [])
+        try zedIsStillAFriend("after the forged record")
+
+        // saved again a day later
+        let again = forged(daysLater: 2)
+        try victim.adapter.applyFetched(modifications: [again], deletions: [])
+        try zedIsStillAFriend("after it arrived a second time")
+
+        // and handed over once more when the groups are read again after an update
+        _ = try victim.adapter.applyReread([again])
+        try zedIsStillAFriend("after the groups were read again")
+    }
+
+    /// Other people's phones upload copies of a person, so who a friend is often arrives in a record that
+    /// somebody else saved. It is taken when the friend's id is the one made from that iCloud user, as the
+    /// id of everyone on Splt is, in every version. No member can make that up for another id.
+    @Test func whoAFriendIsStillArrivesInAnotherMembersCopyOfThem() throws {
+        let victim = try Victim()
+        let people = victim.device.services.people
+        let cara = Person(id: CloudIdentity.personID(forUserRecordName: "_cara"), name: "Cara", kind: .friend)
+        try people.add(cara)
+        try FakeCloud().upload(from: victim.device)
+        victim.adapter.lastModifier = { _ in "_mallory" }
+
+        var fields = personFields(cara, name: "Cara")
+        fields.set("claimedByCloudUserID", "_cara")
+        let relayed = victim.crafted(
+            .person, name: cara.id.description, in: victim.sharedZone, at: Date().addingTimeInterval(86_400), fields: fields
+        )
+        try victim.adapter.applyFetched(modifications: [relayed], deletions: [])
+
+        let stored = try #require(try people.person(id: cara.id))
+        #expect(stored.kind == .friend)
+        #expect(stored.claimedByCloudUserID == "_cara")
     }
 
     /// Refusing the rename must not leave the two devices sending their own version back and forth for good.

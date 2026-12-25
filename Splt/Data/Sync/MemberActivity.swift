@@ -60,18 +60,44 @@ struct MemberActivity {
         return try context.fetch(descriptor).first?.createdAt
     }
 
+    /// When somebody last took another person out of the group. Nil when nobody has: leaving is a row in
+    /// the name of the person who left, and does not count.
+    func lastRemovalOfSomeone(in group: GroupID) throws -> Date? {
+        try removals(in: group).filter { $0.actor != $0.person }.map(\.date).max()
+    }
+
     /// When each person was last removed from the group, whoever removed them.
     private func latestRemovals(in group: GroupID) throws -> [PersonID: Date] {
+        var latest: [PersonID: Date] = [:]
+        for removal in try removals(in: group) {
+            latest[removal.person] = max(latest[removal.person] ?? .distantPast, removal.date)
+        }
+        return latest
+    }
+
+    private struct Removal {
+        var person: PersonID
+        var actor: PersonID?
+        var date: Date
+    }
+
+    private func removals(in group: GroupID) throws -> [Removal] {
         let gid: UUID? = group.rawValue
         let kind = ActivityKind.memberRemoved.rawValue
         let rows = try context.fetch(FetchDescriptor<ActivityRecord>(
             predicate: #Predicate { $0.groupID == gid && $0.kindRaw == kind && $0.deletedAt == nil }
         ))
-        var latest: [PersonID: Date] = [:]
-        for row in rows {
-            guard case .memberRemoved(let person)? = ActivityEntry(row)?.event else { continue }
-            latest[person] = max(latest[person] ?? .distantPast, row.createdAt)
+        return rows.compactMap { row in
+            guard case .memberRemoved(let person)? = ActivityEntry(row)?.event else { return nil }
+            return Removal(person: person, actor: row.actorID.map(PersonID.init(rawValue:)), date: row.createdAt)
         }
-        return latest
+    }
+}
+
+extension DataServices {
+    /// When somebody last took another person out of the group, as far as this phone has heard. Links
+    /// made before that no longer bring anything into it (`BalanceReplyStore`).
+    func lastRemoval(in group: GroupID) -> Date? {
+        (try? MemberActivity(context: environment.context).lastRemovalOfSomeone(in: group)) ?? nil
     }
 }

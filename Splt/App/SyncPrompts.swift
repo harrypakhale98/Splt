@@ -56,8 +56,12 @@ final class SyncPrompts {
     /// A join link waiting for the person to say yes. Anyone can send one, so nothing is joined, and
     /// no name is taken from it, until they do.
     var confirming: JoinInvite?
+    /// What iCloud's own record of each invite says about it, which the question shows.
+    private var details: [JoinInvite: JoinDetails] = [:]
     /// Why the last invitation couldn't be accepted.
     var failure: String?
+    /// True when the invitation that failed was kept, so the alert offers to try it again.
+    private(set) var failureCanBeRetried = false
     /// Groups that went from this phone without the person leaving them.
     var takenAway: [TakenAwayGroup] = []
 
@@ -73,6 +77,23 @@ final class SyncPrompts {
 
     init(shouldAskNotifications: @escaping @MainActor () -> Bool = { NotificationAsk.shouldAsk() }) {
         self.shouldAskNotifications = shouldAskNotifications
+    }
+
+    /// An invite link was read from iCloud: ask whether to join, with what the share says about itself.
+    func ask(_ invite: JoinInvite, details: JoinDetails) {
+        self.details[invite] = details
+        confirming = invite
+    }
+
+    /// The group's name and who shared it, for an invite that was read. Empty for one that was not.
+    func details(for invite: JoinInvite?) -> JoinDetails {
+        invite.flatMap { details[$0] } ?? JoinDetails()
+    }
+
+    /// An invitation could not be read or joined. `canRetry` when it was kept to be tried again.
+    func failed(_ message: String, canRetry: Bool) {
+        failure = message
+        failureCanBeRetried = canRetry
     }
 
     /// A group was just joined: ask which one they are when `claim` has someone, then the rest.
@@ -126,7 +147,11 @@ final class SyncPrompts {
         guard let shown = showing else { return }
         // only what was shown: something newer may have come in meanwhile
         switch shown {
-        case .confirmJoin(let invite): if confirming == invite { confirming = nil }
+        case .confirmJoin(let invite):
+            if confirming == invite {
+                confirming = nil
+                details[invite] = nil
+            }
         case .joinFailed(let message): if failure == message { failure = nil }
         case .whichOne(let asked): if claim == asked { claim = nil }
         case .name(let asked): if name == asked { name = nil }
@@ -158,6 +183,25 @@ final class SyncPrompts {
     }
 }
 
+/// What a group's own share says about an invite to it: the group's name and who shared it. It is read
+/// from iCloud before the person is asked to join, and never taken from the link, which anyone can write.
+struct JoinDetails: Hashable, Sendable {
+    var groupName: String?
+    var sharedBy: String?
+
+    var title: String {
+        guard let groupName else { return String(localized: "Join This Group?") }
+        return String(localized: "Join “\(groupName)”?")
+    }
+
+    var message: String {
+        guard let sharedBy else {
+            return String(localized: "Only join groups from people you know. They'll see your iCloud name, and the group's expenses will appear in Splt.")
+        }
+        return String(localized: "\(sharedBy) shared this group. Only join groups from people you know. They'll see your iCloud name, and the group's expenses will appear in Splt.")
+    }
+}
+
 /// "What's Your Name?", asked after joining a group by someone who never gave one. Without it their
 /// profile is called "You", which is never sent, so the others can't tell who they are.
 struct NameQuestion: Hashable, Sendable {
@@ -185,6 +229,8 @@ struct NameQuestion: Hashable, Sendable {
     @MainActor
     static func isNeeded(services: DataServices, profile: AccountProfile = .shared) -> Bool {
         guard !profile.hasChosenName else { return false }
+        // they joined as a name that becomes theirs as soon as iCloud has taken this phone's word
+        guard !services.claimedPlaceholders.hasNameWanted else { return false }
         let name = (try? services.people.me())?.name ?? ""
         return name.isEmpty || name == String(localized: "You")
     }

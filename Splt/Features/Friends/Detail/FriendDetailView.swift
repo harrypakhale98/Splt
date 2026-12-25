@@ -35,14 +35,13 @@ private struct FriendDetailContent: View {
     @State private var settleRequest: SettleRequest?
     @State private var expenseTarget: ExpenseTarget?
     @State private var showsRemind = false
-    @State private var showsRename = false
+    @State private var showsEdit = false
     @State private var showsMerge = false
     /// The invite made for this person, while it is being sent.
     @State private var inviteRequest: InviteRequest?
     /// The person the block alert asks about, while it shows.
     @State private var blockTarget: Person?
-    @State private var newName = ""
-    private let visibility = FriendVisibilityStore()
+    @State private var asksToDelete = false
 
     init(friendID: PersonID, services: DataServices) {
         _model = State(initialValue: FriendDetailModel(friendID: friendID, services: services))
@@ -82,6 +81,11 @@ private struct FriendDetailContent: View {
                 RemindSheet(friend: friend, owed: model.owedToYou, groupNames: model.groupNamesOwedToYou)
             }
         }
+        .sheet(isPresented: $showsEdit, onDismiss: model.refresh) {
+            if let friend = model.friend, let services {
+                EditFriendView(friend: friend, services: services)
+            }
+        }
         .sheet(isPresented: $showsMerge) {
             if let friend = model.friend, let services {
                 MergeFriendView(placeholder: friend, services: services, merger: LivePlaceholderMerger(services: services)) { target in
@@ -94,15 +98,20 @@ private struct FriendDetailContent: View {
             expenseTarget = nil
             showsRemind = false
             showsMerge = false
+            showsEdit = false
             inviteRequest = nil
         }
-        .alert("Rename", isPresented: $showsRename) {
-            TextField("Name", text: $newName)
-            Button("Save") { model.rename(to: newName) }
-                .disabled(newName.tidied.isEmpty)
-            Button("Cancel", role: .cancel) {}
+        .blockConfirmation(for: $blockTarget) { _ in
+            model.perform(.block)
+            dismiss()
         }
-        .blockConfirmation(for: $blockTarget) { _ in setVisibility(.blocked) }
+        // an alert, as for Block: both are asked from the menu
+        .alert("Delete \(ReminderMessage.firstName(model.friend?.name ?? ""))?", isPresented: $asksToDelete) {
+            Button("Delete", role: .destructive) { if model.delete() { dismiss() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You don't share a group or any expenses. This can't be undone.")
+        }
         .alert("Couldn't Finish", isPresented: errorBinding) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -119,7 +128,8 @@ private struct FriendDetailContent: View {
         Section {
             FriendHero(
                 friend: friend, balance: model.groupRows.flatMap(\.amounts), canSettle: model.settleRequest != nil,
-                invite: model.inviteOffer(canSend: GroupInvites.canSend),
+                invite: model.inviteOffer(canSend: GroupInvites.canSend), inviteProblem: GroupInvites.unavailableReason,
+                groupNames: model.groupNames,
                 onInvite: { inviteRequest = model.inviteRequest(for: $0) },
                 onSettle: { settleRequest = model.settleRequest },
                 onAdd: { expenseTarget = model.expenseGroup().map(ExpenseTarget.init) }
@@ -213,10 +223,7 @@ private struct FriendDetailContent: View {
             }
         }
         ToolbarItem(placement: .secondaryAction) {
-            Button("Rename", systemImage: "pencil") {
-                newName = friend.name
-                showsRename = true
-            }
+            Button("Edit\u{2026}", systemImage: "pencil") { showsEdit = true }
         }
         // only for a name nobody has joined as: someone who joined as a name is on Splt, like any other friend
         if friend.isWithoutTheApp {
@@ -224,10 +231,32 @@ private struct FriendDetailContent: View {
                 Button("Merge With\u{2026}", systemImage: "person.2.badge.gearshape") { showsMerge = true }
             }
         }
-        ToolbarItem(placement: .secondaryAction) {
-            Button("Hide", systemImage: "eye.slash") { setVisibility(.hidden) }
+        ToolbarItemGroup(placement: .secondaryAction) {
+            ForEach(model.visibilityActions, id: \.self) { action in
+                visibilityButton(action, for: friend)
+            }
         }
-        ToolbarItem(placement: .secondaryAction) {
+        if model.canDelete {
+            ToolbarItem(placement: .secondaryAction) {
+                Button("Delete Friend\u{2026}", systemImage: "trash", role: .destructive) { asksToDelete = true }
+            }
+        }
+    }
+
+    /// The words and symbols Hidden and Blocked uses.
+    @ViewBuilder
+    private func visibilityButton(_ action: FriendDetailModel.VisibilityAction, for friend: Person) -> some View {
+        switch action {
+        case .show:
+            Button("Show in Friends", systemImage: "eye") { model.perform(.show) }
+        case .unblock:
+            Button("Unblock", systemImage: "hand.raised.slash") { model.perform(.unblock) }
+        case .hide:
+            Button("Hide", systemImage: "eye.slash") {
+                model.perform(.hide)
+                dismiss()
+            }
+        case .block:
             Button("Block\u{2026}", systemImage: "nosign", role: .destructive) { blockTarget = friend }
         }
     }
@@ -236,17 +265,6 @@ private struct FriendDetailContent: View {
 
     private var errorBinding: Binding<Bool> {
         Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-    }
-
-    /// The store tells the Friends list, which refreshes before this screen finishes closing.
-    private func setVisibility(_ state: FriendVisibilityStore.State) {
-        visibility.set(state, for: model.friendID)
-        if state == .blocked {
-            // a reminder that is already scheduled must not arrive for someone you blocked
-            let friend = model.friendID
-            Task { await ReminderScheduler().cancel(for: friend) }
-        }
-        dismiss()
     }
 
     private func openPendingSettle() {

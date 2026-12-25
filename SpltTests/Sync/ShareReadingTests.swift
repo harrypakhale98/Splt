@@ -44,10 +44,20 @@ struct ShareReadingTests {
 
         /// The share as a fetch hands it over, with these people in it. `createdAt` is when iCloud made
         /// it. Without one it is as a share built on the device, or a reading from before dates were kept.
-        func fetchShare(_ participants: [ParticipantSnapshot], createdAt: Date? = nil) throws {
+        /// `isOpen` when anyone with its link can join.
+        func fetchShare(_ participants: [ParticipantSnapshot], createdAt: Date? = nil, isOpen: Bool = false) throws {
             coordinator.participants = { _ in participants }
             coordinator.shareCreatedAt = { _ in createdAt }
-            try coordinator.fetchedRecords(modifications: [CKShare(recordZoneID: zone)], deletions: [])
+            let share = CKShare(recordZoneID: zone)
+            share.publicPermission = isOpen ? .readWrite : .none
+            try coordinator.fetchedRecords(modifications: [share], deletions: [])
+        }
+
+        /// The groups whose invite link this phone is told has ended, from now on.
+        func endedLinks() -> Recorder<GroupID> {
+            let ended = Recorder<GroupID>()
+            coordinator.onLinkEnded = { ended.append($0) }
+            return ended
         }
 
         func person(_ userRecordName: String) throws -> Person {
@@ -368,6 +378,122 @@ struct ShareReadingTests {
         try owner.coordinator.fetchedRecords(modifications: [], deletions: [(owner.zone.zoneWideShareID, "cloudkit.share")])
         #expect(owner.reading == .notShared)
         #expect(owner.store.status(of: sam, in: owner.group) == .notJoinedYet)
+    }
+
+    // MARK: A link that has ended
+
+    @Test func closingTheLinkEndsWhatWasHandedOutWithIt() throws {
+        let owner = try Owner()
+        let ended = owner.endedLinks()
+        // the first look at a share says nothing about what it was before
+        try owner.fetchShare(ownerAndSam, isOpen: true)
+        #expect(ended.values.isEmpty)
+        // nor does someone joining, or the same share read again
+        try owner.fetchShare(ownerAndSam + [participant("_priya")], isOpen: true)
+        try owner.fetchShare(ownerAndSam + [participant("_priya")], isOpen: true)
+        #expect(ended.values.isEmpty)
+
+        // only invited people can join now
+        try owner.fetchShare(ownerAndSam + [participant("_priya")])
+        #expect(ended.values == [owner.group])
+        // which is said once, and opening it again ends nothing more
+        try owner.fetchShare(ownerAndSam + [participant("_priya")])
+        try owner.fetchShare(ownerAndSam + [participant("_priya")], isOpen: true)
+        #expect(ended.values == [owner.group])
+    }
+
+    @Test func aReadingFromAnEarlierVersionNeverSaysTheLinkClosed() throws {
+        let owner = try Owner()
+        // kept before it was written down whether the link was open
+        owner.device.adapter.updateMetadata {
+            $0.shareReadings = [owner.zone.zoneName: ShareReading(isShared: true, isOwner: true, accepted: ["_me", "_sam"], modifiedAt: nil)]
+        }
+        let ended = owner.endedLinks()
+        try owner.fetchShare(ownerAndSam)
+        #expect(ended.values.isEmpty)
+    }
+
+    @Test func stoppingSharingOrSharingAnewEndsTheLink() throws {
+        let owner = try Owner()
+        let ended = owner.endedLinks()
+        let made = Date(timeIntervalSince1970: 1_750_000_000)
+        try owner.fetchShare(ownerAndSam, createdAt: made, isOpen: true)
+        // the same share, whose date comes back a hair apart
+        try owner.fetchShare(ownerAndSam + [participant("_priya")], createdAt: made.addingTimeInterval(0.4), isOpen: true)
+        #expect(ended.values.isEmpty)
+        // stopped and shared again while this phone was not looking
+        try owner.fetchShare(ownerAndSam, createdAt: made.addingTimeInterval(3600), isOpen: true)
+        #expect(ended.values == [owner.group])
+
+        try owner.coordinator.fetchedRecords(modifications: [], deletions: [(owner.zone.zoneWideShareID, "cloudkit.share")])
+        #expect(ended.values == [owner.group, owner.group])
+    }
+
+    @Test func takingSomeoneOffTheShareEndsTheLinkButLeavingDoesNot() throws {
+        let owner = try Owner()
+        let casey = try owner.addFriend("_casey", name: "Casey")
+        _ = try owner.addFriend("_dana", name: "Dana")
+        let ended = owner.endedLinks()
+        let me = participant(nil, current: true, owner: true)
+        try owner.fetchShare([me, participant("_casey"), participant("_dana")], isOpen: true)
+
+        // Casey left: she went off the group's list, and then off the share
+        try owner.device.services.groups.removeMember(casey.id, from: owner.group)
+        try owner.fetchShare([me, participant("_dana")], isOpen: true)
+        #expect(ended.values.isEmpty)
+        // Dana was taken off in Manage Access, which leaves her on the group's list
+        try owner.fetchShare([me], isOpen: true)
+        #expect(ended.values == [owner.group])
+    }
+
+    @Test func aGroupSomeoneElseSharedThatGoesEndsTheLinksGivenOutHere() throws {
+        let populated = try PopulatedDevice()
+        let coordinator = SyncCoordinator(services: populated.device.services, adapter: populated.device.adapter)
+        try coordinator.begin(user: "_me")
+        let ended = Recorder<GroupID>()
+        coordinator.onLinkEnded = { ended.append($0) }
+        let zone = CKRecordZone.ID(zoneName: populated.zone, ownerName: "_owner")
+        populated.device.adapter.registerZone(zone)
+        // a zone that only borrows the group's name says nothing about it
+        try coordinator.fetchedZones(modified: [], deleted: [(CKRecordZone.ID(zoneName: populated.zone, ownerName: "_mallory"), .deleted)])
+        #expect(ended.values.isEmpty)
+        try coordinator.fetchedZones(modified: [], deleted: [(zone, .deleted)])
+        #expect(ended.values == [populated.group.id])
+    }
+
+    /// Someone removed in Splt, by anyone, is read from the group's activity instead.
+    @Test func theLastRemovalIsOfSomeoneBySomeoneElse() throws {
+        let owner = try Owner()
+        let services = owner.device.services
+        let start = owner.device.clock.start
+        #expect(services.lastRemoval(in: owner.group) == nil)
+        // leaving is a row in your own name
+        try owner.fetchRow(by: owner.populated.priya.id, .memberRemoved(owner.populated.priya.id), at: start.addingTimeInterval(900))
+        #expect(services.lastRemoval(in: owner.group) == nil)
+        try owner.fetchRow(by: owner.populated.priya.id, .memberRemoved(owner.populated.sam.id), at: start.addingTimeInterval(500))
+        try owner.fetchRow(by: owner.populated.sam.id, .memberAdded(owner.populated.priya.id), at: start.addingTimeInterval(950))
+        #expect(services.lastRemoval(in: owner.group) == start.addingTimeInterval(500))
+        #expect(services.lastRemoval(in: GroupID()) == nil)
+    }
+
+    // MARK: Another account
+
+    @Test func onlyAnotherICloudAccountCountsAsAChangeOfAccount() throws {
+        let populated = try PopulatedDevice()
+        let coordinator = SyncCoordinator(services: populated.device.services, adapter: populated.device.adapter)
+        let changes = Recorder<Int>()
+        coordinator.onAccountChanged = { changes.append(1) }
+        try coordinator.begin(user: "_me")
+        try coordinator.accountChanged(.signedOut)
+        try coordinator.accountChanged(.signedIn(user: "_me"))
+        try coordinator.accountChanged(.switched(to: "_me"))
+        #expect(changes.values.isEmpty)
+        try coordinator.accountChanged(.switched(to: "_other"))
+        #expect(changes.values.count == 1)
+        // or one found at the next launch
+        coordinator.end()
+        try coordinator.begin(user: "_third")
+        #expect(changes.values.count == 2)
     }
 
     @Test func aPhoneThatJoinedNeverSaysAFriendHasNotJoined() throws {

@@ -35,16 +35,24 @@ struct ShareService {
     /// Invitees can read and write. Without `anyoneWithLink` nobody can join without being invited by
     /// name; with it, anyone who has the link can join, which is what a link or QR code needs.
     /// A share that is already open is never closed here; the owner does that in the invite sheet.
-    func prepare(zoneID: CKRecordZone.ID, title: String, anyoneWithLink: Bool = false) async throws -> CKShare {
+    /// The title is set when the share is made and then left alone, unless `retitles`: a share whose
+    /// title must not stay as it is gets the new one, and nothing else about it changes.
+    func prepare(
+        zoneID: CKRecordZone.ID, title: String, anyoneWithLink: Bool = false, retitles: Bool = false
+    ) async throws -> CKShare {
         let share: CKShare
         if let existing = try await existingShare(zoneID: zoneID, in: privateDatabase) {
-            guard anyoneWithLink, existing.publicPermission == .none else { return existing }
+            let opens = anyoneWithLink && existing.publicPermission == .none
+            let renames = retitles && (existing[CKShare.SystemFieldKey.title] as? String) != title
+            guard opens || renames else { return existing }
             share = existing
+            if renames { share[CKShare.SystemFieldKey.title] = title as NSString }
+            if opens { share.publicPermission = .readWrite }
         } else {
             share = CKShare(recordZoneID: zoneID)
             share[CKShare.SystemFieldKey.title] = title as NSString
+            share.publicPermission = anyoneWithLink ? .readWrite : .none
         }
-        share.publicPermission = anyoneWithLink ? .readWrite : .none
         guard let saved = try await privateDatabase.saveRecord(share) as? CKShare else {
             throw SyncError.notReady
         }

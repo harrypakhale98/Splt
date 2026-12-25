@@ -25,7 +25,7 @@ final class Router {
             open(link)
         }
     }
-    @ObservationIgnored private var waitingLink: DeepLink?
+    private var waitingLink: DeepLink?
 
     /// A form saved its work while still open, so it holds nothing back any more. Returns true when a link
     /// was waiting and has just opened, which then wins over whatever the form would open.
@@ -45,6 +45,21 @@ final class Router {
     /// True from when the tour is asked for until its cover has finished closing. Alerts and sheets
     /// that sync raises wait for it, since they can't show over the cover.
     private(set) var isTourUp = false
+
+    /// An invite opened while the tour shows. The tour ends for it, as it does for a pasted one. Nil once the
+    /// tour is closing, since the invite then opens by itself.
+    var inviteDuringTour: PastedInvite? {
+        guard showsOnboarding else { return nil }
+        return switch waitingLink {
+        case .join(let invite): .group(invite)
+        case .invite(let invite): .friend(invite)
+        default: nil
+        }
+    }
+
+    /// Whether the invite opened while the tour is up couldn't be read.
+    var isInviteDuringTourBroken: Bool { isTourUp && waitingLink == .brokenJoin }
+
     private var showsTourAfterSheet = false
     /// A sheet the tour asked for on its way out, opened once the tour has closed, since a sheet
     /// can't open while the full screen cover is still going.
@@ -59,6 +74,10 @@ final class Router {
     var pendingPayment: UUID?
     /// A group invite made for one person, waiting for sync to accept it.
     var pendingJoin: JoinInvite?
+    /// A join link that couldn't be read was opened, waiting to be said.
+    var hasBrokenJoin = false
+    /// A page of Splt's website to open in the browser, for a link there that Splt can't show itself.
+    var webPage: URL?
 
     var friendsPath: [Route] = []
     var groupsPath: [Route] = []
@@ -160,7 +179,10 @@ final class Router {
             if !hasUnsavedForm, !isTourUp { openAccount() }
             return true
         }
-        guard let link = DeepLink(url: url) else { return false }
+        guard let link = DeepLink(url: url) else {
+            webPage = DeepLink.webPage(for: url)
+            return webPage != nil
+        }
         open(link)
         return true
     }
@@ -223,6 +245,9 @@ final class Router {
         case .join(let invite):
             sheet = nil
             pendingJoin = invite
+        case .brokenJoin:
+            sheet = nil
+            hasBrokenJoin = true
         case .reply(let packed):
             // set after the sheet, whose change clears a reply that was showing before
             sheet = .reviewReply

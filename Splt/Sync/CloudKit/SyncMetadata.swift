@@ -66,6 +66,10 @@ struct SyncMetadata: Codable, Equatable, Sendable {
     /// here: it is not a synced field and not in a backup. A zone with no entry has not had its share read
     /// by this version yet. Optional for the same reason.
     var shareReadings: [String: ShareReading]?
+    /// Names this device took off its own list because someone joined as them elsewhere. These come back
+    /// when a group lists them or a record names them after all. A friend the person deleted is not one of
+    /// them, and comes back another way. Optional for the same reason.
+    var sweptNames: Set<String>?
 
     func isDetached(zoneName: String) -> Bool {
         detachedZones?.contains(zoneName) == true

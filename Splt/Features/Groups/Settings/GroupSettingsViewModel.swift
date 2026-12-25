@@ -42,8 +42,8 @@ final class GroupSettingsViewModel {
                 return String(localized: "Removing someone here doesn't take the group off their phone. Only the person who shared the group can do that.")
             }
             return isCertain
-                ? String(localized: "They can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join.")
-                : String(localized: "If they joined, they can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join.")
+                ? String(localized: "They can see and change it until you remove them in Manage Access. They could still join again while anyone with the link can join.")
+                : String(localized: "If they joined, they can see and change it until you remove them in Manage Access. They could still join again while anyone with the link can join.")
         }
     }
 
@@ -181,6 +181,17 @@ final class GroupSettingsViewModel {
 
     var isTrip: Bool { group?.kind == .trip }
 
+    /// Your one-to-one expenses with a friend. It is always the two of you, called after the other person,
+    /// so nobody is added or removed and it has no name to type.
+    var isDirect: Bool { group?.kind == .friend }
+
+    /// What the group is called: its name, or for a one-to-one group the other person's.
+    var title: String {
+        guard let group else { return "" }
+        let members = Dictionary(memberRows.map { ($0.id, $0.person) }, uniquingKeysWith: { first, _ in first })
+        return DirectGroupName.title(of: group, me: myRow?.id, people: members)
+    }
+
     var trimmedName: String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -232,7 +243,7 @@ final class GroupSettingsViewModel {
     // MARK: Cover photo
 
     /// A friend group is hidden behind a person, so it never has a cover.
-    var canHaveCover: Bool { group.map { $0.kind != .friend } ?? false }
+    var canHaveCover: Bool { group != nil && !isDirect }
 
     var coverFileName: String? { group?.shownCoverFileName }
 
@@ -346,7 +357,7 @@ final class GroupSettingsViewModel {
     /// Removes the person if they are square, otherwise explains why not. Someone who keeps the group on
     /// their phone is said to, in `keptAccess`.
     func remove(_ row: MemberRow) {
-        guard !row.isMe else { return }
+        guard !row.isMe, !isDirect else { return }
         if let reason = removalBlock(for: row) {
             blockedMessage = reason
             return
@@ -384,7 +395,7 @@ final class GroupSettingsViewModel {
     @discardableResult
     func addMember(named rawName: String, contactHint: String? = nil) -> Bool {
         let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
+        guard !trimmed.isEmpty, !isDirect else { return false }
         let same = { (person: Person) in
             person.name.compare(trimmed, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
         }
@@ -412,19 +423,17 @@ final class GroupSettingsViewModel {
     /// Return in the name field. A name friends match adds the first of them not yet in the group,
     /// so a half-typed "ruc" is Ruchita, never a new person called Ruc. When everyone it matches is
     /// already in, it says so. A name no friend matches is a new person, unless it is the whole name of
-    /// someone blocked, who is then added themselves.
-    func addTypedMember(_ query: String) {
+    /// someone blocked, who is then added themselves. Returns true when someone was added.
+    @discardableResult
+    func addTypedMember(_ query: String) -> Bool {
         let matches = friendSuggestions(for: query)
         // a blocked person's whole name means them, never a friend whose longer name starts the same
         guard let first = matches.first, blockedPerson(named: query) == nil else {
-            addMember(named: query)
-            return
+            return addMember(named: query)
         }
-        if let friend = matches.first(where: { !isMember($0) }) {
-            addMember(friend)
-        } else {
-            errorMessage = String(localized: "\(first.name) is already in this group.")
-        }
+        if let friend = matches.first(where: { !isMember($0) }) { return addMember(friend) }
+        errorMessage = String(localized: "\(first.name) is already in this group.")
+        return false
     }
 
     /// What is still typed in the name field when Done is tapped, added as Return would. Someone already
@@ -432,7 +441,7 @@ final class GroupSettingsViewModel {
     func addLeftoverMember(_ query: String) -> Bool {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         // a member's whole name means them, never a friend whose longer name starts the same
-        guard !trimmed.isEmpty, !memberRows.contains(where: { FriendMatcher.isWholeName(trimmed, of: $0.person) }) else { return true }
+        guard !isDirect, !trimmed.isEmpty, !memberRows.contains(where: { FriendMatcher.isWholeName(trimmed, of: $0.person) }) else { return true }
         if blockedPerson(named: trimmed) != nil { return addMember(named: trimmed) }
         let matches = friendSuggestions(for: trimmed)
         if let friend = matches.first(where: { !isMember($0) }) { return addMember(friend) }
@@ -456,7 +465,8 @@ final class GroupSettingsViewModel {
 
     @discardableResult
     func addMember(_ person: Person) -> Bool {
-        perform { try groups.addMember(person.id, to: groupID) }
+        guard !isDirect else { return false }
+        return perform { try groups.addMember(person.id, to: groupID) }
     }
 
     func isMember(_ person: Person) -> Bool {
@@ -585,7 +595,8 @@ final class GroupSettingsViewModel {
     }
 
     func report() throws -> GroupReport {
-        guard let group = try groups.group(id: groupID) else { throw DataError.notFound("group \(groupID)") }
+        guard var group = try groups.group(id: groupID) else { throw DataError.notFound("group \(groupID)") }
+        if isDirect { group.name = title }
         let everyone = Dictionary(try people.allPeople().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return GroupReport(
             group: group,
@@ -619,7 +630,7 @@ final class GroupSettingsViewModel {
         let name: String
         if let format = kind.format {
             content = .data(try groups.export(group: groupID, format: format))
-            name = try groups.group(id: groupID)?.name ?? ""
+            name = isDirect ? title : try groups.group(id: groupID)?.name ?? ""
         } else {
             let report = try report()
             content = .pdf(report, locale)

@@ -20,13 +20,22 @@ final class AddFriendModel {
 
     enum Failure: Error, Equatable {
         case emptyName
+        /// An invite this phone sent.
+        case ownInvite
+        /// Your own name, typed.
         case yourself
+        /// Your own name on a contact or on an invite, where there is nothing to type a last name into.
+        case sameNameAsYou
     }
 
     var name = ""
     var errorMessage: String?
 
     private(set) var me: Person?
+    /// Everyone you split with, for the rows under the name field. Blocked people are left out.
+    private(set) var friends: [Person] = []
+    /// Never offered, only recognised by their whole name, so typing it doesn't make a second person.
+    @ObservationIgnored private var blocked: [Person] = []
 
     /// What invites from this phone called you, which Account keeps in step with your name.
     static let inviteNameKey = "friends.inviteName"
@@ -44,16 +53,53 @@ final class AddFriendModel {
         let saved = defaults.string(forKey: Self.inviteNameKey) ?? ""
         let fallback = me.map(\.name).flatMap { $0 == String(localized: "You") ? nil : $0 } ?? ""
         inviteName = saved.isEmpty ? fallback : saved
+        loadFriends()
+    }
+
+    private func loadFriends() {
+        let blockedIDs = visibility.ids(in: .blocked)
+        let everyone = (try? people.friends()) ?? []
+        friends = everyone.filter { !blockedIDs.contains($0.id) }
+        blocked = everyone.filter { blockedIDs.contains($0.id) }
     }
 
     var canAddByName: Bool { !name.tidied.isEmpty }
 
+    // MARK: Suggestions
+
+    /// Friends the half-typed name could mean, as in New Group and Group Settings.
+    var suggestions: [Person] { FriendMatcher.matches(for: name, in: friends) }
+
+    /// Whether the rows offer the typed name as a new person: only when friends match it, since otherwise
+    /// Return already does that, and nobody here has that whole name.
+    var offersNewPerson: Bool {
+        !suggestions.isEmpty && !(friends + blocked).contains { FriendMatcher.isWholeName(name, of: $0) }
+            && !OwnName.matches(name, me: me)
+    }
+
+    /// A tap on a suggested friend. They are here already, so nobody is added.
+    func choose(_ friend: Person) -> Result {
+        name = ""
+        return addAgain(friend)
+    }
+
+    /// Return in the name field, read as everywhere else people are added: a half-typed "ruc" is Ruchita,
+    /// never a new person called Ruc. The rows add someone new by that name.
+    func addTyped() -> Result? {
+        // a blocked person's whole name means them, never a friend whose longer name starts the same
+        if let friend = suggestions.first, !blocked.contains(where: { FriendMatcher.isWholeName(name, of: $0) }) {
+            return choose(friend)
+        }
+        return addByName()
+    }
+
     // MARK: Adding
 
+    /// Adds the typed name, or finds the friend who has exactly that name.
     @discardableResult
     func addByName() -> Result? {
         do {
-            let result = try add(name: name, contactHint: nil, kind: .placeholder)
+            let result = try add(name: name, contactHint: nil, kind: .placeholder, isTyped: true)
             name = ""
             return result
         } catch {
@@ -67,8 +113,12 @@ final class AddFriendModel {
         for contact in contacts {
             if let existing = contact.existingID, let person = try? people.person(id: existing) {
                 results.append(addAgain(person))
-            } else if let result = try? add(name: contact.name, contactHint: contact.contactHint, kind: .placeholder) {
-                results.append(result)
+                continue
+            }
+            do {
+                results.append(try add(name: contact.name, contactHint: contact.contactHint, kind: .placeholder))
+            } catch {
+                errorMessage = message(for: error)
             }
         }
         return results
@@ -82,10 +132,10 @@ final class AddFriendModel {
     func accept(_ invite: FriendInvite) -> Result? {
         do {
             if let id = invite.personID.map(PersonID.init(rawValue:)) {
-                if id == me?.id { throw Failure.yourself }
+                if id == me?.id { throw Failure.ownInvite }
                 if let known = try people.person(id: id) { return addAgain(known) }
             } else if isMyInviteName(invite.name) {
-                throw Failure.yourself
+                throw Failure.ownInvite
             }
             return try add(name: invite.name, contactHint: nil, kind: .placeholder)
         } catch {
@@ -94,7 +144,7 @@ final class AddFriendModel {
         }
     }
 
-    private func add(name: String, contactHint: String?, kind: PersonKind) throws -> Result {
+    private func add(name: String, contactHint: String?, kind: PersonKind, isTyped: Bool = false) throws -> Result {
         let tidy = name.tidied
         guard !tidy.isEmpty else { throw Failure.emptyName }
         let matches = try people.friends().filter { Self.sameName($0.name, tidy) }
@@ -103,8 +153,10 @@ final class AddFriendModel {
             ?? matches.first(where: { visibility.state(of: $0.id) == .hidden }) ?? matches.first {
             return addAgain(match)
         }
+        if OwnName.matches(tidy, me: me) { throw isTyped ? Failure.yourself : Failure.sameNameAsYou }
         let person = Person(name: tidy, contactHint: contactHint, kind: kind)
         try people.add(person)
+        loadFriends()
         return .created(person)
     }
 
@@ -128,7 +180,9 @@ final class AddFriendModel {
     private func message(for error: any Error) -> String {
         switch error as? Failure {
         case .emptyName: String(localized: "Enter a name first.")
-        case .yourself: String(localized: "That invite is from you.")
+        case .ownInvite: String(localized: "That invite is from you.")
+        case .yourself: String(localized: "That's your own name. For someone else with the same name, add their last name too.")
+        case .sameNameAsYou: String(localized: "That's your own name, so nobody was added. If it's someone else, type a name that tells you apart.")
         default: String(localized: "Something went wrong. Try again.")
         }
     }

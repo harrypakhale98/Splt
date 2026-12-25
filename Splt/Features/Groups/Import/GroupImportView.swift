@@ -273,7 +273,7 @@ private struct GroupImportContent: View {
                     )) {
                         Text("New Person").tag(MemberMapping.Choice.newPerson)
                         ForEach(model.candidates) { person in
-                            Text(person.isMe ? String(localized: "\(person.name) (You)") : person.name)
+                            Text(model.label(for: person))
                                 .tag(MemberMapping.Choice.existing(person.id))
                         }
                     }
@@ -287,6 +287,8 @@ private struct GroupImportContent: View {
                 if let problem = model.mappingProblem {
                     Text(problem)
                         .foregroundStyle(Ink.owe)
+                } else if model.addsYouAsExtra {
+                    Text("Nobody is matched to you yet. Choose You for your own name, or you're added to the group as one more person.")
                 } else {
                     Text("Match each person in the file to someone you already split with, or add them as a new person.")
                 }

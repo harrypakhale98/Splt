@@ -147,11 +147,18 @@ struct ShareReading: Codable, Hashable, Sendable {
     /// a new share, and what people did under the old one says nothing about who has this one
     /// (`MemberActivity`). Nil for a reading saved before this was kept, which is read as before.
     var createdAt: Date?
+    /// True when anyone with the link can join. Nil when only invited people can, and for a reading saved
+    /// before this was kept, so a link is only ever said to have closed when it was read as open.
+    var isOpen: Bool?
 
     /// A group in your own iCloud that has no share.
     static let notShared = ShareReading(isShared: false, isOwner: true, accepted: [], modifiedAt: nil)
 
-    init(isShared: Bool, isOwner: Bool, accepted: Set<String>, modifiedAt: Date?, createdAt: Date? = nil) {
+    init(
+        isShared: Bool, isOwner: Bool, accepted: Set<String>, modifiedAt: Date?, createdAt: Date? = nil,
+        isOpen: Bool = false
+    ) {
+        self.isOpen = isOpen ? true : nil
         self.isShared = isShared
         self.isOwner = isOwner
         self.accepted = accepted
@@ -163,13 +170,26 @@ struct ShareReading: Codable, Hashable, Sendable {
     /// the group or the share would not be here.
     init(
         participants: [ParticipantSnapshot], isOwner: Bool, myUserRecordName: String, modifiedAt: Date?,
-        createdAt: Date? = nil
+        createdAt: Date? = nil, isOpen: Bool = false
     ) {
         var accepted: Set<String> = [myUserRecordName]
         for participant in participants where participant.hasJoined || participant.isOwner {
             if let name = participant.userRecordName { accepted.insert(name) }
         }
-        self.init(isShared: true, isOwner: isOwner, accepted: accepted, modifiedAt: modifiedAt, createdAt: createdAt)
+        self.init(
+            isShared: true, isOwner: isOwner, accepted: accepted, modifiedAt: modifiedAt, createdAt: createdAt,
+            isOpen: isOpen
+        )
+    }
+
+    /// Whether the invite link people were given has stopped working since `earlier` was read: the group
+    /// is not shared any more, its link was closed, or it was shared anew, which gives it another link.
+    func hasEndedLink(of earlier: ShareReading) -> Bool {
+        guard earlier.isShared else { return false }
+        if !isShared || (earlier.isOpen == true && isOpen != true) { return true }
+        // two answers about one share can give its date a hair apart
+        guard let old = earlier.createdAt, let new = createdAt else { return false }
+        return abs(new.timeIntervalSince(old)) > 1
     }
 
     var state: GroupShareState { state(active: []) }

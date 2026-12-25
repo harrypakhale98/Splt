@@ -8,7 +8,8 @@ import SwiftData
 /// over with the same rewrite and saves them, so other phones only receive ordinary edits.
 ///
 /// It only ever replaces a claimed placeholder with the person who claimed it, so a record is
-/// rewritten at most once and nothing is sent back that names the placeholder again.
+/// rewritten at most once and nothing is sent back that names the placeholder again. A record in a group
+/// where someone else joined as the placeholder is left for their phone to move.
 @MainActor
 struct ClaimFollowUp {
     let tracker: ChangeTracker
@@ -25,10 +26,18 @@ struct ClaimFollowUp {
         for record in records where record.recordType != .person {
             let named = record.syncFields.referencedUUIDs.compactMap(UUID.init(uuidString:)).filter { claims[$0] != nil }
             for placeholder in named.sorted(by: { $0.uuidString < $1.uuidString }) {
-                guard let person = ClaimedPlaceholders.resolve(placeholder, in: claims) else { continue }
-                switch try rewriter.rewrite(from: placeholder, to: person, in: [record]) {
+                guard let person = ClaimedPlaceholders.resolve(placeholder, in: claims),
+                      try !isSomeoneElses(placeholder, than: person, in: record.zoneName) else { continue }
+                let rewrite = try rewriter.rewriteNoting(from: placeholder, to: person, in: [record])
+                switch rewrite.result {
                 case .rewritten(let changed):
                     count += changed
+                    // a claim iCloud has yet to confirm may still have to give this record back too
+                    let claims = tracker.claimedPlaceholders
+                    if var claim = claims.unconfirmed(for: placeholder), claim.claimant == person, !rewrite.moved.isEmpty {
+                        claim.moved = rewrite.moved
+                        claims.noteUnconfirmed(claim, for: placeholder)
+                    }
                 case .blocked:
                     noteBlocked(record)
                 }
@@ -48,6 +57,12 @@ struct ClaimFollowUp {
             }
         }
         return try rewrite(records)
+    }
+
+    private func isSomeoneElses(_ placeholder: UUID, than person: UUID, in zone: String?) throws -> Bool {
+        guard let zone, let user = tracker.claimedPlaceholders.joined(as: placeholder.uuidString)[zone] else { return false }
+        if CloudIdentity.personID(forUserRecordName: user).rawValue == person { return false }
+        return try PersonRecord.find(recordName: person.uuidString, in: tracker.context)?.claimedByCloudUserID != user
     }
 
     private func noteBlocked(_ record: any SyncTracked) {

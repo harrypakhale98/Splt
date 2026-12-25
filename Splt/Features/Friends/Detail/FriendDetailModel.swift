@@ -44,9 +44,19 @@ final class FriendDetailModel {
     @ObservationIgnored var conflictNotes: SyncConflictNotes
     private(set) var people: [PersonID: Person] = [:]
     private(set) var groupNames: [GroupID: String] = [:]
+    /// Every group the friend is in, archived ones too, newest first.
+    private(set) var friendGroups: [SplitGroup] = []
+    /// Whether you hid or blocked them on this phone.
+    private(set) var visibility: FriendVisibilityStore.State?
+    /// They share nothing with you, so deleting them takes nothing from anyone.
+    private(set) var canDelete = false
     private(set) var didLoad = false
 
     @ObservationIgnored private let services: DataServices
+    @ObservationIgnored private let visibilityStore: FriendVisibilityStore
+    @ObservationIgnored private let reminders: ReminderScheduler
+    /// The reminder cancellation a block or delete started last, so tests can wait for it.
+    @ObservationIgnored private(set) var reminderCancellation: Task<Void, Never>?
     @ObservationIgnored private var observer: ContainerChangeObserver?
     @ObservationIgnored private var refreshScheduled = false
     /// Your net in each expense, kept once a row has asked, so a redraw doesn't split every expense again.
@@ -59,9 +69,14 @@ final class FriendDetailModel {
         )
     }
 
-    init(friendID: PersonID, services: DataServices) {
+    init(
+        friendID: PersonID, services: DataServices, visibility: FriendVisibilityStore = FriendVisibilityStore(),
+        reminders: ReminderScheduler = ReminderScheduler()
+    ) {
         self.friendID = friendID
         self.services = services
+        self.visibilityStore = visibility
+        self.reminders = reminders
         self.conflictNotes = services.conflictNotes
         observer = ContainerChangeObserver(container: services.container, watching: WatchedRecords.balances) { [weak self] in self?.scheduleRefresh() }
         refresh()
@@ -74,7 +89,9 @@ final class FriendDetailModel {
             people = Dictionary(try services.people.allPeople().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let allGroups = try services.groups.groups(includeArchived: true)
             let byID = Dictionary(allGroups.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            groupNames = byID.mapValues(SettleLeg.displayName(of:))
+            groupNames = SettleLeg.displayNames(of: allGroups)
+            friendGroups = allGroups.filter { $0.memberIDs.contains(friendID) }
+            visibility = visibilityStore.state(of: friendID)
             let summary = try services.people.friendBalance(with: friendID)
             balance = summary.total
             unreadableCount = try services.people.unreadableExpenseCount(sharedWith: friendID)
@@ -87,6 +104,8 @@ final class FriendDetailModel {
             paymentNotes = Dictionary(uniqueKeysWithValues: payments.compactMap { payment in
                 conflictNotes.note(for: payment.id).map { (payment.id, $0) }
             })
+            // looks through everything stored, so only once nothing on this page rules it out
+            canDelete = try friendGroups.isEmpty && expenses.isEmpty && payments.isEmpty && services.people.canDelete(friendID)
         } catch {
             // as on the group screen: a background refresh that fails keeps what is shown, without an alert
             if !didLoad { errorMessage = SettleErrorMessage.text(for: error) }
@@ -149,7 +168,10 @@ final class FriendDetailModel {
     /// The group a new expense with this friend goes into.
     func expenseGroup() -> GroupID? {
         do {
-            return try DirectGroupResolver.group(with: friendID, services: services)
+            let group = try DirectGroupResolver.group(with: friendID, services: services)
+            // made just now, so the page knows it at once and never offers an older group instead
+            if !friendGroups.contains(where: { $0.id == group }) { refresh() }
+            return group
         } catch {
             errorMessage = SettleErrorMessage.text(for: error)
             return nil
@@ -164,7 +186,8 @@ final class FriendDetailModel {
         case unavailable
         /// You share no group yet, so it is for your direct group, made only once Invite is tapped.
         case direct
-        /// The groups this person is in, to pick from when there are several.
+        /// The groups this person is in, to pick from when there are several. Archived ones only when
+        /// there is no other, since that is where what you share is.
         case groups([SplitGroup])
 
         /// The groups to choose between, empty when a tap goes straight to one.
@@ -183,9 +206,9 @@ final class FriendDetailModel {
     func inviteOffer(canSend: Bool) -> InviteOffer {
         guard let friend, friend.isWithoutTheApp else { return .none }
         guard canSend else { return .unavailable }
-        let groups = ((try? services.groups.groups(includeArchived: false)) ?? [])
-            .filter { $0.memberIDs.contains(friend.id) }
-        return groups.isEmpty ? .direct : .groups(groups)
+        guard !friendGroups.isEmpty else { return .direct }
+        let open = friendGroups.filter { !$0.isArchived }
+        return .groups(open.isEmpty ? friendGroups : open)
     }
 
     /// The invite for this friend, to one of the groups offered, or with none given to your direct group,
@@ -195,11 +218,53 @@ final class FriendDetailModel {
         return InviteRequest(groupID: target, invitee: .person(friend))
     }
 
-    func rename(to name: String) {
-        let trimmed = name.tidied
-        guard var friend, !trimmed.isEmpty, trimmed != friend.name else { return }
-        friend.name = trimmed
-        perform { try services.people.update(friend) }
+    // MARK: Hiding, blocking and deleting
+
+    enum VisibilityAction: Hashable, CaseIterable {
+        case show, unblock, hide, block
+    }
+
+    /// What the menu offers, by what they are now, as on Hidden and Blocked. Never Hide for someone blocked:
+    /// it would take the block back.
+    var visibilityActions: [VisibilityAction] {
+        switch visibility {
+        case nil: [.hide, .block]
+        case .hidden: [.show, .block]
+        case .blocked: [.show, .unblock]
+        }
+    }
+
+    /// Block is only asked for here: the screen confirms it first.
+    func perform(_ action: VisibilityAction) {
+        let state: FriendVisibilityStore.State? = switch action {
+        case .show: nil
+        // out of the Friends list still, until you say otherwise
+        case .hide, .unblock: .hidden
+        case .block: .blocked
+        }
+        // the store tells the Friends list, which refreshes by itself
+        visibilityStore.set(state, for: friendID)
+        visibility = state
+        // a reminder that is already scheduled must not arrive for someone you blocked
+        if state == .blocked { cancelReminder() }
+    }
+
+    /// Returns true when the friend was deleted.
+    func delete() -> Bool {
+        do {
+            try services.people.delete(friendID)
+        } catch {
+            errorMessage = SettleErrorMessage.text(for: error)
+            refresh()
+            return false
+        }
+        if visibility != nil { visibilityStore.set(nil, for: friendID) }
+        cancelReminder()
+        return true
+    }
+
+    private func cancelReminder() {
+        reminderCancellation = Task { [reminders, friendID] in await reminders.cancel(for: friendID) }
     }
 
     func undo(_ payment: Payment) {

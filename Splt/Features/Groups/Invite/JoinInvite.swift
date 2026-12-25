@@ -8,10 +8,11 @@ import SpltCore
 /// for it), and the group knows them when they join. The group chat's invite can have nobody waiting,
 /// and then it is simply for anyone new.
 ///
-/// It arrives two ways. The invite page's Join button opens
+/// It arrives three ways. The link itself opens Splt when it's installed (`BalanceLink.invitePageURL`), and
+/// carries the invite after its `#`. Without Splt it shows the invite page, whose Join button opens
 /// `splt://join?share=<iCloud link>&as=<id>&name=<name>`, with `as` and `name` only for one person.
-/// Someone who installed Splt first pastes that same `splt://join` link, which the invite page copies for
-/// them. A copy of the page's own link, from before, still works: it carries the same after its `#`.
+/// And someone who installed Splt first pastes one: that same `splt://join` link, which the invite page
+/// copies for them, the link they were sent, or a plain iCloud link.
 struct JoinInvite: Hashable, Sendable {
     var shareURL: URL
     /// Who the invite was made for, or nil when the person joining picks themselves.
@@ -29,7 +30,8 @@ struct JoinInvite: Hashable, Sendable {
         if url.scheme?.lowercased() == DeepLink.scheme {
             guard url.host(percentEncoded: false)?.lowercased() == "join",
                   let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-                  let share = items.first(where: { $0.name == "share" })?.value.flatMap(URL.init(string:)),
+                  let share = items.first(where: { $0.name == "share" })?.value.flatMap(URL.init(string:))
+                      .map(BalanceSnapshot.Join.withoutGroupName),
                   BalanceSnapshot.Join.isShareURL(share)
             else { return nil }
             let person = items.first(where: { $0.name == "as" })?.value
@@ -59,22 +61,44 @@ struct JoinInvite: Hashable, Sendable {
         }
     }
 
-    /// The first invite in pasted text, which is often the whole message with the link at the end.
+    /// The first invite in pasted text, which is often the whole message with the link at the end. A link has
+    /// no spaces in it, so the text is read word by word: what follows the link never ends up in its name.
     init?(text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let url = URL(string: trimmed), let invite = JoinInvite(url: url) {
-            self = invite
-            return
-        }
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
-        let range = NSRange(trimmed.startIndex..., in: trimmed)
-        for match in detector.matches(in: trimmed, range: range) {
-            if let url = match.url, let invite = JoinInvite(url: url) {
-                self = invite
-                return
+        for word in text.split(whereSeparator: \.isWhitespace) {
+            // words can run into the link, as in "(https://" or "link:https://"
+            for start in word.ranges(of: /(?:https|splt):\/\//.ignoresCase()).map(\.lowerBound) {
+                if let invite = Self.invite(startingAt: start, in: word) {
+                    self = invite
+                    return
+                }
+                // the iCloud link inside a broken Splt link is part of it, not an invite for anyone
+                if word[start...].lowercased().hasPrefix(DeepLink.scheme) { break }
             }
         }
         return nil
+    }
+
+    /// The invite whose link starts at `start`. What can follow a link in a sentence is left off it.
+    private static func invite(startingAt start: Substring.Index, in word: Substring) -> JoinInvite? {
+        let text = word[start...]
+        // the packed invite and iCloud's code hold only these characters, so a link ends at the first other one,
+        // and never at a "-" inside it
+        if let page = text.prefixMatch(of: /https:\/\/[^#]+#[A-Za-z0-9_-]+/.ignoresCase()),
+           let invite = URL(string: String(page.output)).flatMap(JoinInvite.init(url:)) {
+            return invite
+        }
+        if let plain = text.prefixMatch(of: /https:\/\/[^\/#]+\/share\/[A-Za-z0-9_-]+/.ignoresCase()),
+           let share = URL(string: String(plain.output)), BalanceSnapshot.Join.isShareURL(share) {
+            // nothing in it says who it is for, as when iCloud opens it
+            return JoinInvite(shareURL: share, personID: nil)
+        }
+        func read(without punctuation: String) -> JoinInvite? {
+            let link = text.trimmingCharacters(in: CharacterSet(charactersIn: punctuation))
+            return URL(string: link).flatMap(JoinInvite.init(url:))
+        }
+        // a name can end in a full stop or a bracket, as "Sam Jr." does, unless something stood before the link too
+        if start == word.startIndex, let named = read(without: ",;:?\"<>[]"), named.name != nil { return named }
+        return read(without: ",;:?\"<>[]().!'*“”‘’«»…")
     }
 
     var url: URL {
@@ -103,10 +127,10 @@ struct JoinInvite: Hashable, Sendable {
         return cut.isEmpty ? nil : cut
     }
 
+    /// The invite address, or the balance page, where invites from before it had one point.
     private static func isInvitePage(_ url: URL) -> Bool {
-        let page = BalanceLink.pageURL
-        return url.scheme?.lowercased() == "https"
-            && url.host()?.lowercased() == page.host()?.lowercased()
-            && url.path().hasPrefix(page.path())
+        guard url.scheme?.lowercased() == "https", let host = url.host()?.lowercased() else { return false }
+        return host == BalanceLink.invitePageURL.host()
+            || DeepLink.webHosts.contains(host) && url.path().hasPrefix(BalanceLink.pageURL.path())
     }
 }

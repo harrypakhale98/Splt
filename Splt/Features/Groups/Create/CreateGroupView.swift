@@ -220,11 +220,15 @@ private struct CreateGroupForm: View {
         Section {
             RaisedRows {
                 HStack(spacing: 12) {
-                    if let me = model.me {
-                        AvatarView(person: me, size: 28)
-                    } else {
-                        AvatarView(name: String(localized: "You"), hue: PersonPalette.meIndex, size: 28)
+                    // the name follows, here and below, so the disc would only repeat it
+                    Group {
+                        if let me = model.me {
+                            AvatarView(person: me, size: 28)
+                        } else {
+                            AvatarView(name: String(localized: "You"), hue: PersonPalette.meIndex, size: 28)
+                        }
                     }
+                    .accessibilityHidden(true)
                     Text("You")
                 }
                 .accessibilityElement(children: .combine)
@@ -234,17 +238,11 @@ private struct CreateGroupForm: View {
                         // until it is created, since its hue is only assigned then
                         if let id = member.existingID {
                             AvatarView(name: member.name, id: id, size: 28)
+                                .accessibilityHidden(true)
                         } else {
                             DraftAvatar(name: member.name)
                         }
-                        VStack(alignment: .leading) {
-                            Text(member.name)
-                            if let hint = member.contactHint {
-                                Text(hint)
-                                    .font(.subheadline)
-                                    .foregroundStyle(Ink.secondary)
-                            }
-                        }
+                        Text(member.name)
                     }
                     .accessibilityElement(children: .combine)
                     .swipeActions(edge: .trailing) {
@@ -303,7 +301,7 @@ private struct CreateGroupForm: View {
             SectionHeader("Members")
                 .padding(.horizontal, Depth.pageMargin + 4)
         } footer: {
-            Text("You can invite people after you create the group.")
+            Text(GroupInvites.unavailableReason ?? String(localized: "You can invite people after you create the group."))
                 .sectionFooterStyle()
                 .padding(.horizontal, Depth.pageMargin + 4)
         }

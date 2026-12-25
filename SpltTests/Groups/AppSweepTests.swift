@@ -151,7 +151,7 @@ struct AppSweepTests {
         #expect(footer(.idle, canInvite: true) == nil)
         #expect(footer(.syncing, canInvite: true) == nil)
         let owner = try #require(footer(.idle, canInvite: true, isSharedByMe: true))
-        #expect(owner.contains("Letting only invited people join removes everyone who joined with a link."))
+        #expect(owner.contains("If you stop letting anyone with the link join, everyone who joined with it is removed."))
     }
 
     @Test func groupSettingsOffersOneWayToInviteAndTheOwnerManageAccess() {

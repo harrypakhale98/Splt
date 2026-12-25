@@ -105,7 +105,7 @@ extension SyncFailure {
         case .quotaExceeded:
             return String(localized: "Your iCloud storage is full. Free up space and try again.")
         case .noPermission:
-            return String(localized: "You don't have permission to do that in this group.")
+            return String(localized: "You don't have permission to do that in this group. Ask the person who shared it.")
         case .zoneMissing, .itemMissing:
             return String(localized: "That group couldn't be found in iCloud. It may have been deleted or is no longer shared.")
         case .conflict, .transient, .other:

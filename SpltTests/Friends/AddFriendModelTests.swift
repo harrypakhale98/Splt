@@ -199,4 +199,69 @@ struct AddFriendModelTests {
         #expect(visibility.state(of: maya.id) == .blocked)
         #expect(try services.people.friends().count == 1)
     }
+
+    // MARK: Your own name
+
+    @Test func yourOwnNameIsNotAFriend() throws {
+        let services = try DataServices.inMemory()
+        _ = try services.people.ensureMe(name: "Jamie Rivera")
+        let model = model(services)
+        let words = "That's your own name. For someone else with the same name, add their last name too."
+        for name in ["Jamie Rivera", "jamie rivera", "You"] {
+            model.name = name
+            model.errorMessage = nil
+            #expect(model.addByName() == nil)
+            #expect(model.errorMessage == words)
+        }
+        // a contact and an invite bring their name with them, so there is no last name to add to it
+        let brought = "That's your own name, so nobody was added. If it's someone else, type a name that tells you apart."
+        model.errorMessage = nil
+        #expect(model.add(contacts: [MemberDraft(name: "Jamie Rivera", contactHint: "555-0100")]).isEmpty)
+        #expect(model.errorMessage == brought)
+        model.errorMessage = nil
+        #expect(model.accept(FriendInvite(name: "Jamie Rivera", personID: UUID())) == nil)
+        #expect(model.errorMessage == brought)
+        #expect(try services.people.friends().isEmpty)
+    }
+
+    // MARK: Suggestions
+
+    @Test func aHalfTypedNameIsTheFriendItMatches() throws {
+        let services = try DataServices.inMemory()
+        let sam = Person(name: "Sam Rivera")
+        try services.people.add(sam)
+        let model = model(services)
+        model.name = "Sam"
+        #expect(model.suggestions == [sam])
+        #expect(model.offersNewPerson)
+        #expect(model.addTyped() == .existing(sam))
+        #expect(model.name.isEmpty)
+        #expect(try services.people.friends().count == 1)
+
+        // the row under it still makes someone new
+        model.name = "Sam"
+        guard case .created(let other) = try #require(model.addByName()) else {
+            Issue.record("expected a new person")
+            return
+        }
+        #expect(other.name == "Sam")
+        // now the whole name is someone here
+        model.name = "Sam"
+        #expect(!model.offersNewPerson)
+    }
+
+    @Test func aBlockedPersonIsNeverSuggestedOnlyRecognised() throws {
+        let services = try DataServices.inMemory()
+        let maya = Person(name: "Maya"), mayaChen = Person(name: "Maya Chen")
+        try services.people.add(maya)
+        try services.people.add(mayaChen)
+        let defaults = isolatedDefaults()
+        FriendVisibilityStore(defaults: defaults).set(.blocked, for: maya.id)
+        let model = AddFriendModel(services: services, defaults: defaults)
+        model.name = "Maya"
+        #expect(model.suggestions == [mayaChen])
+        #expect(!model.offersNewPerson)
+        #expect(model.addTyped() == .existing(maya))
+        #expect(try services.people.friends().count == 2)
+    }
 }

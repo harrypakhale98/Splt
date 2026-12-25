@@ -32,7 +32,7 @@ struct ShareBalanceLinkView: View {
 
     /// The link, or nil when the group doesn't fit in one.
     private var link: URL? {
-        try? BalanceLink.url(for: BalanceSnapshot(
+        try? BalanceLink.url(for: Self.snapshot(
             group: group, me: me, people: people, expenses: expenses, balances: balances,
             includesExpenses: includesExpenses, now: now,
             replyToken: allowsReplies ? replyToken : nil,
@@ -40,8 +40,35 @@ struct ShareBalanceLinkView: View {
         ))
     }
 
+    /// What the link holds. The page names a one-to-one group after you, as an invite does: it is read by
+    /// the friend the group is stored under.
+    static func snapshot(
+        group: SplitGroup, me: PersonID?, people: [PersonID: Person], expenses: [Expense], balances: GroupBalances?,
+        includesExpenses: Bool, now: Date, replyToken: String?, share: GroupShareState
+    ) -> BalanceSnapshot {
+        var snapshot = BalanceSnapshot(
+            group: group, me: me, people: people, expenses: expenses, balances: balances,
+            includesExpenses: includesExpenses, now: now, replyToken: replyToken, share: share
+        )
+        if group.kind == .friend { snapshot.nameAfterSender(me.flatMap { people[$0] }) }
+        return snapshot
+    }
+
+    /// The words sent with the link, for whoever reads it.
+    static func words(for group: SplitGroup) -> (subject: String, message: String) {
+        // a one-to-one group has no name both people know it by
+        if group.kind == .friend {
+            return (String(localized: "Our balances"), String(localized: "What we owe each other, from Splt."))
+        }
+        return (
+            String(localized: "\(group.name) balances"),
+            String(localized: "What everyone owes in \(group.name), from Splt.")
+        )
+    }
+
     var body: some View {
         let link = link
+        let words = Self.words(for: group)
         NavigationStack {
             List {
                 Section {
@@ -88,8 +115,8 @@ struct ShareBalanceLinkView: View {
                     if let link {
                         ShareLink(
                             item: link,
-                            subject: Text("\(group.name) balances"),
-                            message: Text("What everyone owes in \(group.name), from Splt.")
+                            subject: Text(words.subject),
+                            message: Text(words.message)
                         ) {
                             Text("Share Link")
                         }
@@ -109,7 +136,8 @@ struct ShareBalanceLinkView: View {
             replyToken = BalanceReplyStore().token(
                 for: group.id,
                 people: BalanceSnapshot.memberOrder(group: group, expenses: expenses, balances: balances),
-                listed: BalanceSnapshot.listedExpenses(expenses)
+                listed: BalanceSnapshot.listedExpenses(expenses),
+                afterRemoval: services?.lastRemoval(in: group.id)
             )
         }
     }
@@ -119,7 +147,7 @@ struct ShareBalanceLinkView: View {
             // the group as it shows in your list of groups
             GroupGlyph(symbol: group.symbol, cover: group.shownCoverFileName, size: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(group.name) · balances")
+                Text("\(DirectGroupName.title(of: group, me: me, people: people)) · balances")
                     .font(.headline)
                     .lineLimit(1)
                 Text("Opens in any browser, as of \(now.formatted(date: .omitted, time: .shortened))")

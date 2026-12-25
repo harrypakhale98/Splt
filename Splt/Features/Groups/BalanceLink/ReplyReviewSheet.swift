@@ -1,9 +1,10 @@
 import SpltCore
 import SwiftUI
 
-/// Shows an expense, a payment or item picks a friend sent back from a balance link, laid out like the
-/// expense screen, so you can check it before it goes into the group. Nothing is added until you tap
-/// the button at the bottom.
+/// Shows an expense, a payment or item picks sent back from a balance link or an invite's page, laid out
+/// like the expense screen, so you can check it before it goes into the group. Nothing is added until you
+/// tap the button at the bottom. A reply says who sent it, but anyone who has the link can write one in
+/// anyone's name, so the words never state the sender as a fact.
 struct ReplyReviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Router.self) private var router
@@ -48,7 +49,7 @@ struct ReplyReviewSheet: View {
             case .expense: "Check Expense"
             }
         default:
-            "Balance Link"
+            "From a Link"
         }
     }
 
@@ -239,7 +240,7 @@ struct ReplyReviewSheet: View {
     private func sentLine(_ proposal: ReplyReviewModel.Proposal) -> String {
         let name = proposal.author.name
         let when = proposal.sentAt.formatted(date: .abbreviated, time: .shortened)
-        return String(localized: "Sent by \(name) from a balance link on \(when). Nothing is added until you tap below, and you can edit or delete it afterwards.")
+        return String(localized: "This link says \(name) sent it on \(when). Splt can't check that. Nothing is added until you tap below, and you can edit or delete it afterwards.")
     }
 
     private func addLabel(_ proposal: ReplyReviewModel.Proposal) -> String {
@@ -265,10 +266,20 @@ struct ReplyReviewSheet: View {
                 title: "Update Splt", systemImage: "arrow.down.circle",
                 description: "This was sent from a newer balance page than this version of Splt reads. Update Splt and open the link again."
             )
-        case .otherPhone(let groupName):
+        case .otherPhone(let groupName, let sender?):
             EmptyStateView(
                 title: "Open This on the Other iPhone", systemImage: "iphone",
-                description: "This answers a balance link for \(groupName) that was shared from another iPhone, or more than six months ago. Only the iPhone that shared the link can add it."
+                description: "This says \(sender) sent it for \(groupName), which Splt can't check. It answers a link shared from another iPhone, or more than six months ago. Only the iPhone that shared the link can add it."
+            )
+        case .otherPhone(let groupName, nil):
+            EmptyStateView(
+                title: "Open This on the Other iPhone", systemImage: "iphone",
+                description: "This answers a link for \(groupName) that was shared from another iPhone, or more than six months ago. Only the iPhone that shared the link can add it."
+            )
+        case .linkEnded(let groupName):
+            EmptyStateView(
+                title: "This Link Has Ended", systemImage: "link",
+                description: "The invite link for \(groupName) was closed, or someone was removed from the group, after this link was shared. Share a new link so they can send it again."
             )
         case .groupMissing(let groupName):
             EmptyStateView(
@@ -278,7 +289,7 @@ struct ReplyReviewSheet: View {
         case .unknownPerson:
             EmptyStateView(
                 title: "This Link Doesn't Open", systemImage: "link",
-                description: "It names someone the balance link didn't. Ask for it to be sent again."
+                description: "It names someone the link didn't. Ask for it to be sent again."
             )
         case .personMissing(let name, let groupName):
             EmptyStateView(

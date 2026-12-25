@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import SpltCore
 
-/// Prepares a group for sharing and holds the result for the invite sheet.
+/// Reads the share of a group that is already shared and holds it for the sheet that manages who has
+/// access. It never shares a group: when the group turns out not to be shared any more, it says so.
 ///
 ///     .sheet(item: $model.prepared) { CloudSharingView(groupShare: $0.groupShare) }
 @MainActor
@@ -31,7 +32,7 @@ final class GroupSharingModel {
     func prepare(group: GroupID) async {
         phase = .preparing
         do {
-            prepared = Prepared(groupShare: try await engine.share(group: group, anyoneWithLink: false))
+            prepared = Prepared(groupShare: try await engine.existingShare(of: group))
             phase = .idle
         } catch {
             phase = .failed(SyncFailure.message(for: error))

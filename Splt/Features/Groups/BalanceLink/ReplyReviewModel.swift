@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SpltCore
 
-/// Reads a reply from a balance link and turns it into the expense, payment or item picks it asks for,
+/// Reads a reply from a balance link or an invite's page and turns it into the expense, payment or item picks it asks for,
 /// with the group's real people, so the review sheet can show it before anything is saved.
 @MainActor
 @Observable
@@ -46,10 +46,14 @@ final class ReplyReviewModel {
         /// Cut short, or not a reply at all.
         case unreadable
         case newerVersion
-        /// Its code isn't one this phone made, or it has expired.
-        case otherPhone(groupName: String)
+        /// Its code isn't one this phone made, or it has expired. `sender` is who the reply says sent it,
+        /// which nothing here can check.
+        case otherPhone(groupName: String, sender: String?)
+        /// The group's invite link was closed, or someone was taken out of the group, after the link this
+        /// answers was made (`BalanceReplyStore`).
+        case linkEnded(groupName: String)
         case groupMissing(groupName: String)
-        /// It uses a number the balance link never gave anyone.
+        /// It uses a number the link never gave anyone.
         case unknownPerson
         case personMissing(name: String, groupName: String)
         case personLeft(name: String, groupName: String)
@@ -118,6 +122,11 @@ final class ReplyReviewModel {
     /// Saves what the reply proposes. Returns the group it went into, or nil if saving failed.
     func add() -> GroupID? {
         guard case .ready(let proposal) = state, let token else { return nil }
+        // the link can have ended while this was on the screen
+        guard Self.isAccepted(token, for: proposal.group.id, services: services, store: store) else {
+            state = .problem(.linkEnded(groupName: proposal.groupName))
+            return nil
+        }
         do {
             switch proposal.item {
             case .expense(let expense, _, _): try services.expenses.add(expense)
@@ -136,6 +145,10 @@ final class ReplyReviewModel {
 
     // MARK: Reading
 
+    private static func isAccepted(_ token: String, for group: GroupID, services: DataServices, store: BalanceReplyStore) -> Bool {
+        store.entry(for: token)?.isAccepted(afterRemoval: services.lastRemoval(in: group)) == true
+    }
+
     private static func resolve(fragment: String, services: DataServices, store: BalanceReplyStore, now: Date) -> State {
         let reply: BalanceReply
         do {
@@ -146,7 +159,7 @@ final class ReplyReviewModel {
             return .problem(.unreadable)
         }
         guard let entry = store.entry(for: reply.token) else {
-            return .problem(.otherPhone(groupName: reply.groupName))
+            return .problem(.otherPhone(groupName: reply.groupName, sender: reply.names[reply.author]))
         }
         guard let group = try? services.groups.group(id: GroupID(rawValue: entry.group)) else {
             return .problem(.groupMissing(groupName: reply.groupName))
@@ -154,6 +167,9 @@ final class ReplyReviewModel {
         let groupName = SettleLeg.displayName(of: group)
         if store.wasAdded(BalanceReply.id(ofFragment: fragment), token: reply.token) {
             return .alreadyAdded(groupName: groupName, group: group.id)
+        }
+        guard isAccepted(reply.token, for: group.id, services: services, store: store) else {
+            return .problem(.linkEnded(groupName: groupName))
         }
 
         // the link's numbers, back to the people they stood for
@@ -173,7 +189,8 @@ final class ReplyReviewModel {
         // every number the reply uses was looked up above
         guard let author = people[reply.author] else { return .problem(.unknownPerson) }
         let me = (try? services.people.me())?.id
-        let note = String(localized: "Sent by \(author.name) from a balance link")
+        // anyone who has the link can write a reply in anyone's name on it, so the note says who it claims to be from
+        let note = String(localized: "Added from a link. It says \(author.name) sent it, which Splt can't check.")
 
         switch reply.kind {
         case .expense(let title, _, let payerIndex, let participantIndexes):

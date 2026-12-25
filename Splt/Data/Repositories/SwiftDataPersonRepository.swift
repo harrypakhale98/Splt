@@ -4,7 +4,7 @@ import SwiftData
 
 @MainActor
 final class SwiftDataPersonRepository: PersonRepository {
-    private let env: RepositoryContext
+    let env: RepositoryContext
 
     init(_ env: RepositoryContext) {
         self.env = env
@@ -63,6 +63,12 @@ final class SwiftDataPersonRepository: PersonRepository {
         guard let record = try env.personRecord(person.id) else { throw DataError.notFound("person \(person.id)") }
         record.update(from: person)
         env.tracker.recordEdit(record)
+        try env.save()
+    }
+
+    func setContact(_ contact: String?, for id: PersonID) throws {
+        guard let record = try env.personRecord(id) else { throw DataError.notFound("person \(id)") }
+        record.contactHint = contact?.limited(to: RecordLimits.name)
         try env.save()
     }
 

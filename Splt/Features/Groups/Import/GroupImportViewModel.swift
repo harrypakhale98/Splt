@@ -44,21 +44,27 @@ final class GroupImportViewModel {
     /// Set when this exact file was imported before and that group still exists.
     private(set) var existingGroupID: GroupID?
     private(set) var isImporting = false
-    /// You first, then everyone else by name.
+    /// You first, then everyone else by name. You are always here to be matched, also before you have a
+    /// profile: then a stand-in takes your place, and importing makes the profile.
     private(set) var candidates: [Person] = []
 
     @ObservationIgnored private let groups: any GroupRepository
     @ObservationIgnored private let people: any PersonRepository
     @ObservationIgnored private let history: GroupImportHistory
+    @ObservationIgnored private let profile: AccountProfile
     @ObservationIgnored private var text = ""
     @ObservationIgnored private var fingerprint = ""
     /// What the file filled in, to tell a match, name or currency changed since.
     @ObservationIgnored private var filled: (name: String, currencyCode: String, mappings: [MemberMapping])?
 
-    init(services: DataServices, history: GroupImportHistory = GroupImportHistory(), defaultCurrencyCode: String) {
+    init(
+        services: DataServices, history: GroupImportHistory = GroupImportHistory(), defaultCurrencyCode: String,
+        profile: AccountProfile = .shared
+    ) {
         groups = services.groups
         people = services.people
         self.history = history
+        self.profile = profile
         currencyCode = defaultCurrencyCode
     }
 
@@ -136,8 +142,26 @@ final class GroupImportViewModel {
 
     private func sortedCandidates() -> [Person] {
         let everyone = (try? people.allPeople()) ?? []
-        return everyone.filter(\.isMe) + everyone.filter { !$0.isMe }
+        let me = everyone.filter(\.isMe)
+        let standIn = Person(name: profile.hasChosenName ? profile.effectiveName : String(localized: "You"), kind: .me)
+        return (me.isEmpty ? [standIn] : me) + everyone.filter { !$0.isMe }
     }
+
+    /// Someone in the picker: you as "Sam (You)", or only "You" while you have no name.
+    func label(for person: Person) -> String {
+        guard person.isMe, person.name != String(localized: "You") else { return person.name }
+        return String(localized: "\(person.name) (You)")
+    }
+
+    /// The name in the file that is you, once one is matched.
+    private var myNameInFile: String? {
+        mappings.first { mapping in
+            if case .existing(let id) = mapping.choice { person(id)?.isMe == true } else { false }
+        }?.name
+    }
+
+    /// True while nobody in the file is matched to you, so you would join the group as one more person.
+    var addsYouAsExtra: Bool { myNameInFile == nil }
 
     private func autoChoice(for name: String) -> MemberMapping.Choice {
         let match = candidates.first { Self.sameName($0.name, name) }
@@ -169,6 +193,9 @@ final class GroupImportViewModel {
         for mapping in mappings {
             guard case .existing(let id) = mapping.choice else { continue }
             if let other = seen[id], let person = person(id) {
+                if person.isMe {
+                    return String(localized: "You're matched to both \(other) and \(mapping.name). Match each person once.")
+                }
                 let name = person.name
                 return String(localized: "\(name) is matched to both \(other) and \(mapping.name). Match each person once.")
             }
@@ -203,10 +230,13 @@ final class GroupImportViewModel {
 
         var created: GroupID?
         do {
-            let me = try people.me() ?? people.ensureMe(name: String(localized: "You"))
+            let me = try people.me() ?? people.ensureMe(name: candidates.first(where: \.isMe)?.name ?? String(localized: "You"))
             var memberIDs = [me.id]
             for mapping in mappings {
-                if case .existing(let id) = mapping.choice, !memberIDs.contains(id) { memberIDs.append(id) }
+                // you are first already, also when the stand-in was matched
+                if case .existing(let id) = mapping.choice, person(id)?.isMe != true, !memberIDs.contains(id) {
+                    memberIDs.append(id)
+                }
             }
             guard let renamed = ImportFile.renamingMembers(in: text, to: resolvedNames(me: me)) else {
                 throw DataError.unreadableCSV("The header couldn't be read.")
@@ -226,6 +256,10 @@ final class GroupImportViewModel {
             }
             history.record(fingerprint: fingerprint, groupID: group.id)
             existingGroupID = group.id
+            // without a name of your own yet, the one the file knows you by beats "You". One you chose stays.
+            if let myNameInFile, me.name == String(localized: "You") {
+                try? profile.takeInvitedName(myNameInFile, people: people)
+            }
             return group.id
         } catch {
             if let created { try? groups.delete(id: created) }
@@ -241,8 +275,9 @@ final class GroupImportViewModel {
         var result: [String: String] = [:]
         for mapping in mappings {
             if case .existing(let id) = mapping.choice, let person = person(id) {
-                result[mapping.name] = person.name
-                used.insert(Self.key(person.name))
+                let name = person.isMe ? me.name : person.name
+                result[mapping.name] = name
+                used.insert(Self.key(name))
             }
         }
         for mapping in mappings where mapping.choice == .newPerson {

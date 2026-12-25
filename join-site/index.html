@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0Q1Awj7fOkbdojMs/LpPqQGrJ2EF7ZINZKl6Qm4hRFA='; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Splt</title>
+<meta property="og:title" content="Splt">
+<meta property="og:description" content="Split costs with friends. Free for iPhone, with no ads and no account.">
+<meta property="og:image" content="https://splt-app.com/b/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Splt: split costs with friends. Balances and invites from your group. Free for iPhone.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/join.css">
+</head>
+<body>
+<main>
+<h1 id="title">Splt invites open here</h1>
+<p id="words">Open the whole link you were sent.</p>
+<noscript><p>This page needs JavaScript. The invite is inside the link, and the page reads it in your browser.</p></noscript>
+<a id="link" href="https://splt-app.com/">About Splt</a>
+</main>
+<script>
+"use strict";
+// Splt opens invite links itself, so this page is only for people without it. It forwards to the invite
+// page. The invite sits after the "#", which a browser never sends to a server, and it stays there:
+// nothing is read, kept or sent here.
+const INVITE_PAGE = "https://splt-app.com/b/";
+
+function forward() {
+  const fragment = window.location.hash.slice(1);
+  if (!fragment) return;
+  const target = INVITE_PAGE + "#" + fragment;
+  document.getElementById("title").textContent = "Opening your invite";
+  document.getElementById("words").textContent = "If nothing happens, tap below.";
+  const link = document.getElementById("link");
+  link.textContent = "Open the invite";
+  link.href = target;
+  // replace, so Back leaves instead of coming here again
+  window.location.replace(target);
+}
+
+window.addEventListener("hashchange", forward);
+forward();
+</script>
+</body>
+</html>

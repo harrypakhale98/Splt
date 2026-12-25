@@ -397,6 +397,7 @@ enum SettleErrorMessage {
             switch error {
             case .invalidPayment: return String(localized: "That payment isn't valid. Check the amount and who is paying.")
             case .notFound, .missingGroup: return String(localized: "That group is no longer available.")
+            case .personInUse: return String(localized: "You still share something with this person, so they can't be deleted.")
             default: break
             }
         }

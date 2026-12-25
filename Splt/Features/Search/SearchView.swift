@@ -77,7 +77,7 @@ private struct SearchContent: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(person.name)
                                     if person.isWithoutTheApp {
-                                        Text("Not on Splt yet")
+                                        Text("Added by name")
                                             .font(.footnote)
                                             .foregroundStyle(Ink.secondary)
                                     }

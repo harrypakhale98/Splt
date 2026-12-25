@@ -8,6 +8,7 @@ import SwiftUI
 struct InvitePersonSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.groupSharing) private var sharing
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: InvitePersonModel
     @State private var copyCount = 0
     @State private var composing = false
@@ -35,7 +36,7 @@ struct InvitePersonSheet: View {
                 case .inviteOnly:
                     Section {
                         RaisedRows {
-                            Text("Only people you invited can join this group. An invite link lets anyone who has it join and add expenses.")
+                            Text("Only people you add in Manage Access can join this group. An invite link lets anyone who has it join and add expenses.")
                                 .foregroundStyle(Ink.secondary)
                             Button("Allow Anyone with the Link", systemImage: "link") {
                                 Task { await model.openToAnyone(using: sharing) }
@@ -45,13 +46,14 @@ struct InvitePersonSheet: View {
                     .raisedSection()
                 case .ready(let links):
                     message(links)
+                    repliesSection
                     if model.person == nil, !model.waiting.isEmpty {
                         waitingSection
                     }
                 case .needsICloud:
-                    note { Text("Turn on iCloud to invite people.").foregroundStyle(Ink.secondary) }
+                    problem(GroupInvites.unavailableReason ?? String(localized: "Turn on iCloud to invite people."))
                 case .failed(let message):
-                    note { Text(message).foregroundStyle(Ink.secondary) }
+                    problem(message)
                 }
             }
             .paperBackground()
@@ -68,8 +70,20 @@ struct InvitePersonSheet: View {
                 if case .ready = state { onLinkReady() }
             }
         }
-        .presentationDetents([.medium, .large])
+        // half a screen has no room for the message and Send Invite at the largest text
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .accessibilityIdentifier("invite.sheet")
+    }
+
+    /// Why there is no invite to send, and another go at it.
+    private func problem(_ message: String) -> some View {
+        note {
+            Text(message).foregroundStyle(Ink.secondary)
+            Button("Try Again", systemImage: "arrow.clockwise") {
+                Task { await model.load(using: sharing) }
+            }
+            .accessibilityIdentifier("invite.retry")
+        }
     }
 
     private func note(@ViewBuilder _ content: () -> some View) -> some View {
@@ -85,8 +99,8 @@ struct InvitePersonSheet: View {
         let direct = model.recipient.flatMap { InviteComposer.canSend(to: $0) ? $0 : nil }
         return Section {
             RaisedRows {
-                Text(model.message)
-                    .textSelection(.enabled)
+                // at the largest text the words alone fill the screen, so the ways to send them come first
+                if !typeSize.isAccessibilitySize { words }
                 if let direct {
                     Button("Send Invite", systemImage: "paperplane") { composing = true }
                         .accessibilityIdentifier("invite.send")
@@ -122,6 +136,7 @@ struct InvitePersonSheet: View {
                     Label("Show QR Code", systemImage: "qrcode")
                 }
                 .accessibilityIdentifier("invite.qr")
+                if typeSize.isAccessibilitySize { words }
             }
         } header: {
             SectionHeader("Message")
@@ -132,6 +147,33 @@ struct InvitePersonSheet: View {
                 .padding(.horizontal, Depth.pageMargin + 4)
         }
         .raisedSection()
+    }
+
+    /// The same choice, in the same words, as for a balance link.
+    private var repliesSection: some View {
+        Section {
+            RaisedRows {
+                Toggle("Let Them Send Expenses Back", isOn: $model.allowsReplies)
+                    .tint(Ink.switchOn)
+                    .accessibilityIdentifier("invite.replies")
+            }
+        } footer: {
+            Group {
+                if model.allowsReplies {
+                    Text("Anyone with the link can send you an expense, a payment or their item picks as a link, which you check on this iPhone before it's added.")
+                } else {
+                    Text("Nobody can send anything back from the link's page. They can still join.")
+                }
+            }
+            .sectionFooterStyle()
+            .padding(.horizontal, Depth.pageMargin + 4)
+        }
+        .raisedSection()
+    }
+
+    private var words: some View {
+        Text(model.message)
+            .textSelection(.enabled)
     }
 
     private func shareLink(_ link: URL, @ViewBuilder label: () -> some View) -> some View {

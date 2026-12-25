@@ -277,6 +277,52 @@ struct CreateGroupViewModelTests {
         _ = try model.create()
         #expect(try services.people.me() != nil)
     }
+
+    // MARK: Your own name, and names already listed
+
+    @Test func yourOwnNameAddsNobody() throws {
+        let services = try DataServices.inMemory()
+        _ = try services.people.ensureMe(name: "Jamie Rivera")
+        let model = makeModel(services)
+        for name in ["Jamie Rivera", " jamie rivera ", "You"] {
+            model.alreadyAddedMessage = nil
+            #expect(!model.addMember(named: name))
+            #expect(!model.addTypedMember(name))
+            #expect(model.alreadyAddedMessage == "You're already in this group.")
+        }
+        #expect(!model.addContact(MemberDraft(name: "Jamie Rivera", contactHint: "555-0100")))
+        #expect(model.members.isEmpty)
+        // left in the field, it is no reason to stop
+        model.name = "Flat"
+        model.alreadyAddedMessage = nil
+        let id = try model.create(leftoverName: "Jamie Rivera")
+        #expect(try services.groups.group(id: id)?.memberIDs.count == 1)
+        #expect(model.alreadyAddedMessage == nil)
+    }
+
+    @Test func aFriendWithYourNameCanStillBeAdded() throws {
+        let services = try DataServices.inMemory()
+        _ = try services.people.ensureMe(name: "Sam")
+        let sam = Person(name: "Sam", kind: .placeholder)
+        try services.people.add(sam)
+        let model = makeModel(services)
+        #expect(model.addMember(named: "Sam"))
+        #expect(model.members.first?.existingID == sam.id)
+    }
+
+    @Test func aNameAlreadyListedSaysSo() throws {
+        let fixture = try Fixture()
+        let model = makeModel(fixture.services)
+        #expect(model.addTypedMember("Sam"))
+        #expect(model.alreadyAddedMessage == nil)
+        // the whole name, and one that only matches people who are listed
+        for typed in ["sam", "Sa"] {
+            model.alreadyAddedMessage = nil
+            #expect(!model.addTypedMember(typed))
+            #expect(model.alreadyAddedMessage == "Sam is already in this group.")
+        }
+        #expect(model.members.count == 1)
+    }
 }
 
 @Suite("Symbols")

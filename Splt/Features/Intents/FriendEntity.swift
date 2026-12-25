@@ -13,12 +13,12 @@ struct FriendEntity: AppEntity, IndexedEntity {
     @Property(title: "Name")
     var name: String
 
-    /// False for someone added by name who hasn't got Splt yet.
+    /// False for someone added by name, whom nobody has joined as yet. They may well use Splt.
     var isOnSplt: Bool
 
     /// The same words in Siri, Shortcuts and Spotlight, and as Search says it in the app.
     var subtitle: LocalizedStringResource {
-        isOnSplt ? "Splt friend" : "Not on Splt yet"
+        isOnSplt ? "Splt friend" : "Added by name"
     }
 
     var displayRepresentation: DisplayRepresentation {

@@ -25,7 +25,9 @@ struct FriendPickerView: View {
                             changeCount += 1
                         } label: {
                             HStack(spacing: 12) {
+                                // the name follows, so the disc would only repeat it
                                 AvatarView(person: friend, size: 28)
+                                    .accessibilityHidden(true)
                                 Text(friend.name)
                                     .foregroundStyle(Ink.text)
                                 Spacer()

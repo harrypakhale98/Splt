@@ -14,6 +14,7 @@ struct HiddenFriendsView: View {
                     ForEach(model.hiddenSummaries) { summary in
                         HStack(spacing: 12) {
                             AvatarView(person: summary.person, size: 28)
+                                .accessibilityHidden(true)
                             VStack(alignment: .leading) {
                                 Text(summary.person.name)
                                 Text(model.state(of: summary.id) == .blocked ? "Blocked" : "Hidden")

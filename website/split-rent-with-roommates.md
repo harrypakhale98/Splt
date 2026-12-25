@@ -4,7 +4,7 @@ description: Four fair ways to split rent with roommates, by room size, by incom
 permalink: /split-rent-with-roommates
 guide: true
 published: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-23
 ---
 # How to split rent with roommates fairly
 
@@ -58,7 +58,7 @@ Rent is one payment a month. The trouble is usually everything else.
 - **Split any way:** equally, by exact amounts, percentages, shares or adjustments. Or drag the split bar.
 - **One running balance** for the household, and the fewest payments to settle it.
 - **Catch card payments** from Wallet or a bank text, then split them in a swipe.
-- **A roommate without an iPhone** can follow along with a balance link in any browser.
+- **A roommate without an iPhone** can see the balances in any browser with a balance link. It's a snapshot, so send a new one when things change.
 
 {% include get.html %}
 

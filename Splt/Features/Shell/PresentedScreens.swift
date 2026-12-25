@@ -27,6 +27,15 @@ enum PresentedScreens {
         }
     }
 
+    /// Returns once nothing is on its way onto the screen. Two seconds at most.
+    static func waitUntilOpened() async {
+        // what a cover shows appears just before the cover starts to open
+        try? await Task.sleep(for: .milliseconds(50))
+        for _ in 0..<40 where stack.contains(where: \.isBeingPresented) {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     /// Everything presented over the app's window, the first one up first. The lock has a window of its own.
     private static var stack: [UIViewController] {
         let windows = UIApplication.shared.connectedScenes

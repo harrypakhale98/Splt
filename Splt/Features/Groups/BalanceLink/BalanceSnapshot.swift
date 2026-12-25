@@ -110,6 +110,15 @@ struct BalanceSnapshot: Equatable, Sendable {
             guard url.scheme?.lowercased() == "https", let host = url.host()?.lowercased() else { return false }
             return (host == "icloud.com" || host.hasSuffix(".icloud.com")) && url.absoluteString.count <= 300
         }
+
+        /// The iCloud invite without the group's name, which some versions of iOS put after a "#". Only the
+        /// part before it opens the group. A long name would make the link longer than `isShareURL` allows,
+        /// here and in older versions of Splt, so it is left off when a link is made and when one is read.
+        static func withoutGroupName(_ url: URL) -> URL {
+            guard url.fragment != nil, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+            parts.fragment = nil
+            return parts.url ?? url
+        }
     }
 
     /// One invite for the whole group chat: each person picks themselves from those still waiting. With
@@ -167,6 +176,9 @@ struct BalanceSnapshot: Equatable, Sendable {
     var replyToken: String? = nil
     /// The items of the expenses split by item. Nil when there are none or expenses are left out.
     var receipts: [Receipt]? = nil
+
+    /// Whether the link invites someone, rather than only showing balances.
+    var isInvite: Bool { join != nil || groupJoin != nil }
 
     /// What a reply code looks like: base64url, long enough that nobody guesses one.
     static func isReplyToken(_ text: String) -> Bool {
@@ -266,14 +278,17 @@ extension BalanceSnapshot {
             createdAt: Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down)),
             join: invite.flatMap { invite in
                 index[invite.person].map {
-                    Join(shareURL: invite.shareURL, person: $0, personID: Join.claimableID(of: people[invite.person]))
+                    Join(
+                        shareURL: Join.withoutGroupName(invite.shareURL), person: $0,
+                        personID: Join.claimableID(of: people[invite.person])
+                    )
                 }
             },
             groupJoin: inviteEveryone.map { invite in
                 let seats = invite.people.compactMap { id in
                     index[id].map { Seat(person: $0, personID: Join.claimableID(of: people[id])) }
                 }
-                return GroupJoin(shareURL: invite.shareURL, seats: seats)
+                return GroupJoin(shareURL: Join.withoutGroupName(invite.shareURL), seats: seats)
             },
             replyToken: replyToken,
             receipts: includesExpenses ? Self.receipts(of: listed, index: index) : nil
@@ -530,7 +545,10 @@ extension BalanceSnapshot: Codable {
             var item = try root.nestedUnkeyedContainer(forKey: .j)
             guard let url = URL(string: try item.decode(String.self)) else { throw FormatError.invalid("join") }
             let person = try item.decode(Int.self)
-            join = Join(shareURL: url, person: person, personID: try Join.id(fromLinkText: try item.decode(String.self)))
+            join = Join(
+                shareURL: Join.withoutGroupName(url), person: person,
+                personID: try Join.id(fromLinkText: try item.decode(String.self))
+            )
         } else {
             join = nil
         }
@@ -544,7 +562,7 @@ extension BalanceSnapshot: Codable {
                 let person = try pair.decode(Int.self)
                 seats.append(Seat(person: person, personID: try Join.id(fromLinkText: try pair.decode(String.self))))
             }
-            groupJoin = GroupJoin(shareURL: url, seats: seats)
+            groupJoin = GroupJoin(shareURL: Join.withoutGroupName(url), seats: seats)
         } else {
             groupJoin = nil
         }

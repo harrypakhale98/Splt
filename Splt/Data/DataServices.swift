@@ -22,6 +22,8 @@ final class DataServices {
     let conflictNotes: SyncConflictNotes
     /// The groups someone else shared that iCloud took off this device, until the person has been told.
     let takenAwayGroups: TakenAwayGroupsStore
+    /// The names added by hand that were taken over on this device, and by whom.
+    let claimedPlaceholders: ClaimedPlaceholders
 
     let groupsStore: GroupsStore
     let friendsStore: FriendsStore
@@ -36,12 +38,14 @@ final class DataServices {
         rates: RatesService = .offline(),
         conflictNotes: SyncConflictNotes = SyncConflictNotes(),
         takenAwayGroups: TakenAwayGroupsStore = TakenAwayGroupsStore(),
+        claimedPlaceholders: ClaimedPlaceholders = ClaimedPlaceholders(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.container = container
         self.rates = rates
         self.conflictNotes = conflictNotes
         self.takenAwayGroups = takenAwayGroups
+        self.claimedPlaceholders = claimedPlaceholders
         let environment = RepositoryContext(container: container, conflictNotes: conflictNotes, now: now)
         self.environment = environment
         let people = SwiftDataPersonRepository(environment)
@@ -72,11 +76,12 @@ final class DataServices {
 
     /// Services on a throwaway in-memory store, for tests and previews.
     static func inMemory(
-        rates: RatesService = .offline(), now: @escaping @Sendable () -> Date = { Date() }
+        rates: RatesService = .offline(), claimedPlaceholders: ClaimedPlaceholders = ClaimedPlaceholders(),
+        now: @escaping @Sendable () -> Date = { Date() }
     ) throws -> DataServices {
         DataServices(
             container: try ModelContainerFactory.make(inMemory: true), rates: rates,
-            conflictNotes: .inMemory(), takenAwayGroups: .inMemory(), now: now
+            conflictNotes: .inMemory(), takenAwayGroups: .inMemory(), claimedPlaceholders: claimedPlaceholders, now: now
         )
     }
 
@@ -95,6 +100,7 @@ final class DataServices {
         var tracker = ChangeTracker(context: context ?? container.mainContext, balanceCache: environment.balanceCache, now: environment.now)
         tracker.conflictNotes = conflictNotes
         tracker.takenAwayGroups = takenAwayGroups
+        tracker.claimedPlaceholders = claimedPlaceholders
         return tracker
     }
 }

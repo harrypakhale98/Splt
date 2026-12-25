@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A QR code for `text` on its own white card. The card stays white in dark mode on purpose:
 /// scanners need dark modules on a light ground with a quiet margin around them.
-/// The code is drawn once per text, off the body, so typing nearby doesn't redraw it.
+/// The code is drawn once per text, off the body, so typing nearby doesn't redraw it. Text too long for
+/// any code gets words in its place, never an empty space.
 struct QRCard: View {
     let text: String
     var maxWidth: CGFloat = 240
@@ -11,9 +12,12 @@ struct QRCard: View {
     @State private var cannotDraw = false
 
     var body: some View {
-        // a ZStack stays in the tree when it is empty, so the task still runs for a new text
         ZStack {
-            if !cannotDraw {
+            if cannotDraw {
+                Text("This invite is too long for a QR code. Go back and send the link instead.")
+                    .foregroundStyle(Ink.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
                 card
             }
         }

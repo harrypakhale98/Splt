@@ -36,9 +36,18 @@ struct ReferenceRewriter {
     /// Rewrites every record, or only `records` when given. Either all of them change or none do.
     @discardableResult
     func rewrite(from old: UUID, to new: UUID, in records: [any SyncTracked]? = nil) throws -> RewriteResult {
+        try rewriteNoting(from: old, to: new, in: records).result
+    }
+
+    /// The same rewrite, and what it takes to give each changed record back: see `ClaimHandBack`.
+    /// Only records that are sent on are noted. Nothing is noted when the rewrite was blocked.
+    func rewriteNoting(
+        from old: UUID, to new: UUID, in records: [any SyncTracked]? = nil
+    ) throws -> (result: RewriteResult, moved: [ClaimedPlaceholders.Unconfirmed.Moved]) {
         let oldText = old.uuidString
         let newText = new.uuidString
-        var changes: [(record: any SyncTracked, fields: SyncFields)] = []
+        var noted: [ClaimedPlaceholders.Unconfirmed.Moved] = []
+        var changes: [(record: any SyncTracked, fields: SyncFields, before: SyncFields?)] = []
         var claimMoves: [ItemClaimRecord] = []
         var blocked = 0
 
@@ -57,13 +66,14 @@ struct ReferenceRewriter {
                 if try record.deletedAt == nil && !isInDeletedGroup(record) {
                     blocked += 1
                 } else if let combined = combined(record, fields, old: old, new: new) {
-                    changes.append((record, replaced(combined, old: oldText, new: newText, mergeMembers: false)))
+                    changes.append((record, replaced(combined, old: oldText, new: newText, mergeMembers: false), fields))
                 }
                 continue
             }
-            changes.append((record, replaced(fields, old: oldText, new: newText, mergeMembers: isGroup)))
+            // a record that named both people cannot be given back by swapping the name again
+            changes.append((record, replaced(fields, old: oldText, new: newText, mergeMembers: isGroup), bothPresent ? fields : nil))
         }
-        guard blocked == 0 else { return .blocked(records: blocked) }
+        guard blocked == 0 else { return (.blocked(records: blocked), []) }
 
         for change in changes {
             change.record.applySyncFields(change.fields)
@@ -71,31 +81,42 @@ struct ReferenceRewriter {
             // a deleted or left group is history on this device: uploading it would bring its zone back
             if try isInDeletedGroup(change.record) { continue }
             tracker.recordEdit(change.record)
+            noted.append(.init(
+                type: change.record.recordType.rawValue, recordName: change.record.recordName,
+                stamp: change.record.modifiedAt,
+                undo: change.before.map { ClaimedPlaceholders.Unconfirmed.Undo.restore(StoredFields($0)) } ?? .rename
+            ))
         }
         var moved = 0
         for claim in claimMoves {
             // a deleted claim stays as it is, and so does one in a group that is history here
             guard claim.deletedAt == nil, try !isInDeletedGroup(claim) else { continue }
-            try move(claim, to: new)
+            noted.append(try move(claim, to: new))
             moved += 2
         }
         try tracker.save()
-        return .rewritten(changes.count + moved)
+        return (.rewritten(changes.count + moved), noted)
     }
 
     /// Gives a claim's items to the person it now belongs to, under the id their own claim on that
     /// expense has, and deletes the old one. When they already had a claim there, it keeps the items of both.
-    private func move(_ claim: ItemClaimRecord, to person: UUID) throws {
+    /// Returns what it takes to give the items back: the claim they went to is taken away again, or
+    /// goes back to the items it had before.
+    private func move(_ claim: ItemClaimRecord, to person: UUID) throws -> ClaimedPlaceholders.Unconfirmed.Moved {
         let id = ItemClaimRecord.claimID(expenseID: claim.expenseID, personID: person)
+        let target: ItemClaimRecord
+        var undo = ClaimedPlaceholders.Unconfirmed.Undo.remove
         if let existing = try ItemClaimRecord.find(recordName: id.uuidString, in: tracker.context) {
             if existing.deletedAt != nil {
                 // what a deleted claim held is no longer picked
                 existing.itemIDs = claim.itemIDs
                 tracker.restore(existing)
             } else {
+                undo = .restore(StoredFields(existing.syncFields))
                 existing.itemIDs = Array(Set(existing.itemIDs).union(claim.itemIDs))
                 tracker.recordEdit(existing)
             }
+            target = existing
         } else {
             let replacement = ItemClaimRecord(
                 groupID: claim.groupID, expenseID: claim.expenseID, personID: person,
@@ -103,8 +124,10 @@ struct ReferenceRewriter {
             )
             tracker.context.insert(replacement)
             tracker.recordEdit(replacement)
+            target = replacement
         }
         tracker.tombstone(claim)
+        return .init(type: SyncRecordType.itemClaim.rawValue, recordName: target.recordName, stamp: target.modifiedAt, undo: undo)
     }
 
     private func isInDeletedGroup(_ record: any SyncTracked) throws -> Bool {

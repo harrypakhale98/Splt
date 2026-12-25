@@ -10,6 +10,8 @@ enum DataError: Error, Equatable, Sendable {
     case memberStillHasBalance(PersonID)
     /// A recurring expense, named here, would keep charging the person after they left the group.
     case memberOnRecurringExpense(String)
+    /// A person can't be deleted while a group, expense, payment or reminder still names them.
+    case personInUse(PersonID)
     /// Every expense and payment belongs to a group; friends without a shared group use a hidden friend group.
     case missingGroup
     case alreadyExists(String)

@@ -47,8 +47,10 @@ enum PastedInvite: Equatable {
 /// What Splt is, and a way in for someone who came from an invite.
 struct OnboardingWelcomePage: View {
     var onInvite: (PastedInvite) -> Void = { _ in }
+    private static let notAnInviteMessage = String(localized: "That isn't a Splt invite. Copy the whole link and try again.")
     @State private var notAnInvite = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(Router.self) private var router: Router?
 
     var body: some View {
         ScrollView {
@@ -63,12 +65,18 @@ struct OnboardingWelcomePage: View {
                     .foregroundStyle(Ink.secondary)
                 inviteCard
                     .padding(.top, 8)
+                    // an invite link that opened Splt and can't be read says so here, as a pasted one does
+                    .onChange(of: router?.isInviteDuringTourBroken == true, initial: true) { _, isBroken in
+                        if isBroken { notAnInvite = true }
+                    }
             }
             .padding(.horizontal, OnboardingLayout.margin)
             .padding(.top, 48)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollBounceBehavior(.basedOnSize)
+        // ends just above Continue: at the largest text the Paste button ran behind it
+        .padding(.bottom, 1)
     }
 
     /// Someone who installed Splt from an invite copied it on the way. Apple's Paste button reads
@@ -83,7 +91,7 @@ struct OnboardingWelcomePage: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Got an invite?")
                     .foregroundStyle(Ink.text)
-                Text(notAnInvite ? "That isn't a Splt invite. Copy the whole link and try again." : "Paste the link you were sent.")
+                Text(notAnInvite ? Self.notAnInviteMessage : String(localized: "Paste the link you were sent."))
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
             }
@@ -96,6 +104,8 @@ struct OnboardingWelcomePage: View {
                         onInvite(invite)
                     } else {
                         notAnInvite = true
+                        // the words change above the button, where VoiceOver isn't
+                        AccessibilityNotification.Announcement(Self.notAnInviteMessage).post()
                     }
                 }
             }

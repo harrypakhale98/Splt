@@ -16,6 +16,15 @@ protocol PersonRepository {
     func friends() throws -> [Person]
     func add(_ person: Person) throws
     func update(_ person: Person) throws
+    /// Keeps a phone number or email for someone, or forgets it with nil. It never leaves this device (see
+    /// `PersonRecord.syncFields`), so nothing is sent: an upload would only put this phone's idea of their
+    /// name over theirs.
+    func setContact(_ contact: String?, for id: PersonID) throws
+    /// True for a friend who shares nothing with anyone here: no group, archived and one-to-one ones
+    /// included, and no expense, payment, recurring expense, comment, pick or reminder that names them.
+    func canDelete(_ id: PersonID) throws -> Bool
+    /// Deletes a friend `canDelete` is true for, and throws `DataError.personInUse` for anyone else.
+    func delete(_ id: PersonID) throws
     /// Turns a placeholder into a friend who owns the given iCloud user.
     func claim(_ id: PersonID, cloudUserID: String) throws
     /// What one friend owes you across every group.

@@ -239,6 +239,64 @@ struct BalanceReplyStoreTests {
         #expect(!store.wasAdded("abc", token: "unknown"))
     }
 
+    @Test func aClosedCodeIsRememberedAndNeverHandedOutAgain() {
+        let (store, _) = store()
+        let group = GroupID(), other = GroupID()
+        let people = [PersonID(), PersonID()]
+        let token = store.token(for: group, people: people)
+        let elsewhere = store.token(for: other, people: people)
+        #expect(store.entry(for: token)?.isAccepted(afterRemoval: nil) == true)
+
+        store.close(group)
+        #expect(store.entry(for: token)?.isAccepted(afterRemoval: nil) == false)
+        #expect(store.entry(for: elsewhere)?.isAccepted(afterRemoval: nil) == true)
+        // the same link made again gets a code of its own, which works
+        let again = store.token(for: group, people: people)
+        #expect(again != token)
+        #expect(store.entry(for: again)?.isAccepted(afterRemoval: nil) == true)
+        #expect(store.entry(for: token)?.isAccepted(afterRemoval: nil) == false)
+    }
+
+    @Test func aCodeFromBeforeSomeoneWasRemovedIsNotAcceptedOrHandedOutAgain() {
+        let start = Date(timeIntervalSince1970: 1_794_336_000)
+        let (store, defaults) = store(now: start)
+        let group = GroupID()
+        let people = [PersonID(), PersonID()]
+        let token = store.token(for: group, people: people)
+        // the phone that removed them has a clock ten minutes ahead
+        let removal = start.addingTimeInterval(600)
+        #expect(store.entry(for: token)?.isAccepted(afterRemoval: removal) == false)
+
+        let soon = BalanceReplyStore(defaults: defaults, now: { start.addingTimeInterval(60) })
+        let again = soon.token(for: group, people: people, afterRemoval: removal)
+        #expect(again != token)
+        #expect(soon.entry(for: again)?.isAccepted(afterRemoval: removal) == true)
+        #expect(soon.token(for: group, people: people, afterRemoval: removal) == again)
+        #expect(soon.entry(for: token)?.isAccepted(afterRemoval: removal) == false)
+    }
+
+    @Test func sharingTheSameLinkAgainDoesNotCarryItsCodePastARemoval() {
+        let start = Date(timeIntervalSince1970: 1_794_336_000)
+        let (store, defaults) = store(now: start)
+        let group = GroupID()
+        let people = [PersonID(), PersonID()]
+        let token = store.token(for: group, people: people)
+
+        // shared again before this phone has heard that someone was removed
+        let later = BalanceReplyStore(defaults: defaults, now: { start.addingTimeInterval(900) })
+        #expect(later.token(for: group, people: people) == token)
+        #expect(later.entry(for: token)?.isAccepted(afterRemoval: start.addingTimeInterval(600)) == false)
+    }
+
+    @Test func codesFromAnEarlierVersionAreStillAccepted() throws {
+        let (store, defaults) = store()
+        let token = store.token(for: GroupID(), people: [PersonID()])
+        // as an earlier version wrote it, with nothing about being closed
+        let data = try #require(defaults.data(forKey: "balanceLink.replies"))
+        #expect(!String(decoding: data, as: UTF8.self).contains("isClosed"))
+        #expect(store.entry(for: token)?.isAccepted(afterRemoval: nil) == true)
+    }
+
     @Test func keepsTheListShort() {
         let (store, _) = store()
         let group = GroupID()
@@ -291,7 +349,8 @@ struct ReplyReviewModelTests {
         #expect(stored.title == "Taxi")
         #expect(stored.payers == [fixture.sam.id: usdAmount(3000)])
         #expect(stored.split.participants == fixture.everyone)
-        #expect(stored.note.contains("Sam"))
+        // anyone with the link can write a reply in Sam's name, so the note doesn't say Sam sent it
+        #expect(stored.note == "Added from a link. It says Sam sent it, which Splt can't check.")
         #expect(Calendar.current.dateComponents([.year, .month, .day], from: stored.date)
             == DateComponents(year: 2026, month: 11, day: 11))
         #expect(try fixture.services.people.friendBalance(with: fixture.sam.id).total == [usdAmount(-1000)])
@@ -338,8 +397,26 @@ struct ReplyReviewModelTests {
         let (fixture, store, _) = try setUp()
         let packed = try fragment(BalanceReplyFormatTests.expense(), token: BalanceReplyStore.makeToken())
         let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
-        #expect(model.state == .problem(.otherPhone(groupName: "Flat")))
+        #expect(model.state == .problem(.otherPhone(groupName: "Flat", sender: "Sam")))
         #expect(model.add() == nil)
+        // a reply that names nobody says nothing about who sent it
+        var unnamed = BalanceReplyFormatTests.expense()
+        unnamed.names = [:]
+        let other = ReplyReviewModel(
+            fragment: try fragment(unnamed, token: BalanceReplyStore.makeToken()), services: fixture.services, store: store
+        )
+        #expect(other.state == .problem(.otherPhone(groupName: "Flat", sender: nil)))
+    }
+
+    @Test func aSendersNameIsOneLineThatTurnsNothingAround() throws {
+        let (fixture, store, _) = try setUp()
+        var reply = BalanceReplyFormatTests.expense()
+        reply.names[1] = "Sam\u{202E}\n\u{7}Rivera"
+        reply.groupName = "Flat\u{2028}\u{2067}"
+        let model = ReplyReviewModel(
+            fragment: try fragment(reply, token: BalanceReplyStore.makeToken()), services: fixture.services, store: store
+        )
+        #expect(model.state == .problem(.otherPhone(groupName: "Flat", sender: "Sam Rivera")))
     }
 
     @Test func refusesSomeoneTheLinkNeverNumbered() throws {
@@ -349,12 +426,69 @@ struct ReplyReviewModelTests {
         #expect(model.state == .problem(.unknownPerson))
     }
 
+    /// Priya leaves on her own phone: she is off the list, and the row that says so is in her name.
+    private func priyaLeaves(_ fixture: Fixture) throws {
+        let context = fixture.services.environment.context
+        let group = try #require(try GroupRecord.find(recordName: fixture.group.id.description, in: context))
+        group.memberIDs.removeAll { $0 == fixture.priya.id.rawValue }
+        context.insert(ActivityRecord(ActivityEntry(
+            groupID: fixture.group.id, actorID: fixture.priya.id, event: .memberRemoved(fixture.priya.id),
+            createdAt: fixture.clock.now()
+        )))
+        try fixture.services.environment.save()
+    }
+
     @Test func refusesSomeoneWhoLeft() throws {
         let (fixture, store, token) = try setUp()
-        try fixture.services.groups.removeMember(fixture.priya.id, from: fixture.group.id)
+        try priyaLeaves(fixture)
         let packed = try fragment(BalanceReplyFormatTests.expense(), token: token)
         let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
         #expect(model.state == .problem(.personLeft(name: "Priya", groupName: "Flat")))
+        // the link still works for everyone else
+        let without = try fragment(BalanceReplyFormatTests.expense(participants: [0, 1]), token: token)
+        let other = ReplyReviewModel(fragment: without, services: fixture.services, store: store)
+        #expect(other.add() == fixture.group.id)
+    }
+
+    // MARK: A link that has ended
+
+    @Test func refusesAReplyToALinkFromBeforeTheGroupsLinkWasClosed() throws {
+        let (fixture, store, token) = try setUp()
+        let packed = try fragment(BalanceReplyFormatTests.expense(), token: token)
+        let added = try fragment(BalanceReplyFormatTests.payment(from: 1, to: 0), token: token)
+        #expect(ReplyReviewModel(fragment: added, services: fixture.services, store: store).add() == fixture.group.id)
+        let open = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
+
+        store.close(fixture.group.id)
+
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
+        #expect(model.state == .problem(.linkEnded(groupName: "Flat")))
+        #expect(model.add() == nil)
+        // one that was on the screen when it closed is not added either
+        #expect(open.add() == nil)
+        #expect(open.state == .problem(.linkEnded(groupName: "Flat")))
+        #expect(try fixture.services.expenses.expenses(in: fixture.group.id).isEmpty)
+        // what was added before still says so
+        #expect(ReplyReviewModel(fragment: added, services: fixture.services, store: store).state
+            == .alreadyAdded(groupName: "Flat", group: fixture.group.id))
+    }
+
+    @Test func refusesAReplyToALinkFromBeforeSomeoneWasRemoved() throws {
+        let (fixture, store, token) = try setUp()
+        try fixture.services.groups.removeMember(fixture.priya.id, from: fixture.group.id)
+        // it doesn't even name Priya, who may be the one who still has the link
+        let packed = try fragment(BalanceReplyFormatTests.expense(participants: [0, 1]), token: token)
+        let model = ReplyReviewModel(fragment: packed, services: fixture.services, store: store)
+        #expect(model.state == .problem(.linkEnded(groupName: "Flat")))
+
+        // a link made since works, for the same people in the same order
+        let later = store.token(
+            for: fixture.group.id, people: [fixture.me.id, fixture.sam.id, fixture.priya.id],
+            afterRemoval: fixture.services.lastRemoval(in: fixture.group.id)
+        )
+        #expect(later != token)
+        let again = try fragment(BalanceReplyFormatTests.expense(participants: [0, 1]), token: later)
+        #expect(ReplyReviewModel(fragment: again, services: fixture.services, store: store).add() == fixture.group.id)
     }
 
     @Test func saysWhenALinkIsBroken() throws {

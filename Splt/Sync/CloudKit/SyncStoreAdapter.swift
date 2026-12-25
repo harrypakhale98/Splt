@@ -25,6 +25,10 @@ final class SyncStoreAdapter {
     /// Called after the metadata changed, so what the screens are shown of it can follow.
     var onMetadataChange: (@MainActor () -> Void)?
 
+    /// Called with the name someone joined as, once it is theirs for certain and their profile carries it
+    /// (`takeWantedName`).
+    var onNameTaken: (@MainActor (String) -> Void)?
+
     func replaceMetadata(_ new: SyncMetadata) {
         metadata = new
         store.saveMetadata(new)
@@ -106,6 +110,8 @@ final class SyncStoreAdapter {
         }
 
         var deleting: Set<String> = []
+        // A name someone joined as stays in the groups other people are in, saying who took it.
+        var handovers: Set<PersonCopyKey> = []
         for change in personChanges {
             switch change.operation {
             case .save:
@@ -118,13 +124,18 @@ final class SyncStoreAdapter {
                 }
             case .delete:
                 deleting.insert(change.recordName)
-                let zones = metadata.privateZonesHoldingCopy(of: change.recordName).filter { !retired.contains($0) }
+                let zones = copiesADeleteRemoves(of: people[change.recordName], recordName: change.recordName)
+                    .filter { !retired.contains($0) }
                 for zone in zones {
                     plan.deletes.append(RecordMapper.recordID(
                         recordName: change.recordName, zoneID: metadata.zoneID(forZoneName: zone)
                     ))
                 }
                 queue = queue.filter { $0.recordName != change.recordName }
+                guard let person = people[change.recordName], isHandedOver(person) else { continue }
+                for zone in handoverZones(of: person, modifiedAt: change.modifiedAt) where !retired.contains(zone) {
+                    handovers.insert(PersonCopyKey(zoneName: zone, recordName: change.recordName))
+                }
             }
         }
 
@@ -140,17 +151,62 @@ final class SyncStoreAdapter {
                 plan.zonesToSave.append(id.zoneID)
             }
         }
+        for key in handovers.sorted(by: { ($0.zoneName, $0.recordName) < ($1.zoneName, $1.recordName) }) {
+            let id = RecordMapper.recordID(recordName: key.recordName, zoneID: metadata.zoneID(forZoneName: key.zoneName))
+            knownTypes[id] = .person
+            plan.saves.append(id)
+        }
         updateMetadata { $0.personQueue = queue }
 
         for change in personChanges {
-            let waiting = queue.contains { $0.recordName == change.recordName }
-            let removing = change.operation == .delete && !metadata.privateZonesHoldingCopy(of: change.recordName).isEmpty
+            let waiting = queue.contains { $0.recordName == change.recordName } || handovers.contains { $0.recordName == change.recordName }
+            let removing = change.operation == .delete
+                && !copiesADeleteRemoves(of: people[change.recordName], recordName: change.recordName).isEmpty
             if !waiting && !removing {
                 forgetCopies(of: change.recordName, onlyIf: change.operation == .delete)
                 try tracker.markSynced(
                     recordType: .person, recordName: change.recordName, sentModifiedAt: change.modifiedAt, systemFields: nil
                 )
+                // iCloud has this phone's word on a name taken over here, so there is nothing left to give back
+                if change.operation == .delete, let id = UUID(uuidString: change.recordName) {
+                    try takeWantedName(of: id, confirmedIn: nil)
+                    tracker.claimedPlaceholders.confirm(id)
+                }
             }
+        }
+    }
+
+    /// True for a name that was taken over on this device. Only that is written to a group someone else
+    /// shared. A friend who is simply deleted, even a name someone joined as, is only ever removed from
+    /// your own groups, and nothing about them is sent anywhere else.
+    func isHandedOver(_ person: PersonRecord) -> Bool {
+        person.isNameTakenOver && tracker.claimedPlaceholders.person(for: person.id) != nil
+    }
+
+    /// True for a group other people are in: one someone else shared, or one of your own that you share.
+    /// Their phones only hear that a name was taken over from the group's copy of it. A copy that is
+    /// deleted says nothing: it is also what deleting a friend looks like, which is no reason for anyone
+    /// else to lose the name.
+    func isSharedWithOthers(_ zone: String) -> Bool {
+        metadata.scope(forZoneName: zone) == .sharedDatabase || metadata.ownedShares?.contains(zone) == true
+    }
+
+    /// The groups of your own whose copy of a person a delete removes. For a name taken over here those
+    /// are only the groups nobody else is in: in the others the copy stays, to say who took it.
+    func copiesADeleteRemoves(of person: PersonRecord?, recordName: String) -> [String] {
+        let stays = person.map { isHandedOver($0) } ?? false
+        return metadata.privateZonesHoldingCopy(of: recordName).filter { !(stays && isSharedWithOthers($0)) }
+    }
+
+    /// The groups other people are in whose copy of a name taken over here does not say so yet. Copies in
+    /// groups that are only yours are deleted instead, as any person's are. One where somebody else joined
+    /// as the name is left as it is: the name is theirs there.
+    func handoverZones(of person: PersonRecord, modifiedAt: Date) -> [String] {
+        let leaving = metadata.pendingLeaves ?? []
+        return metadata.zonesHoldingCopy(of: person.recordName).filter { zone in
+            isSharedWithOthers(zone) && !metadata.isDetached(zoneName: zone) && !leaving.contains(zone)
+                && metadata.copyNeedsUpload(zoneName: zone, recordName: person.recordName, modifiedAt: modifiedAt)
+                && !isSomeoneElses(person, in: zone)
         }
     }
 
@@ -182,13 +238,29 @@ final class SyncStoreAdapter {
         // a group kept as a local copy sends nothing, also not what was queued before it became one
         guard !metadata.isDetached(zoneName: zone) else { return nil }
         if type == .person {
+            if let person = model as? PersonRecord, person.deletedAt != nil {
+                // A name taken over here is deleted on this device, and its copy in a group other people
+                // are in is saved once more to say who took it. Other phones read it as a person, so it
+                // goes without the delete.
+                guard isHandedOver(person), person.isDirty, person.pendingOperation == .delete,
+                      handoverZones(of: person, modifiedAt: person.modifiedAt).contains(zone) else { return nil }
+                var payload = person.syncPayload
+                payload.deletedAt = nil
+                let systemFields = metadata.copy(zoneName: zone, recordName: id.recordName)?.systemFields
+                return RecordMapper.record(for: payload, in: id.zoneID, systemFields: systemFields)
+            }
             guard model.deletedAt == nil, (model as? PersonRecord)?.hasNameToShare != false else { return nil }
             let queued = metadata.personQueue.contains(PersonCopyKey(zoneName: zone, recordName: id.recordName))
             guard queued || metadata.copyNeedsUpload(zoneName: zone, recordName: id.recordName, modifiedAt: model.modifiedAt) else {
                 return nil
             }
+            var payload = model.syncPayload
+            if let person = model as? PersonRecord, person.kind == .placeholder {
+                // each group is only told who joined as the name in it
+                payload.fields.set("claimedByCloudUserID", whoJoined(as: person, in: zone))
+            }
             let systemFields = metadata.copy(zoneName: zone, recordName: id.recordName)?.systemFields
-            return RecordMapper.record(for: model.syncPayload, in: id.zoneID, systemFields: systemFields)
+            return RecordMapper.record(for: payload, in: id.zoneID, systemFields: systemFields)
         }
         guard model.isDirty, model.pendingOperation == .save else { return nil }
         let payload = model.syncPayload
@@ -214,6 +286,11 @@ final class SyncStoreAdapter {
 }
 
 extension PersonRecord {
+    /// A name added by hand that an iCloud user joined as, deleted on this device.
+    var isNameTakenOver: Bool {
+        kind == .placeholder && claimedByCloudUserID != nil && deletedAt != nil
+    }
+
     /// False for a profile still called "You", which would show to friends as a person named "You"
     /// and could replace the name this person chose on another device.
     fileprivate var hasNameToShare: Bool {

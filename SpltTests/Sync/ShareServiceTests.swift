@@ -59,6 +59,34 @@ struct ShareServiceTests {
         #expect(privateDatabase.saveCount == 1)
     }
 
+    @Test func aShareIsRetitledOnlyWhenAskedAndOnlyWhenTheTitleDiffers() async throws {
+        let (service, privateDatabase, _) = make()
+        _ = try await service.prepare(zoneID: zone, title: "Sam", anyoneWithLink: true)
+        let kept = try await service.prepare(zoneID: zone, title: "Shared Expenses", anyoneWithLink: true)
+        #expect(kept[CKShare.SystemFieldKey.title] as? String == "Sam")
+        #expect(privateDatabase.saveCount == 1)
+        let retitled = try await service.prepare(zoneID: zone, title: "Shared Expenses", anyoneWithLink: true, retitles: true)
+        #expect(retitled[CKShare.SystemFieldKey.title] as? String == "Shared Expenses")
+        #expect(retitled.publicPermission == .readWrite)
+        #expect(privateDatabase.saveCount == 2)
+        _ = try await service.prepare(zoneID: zone, title: "Shared Expenses", anyoneWithLink: true, retitles: true)
+        #expect(privateDatabase.saveCount == 2)
+    }
+
+    @Test func retitlingNeitherOpensNorClosesAShare() async throws {
+        let (service, _, _) = make()
+        _ = try await service.prepare(zoneID: zone, title: "Sam")
+        let closed = try await service.prepare(zoneID: zone, title: "Shared Expenses", retitles: true)
+        #expect(closed.publicPermission == CKShare.ParticipantPermission.none)
+        #expect(closed[CKShare.SystemFieldKey.title] as? String == "Shared Expenses")
+
+        let other = CKRecordZone.ID(zoneName: UUID().uuidString, ownerName: CKCurrentUserDefaultName)
+        _ = try await service.prepare(zoneID: other, title: "Sam", anyoneWithLink: true)
+        let open = try await service.prepare(zoneID: other, title: "Shared Expenses", retitles: true)
+        #expect(open.publicPermission == .readWrite)
+        #expect(open[CKShare.SystemFieldKey.title] as? String == "Shared Expenses")
+    }
+
     @Test func otherFetchErrorsAreNotMistakenForNoShare() async {
         let (service, privateDatabase, _) = make()
         privateDatabase.fetchError = CKError(.networkUnavailable)

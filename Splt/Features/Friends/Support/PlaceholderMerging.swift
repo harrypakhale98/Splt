@@ -22,6 +22,19 @@ enum MergeError: Error, Equatable {
         case .sharedRecord: String(localized: "They appear in the same expense or payment, so Splt can't combine them automatically. Edit or delete that item first.")
         }
     }
+
+    /// The same for "Which One Are You?", after someone picked `name`. They are in the group already, so it
+    /// says what they can still do.
+    func joiningMessage(as name: String) -> String {
+        switch self {
+        case .notAPlaceholder:
+            String(localized: "Someone has already joined as \(name). You're in the group under your own name.")
+        case .unknownPerson:
+            String(localized: "\(name) is no longer in this group. You're in the group under your own name.")
+        case .sharedRecord:
+            String(localized: "You and \(name) are both in the same expense or payment. Edit or delete it, then open the invite again.")
+        }
+    }
 }
 
 /// Merges through the same rewrite sync uses when a placeholder joins.

@@ -134,15 +134,6 @@ struct FriendDetailModelTests {
         #expect(model.isSettled)
     }
 
-    @Test func renamingTrimsAndSaves() throws {
-        let fixture = try Fixture()
-        let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
-        model.rename(to: "  Samuel   Reed ")
-        #expect(model.friend?.name == "Samuel Reed")
-        model.rename(to: "   ")
-        #expect(model.friend?.name == "Samuel Reed")
-    }
-
     @Test func newExpensesGoToOneHiddenDirectGroup() throws {
         let fixture = try Fixture()
         let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
@@ -243,5 +234,66 @@ struct FriendDetailModelTests {
         #expect(months[1].expenses.map(\.title) == ["c", "a"])
         #expect(months[0].start > months[1].start)
         #expect(ExpenseSectioning.sections([], grouping: .month, calendar: calendar).isEmpty)
+    }
+
+    // MARK: Hiding and blocking
+
+    private func page(_ state: FriendVisibilityStore.State?) throws -> (FriendDetailModel, FriendVisibilityStore, PersonID) {
+        let fixture = try Fixture()
+        let store = FriendVisibilityStore(defaults: isolatedDefaults())
+        store.set(state, for: fixture.sam.id)
+        return (FriendDetailModel(friendID: fixture.sam.id, services: fixture.services, visibility: store), store, fixture.sam.id)
+    }
+
+    /// Hide on a blocked friend's page made them hidden, which took the block back without saying so.
+    @Test func onlyUnblockAndShowTakeABlockBack() throws {
+        let (model, store, sam) = try page(.blocked)
+        #expect(model.visibilityActions == [.show, .unblock])
+        model.perform(.unblock)
+        #expect(store.state(of: sam) == .hidden)
+        #expect(model.visibilityActions == [.show, .block])
+        model.perform(.show)
+        #expect(store.state(of: sam) == nil)
+        #expect(model.visibilityActions == [.hide, .block])
+    }
+
+    @Test func hidingAndBlockingFromThePage() async throws {
+        let (model, store, sam) = try page(nil)
+        model.perform(.hide)
+        #expect(store.state(of: sam) == .hidden)
+        #expect(model.reminderCancellation == nil)
+        model.perform(.block)
+        #expect(store.state(of: sam) == .blocked)
+        // a blocked friend gets no reminder that was already scheduled
+        #expect(model.reminderCancellation != nil)
+        await model.reminderCancellation?.value
+    }
+
+    // MARK: Which group an invite is for
+
+    @Test func aGroupMadeWhileThePageIsOpenIsOfferedToo() async throws {
+        let fixture = try Fixture()
+        let hana = Person(name: "Hana", kind: .placeholder)
+        try fixture.services.people.add(hana)
+        try fixture.services.groups.addMember(hana.id, to: fixture.group.id)
+        let model = FriendDetailModel(friendID: hana.id, services: fixture.services)
+        #expect(model.inviteOffer(canSend: true).onlyGroup == fixture.group.id)
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, hana.id])
+        try fixture.services.groups.create(trip)
+        #expect(await eventually { Set(model.friendGroups.map(\.id)) == [fixture.group.id, trip.id] })
+        #expect(Set(model.inviteOffer(canSend: true).choices.map(\.id)) == [fixture.group.id, trip.id])
+    }
+
+    @Test func someoneWhoseOnlyGroupIsArchivedIsInvitedToIt() throws {
+        let fixture = try Fixture()
+        let hana = Person(name: "Hana", kind: .placeholder)
+        try fixture.services.people.add(hana)
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, hana.id])
+        try fixture.services.groups.create(trip)
+        try fixture.services.groups.setArchived(true, id: trip.id)
+        #expect(FriendDetailModel(friendID: hana.id, services: fixture.services).inviteOffer(canSend: true).onlyGroup == trip.id)
+        // an open group comes first
+        try fixture.services.groups.addMember(hana.id, to: fixture.group.id)
+        #expect(FriendDetailModel(friendID: hana.id, services: fixture.services).inviteOffer(canSend: true).onlyGroup == fixture.group.id)
     }
 }

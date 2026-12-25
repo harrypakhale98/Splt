@@ -249,7 +249,7 @@ struct FriendSpotlightTests {
         #expect(item.uniqueIdentifier == FriendSpotlight.identifier(for: ana.id))
         #expect(item.domainIdentifier == FriendSpotlight.domain)
         #expect(item.attributeSet.title == "Ana Pena")
-        #expect(item.attributeSet.contentDescription == "Not on Splt yet")
+        #expect(item.attributeSet.contentDescription == "Added by name")
     }
 
     @Test func siriShortcutsAndSpotlightSayTheSameAboutBeingOnSplt() throws {
@@ -260,7 +260,7 @@ struct FriendSpotlightTests {
             let entity = FriendEntity(person)
             #expect(entity.isOnSplt == isOnSplt)
             let picker = try #require(entity.displayRepresentation.subtitle)
-            #expect(String(localized: picker) == (isOnSplt ? "Splt friend" : "Not on Splt yet"))
+            #expect(String(localized: picker) == (isOnSplt ? "Splt friend" : "Added by name"))
             #expect(FriendSpotlight.item(for: person).attributeSet.contentDescription == String(localized: picker))
         }
     }

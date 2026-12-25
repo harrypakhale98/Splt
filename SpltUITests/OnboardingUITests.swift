@@ -7,10 +7,10 @@ final class OnboardingUITests: XCTestCase {
 
     /// Opens the welcome tour on an empty store. `launchApp` waits for the tabs, which the tour covers.
     @MainActor
-    private func launchTour() -> XCUIApplication {
+    private func launchTour(arguments: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["-uitesting", "-onboarding"]
+        app.launchArguments = ["-uitesting", "-onboarding"] + arguments
         app.launch()
         XCTAssertTrue(app.buttons["onboarding.continue"].waitForExistence(timeout: 30), "the tour never opened")
         return app
@@ -75,6 +75,19 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["onboarding.demo.bar"].waitForExistence(timeout: 5))
         next.tap()
         XCTAssertTrue(anyTabButton("Groups", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["onboarding.continue"].exists)
+    }
+
+    /// An invite opened now used to wait unseen behind the tour. The simulator has no iCloud to read the
+    /// link from, so the sample engine reads it, and the question names the group its share would.
+    @MainActor
+    func testAnInviteOpenedDuringTheTourEndsItAndAsksToJoin() throws {
+        let invite = try XCTUnwrap(URL(string: "splt://join?share=https%3A%2F%2Fwww.icloud.com%2Fshare%2F0AbCdEfGhIjKlMnOp"))
+        let app = launchTour(arguments: ["-samplesync", "invite"])
+        app.open(invite)
+        XCTAssertTrue(app.alerts["Join “Lisbon Trip”?"].waitForExistence(timeout: 15), "the invite should end the tour and ask")
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(waitUntilHittable(anyTabButton("Groups", in: app)))
         XCTAssertFalse(app.buttons["onboarding.continue"].exists)
     }
 }

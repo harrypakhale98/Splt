@@ -1,22 +1,39 @@
 import Foundation
 import SpltCore
 
-/// What each reply code in a balance link stands for, kept on the phone that shared the link.
+/// What each reply code in a balance link or an invite stands for, kept on the phone that shared the link.
 ///
 /// A link numbers people instead of naming their ids, so a reply means something only next to the
 /// list it was numbered from. That list stays here and never leaves the device. It lives in
 /// `UserDefaults`, not the synced store, so a reply is checked on the phone that sent the link.
+///
+/// A code stops being accepted when the group's invite link is closed or someone is taken out of the
+/// group: whoever still has a link from before then may be exactly who that was meant for. It covers every
+/// link made for the group so far, balance links too, because the same code can be in both. A closed code
+/// is remembered as closed, so opening a reply to it can say what happened.
 struct BalanceReplyStore {
     struct Entry: Codable, Equatable, Sendable {
         var token: String
         var group: UUID
         /// The people in the link's own order.
         var people: [UUID]
+        /// When a link with this code was last made, which the code's lifetime counts from.
         var createdAt: Date
+        /// When the code was first given out. Nil for codes made before this was kept.
+        var issuedAt: Date? = nil
         /// Replies already added, by `BalanceReply.id(ofFragment:)`.
         var added: [String] = []
         /// The expenses the link listed, in its order. Nil for codes made before links carried items.
         var listed: [Listed]? = nil
+        /// True once the group's invite link was closed. Nil until then.
+        var isClosed: Bool? = nil
+
+        /// Whether replies to this code are still taken. `lastRemoval` is when someone was last taken out
+        /// of the group (`DataServices.lastRemoval`). Sharing the same link again doesn't count: whoever got
+        /// it the first time still has it, and this phone may not have heard of the removal yet.
+        func isAccepted(afterRemoval lastRemoval: Date?) -> Bool {
+            isClosed != true && (issuedAt ?? createdAt) >= lastRemoval ?? .distantPast
+        }
     }
 
     /// One expense a link listed, and its items in the receipt's order, so picks sent back by
@@ -50,22 +67,39 @@ struct BalanceReplyStore {
 
     /// The code for a link to this group numbered this way. A link shared again unchanged keeps its
     /// code, so opening the share sheet over and over doesn't fill the list. A different list of
-    /// expenses gets a new code, since an older link's numbers would point at other items.
+    /// expenses gets a new code, since an older link's numbers would point at other items. So does a link
+    /// made after the ones before it stopped being accepted: `lastRemoval` is when someone was last taken
+    /// out of the group.
     @discardableResult
-    func token(for group: GroupID, people: [PersonID], listed: [Listed] = []) -> String {
+    func token(
+        for group: GroupID, people: [PersonID], listed: [Listed] = [], afterRemoval lastRemoval: Date? = nil
+    ) -> String {
         var entries = live()
         let ids = people.map(\.rawValue)
+        // the removal may be dated by another phone, whose clock is ahead of this one
+        let createdAt = max(now(), lastRemoval ?? .distantPast)
         if let index = entries.firstIndex(where: {
             $0.group == group.rawValue && $0.people == ids && ($0.listed ?? []) == listed
+                && $0.isAccepted(afterRemoval: lastRemoval)
         }) {
-            entries[index].createdAt = now()
+            entries[index].createdAt = createdAt
             save(entries)
             return entries[index].token
         }
         let token = Self.makeToken()
-        entries.append(Entry(token: token, group: group.rawValue, people: ids, createdAt: now(), listed: listed))
+        entries.append(Entry(
+            token: token, group: group.rawValue, people: ids, createdAt: createdAt, issuedAt: createdAt, listed: listed
+        ))
         save(entries)
         return token
+    }
+
+    /// Stops accepting every code given out for a group so far.
+    func close(_ group: GroupID) {
+        var entries = live()
+        guard entries.contains(where: { $0.group == group.rawValue && $0.isClosed != true }) else { return }
+        for index in entries.indices where entries[index].group == group.rawValue { entries[index].isClosed = true }
+        save(entries)
     }
 
     func entry(for token: String) -> Entry? {

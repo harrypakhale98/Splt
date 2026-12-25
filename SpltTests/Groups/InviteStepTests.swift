@@ -196,7 +196,7 @@ struct InviteStepTests {
     @Test func theGroupChatInviteNoLongerAssumesEveryonePicksAName() throws {
         let (fixture, _) = try flat()
         let model = InvitePersonModel(groupID: fixture.group.id, invitee: .everyone, services: fixture.services)
-        #expect(model.message == "Hi everyone, I've added you to Flat on Splt. Open the link to join. If it asks, pick your name.")
+        #expect(model.message == "Hi everyone, join Flat on Splt to see who owes what and add expenses too. If it asks, pick your name. Joining needs an iPhone, but the link shows the balances on any phone.")
     }
 }
 

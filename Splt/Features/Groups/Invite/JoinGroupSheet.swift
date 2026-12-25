@@ -12,8 +12,13 @@ struct JoinGroupSheet: View {
     @State private var choice: Person?
     /// True from the alert's Join until joining as them fails or this sheet closes, so nobody else can be picked meanwhile.
     @State private var isJoining = false
+    /// Who was picked last, for saying it didn't work.
+    @State private var picked = ""
+    /// The group's members in order, so a disc has the color it has everywhere in the group.
+    private let memberIDs: [PersonID]
 
     init(claim: JoinClaim, services: DataServices, merger: (any PlaceholderMerging)? = nil) {
+        memberIDs = (try? services.groups.group(id: claim.group))?.memberIDs ?? []
         _model = State(initialValue: JoinGroupModel(claim: claim, services: services, merger: merger))
     }
 
@@ -71,7 +76,8 @@ struct JoinGroupSheet: View {
             } message: { person in
                 Text("Everything added for \(person.name) becomes yours.")
             }
-            .alert("Couldn't Join Group", isPresented: errorBinding) {
+            // the group is joined already: only taking over the name failed
+            .alert("Couldn't Join as \(picked)", isPresented: errorBinding) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(model.errorMessage ?? "")
@@ -94,6 +100,7 @@ struct JoinGroupSheet: View {
     private func join(as person: Person) {
         guard !isJoining else { return }
         isJoining = true
+        picked = person.name
         Task {
             await PresentedScreens.waitForAlertToClose()
             model.join(as: person)
@@ -106,7 +113,7 @@ struct JoinGroupSheet: View {
             choice = person
         } label: {
             HStack(spacing: 12) {
-                AvatarView(person: person, size: 28)
+                AvatarView(person: person, members: memberIDs, size: 28)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading) {
                     Text(person.name).foregroundStyle(Ink.text)

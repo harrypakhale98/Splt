@@ -249,6 +249,141 @@ struct CloudKitSyncEngineTests {
         await rig.engine.stop()
     }
 
+    // MARK: What a share is called
+
+    /// A group for two, stored under the friend's name as the Friends tab makes it.
+    private func groupForTwo(_ rig: Rig) throws -> (group: SplitGroup, share: CKRecord.ID) {
+        let group = SplitGroup(
+            name: rig.populated.sam.name, currencyCode: "USD", kind: .friend,
+            memberIDs: [rig.populated.me.id, rig.populated.sam.id], createdAt: rig.device.clock.start
+        )
+        try rig.device.services.groups.create(group)
+        let zone = CKRecordZone.ID(zoneName: group.id.description, ownerName: CKCurrentUserDefaultName)
+        return (group, CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zone))
+    }
+
+    private func title(of share: CKRecord.ID, in rig: Rig) async throws -> String? {
+        try await rig.backend.privateDatabase.fetchRecord(share)[CKShare.SystemFieldKey.title] as? String
+    }
+
+    @Test func aGroupForTwoIsSharedUnderATitleThatNamesNobody() async throws {
+        let rig = try Rig()
+        await rig.engine.start()
+        let (group, share) = try groupForTwo(rig)
+        // the friend who opens the invite is shown the share's title, and the group is called after them
+        #expect(CloudKitSyncEngine.shareTitle(for: group) == "Shared Expenses")
+        await #expect(throws: FakeBackendError.noContainer) { _ = try await rig.engine.share(group: group.id, anyoneWithLink: true) }
+        #expect(try await title(of: share, in: rig) == "Shared Expenses")
+        // the group itself keeps its name
+        #expect(try rig.device.services.groups.group(id: group.id)?.name == rig.populated.sam.name)
+        await rig.engine.stop()
+    }
+
+    @Test func aGroupForTwoSharedByAnEarlierVersionIsRetitledAndStaysAsOpenAsItWas() async throws {
+        let rig = try Rig()
+        await rig.engine.start()
+        let (group, id) = try groupForTwo(rig)
+        let old = CKShare(recordZoneID: id.zoneID)
+        old[CKShare.SystemFieldKey.title] = rig.populated.sam.name as NSString
+        old.publicPermission = .readWrite
+        rig.backend.privateDatabase.put(old)
+
+        await #expect(throws: FakeBackendError.noContainer) { _ = try await rig.engine.share(group: group.id, anyoneWithLink: false) }
+        #expect(try await title(of: id, in: rig) == "Shared Expenses")
+        #expect((try await rig.backend.privateDatabase.fetchRecord(id) as? CKShare)?.publicPermission == .readWrite)
+        #expect(rig.backend.privateDatabase.saveCount == 1)
+        // once it is right it is not saved again
+        await #expect(throws: FakeBackendError.noContainer) { _ = try await rig.engine.share(group: group.id, anyoneWithLink: true) }
+        #expect(rig.backend.privateDatabase.saveCount == 1)
+        await rig.engine.stop()
+    }
+
+    @Test func anyOtherGroupIsSharedUnderItsOwnNameAndNeverRetitled() async throws {
+        let rig = try Rig()
+        await rig.engine.start()
+        let zone = CKRecordZone.ID(zoneName: rig.populated.zone, ownerName: CKCurrentUserDefaultName)
+        let id = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zone)
+        #expect(CloudKitSyncEngine.shareTitle(for: rig.populated.group) == rig.populated.group.name)
+        await #expect(throws: FakeBackendError.noContainer) { _ = try await rig.engine.share(group: rig.populated.group.id, anyoneWithLink: true) }
+        #expect(try await title(of: id, in: rig) == rig.populated.group.name)
+        // a rename does not reach the share: it never has, and nothing here changes that
+        var renamed = rig.populated.group
+        renamed.name = "Renamed"
+        try rig.device.services.groups.update(renamed)
+        await #expect(throws: FakeBackendError.noContainer) { _ = try await rig.engine.share(group: rig.populated.group.id, anyoneWithLink: true) }
+        #expect(try await title(of: id, in: rig) == rig.populated.group.name)
+        #expect(rig.backend.privateDatabase.saveCount == 1)
+        await rig.engine.stop()
+    }
+
+    // MARK: Manage Access
+
+    @Test func managingAccessNeverSharesAGroupThatStoppedBeingShared() async throws {
+        let rig = try Rig()
+        await rig.engine.start()
+        let group = rig.populated.group.id
+        let zone = CKRecordZone.ID(zoneName: rig.populated.zone, ownerName: CKCurrentUserDefaultName)
+        rig.backend.privateDatabase.put(CKShare(recordZoneID: zone))
+        #expect(await rig.engine.isSharedByMe(group: group))
+        // sharing is stopped on another device, and this one has not asked since: the group's settings
+        // still offer Manage Access
+        rig.backend.privateDatabase.remove(zone.zoneWideShareID)
+        #expect(rig.engine.groupsSharedByMe == [group])
+
+        let model = GroupSharingModel(engine: rig.engine)
+        await model.prepare(group: group)
+
+        #expect(model.phase == .failed("This group isn't shared."))
+        #expect(model.prepared == nil)
+        #expect(!rig.backend.privateDatabase.contains(zone.zoneWideShareID))
+        #expect(rig.backend.privateDatabase.saveCount == 0)
+        // and the group's settings stop offering it
+        #expect(rig.engine.groupsSharedByMe.isEmpty)
+        await rig.engine.stop()
+    }
+
+    @Test func managingAccessSavesNothingWhenTheShareCannotBeRead() async throws {
+        let rig = try Rig()
+        await rig.engine.start()
+        let group = rig.populated.group.id
+        let zone = CKRecordZone.ID(zoneName: rig.populated.zone, ownerName: CKCurrentUserDefaultName)
+        rig.backend.privateDatabase.put(CKShare(recordZoneID: zone))
+        #expect(await rig.engine.isSharedByMe(group: group))
+        rig.backend.privateDatabase.fetchError = CKError(.networkUnavailable)
+
+        let model = GroupSharingModel(engine: rig.engine)
+        await model.prepare(group: group)
+
+        #expect(model.phase == .failed(SyncFailure.message(for: CKError(.networkUnavailable))))
+        #expect(rig.backend.privateDatabase.saveCount == 0)
+        // nothing was learned, so what was known stands
+        #expect(rig.engine.groupsSharedByMe == [group])
+        await rig.engine.stop()
+    }
+
+    @Test func managingAccessReadsTheShareThatIsThere() async throws {
+        let rig = try Rig()
+        let group = rig.populated.group.id
+        await #expect(throws: SyncError.notReady) { _ = try await rig.engine.existingShare(of: group) }
+        await rig.engine.start()
+        await #expect(throws: SyncError.groupNotFound) { _ = try await rig.engine.existingShare(of: GroupID()) }
+        let zone = CKRecordZone.ID(zoneName: rig.populated.zone, ownerName: CKCurrentUserDefaultName)
+        rig.backend.privateDatabase.put(CKShare(recordZoneID: zone))
+        // the fake cannot make the sheet's share, so getting that far is finding it
+        await #expect(throws: FakeBackendError.noContainer) { _ = try await rig.engine.existingShare(of: group) }
+        #expect(rig.backend.privateDatabase.saveCount == 0)
+        #expect(rig.engine.groupsSharedByMe == [group])
+        await rig.engine.stop()
+    }
+
+    @Test func someoneWhoJoinedCannotManageAccess() async throws {
+        let (rig, engine, zone) = try sharedRig()
+        rig.backend.sharedDatabase.put(CKShare(recordZoneID: zone))
+        await engine.start()
+        await #expect(throws: SyncError.ownerInvites) { _ = try await engine.existingShare(of: rig.populated.group.id) }
+        await engine.stop()
+    }
+
     @Test func aGroupLeftOverFromAnotherAccountCannotBeSharedAndSaysWhy() async throws {
         let rig = try Rig(seed: {
             var metadata = $0

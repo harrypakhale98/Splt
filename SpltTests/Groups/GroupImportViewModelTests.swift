@@ -338,6 +338,69 @@ struct GroupImportViewModelTests {
         let second = try #require(try fixture.services.people.allPeople().first { $0.name == "Sam (2)" })
         #expect(balances.net(for: second.id) == [usdAmount(-1000)])
     }
+
+    // MARK: Before you have a name
+
+    /// A phone nobody has used yet: no profile, and no name.
+    private func freshModel() throws -> (GroupImportViewModel, DataServices, AccountProfile) {
+        let services = try DataServices.inMemory()
+        let profile = AccountProfile(defaults: isolatedDefaults(), deviceName: "iPhone")
+        let model = GroupImportViewModel(
+            services: services, history: isolatedHistory(), defaultCurrencyCode: "EUR", profile: profile
+        )
+        return (model, services, profile)
+    }
+
+    @Test func withoutANameYouCanStillBeMatched() throws {
+        let (model, services, profile) = try freshModel()
+        #expect(model.load(text: csv, fileName: fileName))
+        #expect(model.addsYouAsExtra)
+        let you = try #require(model.candidates.first)
+        #expect(you.isMe)
+        #expect(model.label(for: you) == "You")
+        model.setChoice(.existing(you.id), for: "Alex")
+        #expect(!model.addsYouAsExtra)
+
+        #expect(model.performImport() != nil)
+        let group = try #require(try services.groups.groups(includeArchived: true).first)
+        // you are Alex, not a fourth person
+        #expect(group.memberIDs.count == 3)
+        let me = try #require(try services.people.me())
+        #expect(group.memberIDs.contains(me.id))
+        #expect(try services.people.friends().map(\.name).sorted() == ["Me", "Sam"])
+        // the file knows your name, so nobody is asked for it later
+        #expect(me.name == "Alex")
+        #expect(profile.effectiveName == "Alex")
+        // Alex paid nothing and owes 9.00 after paying 5.00 back
+        let balances = try services.groups.balances(for: group.id)
+        #expect(balances.net(for: me.id) == [usdAmount(-900)])
+    }
+
+    @Test func aNameYouChoseIsNotReplacedByTheFile() throws {
+        let (_, services, profile) = try freshModel()
+        profile.displayName = "Jamie"
+        profile.save()
+        let model = GroupImportViewModel(
+            services: services, history: isolatedHistory(), defaultCurrencyCode: "EUR", profile: profile
+        )
+        model.load(text: csv, fileName: fileName)
+        let you = try #require(model.candidates.first)
+        #expect(model.label(for: you) == "Jamie (You)")
+        model.setChoice(.existing(you.id), for: "Alex")
+        #expect(model.performImport() != nil)
+        #expect(try services.people.me()?.name == "Jamie")
+        #expect(try services.people.friends().count == 2)
+    }
+
+    @Test func matchingTwoNamesToYouSaysSo() throws {
+        let (model, _, _) = try freshModel()
+        model.load(text: csv, fileName: fileName)
+        let you = try #require(model.candidates.first)
+        model.setChoice(.existing(you.id), for: "Alex")
+        model.setChoice(.existing(you.id), for: "Sam")
+        #expect(model.mappingProblem == "You're matched to both Sam and Alex. Match each person once.")
+        #expect(!model.canImport)
+    }
 }
 
 @Suite("Import files")

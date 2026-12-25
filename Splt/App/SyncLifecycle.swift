@@ -37,7 +37,15 @@ private struct SyncLifecycle: ViewModifier {
                         name: NameQuestion(group: group, services: services)
                     )
                 }
-                runtime.onInvitationFailed = { prompts.failure = $0 }
+                runtime.onInvitationFailed = { prompts.failed($0, canRetry: runtime.keptInvitation != nil) }
+                runtime.onInvitationRead = { invitation in
+                    guard let url = invitation.shareURL else { return }
+                    let person: PersonID? = if case .person(let id)? = invitation.claim { id } else { nil }
+                    prompts.ask(
+                        JoinInvite(shareURL: url, personID: person),
+                        details: JoinDetails(groupName: invitation.groupName, sharedBy: invitation.sharedBy)
+                    )
+                }
                 prompts.takenAway = takenAway.groups
                 if let services {
                     prompts.needsName = { NameQuestion.isNeeded(services: services) }
@@ -53,7 +61,18 @@ private struct SyncLifecycle: ViewModifier {
             .onChange(of: router.pendingJoin, initial: true) { _, invite in
                 guard let invite else { return }
                 router.pendingJoin = nil
-                prompts.confirming = invite
+                // Read from iCloud before asking, so the question names the group and who shared it from
+                // the share itself. Nothing is joined until the person says yes.
+                SyncRuntime.shared.open(ShareInvitation(shareURL: invite.shareURL, claim: invite.joinAs))
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // back from signing in to iCloud, or online again: an invite that was kept can be asked about
+                if phase == .active { SyncRuntime.shared.resumeKeptInvitation() }
+            }
+            .onChange(of: router.hasBrokenJoin, initial: true) { _, isBroken in
+                guard isBroken else { return }
+                router.hasBrokenJoin = false
+                prompts.failure = String(localized: "This invite link is broken or was cut short. Ask for a new one.")
             }
             .onReceive(NotificationCenter.default.publisher(for: TakenAwayGroupsStore.didChange)) { _ in
                 prompts.takenAway = takenAway.groups
@@ -78,12 +97,10 @@ private struct SyncLifecycle: ViewModifier {
         ))
     }
 
+    /// No name is taken here. The name an invite was made for becomes yours when you join as that person,
+    /// in "Which One Are You?" (`JoinGroupModel.join(as:)`), and not when you pick someone new, cancel,
+    /// or the join fails.
     private func join(_ invite: JoinInvite) {
-        // someone who never chose a name joins with the one the group already knows them by, so
-        // "Hana joined Lisbon Trip" says Hana from the first moment, on every device
-        if let name = invite.name, let services {
-            try? AccountProfile.shared.takeInvitedName(name, people: services.people)
-        }
         SyncRuntime.shared.receive(ShareInvitation(shareURL: invite.shareURL, claim: invite.joinAs))
     }
 
@@ -135,15 +152,22 @@ private struct JoinPrompts: ViewModifier {
         content
             // an alert, since a link asks this over any screen and no button there is the one that asked
             .alert(
-                "Join This Group?", isPresented: prompts.isShowing(.confirmJoin), presenting: prompts.showing?.invite
+                prompts.details(for: prompts.showing?.invite).title,
+                isPresented: prompts.isShowing(.confirmJoin), presenting: prompts.showing?.invite
             ) { invite in
                 Button("Join Group") { join(invite) }
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("Only join groups from people you know. They'll see your iCloud name, and the group's expenses will appear in Splt.")
+                Button("Cancel", role: .cancel) { SyncRuntime.shared.decline(invite.shareURL) }
+            } message: { invite in
+                Text(prompts.details(for: invite).message)
             }
             .alert("Couldn't Join Group", isPresented: prompts.isShowing(.joinFailed)) {
-                Button("OK", role: .cancel) {}
+                if prompts.failureCanBeRetried {
+                    // the invite was kept: trying again reads it and asks before joining, as opening it did
+                    Button("Try Again") { SyncRuntime.shared.tryKeptInvitation() }
+                    Button("Not Now", role: .cancel) {}
+                } else {
+                    Button("OK", role: .cancel) {}
+                }
             } message: {
                 Text(prompts.showing?.failure ?? "")
             }

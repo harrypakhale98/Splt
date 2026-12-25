@@ -1,8 +1,8 @@
 import SpltCore
 import SwiftUI
 
-/// The friends a half-typed name could mean, shown under the "Add by Name" field in New Group and
-/// Group Settings. They look like the rows in the friend picker: a tap adds that friend, and someone
+/// The friends a half-typed name could mean, shown under the "Add by Name" field in New Group,
+/// Group Settings and New Friend. They look like the rows in the friend picker: a tap adds that friend, and someone
 /// already in is ticked and can't be tapped. When none of them is the whole name, a last row adds
 /// what was typed as a new person, so that is always a choice and never an accident.
 struct FriendSuggestionRows: View {
@@ -10,6 +10,8 @@ struct FriendSuggestionRows: View {
     let matches: [Person]
     let isAdded: (Person) -> Bool
     let offersNewPerson: Bool
+    /// What VoiceOver says a tap does.
+    var hint = String(localized: "Adds this friend")
     let pick: (Person) -> Void
     let addNewPerson: () -> Void
 
@@ -47,7 +49,7 @@ struct FriendSuggestionRows: View {
             }
             .disabled(added)
             .accessibilityAddTraits(added ? .isSelected : [])
-            .accessibilityHint(added ? "" : String(localized: "Adds this friend"))
+            .accessibilityHint(added ? "" : hint)
             .accessibilityIdentifier("member-suggestion")
         }
         if offersNewPerson {

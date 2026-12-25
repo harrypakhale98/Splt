@@ -98,7 +98,7 @@ struct JoinInviteTests {
     @Test func findsTheInviteInAPastedMessage() throws {
         let (fixture, hana) = try scene()
         let page = try BalanceLink.url(for: try snapshot(fixture, inviting: hana.id))
-        let message = "Hi Hana, I've added you to Flat on Splt. Join to see what you owe and add expenses too.\n\(page.absoluteString)"
+        let message = "Hi Hana, join Flat on Splt to see who owes what and add expenses too.\n\(page.absoluteString)"
         #expect(JoinInvite(text: message) == JoinInvite(shareURL: shareURL, personID: hana.id, name: "Hana Sato"))
         #expect(JoinInvite(text: "  \(page.absoluteString)  ") != nil)
         #expect(JoinInvite(text: "See you at dinner") == nil)
@@ -205,7 +205,7 @@ struct JoinInviteTests {
         // even asked directly, the merge is refused and Ken keeps what was added for him
         forKen.join(as: ken)
         #expect(!forKen.didJoin)
-        #expect(forKen.errorMessage == "Only people who haven't joined Splt can be merged.")
+        #expect(forKen.errorMessage == "Someone has already joined as Ken. You're in the group under your own name.")
         #expect(try fixture.services.people.person(id: ken.id) != nil)
     }
 
@@ -445,7 +445,7 @@ struct JoinInviteTests {
         }
         #expect(model.waiting.isEmpty)
         #expect(model.title == "Invite People")
-        #expect(model.message == "Join Flat on Splt to see who owes what and add expenses too.")
+        #expect(model.message == "Join Flat on Splt to see who owes what and add expenses too. Joining needs an iPhone, but the link shows the balances on any phone.")
         #expect(model.footer(sendsTo: nil) == "Anyone with the link can join and add expenses.")
         for link in [links.send, links.scan] {
             #expect(JoinInvite(text: model.text(with: link)) == JoinInvite(shareURL: shareURL, personID: nil))
@@ -459,11 +459,11 @@ struct JoinInviteTests {
         #expect(model.footer(sendsTo: nil).hasSuffix("Anyone with the link can join and add expenses."))
     }
 
-    @Test func anInviteForAnyoneToADirectGroupNeverSaysItsName() throws {
+    @Test func anInviteForAnyoneToADirectGroupIsForTheFriend() throws {
         let fixture = try Fixture()
         let direct = try DirectGroupResolver.group(with: fixture.sam.id, services: fixture.services)
         let model = InvitePersonModel(groupID: direct, invitee: .everyone, services: fixture.services)
-        #expect(model.message == "Join me on Splt to see who owes what and add expenses too.")
+        #expect(model.message == "Hi Sam, join me on Splt to see who owes what and add expenses too. Joining needs an iPhone, but the link shows the balances on any phone.")
     }
 
     // MARK: Who can join
@@ -552,7 +552,7 @@ struct JoinInviteTests {
         let model = InvitePersonModel(groupID: direct, invitee: .person(sam), services: fixture.services)
         #expect(model.groupName == "Me")
         #expect(!model.message.contains("to Sam"))
-        #expect(model.message == "Hi Sam, I've added you on Splt. Join to see what you owe and add expenses too.")
+        #expect(model.message == "Hi Sam, join me on Splt to see who owes what and add expenses too. Joining needs an iPhone, but the link shows the balances on any phone.")
     }
 
     @Test func withoutICloudThereIsNothingToSend() async throws {

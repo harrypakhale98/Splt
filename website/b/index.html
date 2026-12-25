@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Y4bqtnOMswkWGxkWmoqqqudnnhGnOD5ojpbFvUvmmAg='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XC8toyzckrdqHL4zQEu40+qyKkzlwhhuxr/Ho+YEjbI='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -46,6 +46,8 @@ const STORE_PREFIX = "splt-balance-";
 const NAME_CHARS = 40;
 const TITLE_CHARS = 60;
 const MAX_UNITS = 4096;
+// What the app calls you until you choose a name.
+const NO_NAME = "You";
 const graphemes = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
 
 class LinkProblem extends Error {
@@ -251,7 +253,22 @@ function validate(raw) {
     if (!isReplyToken(raw.r)) fail();
     reply = raw.r;
   }
-  return { name, trip, currencies, members, transfers, expenses, sharedBy, createdAt, join, groupJoin, reply };
+  const direct = Boolean(join || groupJoin) && isDirect(name, members, sharedBy);
+  // "You" would read as whoever opens the link, so a sender who never chose a name is the sender
+  if (sharedBy >= 0 && members[sharedBy].name === NO_NAME) Object.assign(members[sharedBy], { name: "Sender", unnamed: true });
+  return { name, trip, currencies, members, transfers, expenses, sharedBy, createdAt, join, groupJoin, reply, direct };
+}
+
+// Whether an invite is for one-to-one expenses, not a group. Those have no name of their own: the app
+// titles the invite with the sender's name, or "Splt" when they never chose one.
+function isDirect(title, members, sharedBy) {
+  const named = (member) => title === member.name
+    // the app clips a member's name sooner than a title
+    || (member.name.length > 1 && member.name.endsWith("…") && title.startsWith(member.name.slice(0, -1)));
+  const sharer = members[sharedBy];
+  if (sharer && named(sharer)) return true;
+  if (members.filter((member) => !member.left).length > 2) return false;
+  return members.some(named) || Boolean(sharer && sharer.name === NO_NAME && title === "Splt");
 }
 
 // MARK: Replies
@@ -465,7 +482,9 @@ function buildReply(snapshot, me, input, now) {
   }
   const currency = snapshot.currencies[input.currency];
   const mentioned = input.kind === "e" ? [me, input.payer, ...input.participants] : [me, input.to];
-  const names = Array.from(new Set(mentioned)).sort((a, b) => a - b).map((index) => [index, snapshot.members[index].name]);
+  // the names only label the reply in a browser, where "Sender" would read as whoever sent the reply
+  const label = (member) => (member.unnamed ? "Someone" : member.name);
+  const names = Array.from(new Set(mentioned)).sort((a, b) => a - b).map((index) => [index, label(snapshot.members[index])]);
   const reply = {
     v: REPLY_VERSION, r: snapshot.reply, g: snapshot.name, a: me, t: Math.floor(now / 1000), u: names,
     c: [currency.code, currency.digits], m: input.amount
@@ -658,11 +677,28 @@ function paidLabel(snapshot, expense, me, withAmount) {
   const tail = withAmount ? " " + amount : "";
   let label;
   if (payers.length === 1 && payers[0].person === me) label = "You paid" + tail;
-  else if (payers.length === 1) label = snapshot.members[payers[0].person].name + " paid" + tail;
+  else if (payers.length === 1) label = who(snapshot.members[payers[0].person], true) + " paid" + tail;
   else if (payers.length > 1 || !withAmount) label = payers.length + " people paid" + tail;
   else label = amount;
   if (expense.total < 0) label += " back";
   return { label, amount };
+}
+
+// A person's name in a sentence. `start` is for the first word of one.
+function who(member, start) {
+  if (!member.unnamed) return member.name;
+  return start ? "The sender" : "the sender";
+}
+
+// The name of whoever shared the link, or null when it doesn't say or they never chose one.
+function sharerName(snapshot) {
+  const sharer = snapshot.members[snapshot.sharedBy];
+  return sharer && !sharer.unnamed ? sharer.name : null;
+}
+
+// What the balances are called at the top of a view.
+function groupTitle(snapshot) {
+  return snapshot.direct ? "Shared expenses" : snapshot.name;
 }
 
 // MARK: Drawing
@@ -737,9 +773,9 @@ function snapLine(snapshot, after) {
   return line;
 }
 
-function header(snapshot) {
+function header(snapshot, title) {
   const block = el("div");
-  add(block, el("h1", "title", snapshot.name), el("p", "sub", subtitle(snapshot)));
+  add(block, el("h1", "title", title || groupTitle(snapshot)), el("p", "sub", subtitle(snapshot)));
   return block;
 }
 
@@ -759,26 +795,99 @@ function amountCell(figures, words, tone) {
   return add(cell, words ? el("div", "dir", words) : null);
 }
 
-function getSplt(snapshot) {
+// Only an iPhone or iPad can get Splt, so anything else is told so and gets no button.
+const NO_OTHER_APP = "There is no Splt app for Android or computers.";
+
+function getLine(words) {
   const line = el("p", "foot center get");
-  const sharer = snapshot.members[snapshot.sharedBy];
-  line.appendChild(document.createTextNode((sharer ? sharer.name + " uses Splt, free on iPhone. " : "Splt is free on iPhone. ")));
+  if (!onIPhoneOrIPad()) {
+    line.textContent = words + " " + NO_OTHER_APP;
+    return { line, link: null };
+  }
+  line.appendChild(document.createTextNode(words + " "));
   const link = el("a", null, "Get Splt");
   link.href = APP_STORE_URL;
   link.rel = "noopener noreferrer";
   line.appendChild(link);
+  return { line, link };
+}
+
+function getSplt(snapshot, state) {
+  const sharer = sharerName(snapshot);
+  const { line, link } = getLine(sharer ? sharer + " uses Splt, free on iPhone." : "Splt is free on iPhone.");
+  const join = inviteFor(snapshot, state.chosen);
+  if (!link || !join) return line;
+  const next = nextStep(state, false);
+  next.classList.add("center");
+  copyOnTheWay(link, inviteLink(snapshot, join), next, state);
+  return add(el("div"), line, next);
+}
+
+// MARK: Getting Splt from an invite
+
+const COPIES = "Getting Splt copies this invite. Once Splt is installed, open it and tap Paste, or tap the invite again to join.";
+const COPIED = "Invite copied. Once Splt is installed, open it and tap Paste, or tap the invite again to join.";
+const NOT_COPIED = "The invite wasn't copied. Once Splt is installed, tap the invite again to join.";
+
+// What to do after Get Splt. It says the invite is copied only once it is. `before` shows a line
+// before the tap too.
+function nextStep(state, before) {
+  const line = el("p", "foot next");
+  line.setAttribute("role", "status");
+  if (state.got) line.textContent = state.got === "copied" ? COPIED : NOT_COPIED;
+  else if (before) line.textContent = canCopy() ? COPIES : "Once Splt is installed, tap the invite again to join.";
   return line;
 }
 
-// Step 1: which one are you?
-function drawPicker(root, snapshot, state) {
-  const sharer = snapshot.members[snapshot.sharedBy];
-  add(root, add(el("div", "top"), brand()));
-  root.appendChild(el("p", "sub", sharer ? sharer.name + " shared the balances for" : "The balances for"));
-  root.appendChild(header(snapshot));
-  root.appendChild(strip(snapshot));
-  root.appendChild(el("h2", "sh", "Which one are you?"));
+function canCopy() {
+  return Boolean(navigator.clipboard && navigator.clipboard.writeText);
+}
 
+// Copies the invite on the way to the App Store, so Splt can paste it on first open.
+function copyOnTheWay(link, invite, next, state) {
+  link.addEventListener("click", async (event) => {
+    event.preventDefault();
+    let copied = false;
+    try {
+      if (canCopy()) { await navigator.clipboard.writeText(invite); copied = true; }
+    } catch (_) {
+      // no clipboard: the invite is still in the message, so it can be tapped again
+    }
+    state.getting(copied ? "copied" : "failed");
+    next.textContent = copied ? COPIED : NOT_COPIED;
+    window.location.href = APP_STORE_URL;
+  });
+}
+
+// The invite to take along from the balances: as the person being looked at when a group's invite is
+// waiting for them, as nobody when it isn't. An invite made for one person stays theirs.
+function inviteFor(snapshot, index) {
+  const group = snapshot.groupJoin;
+  if (!group) return snapshot.join;
+  const seat = group.seats.find((entry) => entry.person === index);
+  return seat ? { url: group.url, person: seat.person, id: seat.id } : newcomer(group);
+}
+
+function inviteLink(snapshot, join) {
+  return joinLink(join, join.person === null ? null : snapshot.members[join.person].name);
+}
+
+// From an invite's balances back to the way in.
+function backToJoin(snapshot, state) {
+  if (!(snapshot.join || snapshot.groupJoin) || !onIPhoneOrIPad()) return null;
+  const row = rowButton(() => state.show(snapshot.join ? "join" : "joinPicker"), false);
+  add(row, add(el("span", "grow", snapshot.direct ? "Join on Splt" : "Join this group"), el("span", "foot", "Back to your invite")), icon("chevron", 14));
+  return add(el("div", "card"), row);
+}
+
+// Someone the link doesn't list can't send anything back, because the app wouldn't know who it's from.
+function notListed(snapshot) {
+  const sharer = sharerName(snapshot);
+  return "ask " + (sharer || "whoever sent this") + " to add you by name and send you a new link.";
+}
+
+// Everyone the link lists, whoever shared it last.
+function peopleCard(snapshot, state) {
   const card = el("div", "card");
   const order = snapshot.members.map((member, index) => ({ member, index }));
   order.sort((a, b) => (a.index === snapshot.sharedBy) - (b.index === snapshot.sharedBy));
@@ -790,12 +899,29 @@ function drawPicker(root, snapshot, state) {
     add(row, disc(member, false), label, icon("chevron", 14));
     card.appendChild(row);
   }
-  root.appendChild(card);
+  return card;
+}
 
+function showEveryone(state) {
   const everyone = el("button", "quiet", "Show everyone instead");
   everyone.type = "button";
   everyone.addEventListener("click", () => state.show("everyone"));
-  root.appendChild(everyone);
+  return everyone;
+}
+
+// Step 1: which one are you?
+function drawPicker(root, snapshot, state) {
+  const sharer = sharerName(snapshot);
+  const invited = snapshot.join || snapshot.groupJoin;
+  add(root, add(el("div", "top"), brand()));
+  root.appendChild(el("p", "sub", sharer ? sharer + " shared the balances for" : "The balances for"));
+  root.appendChild(header(snapshot));
+  root.appendChild(strip(snapshot));
+  add(root, backToJoin(snapshot, state));
+  root.appendChild(el("h2", "sh", "Which one are you?"));
+  root.appendChild(peopleCard(snapshot, state));
+  if (invited && snapshot.reply) root.appendChild(el("p", "foot center", "Not on the list? To send an expense or a payment, " + notListed(snapshot)));
+  root.appendChild(showEveryone(state));
   root.appendChild(snapLine(snapshot, "It won't change when the group does."));
 }
 
@@ -834,8 +960,8 @@ function drawPerson(root, snapshot, index, state) {
     const line = el("p", "sub lead");
     if (lead.length === 1) {
       const other = snapshot.members[paying ? lead[0].to : lead[0].from];
-      if (paying) add(line, document.createTextNode("You owe"), disc(other, true), document.createTextNode(other.name));
-      else add(line, disc(other, true), document.createTextNode(other.name + " owes you"));
+      if (paying) add(line, document.createTextNode("You owe"), disc(other, true), document.createTextNode(who(other)));
+      else add(line, disc(other, true), document.createTextNode(who(other, true) + " owes you"));
     } else {
       line.textContent = paying ? "You owe" : "You're owed";
     }
@@ -844,6 +970,7 @@ function drawPerson(root, snapshot, index, state) {
   }
   root.appendChild(strip(snapshot));
   root.appendChild(snapLine(snapshot, "Expenses added later aren't here."));
+  add(root, backToJoin(snapshot, state));
 
   if (snapshot.reply && index !== snapshot.sharedBy) {
     const sharer = sharerName(snapshot);
@@ -905,7 +1032,7 @@ function drawPerson(root, snapshot, index, state) {
   const everyone = rowButton(() => state.show("everyone"), false);
   add(everyone, el("span", "grow", "Everyone in the group"), icon("chevron", 14));
   root.appendChild(add(card, everyone));
-  root.appendChild(getSplt(snapshot));
+  root.appendChild(getSplt(snapshot, state));
 }
 
 // An all-zero id is the app's stand-in for no id (Join.noID), for a friend on Splt who joins as themselves.
@@ -946,22 +1073,61 @@ function inviteLine(snapshot, index) {
   const figures = (totals) => totals.map((part) => money(snapshot, part.amount, part.currency));
   if (pays.length === 1) {
     const other = snapshot.members[pays[0].to];
-    return amountCell(money(snapshot, pays[0].amount, pays[0].currency), "you owe " + other.name, "owe");
+    return amountCell(money(snapshot, pays[0].amount, pays[0].currency), "you owe " + who(other), "owe");
   }
   if (pays.length > 1) return amountCell(figures(paysTotal), "you owe", "owe");
   if (gets.length === 1) {
     const other = snapshot.members[gets[0].from];
-    return amountCell(money(snapshot, gets[0].amount, gets[0].currency), other.name + " owes you", "owed");
+    return amountCell(money(snapshot, gets[0].amount, gets[0].currency), who(other) + " owes you", "owed");
   }
   if (gets.length > 1) return amountCell(figures(getsTotal), "you're owed", "owed");
   return amountCell(null, "settled up", null);
+}
+
+// Who invited you, to what.
+function invitedTo(root, snapshot) {
+  const sharer = sharerName(snapshot);
+  const lead = el("p", "sub lead invited");
+  if (sharer) add(lead, disc(snapshot.members[snapshot.sharedBy], true), document.createTextNode(sharer + " invited you to"));
+  else lead.textContent = "You're invited to";
+  root.appendChild(lead);
+  root.appendChild(header(snapshot, snapshot.direct ? "Split costs together" : null));
+}
+
+// For a computer or an Android phone: why there is no way to join, and what the page can do instead.
+// `listed` is whether the invite says who is reading, or they can pick their name.
+function cannotJoin(snapshot, listed) {
+  const sharer = sharerName(snapshot);
+  let instead = " You can still see the balances here.";
+  if (snapshot.reply && listed) {
+    instead = " You can still see the balances here, and send " + (sharer ? sharer + " an expense or a payment to add." : "back an expense or a payment.");
+  } else if (snapshot.reply) {
+    instead += " To send back an expense or a payment, " + notListed(snapshot);
+  }
+  return el("p", "foot note", "Joining needs an iPhone. " + NO_OTHER_APP + instead + " If you have an iPhone, open this invite on it to join.");
+}
+
+// How long to wait for Splt to open before saying what to do when it doesn't.
+const JOIN_WAIT = 1500;
+const JOIN_HELP = "Didn't open? If you don't have Splt yet, tap Get Splt, free. If you do, open this invite in Safari and tap Join in Splt again.";
+
+// A browser doesn't say whether the app opened. The page is hidden when it does, so if it's still
+// showing a moment later, help comes up.
+function helpIfNothingOpens(open, help) {
+  let timer;
+  open.addEventListener("click", () => {
+    clearTimeout(timer);
+    help.textContent = "";
+    timer = setTimeout(() => { if (!document.hidden) help.textContent = JOIN_HELP; }, JOIN_WAIT);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(timer); }, { once: true });
+  });
 }
 
 function drawJoin(root, snapshot, state) {
   const join = snapshot.join;
   // nobody, for someone new
   const me = join.person === null ? null : snapshot.members[join.person];
-  const sharer = snapshot.members[snapshot.sharedBy];
+  const sharer = sharerName(snapshot);
   const top = add(el("div", "top"), brand());
   if (snapshot.groupJoin && snapshot.groupJoin.seats.length) {
     // came from the group's list, so the list is one tap back
@@ -971,11 +1137,7 @@ function drawJoin(root, snapshot, state) {
     top.appendChild(toList);
   }
   root.appendChild(top);
-  const lead = el("p", "sub lead invited");
-  if (sharer) add(lead, disc(sharer, true), document.createTextNode(sharer.name + " invited you to"));
-  else lead.textContent = "You're invited to";
-  root.appendChild(lead);
-  root.appendChild(header(snapshot));
+  invitedTo(root, snapshot);
 
   const discs = el("div", "discrow");
   discs.setAttribute("aria-hidden", "true");
@@ -985,62 +1147,61 @@ function drawJoin(root, snapshot, state) {
   if (me) {
     const card = el("div", "card");
     const row = el("div", "row");
-    const who = add(el("div", "grow", "You're " + me.name), el("div", "foot", sharer ? "Added by " + sharer.name : "Added to the group"));
-    add(row, disc(me, false), who, inviteLine(snapshot, join.person));
+    const label = add(el("div", "grow", "You're " + me.name), el("div", "foot", sharer ? "Added by " + sharer : snapshot.direct ? "Added on Splt" : "Added to the group"));
+    add(row, disc(me, false), label, inviteLine(snapshot, join.person));
     root.appendChild(add(card, row));
   }
   root.appendChild(snapLine(snapshot, "It won't change when the group does."));
 
   if (!onIPhoneOrIPad()) {
-    root.appendChild(el("p", "foot center note", "Open this invite on your iPhone to join. You can still see the balances here."));
-    const look = el("a", "primary", "See the Balances");
+    root.appendChild(cannotJoin(snapshot, me !== null));
+    const look = el("a", "primary", snapshot.reply && me ? "See Balances and Send Expenses" : "See the Balances");
     look.href = "#";
     look.addEventListener("click", (event) => { event.preventDefault(); state.look(); });
     root.appendChild(look);
-  } else {
-    // the person's own join link, which Splt's paste box reads, so a name picked from a group invite
-    // is still picked after installing
-    const invite = joinLink(join, me ? me.name : null);
-    const open = el("a", "primary", "Join in Splt");
-    open.href = invite;
-    const get = el("a", "secondary", "Get Splt, free");
-    get.href = APP_STORE_URL;
-    get.rel = "noopener noreferrer";
-    // copy the invite on the way, so Splt can paste it on first open
-    get.addEventListener("click", async (event) => {
-      event.preventDefault();
-      try {
-        if (navigator.clipboard) await navigator.clipboard.writeText(invite);
-      } catch (_) {
-        // no clipboard: the link is still in the message, so it can be copied from there
-      }
-      window.location.href = APP_STORE_URL;
-    });
-    add(root, open, get);
-    const note = el("p", "foot note");
-    note.textContent = "Joining needs an iPhone with iOS 26 or later, and iCloud. Getting Splt copies this invite, so it's waiting when you open the app. No account, no ads, no daily limit.";
-    root.appendChild(note);
-    const look = el("button", "link quiet", "Just see the balances");
-    look.type = "button";
-    look.addEventListener("click", () => state.look());
-    root.appendChild(look);
+    return;
   }
+  // the person's own join link, which Splt's paste box reads, so a name picked from a group invite
+  // is still picked after installing
+  const invite = inviteLink(snapshot, join);
+  // most people opening an invite don't have Splt, and Join would only give them an error
+  const get = el("a", "primary", "Get Splt, free");
+  get.href = APP_STORE_URL;
+  get.rel = "noopener noreferrer";
+  const next = nextStep(state, true);
+  copyOnTheWay(get, invite, next, state);
+  const open = el("a", "secondary", "Join in Splt");
+  open.href = invite;
+  const help = el("p", "foot next");
+  help.setAttribute("role", "status");
+  helpIfNothingOpens(open, help);
+  add(root, get, next, el("p", "foot center have", "Already have Splt?"), open, help);
+  root.appendChild(el("p", "foot note", "Joining needs an iPhone with iOS 26 or later, and iCloud. No account, no ads, no daily limit."));
+  const look = el("button", "link quiet", "Just see the balances");
+  look.type = "button";
+  look.addEventListener("click", () => state.look());
+  root.appendChild(look);
 }
 
-// One invite for the group chat: pick yourself from those still waiting, or join as someone new, then
-// the same join view.
+// One invite for the group chat. On an iPhone, pick yourself from those still waiting, or join as
+// someone new, then the same join view. Anywhere else nobody can join, so everyone is on the list and
+// picking yourself opens your balance.
 function drawJoinPicker(root, snapshot, state) {
   const group = snapshot.groupJoin;
-  const sharer = snapshot.members[snapshot.sharedBy];
+  const canJoin = onIPhoneOrIPad();
   root.appendChild(add(el("div", "top"), brand()));
-  const lead = el("p", "sub lead invited");
-  if (sharer) add(lead, disc(sharer, true), document.createTextNode(sharer.name + " invited you to"));
-  else lead.textContent = "You're invited to";
-  root.appendChild(lead);
-  root.appendChild(header(snapshot));
+  invitedTo(root, snapshot);
   root.appendChild(strip(snapshot));
+  if (!canJoin) root.appendChild(cannotJoin(snapshot, true));
   root.appendChild(el("h2", "sh", "Which one are you?"));
 
+  if (!canJoin) {
+    root.appendChild(peopleCard(snapshot, state));
+    if (snapshot.reply) root.appendChild(el("p", "foot", "Not on the list? To send an expense or a payment, " + notListed(snapshot)));
+    root.appendChild(showEveryone(state));
+    root.appendChild(snapLine(snapshot, "It won't change when the group does."));
+    return;
+  }
   const card = el("div", "card");
   for (const seat of group.seats) {
     const member = snapshot.members[seat.person];
@@ -1120,12 +1281,6 @@ function amountField(snapshot, currency) {
   return { row, input, currency: () => (choice ? Number(choice.value) : 0), choice };
 }
 
-// Who to send it to, by name when the link says who shared it.
-function sharerName(snapshot) {
-  const sharer = snapshot.members[snapshot.sharedBy];
-  return sharer ? sharer.name : null;
-}
-
 // The first few expenses, then all of them once asked, each with its place in the link's list.
 const FIRST_EXPENSES = 10;
 function shownExpenses(snapshot, state) {
@@ -1173,8 +1328,10 @@ function drawPicks(root, snapshot, me, place, state) {
   const sharer = sharerName(snapshot);
   root.appendChild(add(el("div", "top"), brand()));
   root.appendChild(el("h1", "title", "Pick Your Items"));
-  root.appendChild(el("p", "sub", expense.title + " in " + snapshot.name + ". " + (sharer ? sharer + " checks" : "It's checked") + " your picks in Splt before the split changes."));
+  root.appendChild(el("p", "sub", expense.title + (snapshot.direct ? "" : " in " + snapshot.name) + ". " + (sharer ? sharer + " checks your picks" : "Your picks are checked") + " in Splt before the split changes."));
 
+  const draft = "i:" + me + ":" + place;
+  if (keptForm(root, draft, state)) return;
   const form = el("form", "compose");
   form.noValidate = true;
   form.appendChild(el("h2", "sh", "What did you have?"));
@@ -1210,18 +1367,28 @@ function drawPicks(root, snapshot, me, place, state) {
     try {
       const reply = buildReply(snapshot, me, { kind: "i", expense: place, items }, Date.now());
       const link = replyLink(await encodeReply(reply));
-      state.sent({ link, reply: validateReply(reply) });
+      make.disabled = false;
+      state.sent({ link, draft, reply: validateReply(reply) });
     } catch (_) {
       error.textContent = "This browser can't make the link. Try a recent version of Chrome, Safari, Firefox or Edge.";
       make.disabled = false;
     }
   });
-  root.appendChild(form);
+  state.forms.set(draft, form);
+  keptForm(root, draft, state);
+}
 
+// Draws the form as it was left, with a way to drop it. It's the same form, so going back and coming
+// again finds everything typed so far. Cancel is what empties it. False when there is none yet.
+function keptForm(root, draft, state) {
+  const form = state.forms.get(draft);
+  if (!form) return false;
+  root.appendChild(form);
   const cancel = el("button", "link quiet", "Cancel");
   cancel.type = "button";
-  cancel.addEventListener("click", () => state.show("back"));
+  cancel.addEventListener("click", () => { state.forms.delete(draft); state.back(1); });
   root.appendChild(cancel);
+  return true;
 }
 
 // Step 3: one expense or one payment to send back.
@@ -1229,8 +1396,10 @@ function drawCompose(root, snapshot, me, kind, state) {
   const sharer = sharerName(snapshot);
   root.appendChild(add(el("div", "top"), brand()));
   root.appendChild(el("h1", "title", kind === "e" ? "Add an expense" : "Record a payment"));
-  root.appendChild(el("p", "sub", "For " + snapshot.name + ". " + (sharer ? sharer + " checks it" : "It's checked") + " in Splt before it's added."));
+  root.appendChild(el("p", "sub", (snapshot.direct ? "" : "For " + snapshot.name + ". ") + (sharer ? sharer + " checks it" : "It's checked") + " in Splt before it's added."));
 
+  const draft = kind + ":" + me;
+  if (keptForm(root, draft, state)) return;
   const form = el("form", "compose");
   form.noValidate = true;
   const error = el("p", "foot error");
@@ -1326,18 +1495,15 @@ function drawCompose(root, snapshot, me, kind, state) {
     try {
       const reply = buildReply(snapshot, me, result.input, Date.now());
       const link = replyLink(await encodeReply(reply));
-      state.sent({ link, reply: validateReply(reply) });
+      make.disabled = false;
+      state.sent({ link, draft, reply: validateReply(reply) });
     } catch (_) {
       error.textContent = "This browser can't make the link. Try a recent version of Chrome, Safari, Firefox or Edge.";
       make.disabled = false;
     }
   });
-  root.appendChild(form);
-
-  const cancel = el("button", "link quiet", "Cancel");
-  cancel.type = "button";
-  cancel.addEventListener("click", () => state.show("back"));
-  root.appendChild(cancel);
+  state.forms.set(draft, form);
+  keptForm(root, draft, state);
 }
 
 // What a reply says, as a card. `names` maps a member number to a name.
@@ -1366,11 +1532,11 @@ function drawSent(root, snapshot, me, sent, state) {
   const sharer = sharerName(snapshot);
   root.appendChild(add(el("div", "top"), brand()));
   root.appendChild(el("h1", "title", sharer ? "Send this to " + sharer : "Send this back"));
-  root.appendChild(el("p", "sub", "Nothing goes into " + snapshot.name + " until " + (sharer || "they") + " opens the link in Splt and adds it."));
+  root.appendChild(el("p", "sub", "Nothing " + (snapshot.direct ? "is added" : "goes into " + snapshot.name) + " until " + (sharer ? sharer + " opens the link in Splt and adds it." : "they open the link in Splt and add it.")));
   root.appendChild(replyCard(sent.reply, me));
 
   const what = sent.reply.kind === "e" ? "An expense" : sent.reply.kind === "i" ? "My items on " + sent.reply.title : "A payment";
-  const message = what + " for " + snapshot.name + ", to add in Splt";
+  const message = what + (snapshot.direct ? "" : " for " + snapshot.name) + ", to add in Splt";
   const copy = el("button", "secondary", "Copy the link");
   copy.type = "button";
   const copied = async () => {
@@ -1399,7 +1565,8 @@ function drawSent(root, snapshot, me, sent, state) {
 
   const back = el("button", "link quiet", "Back to the balances");
   back.type = "button";
-  back.addEventListener("click", () => state.show("back"));
+  // sent, so the next one starts empty
+  back.addEventListener("click", () => { state.forms.delete(sent.draft); state.back(2); });
   root.appendChild(back);
 }
 
@@ -1418,13 +1585,7 @@ function drawReply(root, reply, payload) {
     root.appendChild(open);
     root.appendChild(el("p", "foot center note", "Opens on the iPhone that shared the balances. Nothing is added until it's checked there."));
   }
-  const line = el("p", "foot center get");
-  line.appendChild(document.createTextNode("Splt is free on iPhone. "));
-  const link = el("a", null, "Get Splt");
-  link.href = APP_STORE_URL;
-  link.rel = "noopener noreferrer";
-  line.appendChild(link);
-  root.appendChild(line);
+  root.appendChild(getLine("Splt is free on iPhone.").line);
   document.title = reply.group + " · Splt";
 }
 
@@ -1434,6 +1595,7 @@ function drawEveryone(root, snapshot, state) {
   root.appendChild(header(snapshot));
   root.appendChild(strip(snapshot));
   root.appendChild(snapLine(snapshot, "It won't change when the group does."));
+  add(root, backToJoin(snapshot, state));
   root.appendChild(el("h2", "sh", "Who pays whom"));
   const card = el("div", "card");
   if (snapshot.transfers.length === 0) {
@@ -1443,7 +1605,7 @@ function drawEveryone(root, snapshot, state) {
     const from = snapshot.members[transfer.from];
     const to = snapshot.members[transfer.to];
     const row = el("div", "row inset");
-    add(row, disc(from, false), el("div", "grow", from.name + " pays " + to.name),
+    add(row, disc(from, false), el("div", "grow", who(from, true) + " pays " + who(to)),
       amountCell(money(snapshot, transfer.amount, transfer.currency), null, null));
     card.appendChild(row);
   }
@@ -1469,9 +1631,11 @@ function drawEveryone(root, snapshot, state) {
 
   const back = el("div", "card");
   const row = rowButton(() => state.show("back"), false);
-  add(row, el("span", "grow", state.chosen === null ? "Which one are you?" : "Back to " + snapshot.members[state.chosen].name), icon("chevron", 14));
+  const label = el("span", "grow", state.chosen === null ? "Which one are you?" : "Back to " + who(snapshot.members[state.chosen]));
+  if (state.chosen === null && snapshot.reply) label.appendChild(el("span", "foot", "Pick your name to send an expense or a payment"));
+  add(row, label, icon("chevron", 14));
   root.appendChild(add(back, row));
-  root.appendChild(getSplt(snapshot));
+  root.appendChild(getSplt(snapshot, state));
 }
 
 function drawProblem(root, kind) {
@@ -1479,10 +1643,10 @@ function drawProblem(root, kind) {
   const mark = el("span", "mark");
   add(mark, el("i"), el("i"));
   const messages = {
-    empty: ["Nothing to show yet", "Balance links from Splt open on this page. Open the whole link you were sent."],
-    newer: ["This link doesn't open", "It was made by a newer version of Splt than this page understands. Try again later, or ask for the balances another way."],
+    empty: ["Nothing to show yet", "Invites and balance links from Splt open on this page. Open the whole link you were sent."],
+    newer: ["This link doesn't open", "It was made by a newer version of Splt than this page understands. Try again later. If it's an invite and you have Splt, update Splt and tap the invite again."],
     browser: ["This link doesn't open here", "This browser can't read the link. Try a recent version of Chrome, Safari, Firefox or Edge."],
-    broken: ["This link doesn't open", "It may have been cut short when it was copied. Ask for the link again."]
+    broken: ["This link doesn't open", "It may have been cut short when it was copied. Tap the invite or balance link in the message you were sent, or ask for a new one."]
   };
   const [title, body] = messages[kind] || messages.broken;
   add(box, mark, el("h1", "title", title), el("p", "sub", body));
@@ -1522,11 +1686,16 @@ function remember(key, index) {
 }
 
 let drawing = 0;
+// The link being shown, and how to go to one of its views when the browser goes back or forward.
+let shown = null;
+
+const VIEWS = ["join", "joinPicker", "everyone", "compose", "sent", "picks", null];
 
 async function start() {
   const turn = ++drawing;
   const root = document.getElementById("app");
   const fragment = window.location.hash.replace(/^#/, "");
+  shown = null;
   if (fragment.startsWith(REPLY_PREFIX)) {
     const payload = fragment.slice(REPLY_PREFIX.length);
     let reply = null;
@@ -1553,14 +1722,49 @@ async function start() {
   clear(root);
   if (problem) { drawProblem(root, problem); return; }
 
-  document.title = snapshot.name + " · Splt";
+  document.title = groupTitle(snapshot) + " · Splt";
   // nobody is waiting, so there is no list to pick from
   if (!snapshot.join && snapshot.groupJoin && !snapshot.groupJoin.seats.length) snapshot.join = newcomer(snapshot.groupJoin);
   const key = storageKey(fragment);
+  const seats = snapshot.groupJoin ? snapshot.groupJoin.seats : [];
   const state = {
     chosen: remembered(key, snapshot.members.length),
-    view: snapshot.join ? "join" : snapshot.groupJoin ? "joinPicker" : null
+    view: snapshot.join ? "join" : snapshot.groupJoin ? "joinPicker" : null,
+    kind: null, place: null, sending: null, seat: null, got: null, forms: new Map()
   };
+  // who a group's invite is being used as: a place in its list, -1 for someone new, null before picking
+  const sit = (seat) => {
+    state.seat = seat;
+    if (seats.length) snapshot.join = seat === null ? null : seat < 0 ? newcomer(snapshot.groupJoin) : { url: snapshot.groupJoin.url, ...seats[seat] };
+  };
+
+  // Every view is a step in the browser's history, so Back goes to the view before instead of leaving.
+  // A step holds which view it is and nothing from the link; what was typed stays in state.forms.
+  let depth = 0;
+  const step = () => ({ key, depth, view: state.view, chosen: state.chosen, kind: state.kind, place: state.place, seat: state.seat, got: state.got });
+  const between = (value, min, count) => Number.isInteger(value) && value >= min && value < count;
+  const goTo = (saved) => {
+    if (!saved || saved.key !== key || !VIEWS.includes(saved.view) || !between(saved.depth, 0, Infinity)) return false;
+    if (saved.chosen !== null && !between(saved.chosen, 0, snapshot.members.length)) return false;
+    if (saved.seat !== null && !between(saved.seat, -1, seats.length)) return false;
+    depth = saved.depth;
+    sit(saved.seat);
+    const chosen = saved.chosen;
+    let view = saved.view;
+    // a reload keeps the step but not what it needs from memory
+    if (view === "join" && !snapshot.join) view = "joinPicker";
+    if (view === "joinPicker" && !snapshot.groupJoin) view = snapshot.join ? "join" : null;
+    if (view === "sent" && !state.sending) view = null;
+    if (view === "compose" && (chosen === null || !snapshot.reply || !["e", "p"].includes(saved.kind))) view = null;
+    if (view === "picks" && (chosen === null || !snapshot.expenses || !between(saved.place, 0, snapshot.expenses.length)
+      || !canPick(snapshot, snapshot.expenses[saved.place], chosen))) view = null;
+    Object.assign(state, { view, chosen, kind: saved.kind, place: saved.place, got: saved.got });
+    return true;
+  };
+  const replaceStep = () => {
+    try { window.history.replaceState(step(), ""); } catch (_) { /* Back leaves the page, as it would without steps */ }
+  };
+  if (!goTo(window.history.state)) replaceStep();
   let firstDraw = true;
   // keepFocus leaves focus to the caller, for a redraw of the same view
   const draw = (keepFocus) => {
@@ -1581,14 +1785,27 @@ async function start() {
     }
     firstDraw = false;
   };
-  state.choose = (index) => { state.chosen = index; state.view = null; remember(key, index); draw(); };
-  state.show = (view) => {
-    if (view === "picker") { state.chosen = null; state.view = null; }
-    else state.view = view === "back" ? null : view;
+  const go = (change) => {
+    Object.assign(state, { got: null }, change);
+    depth += 1;
+    try { window.history.pushState(step(), ""); } catch (_) { depth -= 1; }
     draw();
   };
-  state.compose = (kind) => { state.kind = kind; state.view = "compose"; draw(); };
-  state.pick = (place) => { state.place = place; state.view = "picks"; draw(); };
+  shown = { hash: window.location.hash, goTo: (saved) => { const found = goTo(saved); if (found) draw(); return found; } };
+  state.choose = (index) => { remember(key, index); go({ chosen: index, view: null }); };
+  state.show = (view) => {
+    if (view === "picker") go({ chosen: null, view: null });
+    else go({ view: view === "back" ? null : view });
+  };
+  // the balances a form was opened from, some steps back
+  state.back = (steps) => {
+    const now = window.history.state;
+    if (now && now.key === key && now.depth === depth && depth >= steps) window.history.go(-steps);
+    else state.show("back");
+  };
+  state.getting = (got) => { state.got = got; replaceStep(); };
+  state.compose = (kind) => go({ kind, view: "compose" });
+  state.pick = (place) => go({ place, view: "picks" });
   state.redraw = () => {
     const y = window.scrollY;
     draw(true);
@@ -1602,18 +1819,23 @@ async function start() {
       target.focus({ preventScroll: true });
     }
   };
-  state.sent = (sending) => { state.sending = sending; state.view = "sent"; draw(); };
+  state.sent = (sending) => go({ sending, view: "sent" });
   // someone new has no balance of their own, so they see the whole group's
-  state.look = () => { state.chosen = snapshot.join.person; state.view = state.chosen === null ? "everyone" : null; draw(); };
+  state.look = () => { const chosen = snapshot.join.person; go({ chosen, view: chosen === null ? "everyone" : null }); };
   // picking yourself from a group invite gives the same view an invite made for you does
-  state.joinAs = (seat) => { snapshot.join = { url: snapshot.groupJoin.url, person: seat.person, id: seat.id }; state.show("join"); };
-  state.joinAsNew = () => { snapshot.join = newcomer(snapshot.groupJoin); state.show("join"); };
+  state.joinAs = (seat) => { sit(seats.indexOf(seat)); go({ view: "join" }); };
+  state.joinAsNew = () => { sit(-1); go({ view: "join" }); };
   draw();
 }
 
 if (typeof document !== "undefined" && typeof window !== "undefined") {
   locale = navigator.languages && navigator.languages.length ? Array.from(navigator.languages) : undefined;
   window.addEventListener("hashchange", start);
+  window.addEventListener("popstate", (event) => {
+    // another link in the same tab is drawn by hashchange
+    if (!shown || window.location.hash !== shown.hash) return;
+    if (!shown.goTo(event.state)) start();
+  });
   start();
 } else {
   globalThis.SpltBalanceLink = {

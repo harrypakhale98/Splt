@@ -4,7 +4,7 @@ description: A simple way to split trip costs with friends, in any currency. Agr
 permalink: /split-travel-expenses
 guide: true
 published: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-23
 ---
 # How to split travel expenses with friends
 
@@ -53,7 +53,7 @@ Two payments settle it: Priya pays Sam $80 and Alex pays Sam $140. Try your own 
 - **Type a sentence** like "dinner 60 with Sam and Priya", or say it out loud.
 - **Balances** shows the fewest payments that settle the whole group, and **Settle Up** records yours.
 - **A recap** shows where the money went once you're home.
-- **Friends without an iPhone** follow along with a balance link that opens in any browser.
+- **Friends without an iPhone** can see the balances in any browser with a balance link. It's a snapshot, so send a new one when things change.
 
 There's no account to make. Invite the group with a link or a QR code, and everything syncs through each person's own iCloud.
 

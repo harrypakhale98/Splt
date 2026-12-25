@@ -43,6 +43,12 @@ final class CloudKitSyncEngine: SyncEngine {
     @ObservationIgnored var onMembership: (@MainActor (GroupID) -> Void)?
     /// Called when a group joined from an invitation already listed this person. See `SyncCoordinator`.
     @ObservationIgnored var onJoinedAsKnownMember: (@MainActor (GroupID) -> Void)?
+    /// Called when another iCloud user is signed in than before. See `SyncCoordinator`.
+    @ObservationIgnored var onAccountChanged: (@MainActor () -> Void)?
+    /// Called when a group's invite link stopped working, or someone was taken off its share. See `SyncCoordinator`.
+    @ObservationIgnored var onLinkEnded: (@MainActor (GroupID) -> Void)?
+    /// Called with the name this person joined as, once iCloud has taken this phone's word that it is theirs.
+    @ObservationIgnored var onNameTaken: (@MainActor (String) -> Void)?
 
     convenience init(
         containerIdentifier: String, services: DataServices,
@@ -74,7 +80,10 @@ final class CloudKitSyncEngine: SyncEngine {
         coordinator.onRemoteChanges = { [weak self] report in self?.notifier?.notify(for: report, services: self?.services) }
         coordinator.onMembership = { [weak self] in self?.onMembership?($0) }
         coordinator.onJoinedAsKnownMember = { [weak self] in self?.onJoinedAsKnownMember?($0) }
+        coordinator.onAccountChanged = { [weak self] in self?.onAccountChanged?() }
+        coordinator.onLinkEnded = { [weak self] in self?.onLinkEnded?($0) }
         coordinator.onFetchSucceeded = { [weak self] in self?.fetchSucceeded(scope: $0) }
+        adapter.onNameTaken = { [weak self] in self?.onNameTaken?($0) }
     }
 
     var statusUpdates: AsyncStream<SyncStatus> { broadcaster.updates() }
@@ -312,15 +321,43 @@ final class CloudKitSyncEngine: SyncEngine {
             guard let existing = try await service.share(zoneID: zoneID) else { throw SyncError.notShared }
             coordinator.noteShare(existing, in: zoneID)
             if anyoneWithLink, existing.publicPermission == .none { throw SyncError.linkNotOpen }
-            return try backend.groupShare(existing, groupName: value.name)
+            return try backend.groupShare(existing, groupName: Self.shareTitle(for: value))
         }
         guard let privateSyncer = syncers.first(where: { $0.scope == .privateDatabase }) else { throw SyncError.notReady }
         try coordinator.reconcile()
         try await privateSyncer.sendChanges()
-        let share = try await service.prepare(zoneID: zoneID, title: value.name, anyoneWithLink: anyoneWithLink)
+        // a group for two made by an earlier version is titled with the friend's name, which is put right here
+        let share = try await service.prepare(
+            zoneID: zoneID, title: Self.shareTitle(for: value), anyoneWithLink: anyoneWithLink, retitles: value.kind == .friend
+        )
         coordinator.noteOwnShare(zoneName: zoneID.zoneName, exists: true)
         coordinator.noteShare(share, in: zoneID)
-        return try backend.groupShare(share, groupName: value.name)
+        return try backend.groupShare(share, groupName: Self.shareTitle(for: value))
+    }
+
+    /// What a group's share is called. iCloud shows it to whoever opens the invite, on its own join
+    /// screen, and in the sheet that manages access. A group for two is stored under the friend's name,
+    /// so that friend would be asked to join a group called after themselves. It gets a title that names
+    /// nobody instead. The group's own name is unchanged, and nothing new is synced.
+    static func shareTitle(for group: SplitGroup) -> String {
+        group.kind == .friend ? String(localized: "Shared Expenses") : group.name
+    }
+
+    func existingShare(of group: GroupID) async throws -> GroupShare {
+        guard let value = try services.groups.group(id: group) else { throw SyncError.groupNotFound }
+        let zoneID = adapter.metadata.zoneID(forZoneName: group.description)
+        guard !adapter.metadata.isDetached(zoneName: zoneID.zoneName) else { throw SyncError.notInThisAccount }
+        guard zoneID.scope == .privateDatabase else { throw SyncError.ownerInvites }
+        guard !syncers.isEmpty else { throw SyncError.notReady }
+        guard let existing = try await backend.shareService.share(zoneID: zoneID) else {
+            // sharing was stopped on another device, and what this one remembered was out of date
+            coordinator.noteOwnShare(zoneName: zoneID.zoneName, exists: false)
+            coordinator.noteShare(nil, in: zoneID)
+            throw SyncError.notSharedByYou
+        }
+        coordinator.noteOwnShare(zoneName: zoneID.zoneName, exists: true)
+        coordinator.noteShare(existing, in: zoneID)
+        return try backend.groupShare(existing, groupName: Self.shareTitle(for: value))
     }
 
     func isSharedInviteOnly(group: GroupID) async throws -> Bool {

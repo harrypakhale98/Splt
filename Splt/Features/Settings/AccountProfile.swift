@@ -65,8 +65,17 @@ final class AccountProfile {
         !(defaults.string(forKey: Self.nameKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// The welcome tour is over. The name on its name page is saved and given to your profile, as are the
+    /// handles. A tour cut short by a pasted invite never showed that page, and then nothing is saved:
+    /// the name there is only a guess from the device, and saving it would make it count as chosen.
+    func endTour(savingName: Bool, people: (any PersonRepository)?) {
+        guard savingName else { return }
+        save()
+        if let people { try? applyName(to: people) }
+    }
+
     /// Someone joining from an invite made for them, who never chose a name, takes the one the group
-    /// already knows them by. A name they chose stays.
+    /// already knows them by. A name they chose stays. Call it only once they have joined as that person.
     func takeInvitedName(_ name: String, people: any PersonRepository) throws {
         let tidy = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !tidy.isEmpty, !hasChosenName else { return }

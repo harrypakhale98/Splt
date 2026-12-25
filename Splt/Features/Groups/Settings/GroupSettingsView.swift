@@ -68,12 +68,15 @@ private struct GroupSettingsForm: View {
     @State private var showsArchiveConfirmation = false
     @State private var showsLeaveConfirmation = false
     @State private var newMemberName = ""
+    @FocusState private var memberFocused: Bool
     @State private var showsPhotoPicker = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var showsCamera = false
     /// The invite being sent: for one member still waiting, or for anyone.
     @State private var inviteRequest: InviteRequest?
     @State private var access = ManageAccess()
+    /// Your name is asked for before Manage Access too, since it can send an invite itself.
+    @State private var asksNameForAccess = false
     private let services: DataServices
 
     init(groupID: GroupID, services: DataServices, opensAtMembers: Bool, onGroupRemoved: @escaping () -> Void) {
@@ -124,6 +127,7 @@ private struct GroupSettingsForm: View {
         // making the first invite shares the group, which is when Manage Access appears
         .inviteSheet($inviteRequest, services: services, onClose: reloadSharing)
         .manageAccessSheet(access, onClose: reloadSharing)
+        .inviteNameQuestion($asksNameForAccess, services: services) { Task { await openAccess() } }
         .contactPicker(isPresented: $showsContacts) { contact in
             guard model.addMember(named: contact.name, contactHint: contact.contactHint) else { return sayWhyOnceContactsClose() }
             contactsAdded += 1
@@ -159,8 +163,11 @@ private struct GroupSettingsForm: View {
         return Form {
             Section {
                 RaisedRows {
-                    TextField("Group Name", text: $model.name)
-                        .textInputAutocapitalization(.words)
+                    // a one-to-one group is called after the other person, so there is no name to change
+                    if !model.isDirect {
+                        TextField("Group Name", text: $model.name)
+                            .textInputAutocapitalization(.words)
+                    }
                     if model.canHaveCover {
                         coverRow
                     }
@@ -388,7 +395,7 @@ private struct GroupSettingsForm: View {
                 ForEach(model.memberRows) { row in
                     memberRow(row)
                     .swipeActions(edge: .trailing) {
-                        if !row.isMe {
+                        if !row.isMe, !model.isDirect {
                             Button("Remove", systemImage: "person.badge.minus", role: .destructive) {
                                 model.remove(row)
                             }
@@ -398,67 +405,75 @@ private struct GroupSettingsForm: View {
                     // where the joined line on the group screen opens the sheet
                     .id(row.id)
                 }
-                HStack {
-                    TextField("Add by Name", text: $newMemberName)
-                        .textInputAutocapitalization(.words)
-                        .submitLabel(.done)
-                        .onSubmit(addTypedMember)
-                    Button("Add", systemImage: "plus.circle.fill", action: addTypedMember)
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                        .accessibilityLabel("Add Member")
-                        .disabled(newMemberName.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-                .id(FriendSuggestionRows.fieldID)
-                FriendSuggestionRows(
-                    query: newMemberName,
-                    matches: model.friendSuggestions(for: newMemberName),
-                    isAdded: { model.isMember($0) },
-                    offersNewPerson: model.offersNewPerson(for: newMemberName),
-                    pick: { friend in
-                        model.addFriend(friend)
-                        newMemberName = ""
-                    },
-                    addNewPerson: {
-                        model.addMember(named: newMemberName)
-                        newMemberName = ""
-                    }
-                )
-                if !model.friends.isEmpty {
-                    // the same picker as New Group. A tap adds the friend straight away. Someone already in
-                    // the group is ticked and can't be tapped, because removing is a swipe on the member list.
-                    NavigationLink {
-                        FriendPickerView(
-                            friends: model.friends, isSelected: { model.isMember($0) }, toggle: { model.addFriend($0) },
-                            canToggle: { !model.isMember($0) }
-                        )
-                    } label: {
-                        Label("Add from Friends", systemImage: "person.2")
-                    }
-                }
-                Button("Add from Contacts", systemImage: "person.crop.circle.badge.plus") {
-                    showsContacts = true
-                }
-                .id(ContactAdded.rowID)
+                // one-to-one expenses are always the two of you
+                if !model.isDirect { addMemberRows }
             }
         } header: {
             SectionHeader("Members")
                 .padding(.horizontal, Depth.pageMargin + 4)
         } footer: {
-            Text("Someone can be removed once they are settled up.")
-                .sectionFooterStyle()
-                .padding(.horizontal, Depth.pageMargin + 4)
+            if !model.isDirect {
+                Text("Someone can be removed once they are settled up.")
+                    .sectionFooterStyle()
+                    .padding(.horizontal, Depth.pageMargin + 4)
+            }
         }
         .raisedSection()
+    }
+
+    @ViewBuilder
+    private var addMemberRows: some View {
+        HStack {
+            TextField("Add by Name", text: $newMemberName)
+                .focused($memberFocused)
+                .textInputAutocapitalization(.words)
+                .submitLabel(.done)
+                .onSubmit(addTypedMember)
+            Button("Add", systemImage: "plus.circle.fill", action: addTypedMember)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+                .accessibilityLabel("Add Member")
+                .disabled(newMemberName.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .id(FriendSuggestionRows.fieldID)
+        FriendSuggestionRows(
+            query: newMemberName,
+            matches: model.friendSuggestions(for: newMemberName),
+            isAdded: { model.isMember($0) },
+            offersNewPerson: model.offersNewPerson(for: newMemberName),
+            pick: { friend in
+                model.addFriend(friend)
+                memberAdded()
+            },
+            addNewPerson: {
+                if model.addMember(named: newMemberName) { memberAdded() }
+            }
+        )
+        if !model.friends.isEmpty {
+            // the same picker as New Group. A tap adds the friend straight away. Someone already in
+            // the group is ticked and can't be tapped, because removing is a swipe on the member list.
+            NavigationLink {
+                FriendPickerView(
+                    friends: model.friends, isSelected: { model.isMember($0) }, toggle: { model.addFriend($0) },
+                    canToggle: { !model.isMember($0) }
+                )
+            } label: {
+                Label("Add from Friends", systemImage: "person.2")
+            }
+        }
+        Button("Add from Contacts", systemImage: "person.crop.circle.badge.plus") {
+            showsContacts = true
+        }
+        .id(ContactAdded.rowID)
     }
 
     private var exportSection: some View {
         Section {
             RaisedRows {
                 GroupExportRow(
-                    groupName: model.group?.name ?? "", leftOut: model.exportLeftOut, state: { model.exportState($0) }
+                    groupName: model.title, leftOut: model.exportLeftOut, state: { model.exportState($0) }
                 ) { kind in
                     Task { await model.prepareExport(kind) }
                 }
@@ -484,6 +499,10 @@ private struct GroupSettingsForm: View {
     }
 
     private func openAccess() async {
+        guard !InviteNameQuestion().isDue(services: services) else {
+            asksNameForAccess = true
+            return
+        }
         await access.open(group: model.groupID, symbol: model.symbol, coverFileName: model.coverFileName)
     }
 
@@ -504,8 +523,13 @@ private struct GroupSettingsForm: View {
     }
 
     private func addTypedMember() {
-        model.addTypedMember(newMemberName)
+        if model.addTypedMember(newMemberName) { memberAdded() }
+    }
+
+    /// Clears the field and keeps the keyboard up for the next name, as in New Group.
+    private func memberAdded() {
         newMemberName = ""
+        memberFocused = true
     }
 
     private func delete() {

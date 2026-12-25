@@ -244,7 +244,7 @@ struct GroupSettingsViewModelTests {
         let mine = try #require(try removeSam(shared(["_me", "_sam"], isOwner: true)).keptAccess)
         #expect(mine.canManageAccess)
         #expect(mine.title == "Sam Still Has This Group")
-        #expect(mine.message == "They can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join.")
+        #expect(mine.message == "They can see and change it until you remove them in Manage Access. They could still join again while anyone with the link can join.")
         // only the owner can end it
         let joined = try #require(try removeSam(shared(["_owner", "_me", "_sam"], isOwner: false)).keptAccess)
         #expect(!joined.canManageAccess)
@@ -267,7 +267,7 @@ struct GroupSettingsViewModelTests {
         let mine = try #require(model.keptAccess)
         #expect(mine.canManageAccess)
         #expect(mine.title == "Sam May Still Have This Group")
-        #expect(mine.message == "If they joined, they can see and change it until you remove them in Manage Access. They could still join again with the invite link, unless you let only invited people join.")
+        #expect(mine.message == "If they joined, they can see and change it until you remove them in Manage Access. They could still join again while anyone with the link can join.")
     }
 
     @Test func someoneWithChangesOfTheirOwnMayHaveLostTheGroupSince() throws {

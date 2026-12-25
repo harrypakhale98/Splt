@@ -30,7 +30,10 @@ enum JoinAs: Hashable, Sendable {
 /// An invitation a person opened, as the system hands it to the app.
 struct ShareInvitation: Sendable {
     let metadata: CKShare.Metadata?
+    /// The group's name as its share says, once the invite has been read from iCloud.
     let groupName: String?
+    /// Who shared the group, as its share says. Nil when the share gives no name.
+    let sharedBy: String?
     /// An iCloud invite link whose metadata is fetched before accepting, for a link that came from
     /// Splt's own invite page instead of the system.
     let shareURL: URL?
@@ -41,6 +44,7 @@ struct ShareInvitation: Sendable {
     init(metadata: CKShare.Metadata, claim: JoinAs? = .fromSystem) {
         self.metadata = metadata
         self.groupName = nil
+        self.sharedBy = nil
         self.shareURL = nil
         self.claim = claim
     }
@@ -49,6 +53,27 @@ struct ShareInvitation: Sendable {
     init(shareURL: URL, claim: JoinAs?) {
         self.metadata = nil
         self.groupName = nil
+        self.sharedBy = nil
+        self.shareURL = shareURL
+        self.claim = claim
+    }
+
+    /// An invite link that was read from iCloud, before anything is joined. The group's name and who
+    /// shared it come from the share itself. A link can be written by anyone, so nothing it says about
+    /// the group is shown.
+    init(reading metadata: CKShare.Metadata, from url: URL, claim: JoinAs?) {
+        self.metadata = metadata
+        self.groupName = Self.shown(metadata.share[CKShare.SystemFieldKey.title] as? String)
+        self.sharedBy = Self.shown(metadata.ownerIdentity.nameComponents?.formatted(.name(style: .medium)))
+        self.shareURL = url
+        self.claim = claim
+    }
+
+    /// An invite link as read, without CloudKit metadata, for fakes and tests.
+    init(shareURL: URL, claim: JoinAs?, groupName: String?, sharedBy: String?) {
+        self.metadata = nil
+        self.groupName = Self.shown(groupName)
+        self.sharedBy = Self.shown(sharedBy)
         self.shareURL = shareURL
         self.claim = claim
     }
@@ -57,8 +82,20 @@ struct ShareInvitation: Sendable {
     init(groupName: String?) {
         self.metadata = nil
         self.groupName = groupName
+        self.sharedBy = nil
         self.shareURL = nil
         self.claim = nil
+    }
+
+    /// The link to read this invitation from again, if it has one.
+    var link: URL? { shareURL ?? metadata?.share.url }
+
+    /// One line of plain text, of a length an alert can show. Whoever shared the group wrote it, so it is
+    /// cleaned first (`String.onOneLine`). Nil when there is nothing to show.
+    private static func shown(_ text: String?) -> String? {
+        // cut by length too: one character can carry enough combining marks to stop the app when it's drawn
+        let line = String((text ?? "").onOneLine.prefix(60)).cut(toUnits: 60 * 20)
+        return line.isEmpty ? nil : line
     }
 }
 
@@ -80,12 +117,20 @@ protocol SyncEngine: AnyObject {
     /// `anyoneWithLink` the owner's share is opened so its link works for anyone who has it.
     /// Someone who joined the group only gets its share with `anyoneWithLink`, for the link.
     func share(group: GroupID, anyoneWithLink: Bool) async throws -> GroupShare
+    /// The share of a group in your own iCloud that is already shared, for the sheet that manages who has
+    /// access. It never makes a share: a group that is not shared any more throws `SyncError.notSharedByYou`,
+    /// and a share that cannot be read throws why. Opening that sheet must not share a group again that
+    /// was stopped being shared from another device.
+    func existingShare(of group: GroupID) async throws -> GroupShare
     /// True when the group is in your own iCloud, already shared, and only invited people can join.
     /// Sharing it with `anyoneWithLink` would open it, so the link screen asks before it does.
     func isSharedInviteOnly(group: GroupID) async throws -> Bool
     func accept(_ invitation: ShareInvitation) async throws
     /// Reads an iCloud invite link, as the system does when someone taps one.
     func shareMetadata(for url: URL) async throws -> CKShare.Metadata
+    /// Reads an iCloud invite link into an invitation that says which group it is and who shared it, so
+    /// the person can be asked before anything is joined.
+    func invitation(for url: URL, claim: JoinAs?) async throws -> ShareInvitation
     /// Leaves a group someone else shared. A group in your own iCloud is not affected.
     func leave(group: GroupID) async throws
     /// True when the group is in your own iCloud and shared with others. Stopping is done in the invite
@@ -106,5 +151,9 @@ extension SyncEngine {
 
     func shareMetadata(for url: URL) async throws -> CKShare.Metadata {
         throw SyncError.unavailable
+    }
+
+    func invitation(for url: URL, claim: JoinAs?) async throws -> ShareInvitation {
+        ShareInvitation(reading: try await shareMetadata(for: url), from: url, claim: claim)
     }
 }

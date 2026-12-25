@@ -16,9 +16,11 @@ final class SyncDevice {
 
     var tracker: ChangeTracker { services.makeChangeTracker() }
 
-    init(start: TimeInterval = 1_750_000_000) throws {
+    /// `claims` is where this phone remembers the names taken over on it. Tests with several phones give
+    /// each its own, as real phones have.
+    init(start: TimeInterval = 1_750_000_000, claims: ClaimedPlaceholders = ClaimedPlaceholders()) throws {
         clock = TestClock(start: Date(timeIntervalSince1970: start))
-        services = try DataServices.inMemory(now: clock.reading)
+        services = try DataServices.inMemory(claimedPlaceholders: claims, now: clock.reading)
         let root = FileManager.default.temporaryDirectory.appending(path: "SyncDevice-" + UUID().uuidString)
         photos = AttachmentSync { folder in
             PhotoStore(directory: root.appending(path: folder == .receipts ? "Receipts" : "Covers", directoryHint: .isDirectory))

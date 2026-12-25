@@ -97,6 +97,10 @@ final class AutomaticSyncEngine: SyncEngine {
         try await current.share(group: group, anyoneWithLink: anyoneWithLink)
     }
 
+    func existingShare(of group: GroupID) async throws -> GroupShare {
+        try await current.existingShare(of: group)
+    }
+
     func isSharedInviteOnly(group: GroupID) async throws -> Bool {
         try await current.isSharedInviteOnly(group: group)
     }

@@ -44,6 +44,12 @@ final class SyncCoordinator {
     /// so they take over nobody. Not called for a group that lists them through their own join, on this
     /// device or another of theirs, or when the group's activity does not say who added them.
     var onJoinedAsKnownMember: (@MainActor (GroupID) -> Void)?
+    /// Called when a different iCloud user than before is signed in, once this phone's data has been cut
+    /// loose from the account it was in. Not called the first time anyone is.
+    var onAccountChanged: (@MainActor () -> Void)?
+    /// Called when the invite link a group had when this phone last looked no longer works, or someone who
+    /// had joined was taken off its share. What was handed out with it should not count any more.
+    var onLinkEnded: (@MainActor (GroupID) -> Void)?
     /// Reads who is in a share. A seam for tests: a share built on the device has only its owner.
     var participants: (CKShare) -> [ParticipantSnapshot] = ParticipantMapper.snapshots(from:)
     /// Reads when iCloud made a share. A seam for tests: a share built on the device was never saved,
@@ -140,6 +146,7 @@ final class SyncCoordinator {
         // the reset comes first, so the identity is taken on with the previous account's groups cut loose
         if let known = adapter.metadata.userRecordName, known != user {
             try adapter.resetForNewAccount(userRecordName: user)
+            onAccountChanged?()
         } else {
             adapter.updateMetadata { $0.userRecordName = user }
         }
@@ -309,7 +316,8 @@ final class SyncCoordinator {
         }
         let reading = ShareReading(
             participants: participants(share), isOwner: isOwner, myUserRecordName: user,
-            modifiedAt: share.modificationDate, createdAt: shareCreatedAt(share)
+            modifiedAt: share.modificationDate, createdAt: shareCreatedAt(share),
+            isOpen: share.publicPermission != .none
         )
         note(reading, in: zone, onlyIfUnread: onlyIfUnread)
     }
@@ -317,6 +325,7 @@ final class SyncCoordinator {
     /// Stores a reading for a group this device knows is in iCloud. Nil forgets what was read.
     func note(_ reading: ShareReading?, in zone: CKRecordZone.ID, onlyIfUnread: Bool = false) {
         guard adapter.metadata.isKnown(zoneName: zone.zoneName), !adapter.isImpostor(zone) else { return }
+        var change: (from: ShareReading, to: ShareReading)?
         adapter.updateMetadata { metadata in
             let old = metadata.shareReadings?[zone.zoneName]
             var reading = reading
@@ -332,7 +341,24 @@ final class SyncCoordinator {
             var readings = metadata.shareReadings ?? [:]
             readings[zone.zoneName] = reading
             metadata.shareReadings = readings
+            if let old, let reading { change = (old, reading) }
         }
+        guard let change, let group = GroupID(uuidString: zone.zoneName) else { return }
+        if change.to.hasEndedLink(of: change.from) || wasSomeoneTakenOff(from: change.from, to: change.to, group: group) {
+            onLinkEnded?(group)
+        }
+    }
+
+    /// True when someone who had accepted a group this person shared is not on its share any more and the
+    /// group still lists them: they were taken off in Manage Access. Someone who leaves goes off the list
+    /// first, and someone removed in Splt is dealt with there (`DataServices.lastRemoval`).
+    private func wasSomeoneTakenOff(from old: ShareReading, to new: ShareReading, group: GroupID) -> Bool {
+        guard new.isOwner else { return false }
+        let gone = old.accepted.subtracting(new.accepted)
+        guard !gone.isEmpty, let ids = try? services.groups.group(id: group)?.memberIDs,
+              let members = try? services.people.people(ids: ids) else { return false }
+        let goneIDs = Set(gone.map(CloudIdentity.personID(forUserRecordName:)))
+        return members.contains { goneIDs.contains($0.id) || $0.claimedByCloudUserID.map(gone.contains) == true }
     }
 
     /// The groups whose share this version has not read yet, as after an update: the engines hand a
@@ -511,8 +537,18 @@ final class SyncCoordinator {
         for name in unlisted.sorted() {
             guard let info = adapter.metadata.zones[name], info.scope == scope else { continue }
             let zone = CKRecordZone.ID(zoneName: name, ownerName: info.ownerName)
-            try adapter.zoneDeleted(zone, reason: scope == .privateDatabase ? .purged : .deleted)
+            try zoneGone(zone, reason: scope == .privateDatabase ? .purged : .deleted)
         }
+    }
+
+    /// A zone is gone from iCloud. A group somebody else shared goes from this phone with it, and so do the
+    /// links given out for it here: should it be shared again, that is with another link.
+    @discardableResult
+    private func zoneGone(_ id: CKRecordZone.ID, reason: ZoneDeletionReason) throws -> Bool {
+        let wasSharedWithMe = adapter.metadata.zones[id.zoneName]?.scope == .sharedDatabase && !adapter.isImpostor(id)
+        let needsSend = try adapter.zoneDeleted(id, reason: reason)
+        if wasSharedWithMe, let group = GroupID(uuidString: id.zoneName) { onLinkEnded?(group) }
+        return needsSend
     }
 
     func fetchedZones(
@@ -527,7 +563,7 @@ final class SyncCoordinator {
         }
         var needsSend = false
         for zone in deleted {
-            needsSend = try adapter.zoneDeleted(zone.id, reason: zone.reason) || needsSend
+            needsSend = try zoneGone(zone.id, reason: zone.reason) || needsSend
         }
         for scope in Set(deleted.map(\.id.scope)) {
             try clearSendFailuresIfNothingIsLeft(in: scope)
@@ -719,7 +755,7 @@ final class SyncCoordinator {
         guard let queue = queues[scope], (try? await queue.fetchChanges()) != nil else { return }
         var needsSend = false
         for zone in zones where adapter.metadata.isKnown(zoneName: zone.zoneName) {
-            needsSend = (try? adapter.zoneDeleted(zone, reason: .lost)) == true || needsSend
+            needsSend = (try? zoneGone(zone, reason: .lost)) == true || needsSend
         }
         if needsSend { try? reconcile() }
         if let new = try? adapter.sendAsNew(records), !new.isEmpty { queues[scope]?.queue(saves: new) }
@@ -776,6 +812,7 @@ final class SyncCoordinator {
             // that the first engine has fetched in the meantime.
             if adapter.metadata.userRecordName != user {
                 try adapter.resetForNewAccount(userRecordName: user)
+                onAccountChanged?()
             }
             try adoptIdentity()
             updateStatus { $0.clearProblems() }

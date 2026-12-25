@@ -25,6 +25,7 @@ extension SyncStoreAdapter {
     @discardableResult
     func didSend(saved: [CKRecord], deleted: [CKRecord.ID]) throws -> [CKRecord.ID] {
         var copies: [(PersonCopyKey, PersonCopy)] = []
+        var joined: [(key: PersonCopyKey, user: String)] = []
         var orphans: [CKRecord.ID] = []
         var attachmentSlots: [String: [String: String?]] = [:]
         for record in saved {
@@ -42,6 +43,9 @@ extension SyncStoreAdapter {
             if type == .person {
                 let key = PersonCopyKey(zoneName: record.recordID.zoneID.zoneName, recordName: record.recordID.recordName)
                 copies.append((key, PersonCopy(systemFields: systemFields, sentModifiedAt: sentAt)))
+                if record["kind"] as? String == PersonKind.placeholder.rawValue, let user = record["claimedByCloudUserID"] as? String {
+                    joined.append((key, user))
+                }
             } else {
                 try tracker.markSynced(
                     recordType: type, recordName: record.recordID.recordName,
@@ -53,10 +57,11 @@ extension SyncStoreAdapter {
         try tracker.save()
         if !copies.isEmpty {
             // an uploaded person is marked with system fields so a later delete is not dropped as "never synced"
+            var people: [PersonRecord] = []
             for (key, copy) in copies {
-                if let model = try PersonRecord.find(recordName: key.recordName, in: tracker.context), model.systemFields == nil {
-                    model.systemFields = copy.systemFields
-                }
+                guard let model = try PersonRecord.find(recordName: key.recordName, in: tracker.context) else { continue }
+                if model.systemFields == nil { model.systemFields = copy.systemFields }
+                people.append(model)
             }
             try tracker.save()
             updateMetadata { metadata in
@@ -65,6 +70,17 @@ extension SyncStoreAdapter {
                     metadata.personQueue.remove(key)
                 }
             }
+            // these groups have this phone's word on who joined as a name, and any new copy of one counts now
+            for (key, user) in joined {
+                tracker.claimedPlaceholders.noteJoined(user, as: key.recordName, in: key.zoneName)
+                // the name is theirs in this group for certain now
+                if let id = UUID(uuidString: key.recordName), tracker.claimedPlaceholders.unconfirmed(for: id)?.user == user {
+                    try takeWantedName(of: id, confirmedIn: key.zoneName)
+                }
+            }
+            var changed = false
+            for person in people where settleWhoJoined(as: person) { changed = true }
+            if changed { try tracker.save() }
         }
         if !attachmentSlots.isEmpty {
             updateMetadata { metadata in
@@ -104,7 +120,12 @@ extension SyncStoreAdapter {
               let model = try type.modelType.find(recordName: name, in: tracker.context),
               model.pendingOperation == .delete else { return }
         if type == .person {
-            guard metadata.privateZonesHoldingCopy(of: name).isEmpty else { return }
+            let person = model as? PersonRecord
+            guard copiesADeleteRemoves(of: person, recordName: name).isEmpty else { return }
+            // The copy that says who took a name may still be on its way to a group, or have been refused
+            // there, which is looked at after this. The claim is only settled once that is: until then what
+            // it moved can still be given back. The next send finds nothing waiting and settles it.
+            if let person, isHandedOver(person), !handoverZones(of: person, modifiedAt: person.modifiedAt).isEmpty { return }
             updateMetadata { metadata in
                 for zone in metadata.zonesHoldingCopy(of: name) {
                     metadata.setCopy(nil, zoneName: zone, recordName: name)
@@ -112,6 +133,11 @@ extension SyncStoreAdapter {
             }
         }
         try tracker.markSynced(recordType: type, recordName: name, sentModifiedAt: model.modifiedAt, systemFields: nil)
+        // a name merged into someone here is gone from iCloud, so there is nothing left to give back
+        if type == .person, let id = UUID(uuidString: name) {
+            try takeWantedName(of: id, confirmedIn: nil)
+            tracker.claimedPlaceholders.confirm(id)
+        }
     }
 
     /// Decides what a failed upload needs. Conflicts are merged with the data layer's policy.

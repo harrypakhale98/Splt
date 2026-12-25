@@ -97,9 +97,9 @@ private struct AddFriendContent: View {
                         .textInputAutocapitalization(.words)
                         .submitLabel(.done)
                         .focused($nameFocused)
-                        .onSubmit(addByName)
+                        .onSubmit(addTyped)
                     // Borderless, so tapping the field's row doesn't press it.
-                    Button("Add", systemImage: "plus.circle.fill", action: addByName)
+                    Button("Add", systemImage: "plus.circle.fill", action: addTyped)
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                         .frame(minWidth: 44, minHeight: 44)
@@ -108,6 +108,15 @@ private struct AddFriendContent: View {
                         .accessibilityIdentifier("friend.add")
                         .disabled(!model.canAddByName)
                 }
+                FriendSuggestionRows(
+                    query: model.name,
+                    matches: model.suggestions,
+                    isAdded: { _ in false },
+                    offersNewPerson: model.offersNewPerson,
+                    hint: String(localized: "Opens this friend"),
+                    pick: { finish([model.choose($0)]) },
+                    addNewPerson: addByName
+                )
                 Button("Add from Contacts", systemImage: "person.crop.circle.badge.plus") {
                     showsContacts = true
                 }
@@ -124,6 +133,11 @@ private struct AddFriendContent: View {
 
     private var errorBinding: Binding<Bool> {
         Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+    }
+
+    private func addTyped() {
+        guard let result = model.addTyped() else { return }
+        finish([result])
     }
 
     private func addByName() {

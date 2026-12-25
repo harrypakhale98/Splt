@@ -60,7 +60,7 @@ private struct GroupDetailContent: View {
                     }
                     content
                 }
-                .navigationTitle(group.name)
+                .navigationTitle(model.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .listSectionSpacing(10)
                 .paperBackground()
@@ -295,7 +295,7 @@ private struct GroupDetailContent: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            Text(model.group?.name ?? "")
+            Text(model.title)
                 .font(.headline)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

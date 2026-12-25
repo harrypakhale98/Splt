@@ -40,6 +40,7 @@ struct SpltApp: App {
                 }
             }
             .onOpenURL { router.open($0) }
+            .openingWebPages(router: router)
             // here rather than on the tabs, so a result tapped while Splt was closed isn't lost before they exist
             .onContinueUserActivity(CSSearchableItemActionType) { router.open($0) }
             .preferredColorScheme(LaunchAppearance.scheme())

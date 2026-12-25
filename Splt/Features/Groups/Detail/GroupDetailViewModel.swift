@@ -149,6 +149,11 @@ final class GroupDetailViewModel {
 
     // MARK: Names
 
+    /// What the screen is called: the group's name, or the other person's for a one-to-one group.
+    var title: String {
+        group.map { DirectGroupName.title(of: $0, me: me?.id, people: peopleByID) } ?? ""
+    }
+
     var names: [PersonID: String] {
         peopleByID.mapValues(\.name)
     }
@@ -442,7 +447,7 @@ final class GroupDetailViewModel {
     /// The facts for the on-device summary, read off the group's main currency. Nil when nothing was spent.
     var insightInput: InsightInput? {
         guard let group, let totals = primaryTotals else { return nil }
-        return totals.insightInput(groupName: group.name, kind: group.kind, members: group.memberIDs, names: chartNames)
+        return totals.insightInput(groupName: title, kind: group.kind, members: group.memberIDs, names: chartNames)
     }
 
     // MARK: Changes

@@ -103,10 +103,11 @@ struct MergeFriendView: View {
             } label: {
                 HStack(spacing: 12) {
                     AvatarView(person: person, size: 28)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading) {
                         Text(person.name).foregroundStyle(Ink.text)
                         if person.isWithoutTheApp {
-                            Text("Not on Splt yet")
+                            Text("Added by name")
                                 .font(.subheadline)
                                 .foregroundStyle(Ink.secondary)
                         }

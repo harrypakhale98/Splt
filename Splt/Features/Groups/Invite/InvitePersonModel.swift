@@ -74,22 +74,52 @@ final class InvitePersonModel {
     /// The group's members in order, so a disc has the color it has everywhere in the group.
     private(set) var memberIDs: [PersonID] = []
     private(set) var state: State = .loading
+    /// Whether the link and the QR code let whoever opens them send an expense, a payment or item picks
+    /// back. On each time the sheet opens, as for a balance link. Off, neither of them carries a reply code.
+    var allowsReplies = true {
+        didSet {
+            guard allowsReplies != oldValue, case .ready = state, let made else { return }
+            remake(from: made)
+        }
+    }
 
+    /// What the links on the screen were made from, so the switch changes them without asking iCloud again.
+    private struct Contents {
+        var shareURL: URL
+        var group: SplitGroup
+        var me: PersonID?
+        var people: [PersonID: Person]
+        var expenses: [Expense]
+        var balances: GroupBalances?
+        var share: GroupShareState
+        var madeAt: Date
+    }
+
+    @ObservationIgnored private var made: Contents?
     @ObservationIgnored private let services: DataServices
+    /// Remembers the reply code in each link, so what a friend without an iPhone sends back can be added here.
+    @ObservationIgnored private let replies: BalanceReplyStore
     @ObservationIgnored private let now: () -> Date
     /// A friend's direct group, which is named after the friend, so the invite never says its name.
     @ObservationIgnored private let isDirect: Bool
 
-    init(groupID: GroupID, invitee: Invitee, services: DataServices, now: @escaping () -> Date = Date.init) {
+    init(
+        groupID: GroupID, invitee: Invitee, services: DataServices, replies: BalanceReplyStore = BalanceReplyStore(),
+        now: @escaping () -> Date = Date.init
+    ) {
         self.groupID = groupID
-        self.invitee = invitee
         self.services = services
+        self.replies = replies
         self.now = now
         let group = try? services.groups.group(id: groupID)
+        let me = try? services.people.me()
         let isDirect = group?.kind == .friend
         self.isDirect = isDirect
+        // there is only one person a one-to-one invite can be for, so it is always theirs
+        let other = isDirect ? group?.memberIDs.first { $0 != me?.id }.flatMap { try? services.people.person(id: $0) } : nil
+        self.invitee = other.map(Invitee.person) ?? invitee
         // the friend joins you, not a group named after them
-        groupName = isDirect ? Self.ownName(services: services) : (group?.name ?? "")
+        groupName = isDirect ? DirectGroupName.sent(by: me) : (group?.name ?? "")
         waiting = Self.waiting(in: group, services: services)
         memberIDs = group?.memberIDs ?? []
     }
@@ -101,14 +131,6 @@ final class InvitePersonModel {
 
     /// Your one-to-one expenses with a friend, rather than a group.
     var isDirectGroup: Bool { isDirect }
-
-    /// Your own name for a direct group's invite. Splt until you have picked a name, since "You" would
-    /// read as the friend.
-    private static func ownName(services: DataServices) -> String {
-        guard let name = (try? services.people.me())?.name.trimmingCharacters(in: .whitespacesAndNewlines),
-              !name.isEmpty, name != String(localized: "You") else { return "Splt" }
-        return name
-    }
 
     var person: Person? {
         if case .person(let person) = invitee { return person }
@@ -138,8 +160,14 @@ final class InvitePersonModel {
         return footer + " " + String(localized: "Send Invite writes to \(address).")
     }
 
-    /// The words sent with the link. The link goes after them.
+    /// The words sent with the link. The link goes after them. They hold for anyone who sends or gets it:
+    /// a member can pass on an invite to someone another member added, who may owe or be owed.
     var message: String {
+        // the page the link opens shows balances in any browser, but only an iPhone can join
+        words + " " + String(localized: "Joining needs an iPhone, but the link shows the balances on any phone.")
+    }
+
+    private var words: String {
         if person == nil {
             // a direct group has no name of its own to join
             if isDirect { return String(localized: "Join me on Splt to see who owes what and add expenses too.") }
@@ -147,12 +175,12 @@ final class InvitePersonModel {
             if waiting.isEmpty {
                 return String(localized: "Join \(groupName) on Splt to see who owes what and add expenses too.")
             }
-            return String(localized: "Hi everyone, I've added you to \(groupName) on Splt. Open the link to join. If it asks, pick your name.")
+            return String(localized: "Hi everyone, join \(groupName) on Splt to see who owes what and add expenses too. If it asks, pick your name.")
         }
         if isDirect {
-            return String(localized: "Hi \(firstName), I've added you on Splt. Join to see what you owe and add expenses too.")
+            return String(localized: "Hi \(firstName), join me on Splt to see who owes what and add expenses too.")
         }
-        return String(localized: "Hi \(firstName), I've added you to \(groupName) on Splt. Join to see what you owe and add expenses too.")
+        return String(localized: "Hi \(firstName), join \(groupName) on Splt to see who owes what and add expenses too.")
     }
 
     /// The message and the link, as Copy Message and Messages send them.
@@ -163,6 +191,7 @@ final class InvitePersonModel {
     var recipient: Recipient? { Recipient(contactHint: person?.contactHint) }
 
     func load(using sharing: any GroupSharing) async {
+        state = .loading
         do {
             if try await sharing.isInviteOnly(groupID: groupID) {
                 state = .inviteOnly
@@ -211,28 +240,57 @@ final class InvitePersonModel {
         waiting = Self.waiting(in: group, services: services)
         // everyone, not only members: someone who left can still have paid a recent expense or be owed
         let people = try services.people.allPeople()
-        let me = try services.people.me()?.id
-        let expenses = try services.expenses.expenses(in: groupID)
-        let balances = try? services.groups.balances(for: groupID)
+        let contents = Contents(
+            shareURL: shareURL,
+            group: group,
+            me: try services.people.me()?.id,
+            people: Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
+            expenses: try services.expenses.expenses(in: groupID),
+            balances: try? services.groups.balances(for: groupID),
+            share: services.memberStatus.share(for: groupID),
+            madeAt: now()
+        )
+        made = contents
+        return .ready(try links(from: contents))
+    }
+
+    private func remake(from contents: Contents) {
+        do {
+            state = .ready(try links(from: contents))
+        } catch {
+            state = .failed(Self.message(for: error))
+        }
+    }
+
+    private func links(from contents: Contents) throws -> Links {
+        // A friend without an iPhone can send an expense or a payment back from the page, as from a balance
+        // link. Both links number the same people, so one code answers for either.
+        let replyToken = allowsReplies ? replies.token(
+            for: groupID,
+            people: BalanceSnapshot.memberOrder(
+                group: contents.group, expenses: contents.expenses, balances: contents.balances
+            ),
+            listed: BalanceSnapshot.listedExpenses(contents.expenses),
+            afterRemoval: services.lastRemoval(in: groupID)
+        ) : nil
         func link(withExpenses: Bool) throws -> URL {
             var snapshot = BalanceSnapshot(
-                group: group,
-                me: me,
-                people: Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
-                expenses: expenses,
-                balances: balances,
+                group: contents.group,
+                me: contents.me,
+                people: contents.people,
+                expenses: contents.expenses,
+                balances: contents.balances,
                 includesExpenses: withExpenses,
-                now: now(),
-                invite: person.map { (shareURL, $0.id) },
-                inviteEveryone: person == nil ? (shareURL, waiting.map(\.id)) : nil
+                now: contents.madeAt,
+                invite: person.map { (contents.shareURL, $0.id) },
+                inviteEveryone: person == nil ? (contents.shareURL, waiting.map(\.id)) : nil,
+                replyToken: replyToken,
+                share: contents.share
             )
-            // the page names a direct group after you, as the invite does, not after the friend
-            if isDirect {
-                snapshot.groupName = BalanceSnapshot.clipped(groupName, limit: BalanceSnapshot.titleLimit, fallback: "Splt")
-            }
+            if isDirect { snapshot.nameAfterSender(contents.me.flatMap { contents.people[$0] }) }
             return try BalanceLink.url(for: snapshot)
         }
-        return .ready(Links(send: try link(withExpenses: true), scan: try link(withExpenses: false)))
+        return Links(send: try link(withExpenses: true), scan: try link(withExpenses: false))
     }
 
     static let sampleShareURL = "https://www.icloud.com/share/0SampleInviteForTheSampleTrip"
