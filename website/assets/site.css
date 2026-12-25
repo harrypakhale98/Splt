@@ -482,6 +482,15 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
   width: 100%; min-height: 44px; padding: 0 12px; border: .5px solid var(--hairline); border-radius: var(--control-radius);
   background: var(--paper); color: var(--text); font: inherit; font-size: 17px; letter-spacing: -.4px;
 }
+/* Safari sizes a menu its own way, shorter and squarer than the fields beside it, so the site draws the
+   menu itself. The arrow is two diagonals, one for each side of a V. */
+.calc select {
+  -webkit-appearance: none; appearance: none; padding-right: 34px; text-overflow: ellipsis; cursor: pointer;
+  background-image:
+    linear-gradient(to top right, transparent calc(50% - 1px), var(--secondary) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + 1px)),
+    linear-gradient(to bottom right, transparent calc(50% - 1px), var(--secondary) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + 1px));
+  background-position: right 18px center, right 13px center; background-size: 5px 5px; background-repeat: no-repeat;
+}
 .calc ::placeholder { color: var(--secondary); opacity: 1; }
 .calc :is(input, select)[aria-invalid="true"] { border-color: var(--text); border-width: 1.5px; }
 
@@ -510,7 +519,8 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
   color: var(--text); font-size: 15px; letter-spacing: -.24px; cursor: pointer;
 }
 .calc .calc-chip:has(input:checked) { border-color: var(--text); }
-.calc-chip input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--text); }
+/* the switch's color, because iPhone draws a white check in dark mode too */
+.calc-chip input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--switch-on); }
 .calc-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* who shares it: a small legend over the chips */
 .calc .calc-who { margin-top: 10px; }

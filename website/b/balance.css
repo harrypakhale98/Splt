@@ -70,10 +70,9 @@ button.row:active { background: var(--press); }
 .grow .foot { display: block; }
 /* small text links still get a finger-sized target */
 .link:not(.quiet), .foot a { display: inline-flex; align-items: center; min-height: 44px; }
-h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
-h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 [tabindex="-1"]:focus { outline: none; }
-[tabindex="-1"]:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }
+/* not a new view's heading: Safari counts the focus it's given after a tap as visible, and drew a box around it */
+[tabindex="-1"]:not(h1, h2):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }
 .chev { flex: none; color: var(--tertiary); }
 /* The right side of a row. Words wrap and leave the name most of the row; a figure stays on one line and
    the side grows to fit it, up to the width of a small phone's row. */
@@ -163,11 +162,14 @@ button.primary:disabled { background: var(--tertiary); box-shadow: none; cursor:
 .field select { cursor: pointer; text-align-last: right; color: var(--secondary); }
 .field input::placeholder { color: var(--secondary); opacity: 1; }
 .field input:focus-visible, .field select:focus-visible, .pick input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.field input[type="date"] { color: var(--secondary); min-height: 1.35em; }
+/* only as wide as its date, because Safari starts the date at the left of a wider field */
+.field input[type="date"] { flex: none; margin-left: auto; color: var(--secondary); min-height: 1.35em; }
+.field input::-webkit-date-and-time-value { text-align: right; }
 .field .code { flex: none; color: var(--secondary); }
 .money input { font-family: var(--serif); font-variant-numeric: tabular-nums; }
 .pick { cursor: pointer; }
-.pick input { flex: none; width: 22px; height: 22px; accent-color: var(--text); }
+/* the switch's color, because iPhone draws a white check in dark mode too */
+.pick input { flex: none; width: 22px; height: 22px; accent-color: var(--switch-on); }
 /* grey, as in the calculators: red is only for money you owe and for deleting */
 .error { margin: 4px 4px 0; min-height: 0; }
 .error:empty { display: none; }

@@ -270,7 +270,7 @@ check("site.css holds the calculators' one set of controls", () => {
   assert.ok(/border: \.5px solid var\(--hairline\); background: var\(--paper\)/.test(rule(".calc-add")));
   assert.ok(/border: 0; background: none; color: var\(--secondary\)/.test(rule(".calc-remove")), "Remove is quiet text");
   assert.ok(/min-height: 44px/.test(rule(".calc .calc-chip")) && /border-color: var\(--text\)/.test(rule(".calc .calc-chip:has(input:checked)")));
-  assert.ok(/width: 20px; height: 20px;.*accent-color: var\(--text\)/.test(rule(".calc-chip input")));
+  assert.ok(/width: 20px; height: 20px;.*accent-color: var\(--switch-on\)/.test(rule(".calc-chip input")), "a white check shows on the box in dark mode");
   assert.ok(/min-height: 44px/.test(rule(".calc .calc-switch")));
   assert.ok(/color: var\(--secondary\)/.test(rule(".calc ::placeholder")));
   assert.ok(/\.calc \.presets input:focus-visible \+ label \{ outline: 2px solid var\(--text\); outline-offset: 2px; \}/.test(css), "one focus ring");
@@ -635,7 +635,7 @@ check("no curve or duration is copied by hand outside the tokens", () => {
   for (const { file, property, value } of allDeclarations) {
     if (allowed.has(`${property}: ${value}`)) continue;
     const where = `${file}: ${property}: ${value}`;
-    assert.ok(!/cubic-bezier\(|linear\(|steps\(|\b(ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end)\b/.test(value), `a hand-written curve in ${where}`);
+    assert.ok(!/cubic-bezier\(|linear\(|steps\(|\b(ease|ease-in|ease-out|ease-in-out|linear(?!-gradient)|step-start|step-end)\b/.test(value), `a hand-written curve in ${where}`);
     assert.ok(!/(^|[\s,(])(\d*\.\d+|[1-9]\d*)m?s\b/.test(value), `a hand-written duration in ${where}`);
   }
   for (const page of ["index.html", "404.html", "b/index.html", "bill-split-calculator.html", "_layouts/default.html", "_includes/orbit-demo.html", "_includes/settle-demo.html", "_includes/get.html"]) {
