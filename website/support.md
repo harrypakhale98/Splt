@@ -8,7 +8,7 @@ permalink: /support
 
 To get help, email [support@splt-app.com](mailto:support@splt-app.com) or [open a GitHub issue](https://github.com/harrypakhale98/Splt/issues/new/choose). Issues are public. Say what you did, what you expected and what happened. Leave out names and amounts you would rather keep private. The version number is in Account, under About.
 
-To report a security problem, please do not use an issue. Follow [SECURITY.md](https://github.com/harrypakhale98/Splt/blob/main/SECURITY.md) instead.
+To report a security problem, please don't use an issue. Follow [SECURITY.md](https://github.com/harrypakhale98/Splt/blob/main/SECURITY.md) instead.
 
 {::options toc_levels="2..3" /}
 
@@ -23,7 +23,7 @@ Yes. Every feature is free, and it stays free: no daily limit on expenses, no ad
 
 ### Do I need an account?
 
-No. Your Apple Account is your identity and there is nothing to sign up for. You can use Splt without iCloud, but then groups stay on your device and cannot be shared with other Splt users.
+No. Your Apple Account is your identity and there is nothing to sign up for. You can use Splt without iCloud, but then groups stay on your device and can't be shared with other Splt users.
 
 ### Is there an iPad, Mac or Android app?
 
@@ -39,7 +39,7 @@ Yes, if it exports a group as a CSV file. Export the group from that app, save t
 
 To share a group and see the same data, yes, and they need iCloud. You can also add someone by name, and they show as Not on Splt yet in the group. In versions after 1.7, that says Added by name. If they join later with an invite made by Invite next to their name, they can take that name over, so their history carries over.
 
-A friend without an iPhone can still see the balances. Open the group and tap Share as a Link, at the top of the group or under More. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who pays whom and the recent expenses. It's a snapshot and won't change after you send it, so send a new link when you want them to see newer balances. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link. Open it on the iPhone that made the balance link, within six months of sharing that link. No other iPhone can add it. Nothing changes until you check it in Splt. Anyone who has the link can send something back under any name on it, and Splt can't check who sent it. So check with your friend if you're not sure.
+A friend without an iPhone can still see the balances. Open the group and tap Share as a Link, at the top of the group or under More. The link opens in any browser, on any phone or computer, including Android, and nothing needs to be installed. It shows who owes whom and the recent expenses. It's a snapshot and won't change after you send it, so send a new link when you want them to see newer balances. With Let Them Send Expenses Back on, they can send you an expense or a payment, or pick the items they had on a bill split by item. What they send comes back as a link. Open it on the iPhone that made the balance link, within six months of sharing that link. No other iPhone can add it. Nothing changes until you check it in Splt. Anyone who has the link can send something back under any name on it, and Splt can't check who sent it. So check with your friend if you're not sure.
 
 In versions after 1.7, an invite can do this too. A friend on Android or a computer can't join, but they can see the balances and send things back. To turn that off, turn off Let Them Send Expenses Back before you send the invite.
 
@@ -80,7 +80,7 @@ Someone who hasn't joined has no access to end, so Remove is enough. If you sent
 
 An invite link you already sent still shows the balances inside it. That can't be taken back.
 
-In versions after 1.7, links you shared before can stop bringing things back. That happens once your iPhone knows that only invited people can join, that sharing stopped or that someone was removed. Expenses, payments and item picks sent back from those links can't be added any more. Share a new link so friends can send them again.
+In versions after 1.7, links you shared before can stop bringing things back. That happens once your iPhone knows that only invited people can join, that sharing stopped or that someone was removed. Expenses, payments and item picks sent back from those links can't be added anymore. Share a new link so friends can send them again.
 
 ### How do I leave, delete or archive a group?
 
@@ -124,7 +124,7 @@ To bring an undone payment back, swipe left on it in the same place and tap Rest
 
 ### How do I bring back a deleted expense?
 
-These steps are for Splt 1.7 and later. Open Activity, swipe left on the newest line about the expense and tap Restore Expense. In versions after 1.7, you can also tap that line to open the expense, then tap Undo. The expense comes back for everyone in the group. You can't restore one in a group you left.
+These steps are for Splt 1.7 and later. Open Activity, swipe left on the newest line about the expense and tap Restore Expense. In versions after 1.7, you can also tap that line to open the expense, then tap Restore. The expense comes back for everyone in the group. You can't restore one in a group you left.
 
 In earlier versions, tap Undo at the bottom of the expense right after you delete it.
 
@@ -148,7 +148,7 @@ It shows only when the reminder can reach your friend. It's missing when:
 
 ### How do I catch card payments?
 
-Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts automation for Wallet, or one for a bank text or email with Splt's Log Payment from Text action, hands Splt a shop name and an amount. You can also share a screenshot to Splt. Each one waits in To Split at the top of Activity: swipe right to split it into the suggested group, swipe left for Mine, or tap it to open the filled-in form. Nothing is split until you choose. In versions after 1.7, Splt asks first if a payment looks like an expense you already added. Choose Already Added to match it to that expense, or Split Anyway to add it as a new one. In Splt 1.7, check that you haven't added it yourself before you split it. Payments stay on your iPhone and never sync, and Splt never asks for a bank login.
+Open Account, then Catch Payments, for the setup steps. In short, a Shortcuts automation for Wallet, or one for a bank text or email with Splt's Log Payment from Text action, hands Splt the payment. You can also share a screenshot to Splt. Each one waits in To Split at the top of Activity: swipe right to split it into the suggested group, swipe left for Mine, or tap it to open the filled-in form. Nothing is split until you choose. In versions after 1.7, Splt asks first if a payment looks like an expense you already added. Choose Already Added to match it to that expense, or Split Anyway to add it as a new one. In Splt 1.7, check that you haven't added it yourself before you split it. Payments stay on your iPhone and never sync, and Splt never asks for a bank login.
 
 ### What is Everything Else in To Split?
 
@@ -166,13 +166,13 @@ To unmute a shop, open Account, then Catch Payments, and tap Unmute next to it. 
 
 ### How do I lock Splt?
 
-Open Account and turn on Require Face ID, or Require Touch ID on an iPhone with Touch ID. Splt then asks for it when it opens, and again after you've been away for 30 seconds, and keeps names and amounts out of notifications, widgets and Spotlight.
+Open Account and turn on Require Face ID, or Require Touch ID on an iPhone with Touch ID. Splt then asks for it when it opens, and again after you've been away for 30 seconds, and keeps names and amounts out of notifications, widgets and Spotlight. In versions after 1.7, Siri and Shortcuts also stop offering friend and group names. Shortcuts you saved before still work; to choose a friend or group for a new one, turn the lock off first.
 
 ## Your data
 
 ### Where is my data?
 
-On your device and in your own iCloud. There is no Splt server, and the developer cannot see your groups. Read the [privacy page](/privacy) for the details.
+On your device and in your own iCloud. There is no Splt server, and the developer can't see your groups. Read the [privacy page](/privacy) for the details.
 
 ### Can I move my data out?
 

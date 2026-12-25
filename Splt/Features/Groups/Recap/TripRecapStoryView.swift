@@ -41,7 +41,7 @@ struct TripRecapStoryView: View {
                     GeometryReader { proxy in
                         ScrollView {
                             content(for: kind, active: index == page)
-                                .padding(.horizontal, 28)
+                                .padding(.horizontal, Depth.paperMargin)
                                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                                 .frame(maxWidth: .infinity, minHeight: max(proxy.size.height - 246, 200), alignment: .center)
                         }
@@ -96,7 +96,7 @@ struct TripRecapStoryView: View {
                     .controlSize(.large)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Depth.paperMargin)
         .padding(.top, 8)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
@@ -106,7 +106,7 @@ struct TripRecapStoryView: View {
             HStack(spacing: 12) { hideToggle; shareButton }
             VStack(spacing: 12) { hideToggle; shareButton }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Depth.paperMargin)
         .padding(.top, 12)
         .padding(.bottom, 20)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)

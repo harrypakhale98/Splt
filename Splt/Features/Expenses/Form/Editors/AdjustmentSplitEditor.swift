@@ -20,12 +20,10 @@ struct AdjustmentSplitEditor: View {
                 }
             }
         } header: {
-            SectionHeader("Adjustments")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Adjustments").paperHeader()
         } footer: {
             Text("Enter an amount to add to someone's share, or a minus amount to take off. Everything else is split equally.")
-                .foregroundStyle(Ink.secondary)
-                .padding(.horizontal, Depth.pageMargin + 4)
+                .paperFooter()
         }
         .raisedSection()
     }

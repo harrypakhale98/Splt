@@ -35,4 +35,28 @@ struct UICurrencyCatalogTests {
         #expect(CurrencyCatalog.filter(options, query: "  ").count == options.count)
         #expect(CurrencyCatalog.filter(options, query: "qqqqqq").isEmpty)
     }
+
+    /// The list opens on the choice made before, so its tick is always in sight.
+    @Test func theChosenCurrencyComesFirstAndOnlyOnce() {
+        let options = CurrencyCatalog.options(locale: english)
+        let plain = CurrencySections(options: options, chosen: "USD", group: nil, isSearching: false)
+        #expect(plain.chosen?.code == "USD")
+        #expect(plain.group == nil)
+        #expect(plain.rest.count == options.count - 1)
+        #expect(!plain.rest.contains { $0.code == "USD" })
+
+        let inGroup = CurrencySections(options: options, chosen: "USD", group: "EUR", isSearching: false)
+        #expect(inGroup.chosen?.code == "USD")
+        #expect(inGroup.group?.code == "EUR")
+        #expect(inGroup.rest.count == options.count - 2)
+
+        // one row, under its own heading, when they are the same
+        let same = CurrencySections(options: options, chosen: "EUR", group: "EUR", isSearching: false)
+        #expect(same.chosen == nil)
+        #expect(same.group?.code == "EUR")
+
+        let searching = CurrencySections(options: options, chosen: "USD", group: "EUR", isSearching: true)
+        #expect(searching.chosen == nil && searching.group == nil)
+        #expect(searching.rest == options)
+    }
 }

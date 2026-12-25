@@ -10,24 +10,21 @@ struct BackupSection: View {
     var body: some View {
         Section {
             RaisedRows {
-                NavigationLink("Back Up Everything…") {
+                NavigationLink("Back Up Everything") {
                     BackupView()
                 }
                 .accessibilityIdentifier("account.backup")
-                Button("Restore from Backup…") {
+                Button("Restore from Backup") {
                     showsPicker = true
                 }
                 .foregroundStyle(Ink.text)
                 .accessibilityIdentifier("account.restore")
             }
         } header: {
-            SectionHeader("Backup").plainListHeader()
+            SectionHeader("Backup").paperHeader()
         } footer: {
             Text("A backup is a file you keep. Splt never uploads it anywhere.")
-                .font(.footnote)
-                .foregroundStyle(Ink.secondary)
-                .listRowBackground(Ink.paper)
-                .listRowSeparator(.hidden)
+                .paperFooter()
         }
         .paperSection()
         .fileImporter(isPresented: $showsPicker, allowedContentTypes: [.spltBackup], allowsMultipleSelection: false) { result in

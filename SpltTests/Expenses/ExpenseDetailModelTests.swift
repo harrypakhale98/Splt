@@ -121,14 +121,38 @@ struct ExpenseDetailModelTests {
         let expense = try fixture.addExpense()
         let model = ExpenseDetailModel(expenseID: expense.id, services: fixture.services, locale: us)
         #expect(!model.isDeleted)
+        #expect(!model.wasDeletedHere)
 
         model.delete()
         #expect(model.isDeleted)
+        #expect(model.wasDeletedHere)
+        // opened later, from Activity: what's gone is restored, there is nothing to undo
+        let later = ExpenseDetailModel(expenseID: expense.id, services: fixture.services, locale: us)
+        #expect(later.isDeleted && later.canRestore)
+        #expect(!later.wasDeletedHere)
         #expect(try fixture.services.expenses.expenses(in: fixture.group.id).isEmpty)
 
         model.undoDelete()
         #expect(!model.isDeleted)
+        #expect(!model.wasDeletedHere)
         #expect(try fixture.services.expenses.expenses(in: fixture.group.id).count == 1)
+    }
+
+    @Test func aDeleteElsewhereAfterARestoreElsewhereIsNotOneToUndoHere() throws {
+        let fixture = try Fixture()
+        let expense = try fixture.addExpense()
+        let model = ExpenseDetailModel(expenseID: expense.id, services: fixture.services, locale: us)
+        model.delete()
+        #expect(model.wasDeletedHere)
+
+        // someone brings it back from Activity while this screen is open, then someone deletes it again
+        try fixture.services.expenses.restore(id: expense.id)
+        model.reload()
+        #expect(!model.wasDeletedHere)
+        try fixture.services.expenses.delete(id: expense.id)
+        model.reload()
+        #expect(model.isDeleted)
+        #expect(!model.wasDeletedHere)
     }
 
     @Test func aDeletedExpenseInAGroupYouLeftCannotComeBack() throws {
@@ -164,7 +188,7 @@ struct ExpenseDetailModelTests {
         model.toggleReaction("\u{1F44D}", on: model.comments[0])
         #expect(model.comments.first?.reactions.isEmpty == true)
 
-        model.deleteComment(model.comments[0])
+        #expect(model.deleteComment(model.comments[0]))
         #expect(model.comments.isEmpty)
     }
 
@@ -225,13 +249,13 @@ struct ExpenseDetailModelTests {
         try fixture.services.expenses.add(refund)
         let model = ExpenseDetailModel(expenseID: refund.id, services: fixture.services, locale: us)
         let text = model.shareText
-        #expect(text.hasPrefix("Hotel\nRefund, -$30.00,"))
-        #expect(text.contains("  Sam: -$10.00"))
+        #expect(text.hasPrefix("Hotel\nRefund, \u{2212}$30.00,"))
+        #expect(text.contains("  Sam: \u{2212}$10.00"))
     }
 
     @Test func historyKeepsTheSignOfARefundsOldTotal() {
         let refund = ExpenseEditEntry(date: Date(), changedFields: [.total], previousTotal: usd(-3000))
-        #expect(ExpenseHistoryBuilder.previousValues(of: refund, locale: us) == "Amount was -$30.00")
+        #expect(ExpenseHistoryBuilder.previousValues(of: refund, locale: us) == "Amount was \u{2212}$30.00")
         let purchase = ExpenseEditEntry(date: Date(), changedFields: [.total, .title], previousTitle: "Lunch", previousTotal: usd(3000))
         #expect(ExpenseHistoryBuilder.previousValues(of: purchase, locale: us) == "Title was Lunch. Amount was $30.00")
         #expect(ExpenseHistoryBuilder.previousValues(of: ExpenseEditEntry(date: Date(), changedFields: [.note]), locale: us) == nil)

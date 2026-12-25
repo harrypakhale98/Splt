@@ -13,6 +13,7 @@ struct FriendDetailView: View {
             FriendDetailContent(friendID: friendID, services: services)
         } else {
             EmptyStateView.dataUnavailable
+                .navigationTitle("Friend")
                 .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -59,8 +60,7 @@ private struct FriendDetailContent: View {
                 .listStyle(.plain)
                 .listRowSeparatorTint(Ink.hairline)
                 .paperBackground()
-                .navigationTitle(friend.name)
-                .navigationBarTitleDisplayMode(.inline)
+                .namedInBar(friend.name)
                 .toolbar { toolbar(friend) }
             } else if model.didLoad {
                 EmptyStateView(
@@ -107,7 +107,7 @@ private struct FriendDetailContent: View {
         }
         // an alert, as for Block: both are asked from the menu
         .alert("Delete \(ReminderMessage.firstName(model.friend?.name ?? ""))?", isPresented: $asksToDelete) {
-            Button("Delete", role: .destructive) { if model.delete() { dismiss() } }
+            Button("Delete Friend", role: .destructive, action: delete)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("You don't share a group or any expenses. This can't be undone.")
@@ -134,9 +134,7 @@ private struct FriendDetailContent: View {
                 onSettle: { settleRequest = model.settleRequest },
                 onAdd: { expenseTarget = model.expenseGroup().map(ExpenseTarget.init) }
             )
-            .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 16, trailing: 20))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+            .paperRow(bottom: 16)
             NewerVersionNote(count: model.unreadableCount)
         }
     }
@@ -156,8 +154,9 @@ private struct FriendDetailContent: View {
                                 Text(row.name)
                                 if !stacked { Spacer(minLength: 8) }
                                 VStack(alignment: stacked ? .leading : .trailing) {
-                                    ForEach(row.amounts, id: \.currencyCode) { amount in
-                                        BalanceFigure(money: amount)
+                                    // as the group's row in Groups writes it
+                                    ForEach(BalanceLine.lines(for: row.amounts)) { line in
+                                        DirectionAmount(money: line.money, direction: line.direction)
                                     }
                                 }
                             }
@@ -166,7 +165,7 @@ private struct FriendDetailContent: View {
                     }
                 }
             } header: {
-                SectionHeader("By group").plainListHeader()
+                SectionHeader("By group").paperHeader()
             }
         }
     }
@@ -183,16 +182,15 @@ private struct FriendDetailContent: View {
                     RaisedRows {
                         ForEach(section.expenses, id: \.id) { expense in
                             NavigationLink(value: Route.expense(expense.id.rawValue)) {
-                                FriendTimelineRow(
-                                    expense: expense, payerText: model.payerText(for: expense),
-                                    withFriend: model.netWithFriend(in: expense),
-                                    showsDate: model.timelineGrouping == .month
+                                ExpenseRowView(
+                                    expense: expense, summary: model.rowSummary(for: expense),
+                                    memberIDs: model.memberIDs(of: expense), showsDate: model.timelineGrouping == .month
                                 )
                             }
                         }
                     }
                 } header: {
-                    Text(model.timelineTitle(section, locale: locale)).sectionHeaderStyle().plainListHeader()
+                    Text(model.timelineTitle(section, locale: locale)).sectionHeaderStyle().paperHeader()
                 }
             }
         }
@@ -208,7 +206,7 @@ private struct FriendDetailContent: View {
                     }
                 }
             } header: {
-                SectionHeader("Payments").plainListHeader()
+                SectionHeader("Payments").paperHeader()
             }
         }
     }
@@ -223,12 +221,12 @@ private struct FriendDetailContent: View {
             }
         }
         ToolbarItem(placement: .secondaryAction) {
-            Button("Edit\u{2026}", systemImage: "pencil") { showsEdit = true }
+            Button("Edit", systemImage: "pencil") { showsEdit = true }
         }
         // only for a name nobody has joined as: someone who joined as a name is on Splt, like any other friend
         if friend.isWithoutTheApp {
             ToolbarItem(placement: .secondaryAction) {
-                Button("Merge With\u{2026}", systemImage: "person.2.badge.gearshape") { showsMerge = true }
+                Button("Merge With", systemImage: "person.2.badge.gearshape") { showsMerge = true }
             }
         }
         ToolbarItemGroup(placement: .secondaryAction) {
@@ -238,7 +236,7 @@ private struct FriendDetailContent: View {
         }
         if model.canDelete {
             ToolbarItem(placement: .secondaryAction) {
-                Button("Delete Friend\u{2026}", systemImage: "trash", role: .destructive) { asksToDelete = true }
+                Button("Delete Friend", systemImage: "trash", role: .destructive) { asksToDelete = true }
             }
         }
     }
@@ -248,16 +246,16 @@ private struct FriendDetailContent: View {
     private func visibilityButton(_ action: FriendDetailModel.VisibilityAction, for friend: Person) -> some View {
         switch action {
         case .show:
-            Button("Show in Friends", systemImage: "eye") { model.perform(.show) }
+            Button("Show in Friends", systemImage: "eye") { Motion.perform { model.perform(.show) } }
         case .unblock:
-            Button("Unblock", systemImage: "hand.raised.slash") { model.perform(.unblock) }
+            Button("Unblock", systemImage: "hand.raised.slash") { Motion.perform { model.perform(.unblock) } }
         case .hide:
             Button("Hide", systemImage: "eye.slash") {
                 model.perform(.hide)
                 dismiss()
             }
         case .block:
-            Button("Block\u{2026}", systemImage: "nosign", role: .destructive) { blockTarget = friend }
+            Button("Block", systemImage: "nosign", role: .destructive) { blockTarget = friend }
         }
     }
 
@@ -265,6 +263,16 @@ private struct FriendDetailContent: View {
 
     private var errorBinding: Binding<Bool> {
         Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+    }
+
+    /// Deletes once the question has left the screen, as Delete Expense does, so the alert for a failure can open.
+    private func delete() {
+        Task {
+            await PresentedScreens.waitForAlertToClose()
+            guard model.delete() else { return }
+            DeletionFeedback.give(String(localized: "Friend deleted"))
+            dismiss()
+        }
     }
 
     private func openPendingSettle() {
@@ -301,7 +309,6 @@ private struct PaymentRow: View {
                 } else {
                     Button("Undo Payment", role: .destructive) { Motion.perform { model.undo(payment) } }
                 }
-                Button("Cancel", role: .cancel) {}
             } message: {
                 Text(verbatim: MoneyFormatting.magnitudeString(payment.amount, locale: locale))
             }
@@ -324,10 +331,10 @@ private struct PaymentRow: View {
         .swipeActions {
             if payment.isDeleted {
                 Button("Restore Payment", systemImage: "arrow.uturn.forward") { Motion.perform { model.restore(payment) } }
-                    .tint(Ink.whiteLabelFill)
+                    .swipeActionStyle()
             } else {
                 Button("Undo Payment", systemImage: "arrow.uturn.backward") { Motion.perform { model.undo(payment) } }
-                    .tint(Ink.whiteLabelFill)
+                    .swipeActionStyle()
             }
         }
     }
@@ -369,27 +376,6 @@ private struct PaymentRow: View {
         if payment.payer == model.me?.id { return String(localized: "You paid \(receiver)") }
         if payment.receiver == model.me?.id { return String(localized: "\(payer) paid you") }
         return String(localized: "\(payer) paid \(receiver)")
-    }
-}
-
-/// An amount in a row with a sign and a word, so direction never rests on color.
-private struct BalanceFigure: View {
-    let money: Money
-
-    @Environment(\.locale) private var locale
-
-    var body: some View {
-        Text(MoneyFormatting.string(money, locale: locale, showsSign: true))
-            .font(Typeface.figure)
-            .foregroundStyle(Ink.direction(of: money.minorUnits))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .accessibilityLabel(spoken)
-    }
-
-    private var spoken: String {
-        let amount = MoneyFormatting.magnitudeString(money, locale: locale)
-        return money.isPositive ? String(localized: "owes you \(amount)") : String(localized: "you owe \(amount)")
     }
 }
 

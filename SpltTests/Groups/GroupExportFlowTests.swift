@@ -24,14 +24,14 @@ struct GroupExportFlowTests {
         #expect(text.contains("Dinner  $30.00"))
         #expect(text.contains("Sam  owes $10.00"))
         #expect(text.contains("Me  is owed $20.00"))
-        #expect(text.contains("Sam pays Me  $10.00"))
+        #expect(text.contains("Sam owes Me  $10.00"))
         #expect(text.contains("Total Spent  $30.00"))
     }
 
     @Test func theReportOfAnEmptyGroupIsCalm() throws {
         let fixture = try Fixture()
         let text = try makeModel(fixture).report().plainText(locale: GroupsTestCalendar.english)
-        #expect(text.contains("Everyone is settled up"))
+        #expect(text.contains("All settled up"))
         #expect(text.contains("No expenses"))
     }
 

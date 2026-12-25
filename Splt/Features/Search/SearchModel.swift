@@ -12,10 +12,12 @@ final class SearchModel {
     private(set) var groups: [SplitGroup] = []
     private(set) var expenses: [Expense] = []
     private(set) var recents: [String] = []
-    private(set) var me: Person?
-    private(set) var peopleByID: [PersonID: Person] = [:]
-    /// Everyone known, for naming payers in expense rows. Built once per search, not per row.
-    private(set) var knownPeople: [Person] = []
+    /// What each expense's row says. Built once per search, not per row.
+    private(set) var rowSummaries: [ExpenseID: ExpenseRowSummary] = [:]
+    private var me: Person?
+    private var peopleByID: [PersonID: Person] = [:]
+    /// Who is in each group, so a payer's color in a row is the one they have there.
+    private var membersByGroup: [GroupID: [PersonID]] = [:]
     private(set) var hasSearched = false
 
     @ObservationIgnored private let services: DataServices
@@ -128,11 +130,12 @@ final class SearchModel {
         do {
             let known = try services.people.allPeople()
             peopleByID = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            knownPeople = known
             me = known.first(where: \.isMe)
             // a group you left is still in the shared data, but it is no longer yours to find; it is
             // skipped before the result limit, so its expenses can't crowd out the ones you can open
-            let left = Set(try services.groups.groups(includeArchived: true).map(\.id).filter(leftGroups.contains))
+            let allGroups = try services.groups.groups(includeArchived: true)
+            membersByGroup = Dictionary(allGroups.map { ($0.id, $0.memberIDs) }, uniquingKeysWith: { first, _ in first })
+            let left = Set(allGroups.map(\.id).filter(leftGroups.contains))
             // one more than is shown, to know whether there are more
             let base = try services.search.search(text, limit: limit + 1, excludingGroups: left)
             hasMoreNames = base.people.count > limit || base.groups.count > limit
@@ -202,6 +205,15 @@ final class SearchModel {
     private func show(_ found: [Expense]) {
         expenses = Array(found.prefix(limit))
         hasMoreExpenses = found.count > limit
+        let names = peopleByID.mapValues(\.name)
+        rowSummaries = Dictionary(expenses.map {
+            ($0.id, ExpenseRowSummary(expense: $0, currentPerson: me?.id, names: names))
+        }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Everyone in the group the expense is in, for the color of who paid.
+    func memberIDs(of expense: Expense) -> [PersonID] {
+        expense.groupID.flatMap { membersByGroup[$0] } ?? []
     }
 
     /// The currency "over 50" means when the question names none: your own, when a group of yours uses it,
@@ -218,6 +230,7 @@ final class SearchModel {
         people = []
         groups = []
         expenses = []
+        rowSummaries = [:]
         textMatches = []
         hasMoreNames = false
         hasMoreExpenses = false

@@ -77,7 +77,7 @@ struct NotificationsOffNote: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Notifications are turned off in the Settings app.")
                 .font(.footnote)
-                .sectionFooterStyle()
+                .foregroundStyle(Ink.secondary)
             if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                 Link("Open Settings", destination: url)
                     .font(.footnote)

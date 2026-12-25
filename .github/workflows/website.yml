@@ -11,6 +11,10 @@ on:
       # the site's colors are checked against these
       - "Shared/Design/InkAndType.swift"
       - "Splt/DesignSystem/PersonPalette.swift"
+      # its shadows and lit edges against these
+      - "Shared/Design/CardSurface.swift"
+      - "Shared/Design/ShareStrip.swift"
+      - "Splt/DesignSystem/Ink.swift"
       # and its motion against these
       - "Splt/DesignSystem/Motion.swift"
       - "Splt/Features/Settle/SettleCeremony.swift"

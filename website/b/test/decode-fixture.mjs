@@ -95,7 +95,7 @@ await check("decodes the app's fixture", async () => {
   assert.equal(snapshot.members[3].left, true);
   assert.equal(snapshot.sharedBy, 0);
   assert.equal(snapshot.createdAt.toISOString(), "2026-11-10T18:40:00.000Z");
-  assert.match(page$.subtitle(snapshot), /^7\s?–\s?14 Nov · 3 people$/u);
+  assert.match(page$.subtitle(snapshot), /^7\s?–\s?14 Nov · 3 members$/u);
   assert.equal(snapshot.expenses.length, 2);
   assert.equal(snapshot.expenses[1].title, "<img src=x onerror=alert(1)>");
 });
@@ -713,7 +713,7 @@ await check("an invite on an iPhone or iPad joins in Splt", async () => {
     assert.deepEqual(appLinks(root).map((link) => link.href), [page$.joinLink(snapshot.join, "B")], agent);
     assert.ok(!text.includes(cannotJoin), agent);
     // someone without Splt meets Get Splt first
-    assert.deepEqual(links(root).map((link) => [link.className, link.textContent]), [["primary", "Get Splt, free"], ["secondary", "Join in Splt"]], agent);
+    assert.deepEqual(links(root).map((link) => [link.className, link.textContent]), [["brand", "Splt"], ["primary", "Get Splt, free"], ["secondary", "Join in Splt"]], agent);
   }
 });
 
@@ -813,7 +813,7 @@ function assertNewcomerView(opened, agent) {
   const text = opened.root.textContent;
   assert.ok(text.includes("A invited you to"), agent);
   assert.ok(nodesIn(opened.root).some((node) => node.tagName === "H1" && node.textContent === "Flat"), agent);
-  for (const wrong of ["Which one are you?", "You're ", "you owe", "owes you", "settled up", "€", "undefined", "null"]) {
+  for (const wrong of ["Which One Are You?", "You're ", "you owe", "owes you", "settled up", "€", "undefined", "null"]) {
     assert.ok(!text.includes(wrong), `"${wrong}" on ${agent}`);
   }
   const phone = joinsOn.has(agent);
@@ -821,39 +821,39 @@ function assertNewcomerView(opened, agent) {
   assert.equal(text.includes("Get Splt"), phone, agent);
   assert.equal(text.includes("Get Splt, free"), phone, agent);
   assert.equal(text.includes(joinNeeds), phone, agent);
-  assert.equal(text.includes("Just see the balances"), phone, agent);
+  assert.equal(text.includes("Just See the Balances"), phone, agent);
   assert.equal(text.includes(cannotJoin), !phone, agent);
-  assert.equal(text.includes("See the Balances"), !phone, agent);
+  assert.equal(links(opened.root).some((link) => link.textContent === "See the Balances"), !phone, agent);
 }
 
 await check("a group invite with nobody waiting opens on the join view, and names nobody", async () => {
   for (const agent of Object.keys(agents)) {
     const opened = await openPage(agent, { ...valid, k: [inviteShare, []] });
     assertNewcomerView(opened, agent);
-    assert.ok(!opened.root.textContent.includes("Back to the list"), `no list to go back to on ${agent}`);
-    await opened.tap(joinsOn.has(agent) ? "Just see the balances" : "See the Balances");
-    assert.ok(opened.root.textContent.includes("A pays B"), `the whole group's balances on ${agent}`);
+    assert.ok(!opened.root.textContent.includes("Back to the List"), `no list to go back to on ${agent}`);
+    await opened.tap(joinsOn.has(agent) ? "Just See the Balances" : "See the Balances");
+    assert.ok(opened.root.textContent.includes("A owes B"), `the whole group's balances on ${agent}`);
   }
 });
 
-await check("Join as someone new opens the same join view, with a way back to the list", async () => {
+await check("Join as Someone New opens the same join view, with a way back to the list", async () => {
   for (const agent of joinsOn) {
     const opened = await openPage(agent, { ...valid, k: [inviteShare, [[1, joinID]]] });
-    assert.ok(opened.root.textContent.includes("Which one are you?"), agent);
+    assert.ok(opened.root.textContent.includes("Which One Are You?"), agent);
     assert.equal(appLinks(opened.root).length, 0, `the list only opens views on ${agent}`);
-    await opened.tap("Join as someone new");
+    await opened.tap("Join as Someone New");
     assertNewcomerView(opened, agent);
     assert.equal(opened.focused, "H1", "focus moves to the new view's heading");
-    await opened.tap("Back to the list");
-    assert.ok(opened.root.textContent.includes("Which one are you?"), agent);
+    await opened.tap("Back to the List");
+    assert.ok(opened.root.textContent.includes("Which One Are You?"), agent);
     // someone who is on the list after all is still joined as themselves
     await opened.tap("BB");
     assert.ok(opened.root.textContent.includes("You're B"), agent);
-    assert.ok(opened.root.textContent.includes("Not you?"), agent);
+    assert.ok(opened.root.textContent.includes("Not You?"), agent);
     assert.deepEqual(appLinks(opened.root).map((link) => link.href), [newcomerLink + "&as=" + joinID + "&name=B"]);
     // and changing their mind leaves nothing of that person behind
-    await opened.tap("Not you?");
-    await opened.tap("Join as someone new");
+    await opened.tap("Not You?");
+    await opened.tap("Join as Someone New");
     assertNewcomerView(opened, agent);
   }
 });
@@ -861,7 +861,7 @@ await check("Join as someone new opens the same join view, with a way back to th
 await check("Get Splt copies the group's own join link for someone new, with no id or name", async () => {
   for (const seats of [[], [[1, joinID]]]) {
     const opened = await openPage("iPhone", { ...valid, k: [inviteShare, seats] });
-    if (seats.length) await opened.tap("Join as someone new");
+    if (seats.length) await opened.tap("Join as Someone New");
     await opened.tap("Get Splt, free");
     assert.deepEqual(opened.copied, [newcomerLink]);
     assert.match(opened.window.location.href, /^https:\/\/apps\.apple\.com\//);
@@ -941,7 +941,7 @@ const inviteOne = { ...replyable, j: [inviteShare, 1, joinID] };
 const inviteAll = { ...replyable, k: [inviteShare, [[1, joinID]]] };
 
 async function sendExpense(opened, author) {
-  await opened.tap("Add an expense");
+  await opened.tap("Add Expense");
   const [title, amount] = fieldsIn(opened.root);
   title.value = "Taxi";
   amount.value = "24.00";
@@ -961,8 +961,8 @@ await check("someone who can't join sends an expense back from an invite made fo
     assert.ok(opened.text().includes("send Maya an expense or a payment to add."), agent);
     await opened.tap("See Balances and Send Expenses");
     assert.ok(opened.text().includes("You owe") && opened.text().includes("€84.20"), agent);
-    assert.ok(opened.text().includes("Record a payment"), agent);
-    assert.ok(!opened.text().includes("Join") && !links(opened.root).length, `${agent} is offered a way in that can't work`);
+    assert.ok(opened.text().includes("Record Payment"), agent);
+    assert.ok(!opened.text().includes("Join") && links(opened.root).every((link) => link.className === "brand"), `${agent} is offered a way in that can't work`);
     const reply = await sendExpense(opened, 1);
     assert.deepEqual([reply.kind, reply.author, reply.payer, reply.amount, reply.title], ["e", 1, 1, 2400, "Taxi"], agent);
   }
@@ -972,7 +972,7 @@ await check("anyone in the group sends an expense back from the group's invite, 
   for (const [name, person] of [["LLeo", 1], ["PPriya", 2]]) {
     const opened = await openPage("Android", inviteAll);
     assert.ok(opened.text().includes(cannotJoin));
-    assert.ok(!opened.text().includes("Join as someone new"));
+    assert.ok(!opened.text().includes("Join as Someone New"));
     await opened.tap(name);
     assert.equal((await sendExpense(opened, person)).author, person);
   }
@@ -980,7 +980,7 @@ await check("anyone in the group sends an expense back from the group's invite, 
   const opened = await openPage("Android", { ...replyable, k: [inviteShare, []] });
   await opened.tap("See the Balances");
   assert.ok(opened.text().includes("Pick your name to send an expense or a payment"));
-  await opened.tap("Which one are you?");
+  await opened.tap("Which One Are You?");
   await opened.tap("LLeo");
   assert.equal((await sendExpense(opened, 1)).author, 1);
 });
@@ -990,16 +990,16 @@ await check("someone the invite doesn't list is told how to get on it, not offer
   for (const raw of [inviteAll, { ...replyable, k: [inviteShare, []] }]) {
     const opened = await openPage("Android", raw);
     assert.ok(opened.text().includes(ask));
-    await opened.tap(raw === inviteAll ? "Show everyone instead" : "See the Balances");
-    assert.ok(opened.text().includes("Leo pays Maya"));
-    assert.ok(!opened.text().includes("Add an expense"));
+    await opened.tap(raw === inviteAll ? "Show Everyone Instead" : "See the Balances");
+    assert.ok(opened.text().includes("Leo owes Maya"));
+    assert.ok(!opened.text().includes("Add Expense"));
   }
   // and an invite from before the reply code promises nothing
   const old = await openPage("Android", { ...replyable, r: undefined, k: [inviteShare, [[1, joinID]]] });
   assert.ok(old.text().includes("You can still see the balances here."));
   assert.ok(!old.text().includes("expense or a payment"));
   await old.tap("LLeo");
-  assert.ok(!old.text().includes("Add an expense"));
+  assert.ok(!old.text().includes("Add Expense"));
 });
 
 // MARK: Getting in on an iPhone
@@ -1007,14 +1007,14 @@ await check("someone the invite doesn't list is told how to get on it, not offer
 await check("the balances of an invite lead back to Join, and Get Splt there copies the invite", async () => {
   const asLeo = newcomerLink + "&as=" + joinID + "&name=Leo";
   const paths = [
-    [inviteOne, ["Just see the balances"], asLeo],
-    [inviteOne, ["Just see the balances", "Everyone in the group"], asLeo],
-    [inviteAll, ["LLeo", "Just see the balances"], asLeo],
-    [inviteAll, ["Just see the balances", "LLeo"], asLeo],
+    [inviteOne, ["Just See the Balances"], asLeo],
+    [inviteOne, ["Just See the Balances", "Everyone in the Group"], asLeo],
+    [inviteAll, ["LLeo", "Just See the Balances"], asLeo],
+    [inviteAll, ["Just See the Balances", "LLeo"], asLeo],
     // Priya isn't waiting, and nobody is picked yet: Splt asks who is joining
-    [inviteAll, ["Just see the balances", "PPriya"], newcomerLink],
-    [inviteAll, ["Just see the balances", "Show everyone instead"], newcomerLink],
-    [{ ...replyable, k: [inviteShare, []] }, ["Just see the balances"], newcomerLink]
+    [inviteAll, ["Just See the Balances", "PPriya"], newcomerLink],
+    [inviteAll, ["Just See the Balances", "Show Everyone Instead"], newcomerLink],
+    [{ ...replyable, k: [inviteShare, []] }, ["Just See the Balances"], newcomerLink]
   ];
   for (const [raw, taps, link] of paths) {
     const opened = await openPage("iPhone", raw);
@@ -1023,13 +1023,17 @@ await check("the balances of an invite lead back to Join, and Get Splt there cop
     assert.deepEqual(opened.copied, [link], taps.join(", "));
     assert.ok(opened.text().includes("Invite copied."), taps.join(", "));
     assert.match(opened.window.location.href, /^https:\/\/apps\.apple\.com\//);
-    await opened.tap("Join this group");
+    // a row with a chevron goes forward, and only an underlined line goes back
+    for (const row of nodesIn(opened.root).filter((node) => node.tagName === "BUTTON" && /^row\b/.test(node.className))) {
+      assert.ok(!row.textContent.includes("Back"), `a row says "${row.textContent}"`);
+    }
+    await opened.tap("Join This Group");
     assert.ok(opened.text().includes("Maya invited you to"), taps.join(", "));
   }
   // a balance link has nothing to copy or join
   const plain = await openPage("iPhone", replyable);
   await plain.tap("LLeo");
-  assert.ok(!plain.text().includes("Join this group"));
+  assert.ok(!plain.text().includes("Join This Group"));
   assert.equal(links(plain.root).find((link) => link.textContent === "Get Splt").listeners.click, undefined);
 });
 
@@ -1082,9 +1086,9 @@ await check("a sender who never chose a name is never called You", async () => {
   const all = { ...unnamed, k: [inviteShare, [[1, joinID], [2, joinID]]] };
   for (const agent of ["iPhone", "Android"]) {
     const phone = agent === "iPhone";
-    const opened = await seen(agent, one, [phone ? "Just see the balances" : "See Balances and Send Expenses", "Everyone in the group"]);
-    assert.ok(opened.text().includes("Leo pays the sender") && opened.text().includes("The sender pays Priya"));
-    await seen(agent, all, phone ? ["LLeo", "Just see the balances", "Add an expense"] : ["LLeo", "Add an expense"]);
+    const opened = await seen(agent, one, [phone ? "Just See the Balances" : "See Balances and Send Expenses", "Everyone in the Group"]);
+    assert.ok(opened.text().includes("Leo owes the sender") && opened.text().includes("The sender owes Priya"));
+    await seen(agent, all, phone ? ["LLeo", "Just See the Balances", "Add Expense"] : ["LLeo", "Add Expense"]);
     await seen(agent, { ...unnamed, k: [inviteShare, []] }, []);
   }
   const join$ = await seen("iPhone", one, []);
@@ -1111,9 +1115,9 @@ await check("a one-to-one invite isn't called by anyone's name", async () => {
       const opened = await openPage(agent, raw);
       assert.deepEqual(titles(opened), ["Split costs together"], raw.n);
       if (raw.k) continue;
-      await opened.tap(agent === "iPhone" ? "Just see the balances" : "See Balances and Send Expenses");
+      await opened.tap(agent === "iPhone" ? "Just See the Balances" : "See Balances and Send Expenses");
       assert.deepEqual(titles(opened), ["Shared expenses"], raw.n);
-      await opened.tap("Add an expense");
+      await opened.tap("Add Expense");
       assert.ok(!opened.text().includes("For " + raw.n + "."), raw.n);
     }
   }
@@ -1123,16 +1127,72 @@ await check("a one-to-one invite isn't called by anyone's name", async () => {
   assert.equal((await page$.decodeFragment(pack({ ...pair, n: "Leo", j: undefined }))).direct, false);
 });
 
+// MARK: Who paid, and who is settled up
+
+// Maya, Leo and Priya pay for things together, and Priya's own side is even
+const together = {
+  ...replyable, r: undefined,
+  x: [[1, 0, 1000, 0]],
+  e: [
+    ["Boat", "2026-11-08", 0, 6000, [[0, 3000], [1, 3000]], [[0, 2000], [1, 2000], [2, 2000]]],
+    ["House", "2026-11-07", 0, 9000, [[0, 4000], [1, 3000], [2, 2000]], [[0, 3000], [1, 3000], [2, 3000]]],
+    ["Lunch", "2026-11-06", 0, 3000, [[1, 3000]], [[0, 1000], [1, 1000], [2, 1000]]]
+  ]
+};
+const payersIn = (opened, title) => {
+  const row = nodesIn(opened.root).find((node) => /\brow\b/.test(node.className) && node.textContent.includes(title) && node.children.length > 1);
+  const mark = row.children[0];
+  return { mark, dots: mark.className === "payers" ? mark.children.map((dot) => dot.className) : [mark.className], text: row.textContent };
+};
+
+await check("an expense with two payers names both, you first, and three or more are counted", async () => {
+  const snapshot = await page$.decodeFragment(pack(together));
+  const label = (place, me, withAmount) => page$.paidLabel(snapshot, snapshot.expenses[place], me, withAmount).label;
+  assert.equal(label(0, -1, false), "Maya and Leo paid");
+  assert.equal(label(0, 2, true), "Maya and Leo paid €60.00");
+  assert.equal(label(0, 0, true), "You and Leo paid €60.00");
+  assert.equal(label(0, 1, true), "You and Maya paid €60.00", "you come first");
+  assert.equal(label(1, 0, false), "3 people paid");
+  assert.equal(label(2, 1, false), "You paid");
+  // whoever sent the link without choosing a name
+  const unnamed = await page$.decodeFragment(pack({ ...together, m: [["You", 0, 0], ["Leo", 5, 0], ["Priya", 10, 0]] }));
+  assert.equal(page$.paidLabel(unnamed, unnamed.expenses[0], -1, false).label, "The sender and Leo paid");
+  const refund = { ...snapshot.expenses[0], total: -6000 };
+  assert.equal(page$.paidLabel(snapshot, refund, -1, false).label, "Maya and Leo paid back");
+});
+
+await check("an expense's row shows everyone who paid, up to three, in both lists", async () => {
+  const opened = await openPage("Android", together);
+  await opened.tap("PPriya");
+  for (const view of ["Priya's", "everyone's"]) {
+    assert.deepEqual(payersIn(opened, "Boat").dots, ["p0", "p5"], `two payers in ${view} list`);
+    assert.deepEqual(payersIn(opened, "House").dots, ["p0", "p5", "p10"], `three payers in ${view} list`);
+    assert.deepEqual(payersIn(opened, "Lunch").dots, ["av p5 s r"], `one payer in ${view} list keeps their disc`);
+    if (view === "Priya's") await opened.tap("Everyone in the Group");
+  }
+});
+
+await check("All settled up is only for a group where nobody owes", async () => {
+  const some = await openPage("Android", together);
+  await some.tap("PPriya");
+  assert.ok(some.text().includes("You're settled up") && !some.text().includes("All settled up"), "Leo still owes Maya");
+  const none = await openPage("Android", { ...together, x: [] });
+  await none.tap("PPriya");
+  assert.ok(none.text().includes("All settled up"));
+  await none.tap("Everyone in the Group");
+  assert.ok(none.text().includes("Who owes whom") && none.text().includes("All settled up"));
+});
+
 // MARK: Going back
 
 await check("Back goes to the view before, and keeps what was typed", async () => {
   const opened = await openPage("Android", replyable);
   await opened.tap("LLeo");
-  await opened.tap("Add an expense");
+  await opened.tap("Add Expense");
   fieldsIn(opened.root)[0].value = "Half a taxi";
   opened.history.go(-1);
   assert.ok(opened.text().includes("€84.20"), "the balances, not another page");
-  await opened.tap("Add an expense");
+  await opened.tap("Add Expense");
   assert.equal(fieldsIn(opened.root)[0].value, "Half a taxi");
   // Cancel drops it, and so does sending it
   await opened.tap("Cancel");
@@ -1140,17 +1200,27 @@ await check("Back goes to the view before, and keeps what was typed", async () =
   await sendExpense(opened, 1);
   opened.history.go(-1);
   assert.equal(fieldsIn(opened.root)[0].value, "Taxi", "Back from the finished link edits it");
-  assert.ok(!nodesIn(opened.root).find((node) => node.textContent === "Make the link").disabled);
+  assert.ok(!nodesIn(opened.root).find((node) => node.textContent === "Make the Link").disabled);
   await submit(opened.root);
-  await opened.tap("Back to the balances");
+  await opened.tap("Back to the Balances");
   assert.ok(opened.text().includes("€84.20"));
-  await opened.tap("Add an expense");
+  await opened.tap("Add Expense");
   assert.ok(!fieldsIn(opened.root)[0].value, "the next one starts empty");
   opened.history.go(-1);
   opened.history.go(-1);
-  assert.ok(opened.text().includes("Which one are you?"));
+  assert.ok(opened.text().includes("Which One Are You?"));
   opened.history.go(-1);
   assert.ok(opened.left, "Back from the first view leaves the page");
+});
+
+await check("the way back from everyone is a plain line, and the way forward is a row", async () => {
+  const opened = await openPage("Android", replyable);
+  await opened.tap("LLeo");
+  await opened.tap("Everyone in the Group");
+  const back = nodesIn(opened.root).find((node) => node.tagName === "BUTTON" && node.textContent === "Back to Leo");
+  assert.equal(back.className, "link quiet");
+  await opened.tap("Back to Leo");
+  assert.ok(opened.text().includes("€84.20"));
 });
 
 await check("Back undoes picking yourself on a group invite, and a step from elsewhere is ignored", async () => {
@@ -1158,17 +1228,46 @@ await check("Back undoes picking yourself on a group invite, and a step from els
   await opened.tap("LLeo");
   assert.ok(opened.text().includes("You're Leo"));
   opened.history.go(-1);
-  assert.ok(opened.text().includes("Which one are you?"));
-  await opened.tap("Join as someone new");
+  assert.ok(opened.text().includes("Which One Are You?"));
+  await opened.tap("Join as Someone New");
   assert.deepEqual(appLinks(opened.root).map((link) => link.href), [newcomerLink]);
   for (const state of [{ key: "other" }, { ...opened.history.state, seat: 9 }, { ...opened.history.state, view: "x" }, "text"]) {
     const fresh = await openPage("iPhone", inviteAll, { state });
-    assert.ok(fresh.text().includes("Which one are you?"), JSON.stringify(state));
+    assert.ok(fresh.text().includes("Which One Are You?"), JSON.stringify(state));
   }
 });
 
 await check("a link that doesn't open mentions invites", async () => {
   for (const raw of ["", "AAAA"]) assert.match((await openPage("iPhone", raw)).text(), /[Ii]nvite/);
+});
+
+await check("every view starts with the Splt name, which leads to the website and says nothing about the link", async () => {
+  const seen = async (raw, taps = [], agent = "iPhone") => {
+    const opened = await openPage(agent, raw);
+    for (const label of taps) await opened.tap(label);
+    const [home, ...others] = links(opened.root).filter((link) => link.className === "brand");
+    const place = taps.join(", ") || JSON.stringify(raw).slice(0, 20);
+    assert.ok(home && !others.length, `${place} has no Splt name, or several`);
+    assert.deepEqual([home.href, home.rel, home.textContent], ["https://splt-app.com/", "noopener noreferrer", "Splt"], place);
+    assert.equal(home.listeners.click, undefined, place);
+    return opened;
+  };
+  for (const raw of ["", "AAAA", inviteOne, inviteAll, replyable]) await seen(raw);
+  for (const taps of [["LLeo"], ["LLeo", "Add Expense"], ["LLeo", "Record Payment"], ["Show Everyone Instead"]]) await seen(replyable, taps);
+  assert.match(page, /<meta name="referrer" content="no-referrer">/);
+  assert.match(page.match(/<noscript>.*<\/noscript>/)[0], /<a class="brand" href="https:\/\/splt-app\.com\/" rel="noopener noreferrer"/);
+});
+
+await check("names from the app are written as the app writes them, and errors aren't red", async () => {
+  for (const name of ["Which One Are You?", "This Link Doesn't Open", "Add Expense", "Record Payment", "Pick Your Items"]) {
+    assert.ok(script.includes(`"${name}"`), `the page doesn't say "${name}"`);
+    assert.ok(!script.includes(`"${name[0] + name.slice(1).toLowerCase()}"`), `the page also says "${name}" in sentence case`);
+  }
+  assert.ok((await openPage("iPhone", "AAAA")).text().includes("This Link Doesn't Open"));
+  // the page's own rows you tap are written the same way
+  assert.ok(script.includes('"Everyone in the Group"') && script.includes('"Show All " + snapshot.expenses.length + " Expenses"'));
+  const css = readFileSync(join(here, "..", "balance.css"), "utf8");
+  assert.ok(!/\.error \{[^}]*--owe/.test(css) && /el\("p", "foot error"\)/.test(script), "an error is grey, like the rest of the small text");
 });
 
 await check("a reply opened away from an iPhone or iPad has no button that can't open", async () => {

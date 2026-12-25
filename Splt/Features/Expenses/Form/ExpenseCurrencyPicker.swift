@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Chooses the currency of one expense. The group's currency is listed first.
+/// Chooses the currency of one expense, with the group's currency at the top beside the one chosen.
 struct ExpenseCurrencyPicker: View {
     @Binding var selection: String
     let groupCurrencyCode: String
 
     var body: some View {
-        CurrencyPicker(selection: $selection, pinned: [groupCurrencyCode], pinnedHeader: "Group currency")
+        CurrencyPicker(selection: $selection, groupCurrencyCode: groupCurrencyCode)
     }
 }

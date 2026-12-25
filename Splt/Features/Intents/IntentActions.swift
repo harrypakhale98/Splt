@@ -16,6 +16,16 @@ struct IntentActions {
         var title: String
         var amount: Money
         var groupName: String
+        /// It went in your direct group with one friend, whose name `groupName` is.
+        var isWithFriend = false
+
+        /// What Siri says: "with Sam" for a friend, as the app says it, and "to Lisbon" for a group.
+        func sentence(locale: Locale = .current) -> String {
+            let total = MoneyFormatting.magnitudeString(amount, locale: locale)
+            return isWithFriend
+                ? String(localized: "Added \(title), \(total), with \(groupName).")
+                : String(localized: "Added \(title), \(total), to \(groupName).")
+        }
     }
 
     let services: DataServices
@@ -23,6 +33,20 @@ struct IntentActions {
     var leftGroups = LeftGroupsStore()
     /// Where the group you used last in the app is remembered.
     var defaults: UserDefaults = .standard
+
+    // MARK: The group or friend chosen
+
+    /// What to pass on for the group and friend an intent was given. One that was chosen and can't be found any more
+    /// fails, since going on without it would use the group you used last, or say your balance overall. With both,
+    /// the group wins.
+    static func chosen(group: GroupEntity?, friend: FriendEntity?) throws -> (group: UUID?, friend: UUID?) {
+        if let group {
+            guard !group.isMissing else { throw Failure.unknownGroup }
+            return (group.id, nil)
+        }
+        guard friend?.isMissing != true else { throw Failure.unknownFriend }
+        return (nil, friend?.id)
+    }
 
     // MARK: Add expense
 
@@ -54,7 +78,8 @@ struct IntentActions {
         }
         // an expense with a friend is said to be with them, not in "Direct expenses"
         return AddedExpense(
-            title: expense.title, amount: total, groupName: SplitTargetName.of(target, services: services)
+            title: expense.title, amount: total, groupName: SplitTargetName.of(target, services: services),
+            isWithFriend: target.kind == .friend
         )
     }
 
@@ -134,7 +159,7 @@ struct IntentActions {
         let owing = list(totals.youOwe, locale: locale)
         let position = position ?? NetPosition(owedToYou: totals.owedToYou, youOwe: totals.youOwe)
         switch (owed.isEmpty, owing.isEmpty) {
-        case (true, true): return String(localized: "You're all settled up.")
+        case (true, true): return String(localized: "You're settled up.")
         case (false, true): return String(localized: "You're owed \(owed).")
         case (true, false): return String(localized: "You owe \(owing).")
         case (false, false):

@@ -134,12 +134,10 @@ private struct GroupImportContent: View {
                     step(4, "Come back here and choose the file.")
                 }
             } header: {
-                SectionHeader("Export your group")
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                SectionHeader("Export your group").paperHeader()
             } footer: {
                 Text("The file is read on this iPhone and nothing is uploaded.")
-                    .sectionFooterStyle()
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                    .paperFooter()
             }
             .raisedSection()
             Section {
@@ -148,10 +146,9 @@ private struct GroupImportContent: View {
                     showsPicker = true
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .paperRow()
             }
+            .raisedSection()
         }
     }
 
@@ -179,12 +176,12 @@ private struct GroupImportContent: View {
                     Section {
                         RaisedRows {
                             Label("You already imported this file.", systemImage: "checkmark.circle")
+                                .labelStyle(.cardRow)
                             Button("Open Group") { open(existing) }
                         }
                     } footer: {
                         Text("Importing it again would add every expense twice, so it is turned off.")
-                            .sectionFooterStyle()
-                            .padding(.horizontal, Depth.pageMargin + 4)
+                            .paperFooter()
                     }
                     .raisedSection()
                 }
@@ -196,12 +193,11 @@ private struct GroupImportContent: View {
                         NavigationLink {
                             GroupCurrencyPickerView(selection: $model.currencyCode)
                         } label: {
-                            LabeledContent("Currency", value: model.currencyCode)
+                            LabeledContent("Currency", value: CurrencyCatalog.name(for: model.currencyCode))
                         }
                     }
                 } header: {
-                    SectionHeader("Group")
-                        .padding(.horizontal, Depth.pageMargin + 4)
+                    SectionHeader("Group").paperHeader()
                 }
                 .raisedSection()
 
@@ -219,8 +215,7 @@ private struct GroupImportContent: View {
                         }
                     }
                 } header: {
-                    SectionHeader("In the file")
-                        .padding(.horizontal, Depth.pageMargin + 4)
+                    SectionHeader("In the file").paperHeader()
                 }
                 .raisedSection()
 
@@ -237,11 +232,10 @@ private struct GroupImportContent: View {
                     } header: {
                         Text("^[\(preview.warnings.count) row](inflect: true) skipped")
                             .sectionHeaderStyle()
-                            .padding(.horizontal, Depth.pageMargin + 4)
+                            .paperHeader()
                     } footer: {
                         Text("These rows can't be imported. Everything else will be.")
-                            .sectionFooterStyle()
-                            .padding(.horizontal, Depth.pageMargin + 4)
+                            .paperFooter()
                     }
                     .raisedSection()
                 }
@@ -250,6 +244,7 @@ private struct GroupImportContent: View {
                     Button("Choose Another File", systemImage: "arrow.uturn.backward") {
                         model.chooseAnotherFile()
                     }
+                    .labelStyle(.cardRow)
                     .raisedRow()
                 }
                 .raisedSection()
@@ -280,21 +275,18 @@ private struct GroupImportContent: View {
                 }
             }
         } header: {
-            SectionHeader("Match people")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Match people").paperHeader()
         } footer: {
             Group {
                 if let problem = model.mappingProblem {
                     Text(problem)
-                        .foregroundStyle(Ink.owe)
                 } else if model.addsYouAsExtra {
                     Text("Nobody is matched to you yet. Choose You for your own name, or you're added to the group as one more person.")
                 } else {
                     Text("Match each person in the file to someone you already split with, or add them as a new person.")
                 }
             }
-            .sectionFooterStyle()
-            .padding(.horizontal, Depth.pageMargin + 4)
+            .paperFooter()
         }
         .raisedSection()
     }

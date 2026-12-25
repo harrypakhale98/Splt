@@ -54,10 +54,9 @@ struct GroupHeroSection: View {
             .padding(.vertical, 8)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
+            .paperRow()
         }
+        .raisedSection()
     }
 
     /// The group's dates and people, beside a small cover photo if it has one. The name is the
@@ -102,9 +101,7 @@ struct GroupHeroSection: View {
                     "\(summary.joined) of \(summary.total) joined",
                     comment: "Members who have joined this group, out of all members. Example: 2 of 5 joined."
                 )
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Ink.tertiary)
+                RowChevron()
             }
             .font(.subheadline)
             .foregroundStyle(Ink.secondary)
@@ -140,31 +137,14 @@ struct GroupHeroSection: View {
     private var balance: some View {
         if totals.isSettled {
             // the hero is your balance; others in the group may still owe each other
-            Text(isGroupSettled ? "All settled up" : "You're settled up")
-                .font(Typeface.heading)
+            SettledStatement(words: isGroupSettled ? String(localized: "All settled up") : String(localized: "You're settled up"))
         } else {
             let lines = HeroLine.lines(of: totals)
             let main = HeroLine.main(of: lines, currencyCode: group.currencyCode) ?? lines[0]
-            VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(main.caption)
-                        .font(.subheadline)
-                        .foregroundStyle(Ink.secondary)
-                    HeroAmount(main.money, showsSign: false)
-                }
-                .accessibilityElement(children: .combine)
-                // one big figure per screen: other currencies sit under it as quiet lines
-                ForEach(lines.filter { $0.id != main.id }) { line in
-                    HStack(spacing: 6) {
-                        Text(line.caption)
-                            .font(.subheadline)
-                            .foregroundStyle(Ink.secondary)
-                        Text(MoneyFormatting.string(line.money, locale: locale))
-                            .font(Typeface.figure)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
+            BalanceStatement(
+                main: .init(words: main.caption, money: main.money),
+                others: lines.filter { $0.id != main.id }.map { .init(words: $0.caption, money: $0.money) }
+            )
         }
     }
 }
@@ -175,7 +155,7 @@ struct HeroLine: Identifiable, Equatable {
     var money: Money
 
     var id: String { "\(isOwed)-\(money.currencyCode)" }
-    var caption: LocalizedStringKey { isOwed ? "You're owed" : "You owe" }
+    var caption: String { isOwed ? String(localized: "You're owed") : String(localized: "You owe") }
 
     /// Every currency you are owed or owe, owed first. Not empty unless you are settled.
     static func lines(of totals: BalanceTotals) -> [HeroLine] {

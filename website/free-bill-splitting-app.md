@@ -2,6 +2,7 @@
 title: Bill Splitting App with No Daily Limit or Ads
 description: Splt is a free bill splitting app for iPhone with no daily limit on expenses, no ads, no account and no subscription. Import from another app.
 permalink: /free-bill-splitting-app
+guide: true
 published: 2026-12-07
 updated: 2026-12-08
 ---
@@ -46,7 +47,7 @@ Nothing is added until you confirm. Your history and balances come with you.
 
 {% include get.html %}
 
-## Guides
+## More guides
 
 - [Bill split calculator](/bill-split-calculator)
 - [How to split travel expenses with friends](/split-travel-expenses)

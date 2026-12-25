@@ -27,28 +27,26 @@ struct HiddenFriendsView: View {
                                     Motion.perform { model.setState(nil, for: summary.id) }
                                 }
                                 if model.state(of: summary.id) == .blocked {
-                                    Button("Unblock", systemImage: "hand.raised.slash") { model.setState(.hidden, for: summary.id) }
+                                    Button("Unblock", systemImage: "hand.raised.slash") {
+                                        Motion.perform { model.setState(.hidden, for: summary.id) }
+                                    }
                                 } else {
-                                    Button("Block\u{2026}", systemImage: "nosign", role: .destructive) { blockTarget = summary.person }
+                                    Button("Block", systemImage: "nosign", role: .destructive) { blockTarget = summary.person }
                                 }
                             } label: {
-                                Label("Options", systemImage: "ellipsis.circle")
+                                Label("More", systemImage: "ellipsis")
                                     .labelStyle(.iconOnly)
                                     .frame(minWidth: 44, minHeight: 44)
                                     .contentShape(Rectangle())
                             }
-                            .accessibilityLabel("Options for \(summary.person.name)")
+                            .accessibilityLabel("More for \(summary.person.name)")
                         }
                         .accessibilityElement(children: .combine)
                     }
                 }
             } footer: {
                 Text("Blocked people also stay out of search and reminders on this iPhone.")
-                    .font(.footnote)
-                    .sectionFooterStyle()
-                    // a plain list gives a footer its own backing and line, which show on paper
-                    .listRowBackground(Ink.paper)
-                    .listRowSeparator(.hidden)
+                    .paperFooter()
             }
         }
         .listStyle(.plain)
@@ -64,7 +62,7 @@ struct HiddenFriendsView: View {
             }
         }
         .blockConfirmation(for: $blockTarget) { person in
-            model.setState(.blocked, for: person.id)
+            Motion.perform { model.setState(.blocked, for: person.id) }
         }
         .navigationTitle("Hidden and Blocked")
         .navigationBarTitleDisplayMode(.inline)

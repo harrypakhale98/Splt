@@ -13,6 +13,7 @@ struct TripWrapUpView: View {
     @State private var choices: WrapUpChoices
     /// The payments listed: every one, then only those still to decide once a try has stopped part way.
     @State private var payments: [PendingPayment]
+    @State private var confirmsDiscard = false
 
     init(wrapUp: InboxReview.WrapUp, controller: InboxController) {
         self.wrapUp = wrapUp
@@ -42,7 +43,7 @@ struct TripWrapUpView: View {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(payment.merchant)
                                             .foregroundStyle(Ink.text)
-                                        Text("\(ListDates.day(payment.date)) · \(payment.date.formatted(date: .omitted, time: .shortened))")
+                                        Text(PaymentWhen.textWithTime(for: payment))
                                             .font(.footnote)
                                             .foregroundStyle(Ink.secondary)
                                         if let match = choices.added[payment.id] {
@@ -53,7 +54,7 @@ struct TripWrapUpView: View {
                                     }
                                     if !stacked { Spacer(minLength: 8) }
                                     Text(MoneyFormatting.magnitudeString(payment.amount))
-                                        .monospacedDigit()
+                                        .font(Typeface.figure)
                                         .foregroundStyle(Ink.text)
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.6)
@@ -65,11 +66,7 @@ struct TripWrapUpView: View {
                     }
                 } footer: {
                     Text(footer)
-                        .font(.footnote)
-                        .sectionFooterStyle()
-                        // a plain list gives a footer its own backing and line, which show on paper
-                        .listRowBackground(Ink.paper)
-                        .listRowSeparator(.hidden)
+                        .paperFooter()
                 }
                 .paperSection()
             }
@@ -80,7 +77,14 @@ struct TripWrapUpView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
+                    Button("Cancel", role: .cancel) {
+                        if choices.isChanged { confirmsDiscard = true } else { dismiss() }
+                    }
+                    // on Cancel itself, so the question points at the button that asked
+                    .confirmationDialog("Discard Changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                        Button("Discard Changes", role: .destructive) { dismiss() }
+                        Button("Keep Editing", role: .cancel) {}
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(confirmTitle, action: finish)
@@ -94,9 +98,8 @@ struct TripWrapUpView: View {
                 Text(controller.wrapUpError ?? "")
             }
         }
-        // a link waits while anything has been turned on or off, instead of closing the sheet and losing that
-        .onChange(of: choices.isChanged) { _, isChanged in router.hasUnsavedForm = isChanged }
-        .onDisappear { router.hasUnsavedForm = false }
+        // once anything has been turned on or off, closing the sheet would lose that
+        .guardsUnsavedWork { choices.isChanged }
     }
 
     private var confirmTitle: String {

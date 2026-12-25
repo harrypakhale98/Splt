@@ -179,8 +179,11 @@ struct FriendDetailModelTests {
         #expect(model.netWithFriend(in: lunch) == usdAmount(-300))
         let cab = try fixture.addExpense("Cab", cents: 900, paidBy: fixture.priya)
         #expect(model.netWithFriend(in: cab) == usdAmount(0))
-        #expect(model.payerText(for: dinner) == "You paid")
-        #expect(model.payerText(for: taxi) == "Priya paid")
+        #expect(model.rowSummary(for: dinner).payerText == "You paid")
+        #expect(model.rowSummary(for: taxi).payerText == "Priya paid")
+        #expect(model.rowSummary(for: dinner).detail(locale: Locale(identifier: "en_US")) == "you lent $10.00")
+        // the group's members, so the payer's color is the one they have there
+        #expect(model.memberIDs(of: dinner) == fixture.group.memberIDs)
     }
 
     @Test func saysWhoPaidAsTheGroupsListDoes() throws {
@@ -198,8 +201,8 @@ struct FriendDetailModelTests {
         )
         try fixture.services.expenses.add(lunch)
         let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
-        #expect(model.payerText(for: dinner) == "3 people paid")
-        #expect(model.payerText(for: lunch) == "You and Sam paid")
+        #expect(model.rowSummary(for: dinner).payerText == "3 people paid")
+        #expect(model.rowSummary(for: lunch).payerText == "You and Sam paid")
     }
 
     @Test func aRefundOnTheTimelineKeepsItsMinusSign() throws {
@@ -213,7 +216,7 @@ struct FriendDetailModelTests {
         let shown = try #require(model.expenses.first)
         #expect(shown.isRefund)
         let text = MoneyFormatting.string(shown.total, locale: Locale(identifier: "en_US"), showsSign: shown.isRefund)
-        #expect(text.hasPrefix("-"))
+        #expect(text.hasPrefix("\u{2212}"))
     }
 
     @Test func groupsTheTimelineByMonthNewestFirst() throws {

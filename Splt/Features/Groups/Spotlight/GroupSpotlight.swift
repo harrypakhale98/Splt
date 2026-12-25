@@ -40,7 +40,7 @@ enum GroupSpotlight {
         attributes.title = group.name
         attributes.contentDescription = memberNames.isEmpty
             ? String(localized: "Splt group")
-            : String(localized: "Splt group with \(memberNames.joined(separator: ", "))")
+            : String(localized: "Splt group with \(ListFormatter.localizedString(byJoining: memberNames))")
         attributes.keywords = [group.name, "Splt", "group"] + memberNames
         // the cover photo, as in the app, or the symbol while there is none on this device
         attributes.thumbnailData = group.shownCoverFileName.flatMap { covers.thumbnail(named: $0) } ?? thumbnail(symbol: group.symbol)

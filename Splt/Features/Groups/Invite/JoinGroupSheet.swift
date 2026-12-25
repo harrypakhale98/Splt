@@ -29,7 +29,7 @@ struct JoinGroupSheet: View {
                     Section {
                         RaisedRows { row(invited, detail: model.invitedLine) }
                     } header: {
-                        SectionHeader("Invited as").plainListHeader()
+                        SectionHeader("Invited as").paperHeader()
                     }
                 }
                 Section {
@@ -39,6 +39,7 @@ struct JoinGroupSheet: View {
                             dismiss()
                         } label: {
                             Label("Someone New", systemImage: "person.badge.plus")
+                                .labelStyle(.cardRow)
                                 .foregroundStyle(Ink.text)
                         }
                         .accessibilityIdentifier("join.someoneNew")
@@ -46,15 +47,11 @@ struct JoinGroupSheet: View {
                 } header: {
                     // with nobody first, the title already asks
                     if model.invited != nil {
-                        SectionHeader("Someone else").plainListHeader()
+                        SectionHeader("Someone else").paperHeader()
                     }
                 } footer: {
                     Text("You've already joined. To choose later, open the invite again.")
-                        .font(.footnote)
-                        .sectionFooterStyle()
-                        // a plain list gives a footer its own backing and line, which show on paper
-                        .listRowBackground(Ink.paper)
-                        .listRowSeparator(.hidden)
+                        .paperFooter()
                 }
             }
             .listStyle(.plain)
@@ -90,7 +87,7 @@ struct JoinGroupSheet: View {
                 if model.isEmpty { dismiss() }
             }
         }
-        .presentationDetents([.medium, .large])
+        .halfHeightSheet()
         .accessibilityIdentifier("join.sheet")
     }
 
@@ -119,7 +116,7 @@ struct JoinGroupSheet: View {
                     Text(person.name).foregroundStyle(Ink.text)
                     if let detail {
                         Text(detail)
-                            .font(.subheadline)
+                            .font(.footnote)
                             .foregroundStyle(Ink.secondary)
                     }
                 }

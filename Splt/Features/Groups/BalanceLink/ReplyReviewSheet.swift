@@ -85,21 +85,17 @@ struct ReplyReviewSheet: View {
             Text(sentLine(proposal))
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .paperRow()
         }
         .listStyle(.plain)
         .listRowSeparatorTint(Ink.hairline)
-        .scrollEdgeEffectStyle(.soft, for: .bottom)
-        .safeAreaBar(edge: .bottom) {
+        .bottomBar {
             Button(addLabel(proposal)) {
                 if let group = model.add() {
                     router.open(.group(group.rawValue))
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
-            .padding(.horizontal, Depth.pageMargin + 4)
-            .padding(.bottom, 8)
             .accessibilityIdentifier("reply.add")
         }
     }
@@ -108,9 +104,11 @@ struct ReplyReviewSheet: View {
     private func header(_ proposal: ReplyReviewModel.Proposal) -> some View {
         Section {
             VStack(spacing: 8) {
-                Text(headline(proposal))
-                    .font(Typeface.heading)
-                    .multilineTextAlignment(.center)
+                if let headline = headline(proposal) {
+                    Text(headline)
+                        .font(Typeface.heading)
+                        .multilineTextAlignment(.center)
+                }
                 if case .picks = proposal.item {} else {
                     HeroAmount(amount(proposal), showsSign: false)
                 }
@@ -143,7 +141,7 @@ struct ReplyReviewSheet: View {
         Section {
             RaisedRows {
                 ForEach(shares) { line in
-                    HStack {
+                    HStack(spacing: 12) {
                         AvatarView(person: line.person, members: proposal.group.memberIDs, size: 28)
                             .accessibilityHidden(true)
                         Text(proposal.name(of: line.person))
@@ -154,15 +152,7 @@ struct ReplyReviewSheet: View {
                 }
             }
         } header: {
-            SectionHeader("Split").plainListHeader()
-        } footer: {
-            Text(SplitMethod(expense.split).title)
-                .font(.footnote)
-                .foregroundStyle(Ink.secondary)
-                // a plain list gives a footer its own backing and line, which show on paper. Set here and
-                // not on the section, where it would take the card from the rows
-                .listRowBackground(Ink.paper)
-                .listRowSeparator(.hidden)
+            SectionHeader("Split · \(SplitMethod(expense.split).title)").paperHeader()
         }
     }
 
@@ -180,7 +170,7 @@ struct ReplyReviewSheet: View {
                 }
             }
         } header: {
-            SectionHeader("Items").plainListHeader()
+            SectionHeader("Items").paperHeader()
         } footer: {
             Group {
                 if let creator {
@@ -189,10 +179,7 @@ struct ReplyReviewSheet: View {
                     Text("Tax, tip and discount follow their items. Saving updates the split.")
                 }
             }
-            .font(.footnote)
-            .foregroundStyle(Ink.secondary)
-            .listRowBackground(Ink.paper)
-            .listRowSeparator(.hidden)
+            .paperFooter()
         }
     }
 
@@ -206,10 +193,11 @@ struct ReplyReviewSheet: View {
         }
     }
 
-    private func headline(_ proposal: ReplyReviewModel.Proposal) -> String {
+    /// What the expense was for. Nil for a payment, which the sheet's title already names.
+    private func headline(_ proposal: ReplyReviewModel.Proposal) -> String? {
         switch proposal.item {
         case .expense(let expense, _, _): expense.title
-        case .payment: String(localized: "Payment")
+        case .payment: nil
         case .picks(let expense, _, _, _): expense.title
         }
     }
@@ -219,7 +207,7 @@ struct ReplyReviewSheet: View {
         switch proposal.item {
         case .expense(let expense, let payer, _):
             let who = ExpenseSummary.payerText(expense.payers, currentPerson: proposal.me, names: [payer.id: payer.name])
-            return [who, ListDates.day(expense.date, locale: locale)].joined(separator: " \u{00B7} ")
+            return [who, ListDates.unbrokenDay(expense.date, locale: locale)].joined(separator: " \u{00B7} ")
         case .payment(let payment, let from, let to):
             let who: String = if from.id == proposal.me {
                 String(localized: "You paid \(to.name)")
@@ -228,7 +216,7 @@ struct ReplyReviewSheet: View {
             } else {
                 String(localized: "\(from.name) paid \(to.name)")
             }
-            return [who, ListDates.day(payment.date, locale: locale)].joined(separator: " \u{00B7} ")
+            return [who, ListDates.unbrokenDay(payment.date, locale: locale)].joined(separator: " \u{00B7} ")
         case .picks(_, let picker, let items, _):
             let name = proposal.name(of: picker)
             return items.count == 1
@@ -239,7 +227,7 @@ struct ReplyReviewSheet: View {
 
     private func sentLine(_ proposal: ReplyReviewModel.Proposal) -> String {
         let name = proposal.author.name
-        let when = proposal.sentAt.formatted(date: .abbreviated, time: .shortened)
+        let when = ListDates.dayAndTime(proposal.sentAt, locale: locale)
         return String(localized: "This link says \(name) sent it on \(when). Splt can't check that. Nothing is added until you tap below, and you can edit or delete it afterwards.")
     }
 

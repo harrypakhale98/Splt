@@ -2,11 +2,19 @@
    controls, the choice of method, the figures and the table come from the calculator in site.css. Colors
    come from ink.css, and nothing moves. */
 
-/* A roommate: name, room or income, and extra in one line on a wide screen, two on a phone */
-.rent .mate { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; padding: 12px 0; border-top: .5px solid var(--hairline); }
-.rent .mate > label { flex: 1 1 120px; min-width: 0; }
-.rent .mate > .mate-name { flex-basis: 150px; }
-.rent .mate > .calc-remove { margin-left: auto; }
+/* A roommate: name, room or income, extra and Remove in one line on a wide screen. On a phone Remove
+   goes at the end of the first line, beside the name, and the numbers share the second. */
+.rent .mate { display: flex; align-items: flex-end; gap: 10px 12px; padding: 14px 0; }
+.rent .mate + .mate { border-top: .5px solid var(--hairline); }
+.rent legend + .mate { padding-top: 0; }
+.rent .mate > label { flex: 1 1 0; min-width: 0; }
+.rent .mate > .mate-name { flex-grow: 1.4; }
+@media (max-width: 559px) {
+  .rent .mate { flex-wrap: wrap; }
+  .rent .mate > label { order: 2; flex-basis: calc(50% - 6px); }
+  .rent .mate > .mate-name { order: 0; flex: 1 1 calc(100% - 110px); }
+  .rent .mate > .calc-remove { order: 1; }
+}
 .rent .hint { margin-top: 10px; }
 
 /* On a small phone the table is set a little tighter, so four columns fit with a long currency sign */

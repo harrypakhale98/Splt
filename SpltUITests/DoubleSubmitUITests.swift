@@ -15,8 +15,9 @@ final class DoubleSubmitUITests: XCTestCase {
     @MainActor
     private func fillNewGroup(_ title: String, in app: XCUIApplication) {
         openTab("Groups", in: app)
-        let empty = app.buttons["Create Group"].firstMatch
-        (empty.waitForExistence(timeout: 2) ? empty : app.buttons["New Group"].firstMatch).tap()
+        let create = app.buttons["Create Group"].firstMatch
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        create.tap()
         let name = app.textFields["Group Name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
@@ -88,7 +89,7 @@ final class DoubleSubmitUITests: XCTestCase {
         reveal(field, in: app)
         field.tap()
         field.typeText("Zed")
-        app.buttons["Add Member"].firstMatch.doubleTap()
+        app.buttons["Add Person"].firstMatch.doubleTap()
         XCTAssertTrue(app.staticTexts["Zed"].waitForExistence(timeout: 5))
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Zed'")).count, 1)

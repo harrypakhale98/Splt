@@ -9,8 +9,13 @@ body {
   font: 17px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-main { max-width: 352px; margin: 0 auto; padding: 24vh 16px 28px; text-align: center; }
-h1 { font: 400 28px/1.2 ui-serif, "New York", Georgia, serif; margin-bottom: 8px; overflow-wrap: anywhere; }
-p { font-size: 15px; color: var(--secondary); }
-a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--text); font-weight: 600; }
+main { max-width: 352px; margin: 0 auto; padding: calc(80px + 14vh) 16px 28px; text-align: center; }
+/* the app's mark, and where the 404 page has it */
+.mark { display: flex; justify-content: center; margin-bottom: 22px; }
+.mark i { width: 22px; height: 22px; border-radius: 50%; }
+.mark i:first-child { background: #D9694F; }
+.mark i:last-child { background: #3D8C86; margin-left: -7px; opacity: .9; }
+h1 { font: 400 34px/1.15 ui-serif, "New York", Georgia, serif; letter-spacing: .1px; margin-bottom: 8px; overflow-wrap: anywhere; }
+p { font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
+a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--text); text-underline-offset: 3px; }
 a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }

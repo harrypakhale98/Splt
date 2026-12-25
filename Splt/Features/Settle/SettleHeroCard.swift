@@ -63,7 +63,8 @@ struct SettleHeroCard: View {
             }
             if !ceremony.rolled, directions.isEmpty, let otherTotals {
                 Text("Also \(otherTotals)")
-                    .font(Typeface.figure)
+                    .font(.subheadline)
+                    .monospacedDigit()
                     .foregroundStyle(Ink.secondary)
                     .multilineTextAlignment(.center)
             }

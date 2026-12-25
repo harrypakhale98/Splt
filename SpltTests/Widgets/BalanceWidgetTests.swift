@@ -31,9 +31,31 @@ struct BalanceWidgetTests {
         #expect(snapshot.friends[0].color.lightFill == PersonPalette.hexPair(at: hue, dark: false).fill)
         #expect(snapshot.friends[0].color.darkText == PersonPalette.hexPair(at: hue, dark: true).text)
         #expect(snapshot.position.primary == usd(-6_400))
-        // the strip runs as under the Friends tab hero: everyone who owes you, then everyone you owe
+        // the strip runs as under the Friends tab hero: everyone who owes you, then everyone you owe, the most money
+        // first on each side
         let stripFill = { (summary: FriendSummary) in PersonPalette.hexPair(at: PersonPalette.index(for: summary.id), dark: false).fill }
-        #expect(snapshot.strip.map(\.lightFill) == [small, middle, extra, big].map(stripFill))
+        #expect(snapshot.strip.map(\.lightFill) == [middle, small, extra, big].map(stripFill))
+    }
+
+    @Test func eachPersonInTheStripIsAsWideAsUnderTheHero() {
+        let small = friend("Sam", [usd(500)]), big = friend("Priya", [usd(-9_000)]), middle = friend("Jo", [usd(2_000)])
+        let everyone = [small, big, middle]
+        let snapshot = BalanceWidgetPublisher.snapshot(summaries: everyone, totals: .zero, hidden: [], hidesDetails: false)
+        #expect(snapshot.stripWeights == [2_000, 500, 9_000])
+        #expect(snapshot.stripWeights == BalanceStrip(friends: everyone).weights)
+
+        // with nothing owed there is no strip to weigh
+        let settled = BalanceWidgetPublisher.snapshot(summaries: [friend("Lee", [])], totals: .zero, hidden: [], hidesDetails: false)
+        #expect(settled.strip.isEmpty && settled.stripWeights == nil)
+    }
+
+    @Test func readsOneSavedBeforeTheStripHadWidths() throws {
+        let saved = BalanceWidgetSnapshot(owedToYou: [usd(100)], strip: [.init(lightFill: 1, lightText: 2, darkFill: 3, darkText: 4)], stripWeights: [100])
+        var fields = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as? [String: Any])
+        #expect(fields.removeValue(forKey: "stripWeights") != nil)
+        let read = try JSONDecoder().decode(BalanceWidgetSnapshot.self, from: JSONSerialization.data(withJSONObject: fields))
+        #expect(read.strip == saved.strip)
+        #expect(read.stripWeights == nil)
     }
 
     @Test func leavesOutHiddenFriends() {

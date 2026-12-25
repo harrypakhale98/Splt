@@ -254,7 +254,7 @@ final class GroupSettingsViewModel {
             try await groups.setCover(photo, for: groupID)
             try reloadMembers()
         } catch is UnreadablePhotoError {
-            errorMessage = String(localized: "That photo couldn't be loaded.")
+            errorMessage = String(localized: "That photo couldn't be read. Try another one.")
         } catch {
             errorMessage = GroupErrorMessage.text(for: error)
         }

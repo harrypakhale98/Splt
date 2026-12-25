@@ -236,7 +236,7 @@ check("every calculator uses the shared controls, labels and live summary", () =
     // Add says what it adds, Remove says Remove and names the row in hidden words
     for (const [button] of form.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)) {
       assert.ok(/^<button[^>]*class="calc-(add|remove)"/.test(button), `${where}: ${button} isn't a shared Add or Remove`);
-      if (button.includes("calc-add")) assert.ok(/>Add (person|item|expense|roommate|guest)<\/button>$/.test(button), `${where}: ${button}`);
+      if (button.includes("calc-add")) assert.ok(/>Add (Person|Item|Expense|Roommate|Guest)<\/button>$/.test(button), `${where}: ${button}`);
       else assert.ok(/>Remove<span class="hidden"> [^<]+<\/span><\/button>$/.test(button), `${where}: ${button}`);
       assert.ok(!button.includes("aria-label"), `${where}: ${button} names itself with aria-label`);
     }
@@ -308,6 +308,42 @@ check("every guide is found: in the sitemap, linked from the guides page, with i
   }
 });
 
+check("the Website workflow runs when a Swift file the tests read changes", () => {
+  const workflow = read(join(repo, ".github", "workflows", "website.yml"));
+  const files = ["demos.mjs", "motion.mjs"].flatMap((name) =>
+    [...read(join(here, name)).matchAll(/join\(repo, ((?:"[^"]+", )*"[^"]+\.swift")\)/g)].map(([, parts]) => JSON.parse(`[${parts}]`).join("/")));
+  assert.ok(files.length >= 7, `only ${files.length} Swift files found`);
+  for (const file of files) assert.ok(workflow.includes(`- "${file}"`), `${file} isn't in the workflow's paths`);
+});
+
+check("prose keeps the rows' focus ring whole, titles uncapped and calculator tables alone", () => {
+  const css = read(join(site, "assets", "site.css"));
+  const rule = (selector) => {
+    const at = css.indexOf(`\n${selector} {`);
+    assert.ok(at >= 0, `site.css has no ${selector}`);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  assert.ok(!/overflow/.test(rule(".prose .contents")), "the contents card clips the focus ring");
+  assert.match(rule(".prose h1"), /max-width: none/);
+  assert.ok(!/\.prose :is\(p, ol, ul\) \+ table/.test(css), "a table inside a calculator takes the guides' margin");
+});
+
+check("a page title is one size everywhere, and the home demos start at their headings' edge", () => {
+  const css = read(join(site, "assets", "site.css"));
+  const rule = (text, selector) => {
+    const match = text.match(new RegExp(`(?:^|\\n)${selector.replace(/[.*+?>]/g, "\\$&")} \\{([^}]*)\\}`));
+    assert.ok(match, `no rule for ${selector}`);
+    return match[1];
+  };
+  const titles = [rule(css, ".prose h1"), rule(css, ".missing h1"), rule(read(join(site, "b", "balance.css")), ".title"), rule(read(join(repo, "join-site", "join.css")), "h1")];
+  for (const title of titles) assert.match(title, /font-size: 34px;|400 34px\//);
+  assert.match(rule(css, ".section h2"), /font-size: 28px;/);
+  assert.match(rule(css, ".prose h2"), /font-size: 24px;/);
+  for (const demo of [".try .stage", ".orbit-frame", ".toggle-row", ".section > .toggle-note", ".payments-stack", ".settle-stage", ".settle-button"]) {
+    assert.ok(!/margin[^;]*auto/.test(rule(css, demo)), `${demo} is centered`);
+  }
+});
+
 // MARK: The orbit, the settle moment and the sample link
 
 check("the orbit draws every payment, before and after Simplify Debts", () => {
@@ -332,6 +368,11 @@ check("the middle of the orbit and the settle moment agree with the fewest payme
   assert.ok(yours.some((row) => row.amount === settle.amount), "settle pays one of your payments");
   assert.equal(settle.headline, `You pay ${settle.receiver.name}`);
   assert.equal(orbit.caption, "You owe");
+  // only your own payments are colored: what you owe, and what you're owed
+  for (const row of [...orbit.direct.rows, ...orbit.simple.rows]) {
+    assert.equal(row.tone, row.text.startsWith("You owe ") ? "owe" : row.text.endsWith(" owes you") ? "owed" : "", row.text);
+  }
+  assert.equal((read(join(site, "_includes", "orbit-demo.html")).match(/class="figure\{% if row\.tone != "" %\} \{\{ row\.tone \}\}/g) || []).length, 2);
   assert.equal(settle.zero, "$0.00");
 });
 
@@ -390,6 +431,62 @@ check("ink.css has the app's colors, light and dark", () => {
   });
   const themes = [...layout.matchAll(/name="theme-color" content="#([0-9A-F]{6})"/g)].map((match) => match[1]);
   assert.deepEqual(themes, [token(light, "paper"), token(dark, "paper")], "theme-color is the paper");
+});
+
+// MARK: Depth
+
+check("cards, buttons, the strip and the discs are lit as the app lights them", () => {
+  const css = read(join(site, "assets", "ink.css"));
+  const [light, rest] = css.split("@media (prefers-color-scheme: dark)");
+  const [dark, contrast] = rest.split("@media (prefers-contrast: more)");
+  const token = (block, name) => {
+    const match = block.match(new RegExp(`--${name}: ([^;]+);`));
+    assert.ok(match, `--${name} is missing`);
+    return match[1];
+  };
+  const alpha = (value) => String(Number(value)).replace(/^0(?=\.)/, "");
+  const card = read(join(repo, "Shared", "Design", "CardSurface.swift"));
+  const find = (text, pattern, what) => {
+    const match = text.match(pattern);
+    assert.ok(match, `${what} not found in the app`);
+    return match.slice(1);
+  };
+  // a SwiftUI shadow's radius is half a CSS blur
+  const warm = [...card.matchAll(/\.shadow\(color: Depth\.warmShadow\.opacity\(([\d.]+)\), radius: ([\d.]+), y: ([\d.]+)\)/g)];
+  assert.equal(warm.length, 2, "a card has two warm shadows");
+  assert.equal(token(light, "shadow"), warm.map(([, a, r, y]) => `0 ${y}px ${r * 2}px rgba(42, 33, 24, ${alpha(a)})`).join(", "));
+  const [a, r, y] = find(card, /\.shadow\(color: \.black\.opacity\(([\d.]+)\), radius: ([\d.]+), y: ([\d.]+)\)/, "the dark card shadow");
+  assert.equal(token(dark, "shadow"), `0 ${y}px ${r * 2}px rgba(0, 0, 0, ${alpha(a)})`);
+  const [below] = find(card, /content\.shadow\(color: \.white\.opacity\(([\d.]+)\), radius: 0, y: 1\)/, "the light letterpress");
+  const [above] = find(card, /content\.shadow\(color: \.black\.opacity\(([\d.]+)\), radius: 0, y: -1\)/, "the dark letterpress");
+  assert.equal(token(light, "letterpress"), `0 1px 0 rgba(255, 255, 255, ${alpha(below)})`);
+  assert.equal(token(dark, "letterpress"), `0 -1px 0 rgba(0, 0, 0, ${alpha(above)})`);
+  const [shineDark, shine] = find(card, /\.white\.opacity\(isDark \? ([\d.]+) : ([\d.]+)\), location: 0\)/, "the disc's highlight");
+  const [shadeDark, shade] = find(card, /\.black\.opacity\(isDark \? ([\d.]+) : ([\d.]+)\), location: 1\)/, "the disc's shade");
+  assert.deepEqual([token(light, "disc-light"), token(light, "disc-dark")], [alpha(shine), alpha(shade)]);
+  assert.deepEqual([token(dark, "disc-light"), token(dark, "disc-dark")], [alpha(shineDark), alpha(shadeDark)]);
+  const strip = read(join(repo, "Shared", "Design", "ShareStrip.swift"));
+  const [cut, cutRadius, cutY] = find(strip, /\.black\.opacity\(showsGroove \? ([\d.]+) : 0\), radius: ([\d.]+), y: ([\d.]+)/, "the strip's groove");
+  const [lipDark, lip] = find(strip, /\.white\.opacity\(([\d.]+)\) : \.white\.opacity\(([\d.]+)\)/, "the strip's lower lip");
+  const groove = (lit) => `inset 0 ${cutY}px ${cutRadius * 2}px rgba(0, 0, 0, ${alpha(cut)}), 0 1px 0 rgba(255, 255, 255, ${alpha(lit)})`;
+  assert.deepEqual([token(light, "groove"), token(dark, "groove")], [groove(lip), groove(lipDark)]);
+  const button = read(join(repo, "Splt", "DesignSystem", "Ink.swift"));
+  const [topDark, topPressed, top] = find(button, /topLight\(strength: isDark \? ([\d.]+) : \(isPressed \? ([\d.]+) : ([\d.]+)\)\)/, "the button's lit edge");
+  const [castDark, cast] = find(button, /Color\.black\.opacity\(([\d.]+)\) : Depth\.warmShadow\.opacity\(([\d.]+)\)/, "the button's shadow");
+  const [pressedRadius, radius, pressedY, restY] = find(button, /radius: isPressed \? (\d+) : (\d+),\s+y: isPressed \? (\d+) : (\d+)/, "the button's shadow size");
+  const slab = (lit, y, r, color) => `inset 0 1px 0 rgba(255, 255, 255, ${alpha(lit)}), 0 ${y}px ${r * 2}px rgba(${color})`;
+  assert.equal(token(light, "button"), slab(top, restY, radius, `42, 33, 24, ${alpha(cast)}`));
+  assert.equal(token(light, "button-pressed"), slab(topPressed, pressedY, pressedRadius, `42, 33, 24, ${alpha(cast)}`));
+  assert.equal(token(dark, "button"), slab(topDark, restY, radius, `0, 0, 0, ${alpha(castDark)}`));
+  assert.equal(token(dark, "button-pressed"), slab(topDark, pressedY, pressedRadius, `0, 0, 0, ${alpha(castDark)}`));
+  for (const name of ["letterpress", "groove", "button", "button-pressed"]) assert.equal(token(contrast, name), "none", `--${name} with Increase Contrast`);
+  assert.equal(token(contrast, "shadow"), "0 0 0 1.5px var(--tertiary)");
+  // and no page lights anything by hand
+  for (const file of ["assets/site.css", "b/balance.css"]) {
+    const text = read(join(site, ...file.split("/")));
+    assert.ok(!/text-shadow: (?!var\(--letterpress\))/.test(text), `${file} has its own letterpress`);
+    assert.ok(!/inset 0 1px [^;]*rgba/.test(text), `${file} has its own lit edge`);
+  }
 });
 
 // MARK: Motion
@@ -494,6 +591,20 @@ check("the settle demo plays SettleCeremony's steps, at its times", () => {
   uses(".settle-demo:has(#settle-play:checked) .settle-amount span", "--ceremony-roll");
   uses(".settle-demo:has(#settle-play:checked) .headline", "--ceremony-finish");
   uses(".settle-demo:has(#settle-play:checked) .note span", "--ceremony-finish");
+});
+
+check("at rest the settle line ends at the knob", () => {
+  // the dash is a share of the path. A non-scaling stroke would measure it in screen pixels instead, so
+  // the line would stop short of the knob or run past it, by more the wider the page
+  const rules = [...sheet("assets/site.css").matchAll(/([^{}]*)\{([^{}]*)\}/g)];
+  const lines = rules.filter(([, selector]) => /\.(track|paid)\b/.test(selector));
+  assert.ok(lines.length >= 3);
+  for (const [, selector, body] of lines) {
+    if (body.includes("vector-effect")) assert.ok(/stroke-dasharray: none/.test(body) && selector.includes("#settle-play:checked"), `${selector.trim()} holds its stroke while it is dashed`);
+  }
+  const include = read(join(site, "_includes", "settle-demo.html"));
+  assert.equal((include.match(/pathLength="1" stroke-dasharray="\{\{ s\.knobT \}\} 1"/g) || []).length, 2, "both lines are drawn up to the knob");
+  assert.ok(!include.includes("vector-effect"));
 });
 
 check("each demo moves with the token for its job, as in the app", () => {

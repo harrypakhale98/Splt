@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0Q1Awj7fOkbdojMs/LpPqQGrJ2EF7ZINZKl6Qm4hRFA='; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MDk6ST12zeXtD9ALBf4c6fjYCKKsWzvPBjgfS7GXk34='; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F3F0EA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131210" media="(prefers-color-scheme: dark)">
 <title>Splt</title>
 <meta property="og:title" content="Splt">
 <meta property="og:description" content="Split costs with friends. Free for iPhone, with no ads and no account.">
@@ -20,6 +22,7 @@
 </head>
 <body>
 <main>
+<span class="mark" aria-hidden="true"><i></i><i></i></span>
 <h1 id="title">Splt invites open here</h1>
 <p id="words">Open the whole link you were sent.</p>
 <noscript><p>This page needs JavaScript. The invite is inside the link, and the page reads it in your browser.</p></noscript>
@@ -39,7 +42,7 @@ function forward() {
   document.getElementById("title").textContent = "Opening your invite";
   document.getElementById("words").textContent = "If nothing happens, tap below.";
   const link = document.getElementById("link");
-  link.textContent = "Open the invite";
+  link.textContent = "Open the Invite";
   link.href = target;
   // replace, so Back leaves instead of coming here again
   window.location.replace(target);

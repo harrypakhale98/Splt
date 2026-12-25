@@ -42,7 +42,7 @@ struct FormChipsRow: View {
                 chip(.note, String(localized: "Note added"), "note.text")
             }
             if let frequency = model.repeatChoice.frequency, showsRepeat {
-                chip(.repeating, frequency.shortTitle, "repeat")
+                chip(.repeating, frequency.title, "repeat")
             }
             chip(.more, String(localized: "More"), "ellipsis")
         }
@@ -88,12 +88,12 @@ struct FormChipsRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Reading the receipt")
+            .accessibilityLabel("Reading the receipt…")
             .accessibilityIdentifier("chip-reading")
         } else if model.receipt.isEmpty {
             Menu {
                 if DocumentCameraView.isSupported {
-                    Button("Scan Receipt", systemImage: "doc.viewfinder") { showsScanner = true }
+                    Button("Scan Receipt", systemImage: "doc.text.viewfinder") { showsScanner = true }
                 }
                 Button("Choose Receipt Photo", systemImage: "photo.on.rectangle") { showsPhotos = true }
             } label: {
@@ -157,19 +157,5 @@ struct FilledSparkle: View {
             .foregroundStyle(Ink.secondary)
             .accessibilityHidden(true)
             .motionTransition(.opacity)
-    }
-}
-
-extension RecurrenceFrequency {
-    var shortTitle: String {
-        switch self {
-        case .daily: String(localized: "Daily")
-        case .weekly: String(localized: "Weekly")
-        case .biweekly: String(localized: "Every 2 Weeks")
-        case .semiMonthly: String(localized: "Twice a Month")
-        case .monthly: String(localized: "Monthly")
-        case .quarterly: String(localized: "Quarterly")
-        case .yearly: String(localized: "Yearly")
-        }
     }
 }

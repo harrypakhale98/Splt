@@ -1,37 +1,53 @@
 import SwiftUI
 
-/// The one currency list: search by name or code, tap to choose, and it closes.
-/// Codes in `pinned` are listed first under `pinnedHeader` while the search is empty.
+/// The one currency list: search by name or code, tap to choose, and it closes. While the search is empty,
+/// the one chosen now is at the top with its tick, and an expense's group currency comes right after it.
 struct CurrencyPicker: View {
     @Binding var selection: String
-    var title: LocalizedStringKey = "Currency"
-    var pinned: [String] = []
-    var pinnedHeader: LocalizedStringKey = ""
+    let title: LocalizedStringKey
+    let groupCurrencyCode: String?
+    /// What was chosen when the list opened. A new choice doesn't move the rows while the list closes.
+    @State private var chosen: String
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State private var query = ""
 
+    init(selection: Binding<String>, title: LocalizedStringKey = "Currency", groupCurrencyCode: String? = nil) {
+        _selection = selection
+        self.title = title
+        self.groupCurrencyCode = groupCurrencyCode
+        _chosen = State(initialValue: selection.wrappedValue)
+    }
+
     var body: some View {
-        let matches = CurrencyCatalog.filter(CurrencyCatalog.cachedOptions(locale: locale), query: query)
-        let top = query.isEmpty ? matches.filter { pinned.contains($0.code) } : []
-        let rest = top.isEmpty ? matches : matches.filter { !top.contains($0) }
+        let options = CurrencyCatalog.cachedOptions(locale: locale)
+        let matches = CurrencyCatalog.filter(options, query: query)
+        let sections = CurrencySections(options: matches, chosen: chosen, group: groupCurrencyCode, isSearching: !query.isEmpty)
 
         List {
-            if top.isEmpty {
+            if let chosen = sections.chosen {
+                // the tick says what it is
                 Section {
-                    RaisedRows { ForEach(rest) { row($0) } }
+                    RaisedRows { row(chosen) }
+                }
+            }
+            if let group = sections.group {
+                Section {
+                    RaisedRows { row(group) }
+                } header: {
+                    SectionHeader("Group currency").paperHeader()
+                }
+            }
+            if sections.chosen == nil, sections.group == nil {
+                Section {
+                    RaisedRows { ForEach(sections.rest) { row($0) } }
                 }
             } else {
                 Section {
-                    RaisedRows { ForEach(top) { row($0) } }
+                    RaisedRows { ForEach(sections.rest) { row($0) } }
                 } header: {
-                    SectionHeader(pinnedHeader).plainListHeader()
-                }
-                Section {
-                    RaisedRows { ForEach(rest) { row($0) } }
-                } header: {
-                    SectionHeader("All currencies").plainListHeader()
+                    SectionHeader("All currencies").paperHeader()
                 }
             }
         }
@@ -50,6 +66,7 @@ struct CurrencyPicker: View {
 
     private func row(_ option: CurrencyOption) -> some View {
         Button {
+            if option.code != selection { Haptics.play(.tick) }
             selection = option.code
             dismiss()
         } label: {
@@ -73,8 +90,28 @@ struct CurrencyPicker: View {
     }
 }
 
+/// How the currency list is laid out: the chosen one, the group's when it is another one, then the rest.
+/// Each currency is listed once.
+struct CurrencySections: Equatable {
+    /// Nil while searching, and when the group's currency is the one chosen: that row has the tick then.
+    var chosen: CurrencyOption?
+    var group: CurrencyOption?
+    var rest: [CurrencyOption]
+
+    init(options: [CurrencyOption], chosen: String, group: String?, isSearching: Bool) {
+        guard !isSearching else {
+            rest = options
+            return
+        }
+        self.group = options.first { $0.code == group }
+        if chosen != group { self.chosen = options.first { $0.code == chosen } }
+        let top = [self.chosen, self.group].compactMap { $0?.code }
+        rest = options.filter { !top.contains($0.code) }
+    }
+}
+
 #Preview {
     NavigationStack {
-        CurrencyPicker(selection: .constant("EUR"), pinned: ["USD"], pinnedHeader: "Group currency")
+        CurrencyPicker(selection: .constant("EUR"), groupCurrencyCode: "USD")
     }
 }

@@ -51,6 +51,20 @@ struct SearchModelTests {
         return fixture
     }
 
+    /// The same words as the expense's row in its group.
+    @Test func everyExpenseFoundSaysWhatItMeansForYou() async throws {
+        let fixture = try scene()
+        let model = model(fixture)
+        model.query = "dinner"
+        await model.search()
+        #expect(model.expenses.count == 3)
+        let downtown = try #require(model.expenses.first { $0.title == "Dinner downtown" })
+        let summary = try #require(model.rowSummaries[downtown.id])
+        #expect(summary.payerText == "You paid")
+        #expect(summary.detail(locale: Locale(identifier: "en_US")) == "you lent $30.00")
+        #expect(model.memberIDs(of: downtown) == fixture.group.memberIDs)
+    }
+
     @Test func aGroupYouLeftAndItsExpensesAreNotFound() async throws {
         let fixture = try scene()
         let leftGroups = isolatedLeftGroups()

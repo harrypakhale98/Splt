@@ -240,11 +240,13 @@ struct UIAppLockTests {
     }
 
     @Test func notificationsHideNamesAndAmountsWhileTheLockIsOn() {
-        let content = LocalNotificationContent(identifier: "a", title: "Splt", body: "Sam added Dinner in Trip")
+        let link = DeepLink.group(UUID()).url
+        let content = LocalNotificationContent(identifier: "a", title: "Splt", body: "Sam added Dinner in Trip", link: link)
         let hidden = NotificationPrivacy.apply(to: content, store: makeStore(enabled: true))
         #expect(hidden.identifier == "a")
         #expect(hidden.body == NotificationPrivacy.genericBody)
         #expect(!hidden.body.contains("Sam"))
+        #expect(hidden.link == link)
 
         let reminder = ReminderRequest(
             identifier: "r", title: "Pay Sam", body: "You owe Sam $40", fireDate: .now,
@@ -252,7 +254,8 @@ struct UIAppLockTests {
         )
         let hiddenReminder = NotificationPrivacy.apply(to: reminder, store: makeStore(enabled: true))
         #expect(hiddenReminder.title == "Splt")
-        #expect(hiddenReminder.body == NotificationPrivacy.genericBody)
+        // nothing changed for a reminder you set, so it has its own line
+        #expect(hiddenReminder.body == "A reminder you set is due.")
         #expect(hiddenReminder.link == reminder.link)
     }
 }

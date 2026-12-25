@@ -39,22 +39,24 @@ struct FormSheetContent: View {
                 groupCurrencyCode: model.groupCurrencyCode
             )
         case .more:
-            MoreOptionsSheet(model: model).navigationTitle("More Options")
+            MoreOptionsSheet(model: model).navigationTitle("More")
         case .items:
             Form { ItemizedSplitEditor(model: model) }.paperBackground().navigationTitle("Items")
         case .people:
             PeopleSheet(model: model).navigationTitle("People")
         }
     }
+}
 
-    static func detents(for sheet: FormSheet) -> Set<PresentationDetent> {
+/// Half the screen for the short sheets, and all of it for the two long lists.
+struct FormSheetHeight: ViewModifier {
+    let sheet: FormSheet
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
         switch sheet {
-        case .category: [.medium, .large]
-        case .date: [.medium, .large]
-        case .note: [.medium]
-        case .receipt: [.medium, .large]
-        case .repeating, .items, .people: [.medium, .large]
-        case .currency, .more: [.large]
+        case .currency, .more: content.presentationDetents([.large])
+        case .category, .date, .note, .receipt, .repeating, .items, .people: content.halfHeightSheet()
         }
     }
 }
@@ -67,12 +69,12 @@ private struct CategorySheet: View {
 
     /// At accessibility sizes each category gets the full width, so its name does not break mid word.
     private var columns: [GridItem] {
-        [typeSize.isAccessibilitySize ? GridItem(.flexible()) : GridItem(.adaptive(minimum: 96), spacing: 10)]
+        [typeSize.isAccessibilitySize ? GridItem(.flexible()) : GridItem(.adaptive(minimum: 88), spacing: 8)]
     }
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: columns, spacing: 10) {
+            LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(ExpenseCategory.allCases, id: \.self) { category in
                     let selected = category == model.category
                     Button {
@@ -80,25 +82,30 @@ private struct CategorySheet: View {
                         onDone()
                     } label: {
                         VStack(spacing: 6) {
-                            Image(systemName: selected ? "checkmark.circle.fill" : category.symbolName).font(.title2)
+                            Image(systemName: category.symbolName).font(.title2)
                             Text(category.title).font(.caption.weight(.medium)).lineLimit(typeSize.isAccessibilitySize ? nil : 2).multilineTextAlignment(.center)
                             if category == model.suggestedCategory, !selected {
-                                Text("Suggested").font(.caption2)
+                                Text("Suggested").font(.caption2).foregroundStyle(Ink.secondary)
                             }
                         }
                         .frame(maxWidth: .infinity, minHeight: 72)
                         .padding(.vertical, 6)
+                        .foregroundStyle(selected ? Ink.paper : Ink.text)
+                        .background {
+                            if selected {
+                                RoundedRectangle(cornerRadius: Depth.controlRadius, style: .continuous).fill(Ink.text)
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: Depth.controlRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(selected ? Ink.text : Ink.secondary)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: Depth.controlRadius, style: .continuous)
-                            .strokeBorder(selected ? Ink.text : Ink.hairline, lineWidth: selected ? 1.5 : 1)
-                    }
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            .padding(20)
+            .padding(12)
+            // one card for the grid, as for a group's symbols
+            .cardSurface()
+            .padding(Depth.pageMargin)
         }
         .paperBackground()
     }
@@ -113,7 +120,7 @@ private struct DateSheet: View {
         ScrollView {
             DatePicker("Date", selection: $model.date, displayedComponents: .date)
                 .datePickerStyle(.graphical)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Depth.paperMargin)
         }
         .scrollBounceBehavior(.basedOnSize)
         .paperBackground()
@@ -127,15 +134,19 @@ private struct NoteSheet: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        TextField("Add a note", text: $model.note, axis: .vertical)
-            .lineLimit(3...10)
-            .focused($isFocused)
-            .padding(16)
-            .overlay { RoundedRectangle(cornerRadius: Depth.controlRadius, style: .continuous).strokeBorder(Ink.hairline) }
-            .padding(20)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .paperBackground()
-            .onAppear { isFocused = true }
+        // a card's row, as the note is in More
+        Form {
+            Section {
+                RaisedRows {
+                    TextField("Note", text: $model.note, prompt: Text("Add a note"), axis: .vertical)
+                        .lineLimit(3...10)
+                        .focused($isFocused)
+                }
+            }
+            .raisedSection()
+        }
+        .paperBackground()
+        .onAppear { isFocused = true }
     }
 }
 
@@ -159,15 +170,22 @@ private struct ReceiptSheet: View {
                         fileName: model.receipt.storedFileName, pendingImage: model.receipt.pendingImage,
                         store: model.dependencies.receipts, side: 160
                     )
-                    Button("Remove Receipt", role: .destructive) { model.clearReceipt() }
+                    Button(role: .destructive, action: model.clearReceipt) {
+                        Text("Remove Receipt").foregroundStyle(Ink.owe)
+                    }
                 }
                 HStack(spacing: 12) {
                     ReceiptActions(model: model)
                         .labelStyle(.titleAndIcon)
-                        .buttonStyle(.borderless)
+                        .buttonStyle(ReceiptActionButtonStyle())
                 }
                 if model.isScanning {
-                    HStack { ProgressView(); Text("Reading the receipt") }
+                    HStack {
+                        ProgressView()
+                        Text("Reading the receipt…")
+                            .foregroundStyle(Ink.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
             }
             .padding(20)
@@ -179,6 +197,16 @@ private struct ReceiptSheet: View {
         .onChange(of: model.isScanning) { was, now in
             if was, !now { onDone() }
         }
+    }
+}
+
+/// A receipt action on its own rather than in a card's row, which would give it a tap's height.
+private struct ReceiptActionButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -213,22 +241,13 @@ private struct PeopleSheet: View {
             Section {
                 RaisedRows {
                     ForEach(model.members) { person in
-                        let name = model.displayName(for: person.id)
-                        Toggle(isOn: Binding(
-                            get: { model.participants.contains(person.id) },
-                            set: { _ in
-                                Haptics.play(.tick)
-                                // the bar above the sheet moves as it does when someone is tapped on it
-                                Motion.perform(Motion.snappy) { model.toggleParticipant(person.id) }
-                            }
-                        )) {
-                            HStack(spacing: 12) {
-                                AvatarView(person: person, members: ids, size: 28)
-                                Text(name)
-                            }
+                        PersonSwitch(
+                            person: person, name: model.displayName(for: person.id), members: ids,
+                            isOn: model.participants.contains(person.id)
+                        ) {
+                            // the bar above the sheet moves as it does when someone is tapped on it
+                            Motion.perform(Motion.snappy) { model.toggleParticipant(person.id) }
                         }
-                        .tint(Ink.switchOn)
-                        .accessibilityLabel(name)
                     }
                 }
             } header: {
@@ -244,7 +263,7 @@ private struct PeopleSheet: View {
                     .headerActionStyle()
                     .accessibilityIdentifier("people-everyone")
                 }
-                .padding(.horizontal, Depth.pageMargin + 4)
+                .paperHeader(hasAction: true)
             }
             .raisedSection()
         }

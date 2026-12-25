@@ -55,6 +55,7 @@ struct FriendSuggestionRows: View {
         if offersNewPerson {
             Button(action: addNewPerson) {
                 Label("Add “\(typedName)” as New Person", systemImage: "person.badge.plus")
+                    .labelStyle(.cardRow)
                     .foregroundStyle(Ink.text)
             }
             .accessibilityIdentifier("member-suggestion-new")

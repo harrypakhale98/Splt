@@ -14,33 +14,36 @@ struct ShareBreakdownSection: View {
                     if let breakdown = line.breakdown {
                         ExpandableShareRow(model: model, line: line, breakdown: breakdown)
                     } else {
-                        ShareLineRow(model: model, line: line)
+                        PersonAmountRow(person: line.person, members: model.memberIDs, name: line.name, money: line.share)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(line.spokenText(locale: locale))
                     }
                 }
             }
         } header: {
-            SectionHeader("Split · \(SplitMethod(expense.split).title)").plainListHeader()
+            SectionHeader("Split · \(SplitMethod(expense.split).title)").paperHeader()
         }
     }
 }
 
-private struct ShareLineRow: View {
-    let model: ExpenseDetailModel
-    let line: ShareLine
+/// One person and an amount: their share, or what they paid. A refund keeps its minus sign.
+struct PersonAmountRow: View {
+    let person: Person
+    let members: [PersonID]
+    let name: String
+    let money: Money
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // large text has no room beside the name, so the share goes underneath it
+        // large text has no room beside the name, so the amount goes underneath it
         let stacked = typeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
-        HStack {
-            AvatarView(person: line.person, members: model.memberIDs, size: 28)
+        HStack(spacing: 12) {
+            AvatarView(person: person, members: members, size: 28)
             layout {
-                Text(line.name)
+                Text(name)
                 if !stacked { Spacer(minLength: 8) }
-                SignedAmount(money: line.share).font(Typeface.figure)
+                SignedAmount(money: money).font(Typeface.figure)
             }
             if stacked { Spacer(minLength: 0) }
         }
@@ -62,10 +65,8 @@ private struct ExpandableShareRow: View {
                 Motion.perform(Motion.smooth) { isExpanded.toggle() }
             } label: {
                 HStack {
-                    ShareLineRow(model: model, line: line)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote)
-                        .foregroundStyle(Ink.secondary)
+                    PersonAmountRow(person: line.person, members: model.memberIDs, name: line.name, money: line.share)
+                    RowChevron()
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                 }
                 .contentShape(Rectangle())
@@ -89,7 +90,8 @@ private struct ExpandableShareRow: View {
                 }
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
-                .padding(.leading, 36)
+                // under the name: the disc's 28 points and the gap after it
+                .padding(.leading, 40)
             }
         }
     }
@@ -117,7 +119,7 @@ struct SignedAmount: View {
     /// The amount as shown, with a minus sign when it takes money off.
     nonisolated static func text(_ money: Money, isDeduction: Bool = false, locale: Locale) -> String {
         let magnitude = MoneyFormatting.magnitudeString(money, locale: locale)
-        return isNegative(money, isDeduction: isDeduction) ? "\u{2212}" + magnitude : magnitude
+        return isNegative(money, isDeduction: isDeduction) ? MoneyFormatting.minus + magnitude : magnitude
     }
 
     /// The amount as VoiceOver reads it, saying "minus" where the text shows the sign.

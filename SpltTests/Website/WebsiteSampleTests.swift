@@ -63,10 +63,14 @@ struct WebsiteSampleTests {
         func arcs(_ scene: OrbitScene) -> [[String: Any]] {
             scene.arcs.map { ["d": Self.path(Self.outline($0.geometry)), "hue": hue[$0.transfer.debtor] ?? 0] }
         }
+        // in the app's list only your own payments take a direction's color
+        func tone(_ transfer: OrbitTransfer) -> String {
+            transfer.debtor == me.id ? "owe" : transfer.creditor == me.id ? "owed" : ""
+        }
         func rows(_ debts: [Debt]) -> [[String: Any]] {
             debts.map(OrbitTransfer.init)
                 .sorted { $0.amount.minorUnits != $1.amount.minorUnits ? $0.amount.minorUnits > $1.amount.minorUnits : $0.id < $1.id }
-                .map { ["text": board.sentence(for: $0), "amount": Self.money($0.amount)] }
+                .map { ["text": board.sentence(for: $0), "amount": Self.money($0.amount), "tone": tone($0)] }
         }
         // widest at the bottom, as the ring draws them, so thin arcs stay on top
         let morph: [[String: Any]] = OrbitMorph.pairs(from: oldScene.transfers, to: newScene.transfers)

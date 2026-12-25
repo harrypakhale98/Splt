@@ -26,7 +26,6 @@ private struct ExpenseDetailScreen: View {
     @State private var picksItems = false
     @State private var confirmsDelete = false
     @State private var translating: String?
-    @State private var deleteCount = 0
 
     init(expenseID: ExpenseID, services: DataServices) {
         _model = State(initialValue: ExpenseDetailModel(expenseID: expenseID, services: services))
@@ -44,12 +43,11 @@ private struct ExpenseDetailScreen: View {
             } else if let expense = model.expense {
                 content(expense)
             } else {
-                ProgressView()
+                // it loads from this iPhone at once, so there is nothing to wait for
+                Ink.paper.ignoresSafeArea()
             }
         }
-        .navigationTitle(model.expense?.title ?? String(localized: "Expense"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.hidden, for: .tabBar)
+        .namedInBar(model.expense?.title ?? String(localized: "Expense"))
         .toolbar { toolbar }
         // an alert, since the menu that asks has closed and leaves a dialog nothing to point at
         .alert("Delete Expense?", isPresented: $confirmsDelete) {
@@ -81,7 +79,6 @@ private struct ExpenseDetailScreen: View {
         .translationPresentation(isPresented: Binding(
             get: { translating != nil }, set: { if !$0 { translating = nil } }
         ), text: translating ?? "")
-        .haptic(.warning, trigger: deleteCount)
     }
 
     /// Deletes once the question has left the screen, since the alert for a failure can't open while it is closing.
@@ -90,8 +87,7 @@ private struct ExpenseDetailScreen: View {
             await PresentedScreens.waitForAlertToClose()
             // a delete that failed shows its alert, with no haptic or announcement saying it worked
             guard !model.isDeleted, model.delete() else { return }
-            deleteCount += 1
-            AccessibilityNotification.Announcement(String(localized: "Expense deleted")).post()
+            DeletionFeedback.give(String(localized: "Expense deleted"))
         }
     }
 
@@ -105,8 +101,16 @@ private struct ExpenseDetailScreen: View {
                             Text(text)
                                 .font(.subheadline)
                                 .foregroundStyle(Ink.secondary)
-                            Button("OK") { model.dismissConflictNote() }
-                                .font(.subheadline.weight(.semibold))
+                            // the label fills a 44 point target, so a tap finds the button and not just its word
+                            Button {
+                                model.dismissConflictNote()
+                            } label: {
+                                Text("OK")
+                                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .buttonStyle(.borderless)
                         }
                     }
                 }
@@ -121,7 +125,7 @@ private struct ExpenseDetailScreen: View {
                 Section {
                     RaisedRows { Text(expense.note.drawable) }
                 } header: {
-                    SectionHeader("Note").plainListHeader()
+                    SectionHeader("Note").paperHeader()
                 }
             }
             if model.isPartOfRecurring, let groupID = expense.groupID {
@@ -129,10 +133,11 @@ private struct ExpenseDetailScreen: View {
                     RaisedRows {
                         NavigationLink(value: Route.recurringExpenses(groupID.rawValue)) {
                             Label("Part of a recurring expense", systemImage: "arrow.triangle.2.circlepath")
+                                .labelStyle(.cardRow)
                         }
                     }
                 } header: {
-                    SectionHeader("Repeats").plainListHeader()
+                    SectionHeader("Repeats").paperHeader()
                 }
             }
             CommentsSection(model: model) { translating = $0 }
@@ -141,10 +146,19 @@ private struct ExpenseDetailScreen: View {
         .listStyle(.plain)
         .listRowSeparatorTint(Ink.hairline)
         .paperBackground()
-        .safeAreaBar(edge: .bottom) {
+        // an inset and not a bar, whose blur would wash out the rows between the banner and the tab bar
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.isDeleted {
-                DeletedBanner(undo: model.canRestore ? { model.undoDelete() } : nil)
-                    .motionTransition(.move(edge: .bottom).combined(with: .opacity))
+                // no button when the expense can't come back, because you left its group or the group was deleted
+                UndoBanner(
+                    message: String(localized: "Expense deleted"),
+                    actionTitle: model.wasDeletedHere ? "Undo" : "Restore",
+                    undo: model.canRestore ? { model.undoDelete() } : nil
+                )
+                // as far in as the tab bar under it, where Settle Up's Undo sits
+                .padding(.horizontal, Depth.paperMargin)
+                .padding(.bottom, 8)
+                .motionTransition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .motion(Motion.settle, value: model.isDeleted)
@@ -172,29 +186,6 @@ private struct ExpenseDetailScreen: View {
                 }
             }
         }
-    }
-}
-
-private struct DeletedBanner: View {
-    /// Nil when the expense can't come back, because you left its group or the group was deleted.
-    let undo: (() -> Void)?
-
-    var body: some View {
-        HStack {
-            Label("Expense deleted", systemImage: "trash")
-            Spacer(minLength: 8)
-            if let undo {
-                Button("Undo", action: undo)
-                    .font(.body.weight(.medium))
-            }
-        }
-        .frame(minHeight: 44)
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .cardSurface()
-        .padding(.horizontal, Depth.pageMargin)
-        .padding(.bottom, 8)
-        .accessibilityElement(children: .contain)
     }
 }
 

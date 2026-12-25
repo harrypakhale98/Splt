@@ -10,6 +10,10 @@ button is a label for a checkbox, and the styles do the rest.
   <p class="try-lead">Pay {{ s.receiver.name }} back the way you already do, then record it in Splt.</p>
   <div class="settle-stage">
     <svg class="stage" viewBox="0 0 {{ s.width }} {{ s.height }}" aria-hidden="true">
+      <defs>
+        <radialGradient id="settle-sheen" cx=".32" cy=".22" r=".85" fx=".32" fy=".22"><stop class="lit" offset="0"/><stop class="clear" offset=".5"/><stop class="dim" offset="1"/></radialGradient>
+        <radialGradient id="settle-cast"><stop class="cast" offset=".88"/><stop class="gone" offset="1"/></radialGradient>
+      </defs>
       <rect class="closing-ring" x="{{ s.ringX }}" y="{{ s.ringY }}" width="{{ s.ringWidth }}" height="{{ s.ringHeight }}" rx="{{ s.ringHeight | divided_by: 2.0 }}" pathLength="1"/>
       <g transform="translate({{ s.middle }} {{ s.row }})">
         <g class="contract">
@@ -19,9 +23,13 @@ button is a label for a checkbox, and the styles do the rest.
       </g>
       <circle class="dot" cx="{{ s.middle }}" cy="{{ s.row }}" r="6"/>
       <circle class="knob" cx="{{ s.knobX }}" cy="{{ s.knobY }}" r="13"/>
+      <circle cx="{{ s.payer.x }}" cy="{{ s.row | plus: 1 }}" r="21.2" fill="url(#settle-cast)"/>
       <circle class="node hue-{{ s.payer.hue }}" cx="{{ s.payer.x }}" cy="{{ s.row }}" r="20"/>
+      <circle cx="{{ s.payer.x }}" cy="{{ s.row }}" r="20" fill="url(#settle-sheen)"/>
       <text class="initials" x="{{ s.payer.x }}" y="{{ s.row }}" font-size="16">{{ s.payer.initials }}</text>
+      <circle cx="{{ s.receiver.x }}" cy="{{ s.row | plus: 1 }}" r="21.2" fill="url(#settle-cast)"/>
       <circle class="node hue-{{ s.receiver.hue }}" cx="{{ s.receiver.x }}" cy="{{ s.row }}" r="20"/>
+      <circle cx="{{ s.receiver.x }}" cy="{{ s.row }}" r="20" fill="url(#settle-sheen)"/>
       <text class="initials" x="{{ s.receiver.x }}" y="{{ s.row }}" font-size="16">{{ s.receiver.initials }}</text>
     </svg>
     <p class="headline">{{ s.headline }}</p>

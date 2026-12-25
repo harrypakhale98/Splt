@@ -23,7 +23,7 @@ struct ReceiptSection: View {
                             Button {
                                 showsFullScreen = true
                             } label: {
-                                HStack {
+                                HStack(spacing: 12) {
                                     ReceiptThumbnail(fileName: fileName, store: store, side: 88)
                                     Text("View Receipt")
                                     Spacer()
@@ -37,6 +37,7 @@ struct ReceiptSection: View {
                         } else {
                             // another phone took it; sync brings it, so this is a wait, not an error
                             Label("The receipt photo hasn't arrived on this iPhone yet.", systemImage: "icloud.and.arrow.down")
+                                .labelStyle(.cardRow)
                                 .foregroundStyle(Ink.secondary)
                         }
                     }
@@ -50,7 +51,7 @@ struct ReceiptSection: View {
                     }
                 }
             } header: {
-                SectionHeader("Receipt").plainListHeader()
+                SectionHeader("Receipt").paperHeader()
             }
         }
     }
@@ -108,7 +109,7 @@ struct FullScreenReceiptView: View {
                     EmptyStateView(
                         title: "Receipt Unavailable",
                         systemImage: "doc.text.image",
-                        description: "The receipt photo couldn't be opened."
+                        description: "The receipt photo couldn't be opened. Close it and try again."
                     )
                 } else {
                     Color.clear

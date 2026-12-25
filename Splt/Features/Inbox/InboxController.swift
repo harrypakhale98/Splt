@@ -108,7 +108,7 @@ final class InboxController {
         if inbox.link(payment.id, to: expense, services: services) {
             show(notice(
                 for: payment, .linked(expense.id, earlier: waiting.expenseID), before: before,
-                message: String(localized: "Already added as \(expense.title).")
+                message: String(localized: "Already added as \(expense.title)")
             ))
         } else {
             errorTitle = String(localized: "Couldn't Finish")
@@ -172,6 +172,17 @@ final class InboxController {
         if !opened { router.present(.newGroup) }
     }
 
+    /// Opens the trip's Wrap Up sheet the widget or a notification linked to. The list is worked out again first: the
+    /// reminder fires the moment the wrap-up opens, so an older look has none. One no longer on offer opens nothing.
+    func openLinkedWrapUp(router: Router) {
+        closeSheets(for: router)
+        guard let id = router.pendingWrapUp else { return }
+        router.pendingWrapUp = nil
+        inbox.reload()
+        update()
+        wrapping = review?.wrapUps.first { $0.trip.id.rawValue == id }
+    }
+
     // The swipes below update the list straight away rather than on the screen's next pass, so a row
     // leaves in the same animation as the swipe that removed it.
     func quickSplit(_ row: InboxReview.Row) {
@@ -187,7 +198,7 @@ final class InboxController {
                 // as it was stored, so Undo can tell whether anyone has changed it since
                 let saved = (try? services.expenses.expense(id: expense.id)) ?? expense
                 let name = SplitTargetName.of(target, services: services)
-                show(notice(for: row.payment, .split(saved), before: before, message: String(localized: "Split with \(name).")))
+                show(notice(for: row.payment, .split(saved), before: before, message: String(localized: "Split with \(name)")))
             }
         } catch let added as AlreadyAddedError {
             ask(about: row, match: added.match, splittingInto: target)
@@ -205,11 +216,11 @@ final class InboxController {
         let muted = inbox.dismiss(row.payment.id)
         if wasWaiting, inbox.payment(id: row.payment.id)?.status == .pending {
             errorTitle = String(localized: "Couldn't Save")
-            errorMessage = String(localized: "Splt couldn't save that. Try again.")
+            errorMessage = String(localized: "The payment couldn't be saved. Try again.")
         } else if wasWaiting {
             let message = muted
                 ? String(localized: "Splt won't ask about \(row.payment.merchant) again.")
-                : String(localized: "Marked Mine.")
+                : String(localized: "Marked Mine")
             show(notice(for: row.payment, .kept, before: before, message: message))
         }
         update()

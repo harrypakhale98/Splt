@@ -14,6 +14,8 @@ struct SettleUpSheet: View {
         } else {
             NavigationStack {
                 EmptyStateView.dataUnavailable
+                    .navigationTitle("Settle Up")
+                    .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Close", role: .close) { dismiss() }
@@ -70,7 +72,7 @@ private struct SettleUpContent: View {
                         offline
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Depth.paperMargin)
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -78,12 +80,7 @@ private struct SettleUpContent: View {
             .navigationTitle("Settle Up")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !hasRecorded {
-                    recordBar
-                        .motionTransition(.opacity)
-                }
-            }
+            .bottomBar(isShown: !hasRecorded) { recordButton }
             .task(id: model.receipt?.id) { await runCeremony() }
             .alert(errorTitle, isPresented: errorBinding) {
                 Button("OK", role: .cancel) {}
@@ -132,21 +129,14 @@ private struct SettleUpContent: View {
         model.debts.count > 1 ? "Couldn't Record Payments" : "Couldn't Record Payment"
     }
 
-    /// The button rides on paper, so the form scrolls underneath it instead of showing through.
-    private var recordBar: some View {
+    private var recordButton: some View {
         Button(action: record) {
             Text(recordTitle)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .buttonStyle(PrimaryButtonStyle())
         .disabled(!model.canRecord)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity)
-        .background(Ink.paper, ignoresSafeAreaEdges: .bottom)
-        .overlay(alignment: .top) { Divider().overlay(Ink.hairline) }
     }
 
     // MARK: Ceremony

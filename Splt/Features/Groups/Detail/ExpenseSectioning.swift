@@ -24,6 +24,13 @@ struct ExpenseSection: Identifiable, Equatable, Sendable {
         }
         return Money(minorUnits: units, currencyCode: code)
     }
+
+    /// The total as its heading prints it. Refunds can outweigh the spending, and then it keeps its minus
+    /// sign, as the rows under it do.
+    @MainActor
+    func totalText(locale: Locale) -> String? {
+        total.map { SignedAmount.text($0, locale: locale) }
+    }
 }
 
 enum ExpenseSectioning {

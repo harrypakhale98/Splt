@@ -12,6 +12,7 @@ struct GroupDetailView: View {
             GroupDetailContent(groupID: groupID, services: services)
         } else {
             EmptyStateView.dataUnavailable
+                .navigationTitle("Group")
                 .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -60,9 +61,7 @@ private struct GroupDetailContent: View {
                     }
                     content
                 }
-                .navigationTitle(model.title)
-                .navigationBarTitleDisplayMode(.inline)
-                .listSectionSpacing(10)
+                .namedInBar(model.title)
                 .paperBackground()
                 // every switch, from the picker, a bar on Spending or a search, is the same cross-fade
                 // under a picker that stays put
@@ -154,31 +153,24 @@ private struct GroupDetailContent: View {
 
         Section {
             Group {
-            if typeSize.isAccessibilitySize {
-                Picker("Show", selection: $model.segment) {
-                    ForEach(GroupDetailViewModel.Segment.allCases) { Text($0.title).tag($0) }
+                if typeSize.isAccessibilitySize {
+                    ViewMenu("Show", options: GroupDetailViewModel.Segment.allCases, selection: $model.segment) { Text($0.title) }
+                } else {
+                    Picker("Show", selection: $model.segment) {
+                        ForEach(GroupDetailViewModel.Segment.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .accessibilityLabel("Show")
-            } else {
-                Picker("Show", selection: $model.segment) {
-                    ForEach(GroupDetailViewModel.Segment.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
-            }
+            // on both kinds, or the menu would sit in a box of the system's own grey
+            .paperRow(top: 4)
             .id(Self.listTop)
             // only while offline, so changes made here are known to be safe until they sync
             if let offline = OfflineNote.current {
-                offline
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 0, trailing: 20))
+                offline.paperRow(top: 0)
             }
         }
+        .raisedSection()
     }
 
     private static let listTop = "group-list-top"
@@ -198,7 +190,10 @@ private struct GroupDetailContent: View {
     @ViewBuilder
     private var expensesContent: some View {
         let sections = model.sections
-        if model.filter.isFiltering {
+        let query = model.filter.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        // with nothing left to show, the line below says so and offers the same button
+        let isFilteredOut = sections.isEmpty && query.isEmpty && !model.expenses.isEmpty
+        if model.filter.isFiltering, !isFilteredOut {
             Section {
                 // says what the list is narrowed to, so a tap on a chart never leaves you guessing
                 HStack(spacing: 12) {
@@ -223,13 +218,16 @@ private struct GroupDetailContent: View {
             Section {
                 NewerVersionNote(count: model.unreadableCount)
             }
+            .raisedSection()
         }
         if model.expenses.isEmpty, model.isJustYou {
             Section {
                 GroupPaperNote("Add the people you split with.")
             }
+            .raisedSection()
             Section {
                 addPeopleButton
+                    .labelStyle(.cardRow)
                     .raisedRow()
             }
             .raisedSection()
@@ -237,23 +235,25 @@ private struct GroupDetailContent: View {
             Section {
                 GroupPaperNote("Add the first expense to start splitting.")
             }
+            .raisedSection()
+        } else if isFilteredOut {
+            Section {
+                NothingMatchesNote { model.filter.clearFilters() }
+            }
+            .raisedSection()
         } else if sections.isEmpty {
             Section {
-                let query = model.filter.query.trimmingCharacters(in: .whitespacesAndNewlines)
-                if query.isEmpty {
-                    GroupPaperNote("No expenses match these filters.")
-                } else {
-                    EmptyStateView.search(query: query)
-                        .listRowBackground(Color.clear)
-                }
+                EmptyStateView.search(query: query)
+                    .paperRow()
             }
+            .raisedSection()
         } else {
             ForEach(sections) { section in
                 Section {
                     RaisedRows {
                         ForEach(section.expenses) { expense in
                             NavigationLink(value: Route.expense(expense.id.rawValue)) {
-                                GroupExpenseRow(
+                                ExpenseRowView(
                                     expense: expense, summary: model.rowSummary(for: expense),
                                     memberIDs: model.group?.memberIDs ?? [], showsDate: model.rowsShowDates
                                 )
@@ -268,7 +268,8 @@ private struct GroupDetailContent: View {
                         Text(model.sectionTitle(section, locale: locale))
                         if !typeSize.isAccessibilitySize { Spacer() }
                         if let total = section.total {
-                            Text(MoneyFormatting.string(total, locale: locale))
+                            Text(section.totalText(locale: locale) ?? "")
+                                .accessibilityLabel(SignedAmount.spoken(total, locale: locale))
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
@@ -276,7 +277,7 @@ private struct GroupDetailContent: View {
                         }
                     }
                     .sectionHeaderStyle()
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                    .paperHeader()
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                 }
@@ -294,12 +295,6 @@ private struct GroupDetailContent: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            Text(model.title)
-                .font(.headline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
         ToolbarItemGroup(placement: .primaryAction) {
             if model.segment == .expenses { filterMenu }
             Button("Add Expense", systemImage: "plus") {
@@ -315,7 +310,7 @@ private struct GroupDetailContent: View {
             if let group = model.group, group.memberIDs.contains(where: { $0 != model.me?.id }) {
                 Button("Share as a Link", systemImage: "square.and.arrow.up") { showsBalanceLink = true }
             }
-            Button("Activity", systemImage: "list.bullet.rectangle") {
+            Button("Activity", systemImage: "clock") {
                 router.push(.groupActivity(model.groupID.rawValue))
             }
             Button("Recurring Expenses", systemImage: "arrow.triangle.2.circlepath") {
@@ -351,9 +346,9 @@ private struct GroupDetailContent: View {
                 showsCustomRange = true
             } label: {
                 if model.filter.period == .custom {
-                    Label("Custom Range…", systemImage: "checkmark")
+                    Label("Custom Range", systemImage: "checkmark")
                 } else {
-                    Text("Custom Range…")
+                    Text("Custom Range")
                 }
             }
             if model.filter.isFiltering {
@@ -362,12 +357,19 @@ private struct GroupDetailContent: View {
                 }
             }
         } label: {
-            Label(
-                "Filter",
-                systemImage: model.filter.isFiltering
+            // the filled icon is the only sign of a filter, so VoiceOver hears what it narrows the list to, as
+            // in Activity
+            Label {
+                if let filter = model.filterDescription(locale: locale) {
+                    Text("Filter: \(filter)", comment: "VoiceOver, a filter button while a filter is on. The placeholder is what it shows, such as a group's name or \"Paid by you\".")
+                } else {
+                    Text("Filter")
+                }
+            } icon: {
+                Image(systemName: model.filter.isFiltering
                     ? "line.3.horizontal.decrease.circle.fill"
-                    : "line.3.horizontal.decrease.circle"
-            )
+                    : "line.3.horizontal.decrease.circle")
+            }
         }
     }
 
@@ -431,7 +433,7 @@ private struct DateRangeSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .halfHeightSheet()
     }
 }
 
@@ -448,9 +450,32 @@ struct GroupPaperNote: View {
             .font(.subheadline)
             .foregroundStyle(Ink.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+            .paperRow()
+    }
+}
+
+/// What a list says when its filters hide everything: one line, and the way out. In a group and in Activity.
+struct NothingMatchesNote: View {
+    let clear: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Nothing matches these filters.")
+                .foregroundStyle(Ink.secondary)
+            Button {
+                Motion.perform(Motion.smooth, clear)
+            } label: {
+                Text("Clear Filters")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Ink.text)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .paperRow()
     }
 }
 

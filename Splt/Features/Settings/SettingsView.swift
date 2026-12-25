@@ -47,7 +47,7 @@ struct SettingsSections: View {
                     .onAppear(perform: refreshLock)
             }
         } header: {
-            SectionHeader("Preferences").plainListHeader()
+            SectionHeader("Preferences").paperHeader()
         } footer: {
             // nothing at all when there is nothing to say, so no empty element is left for VoiceOver
             if permission.isBlocked || !lockAvailable || preferences.biometricLockEnabled {
@@ -56,16 +56,11 @@ struct SettingsSections: View {
                     if permission.isBlocked { NotificationsOffNote() }
                     if !lockAvailable {
                         Text("Set a passcode on your iPhone to lock Splt with \(lockKind.name).")
-                            .font(.footnote)
-                            .sectionFooterStyle()
                     } else if preferences.biometricLockEnabled {
-                        Text("Splt asks for \(lockKind.name) when you open it, and again if you have been away for more than \(Int(AppLock.gracePeriod)) seconds.")
-                            .font(.footnote)
-                            .sectionFooterStyle()
+                        Text("Splt asks for \(lockKind.name) when you open it, and again if you've been away for more than \(Int(AppLock.gracePeriod)) seconds. It also keeps names and amounts out of notifications, widgets and Spotlight. Siri and Shortcuts won't offer the names of your friends or groups.")
                     }
                 }
-                .listRowBackground(Ink.paper)
-                .listRowSeparator(.hidden)
+                .paperFooter()
             }
         }
         .paperSection()
@@ -83,7 +78,7 @@ struct SettingsSections: View {
                 }
             }
         } header: {
-            SectionHeader("Data").plainListHeader()
+            SectionHeader("Data").paperHeader()
         }
         .paperSection()
 
@@ -106,7 +101,7 @@ struct SettingsSections: View {
                 .accessibilityIdentifier("account.welcomeTour")
             }
         } header: {
-            SectionHeader("About").plainListHeader()
+            SectionHeader("About").paperHeader()
         }
         .paperSection()
     }
@@ -138,8 +133,8 @@ struct SettingsSections: View {
 
 extension View {
     /// A plain List section without the lines around it. It sets no row background, which would replace the
-    /// card behind raised rows, so a footer brings its own: `.listRowBackground(Ink.paper)` and
-    /// `.listRowSeparator(.hidden)`. Without them a plain list in a sheet backs it with a lighter band.
+    /// card behind raised rows, so a footer brings its own with `paperFooter()`. Without it a plain list in a
+    /// sheet backs the note with a lighter band.
     func paperSection() -> some View {
         listSectionSeparator(.hidden)
     }

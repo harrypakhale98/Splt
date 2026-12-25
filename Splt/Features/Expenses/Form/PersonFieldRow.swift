@@ -28,7 +28,7 @@ struct PersonFieldRow<Field: View>: View {
     }
 
     private var label: some View {
-        HStack {
+        HStack(spacing: 12) {
             AvatarView(person: person, members: members, size: 28)
                 .accessibilityHidden(true)
             Text(name)

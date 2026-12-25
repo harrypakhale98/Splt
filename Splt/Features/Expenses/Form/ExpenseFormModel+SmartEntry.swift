@@ -499,34 +499,34 @@ extension ExpenseFormModel {
             let data = await load()
             guard !Task.isCancelled else { return }
             guard let data else {
-                model.scanNotice = String(localized: "That photo couldn't be loaded.")
+                model.scanNotice = String(localized: "That photo couldn't be read. Try another one.")
                 return
             }
-            await model.read(pages: [data], unreadable: String(localized: "That image couldn't be read."))
+            await model.read(pages: [data], unreadable: String(localized: "That photo couldn't be read. Try another one."))
         }
     }
 
     /// Scans a photo given as image data.
     func importReceipt(imageData: Data) async {
-        await scan { await $0.read(pages: [imageData], unreadable: String(localized: "That image couldn't be read.")) }
+        await scan { await $0.read(pages: [imageData], unreadable: String(localized: "That photo couldn't be read. Try another one.")) }
     }
 
     /// Scans the pages of a document camera result, in reading order.
     func importReceipt(pageImages: [UIImage]) async {
         await scan { model in
             let pages = await Self.encoded(pageImages)
-            await model.read(pages: pages, unreadable: String(localized: "That scan couldn't be read."))
+            await model.read(pages: pages, unreadable: String(localized: "That scan couldn't be read. Try again."))
         }
     }
 
     /// Scans the pages of a document camera result, given as image data in reading order.
     func importReceipt(pages: [Data]) async {
-        await scan { await $0.read(pages: pages, unreadable: String(localized: "That scan couldn't be read.")) }
+        await scan { await $0.read(pages: pages, unreadable: String(localized: "That scan couldn't be read. Try again.")) }
     }
 
     /// The document camera stopped with an error, and closes.
     func scannerFailed() {
-        scanNotice = String(localized: "That scan couldn't be read.")
+        scanNotice = String(localized: "That scan couldn't be read. Try again.")
     }
 
     /// Runs one scan at a time: another one is ignored while it lasts, so its items are never overwritten.
@@ -630,7 +630,7 @@ extension ExpenseFormModel {
             setAmount(amount)
         }
         var notice = parsed.isConsistent
-            ? String(localized: "Scanned \(charged.count) items. Tap people under each item to assign it.")
+            ? String(localized: "Scanned \(charged.count) items. Choose who had each one.")
             : String(localized: "Scanned \(charged.count) items. The numbers don't fully add up, so check them against the receipt.")
         // the date moves quietly otherwise, and a misread one would file the expense on the wrong day
         if let changedDay {

@@ -12,24 +12,18 @@ struct GroupMenu: View {
             Menu {
                 Section("Group") {
                     ForEach(groups) { group in
-                        Button {
+                        // the menu ticks it by itself, so the names line up. A picker here would drop the heading
+                        Toggle(group.name, isOn: Binding(get: { group.id == current.id }, set: { _ in
                             model.switchGroup(to: group.id)
-                        } label: {
-                            if group.id == current.id {
-                                Label(group.name, systemImage: "checkmark")
-                            } else {
-                                Text(group.name)
-                            }
-                        }
+                        }))
+                        .tint(Ink.switchOn)
                     }
                 }
             } label: {
                 HStack(spacing: 4) {
                     Text(current.name)
                         .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption2)
-                        .accessibilityHidden(true)
+                    RowChevron(kind: .choices)
                 }
                 .font(.subheadline)
                 .foregroundStyle(Ink.secondary)

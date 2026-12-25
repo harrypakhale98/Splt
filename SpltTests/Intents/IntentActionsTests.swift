@@ -75,6 +75,20 @@ struct IntentActionsTests {
         #expect(balance.total == [usdAmount(400)])
     }
 
+    @Test func saysAnExpenseIsWithAFriendAndToAGroup() throws {
+        let fixture = try Fixture()
+        let actions = actions(fixture)
+        let coffee = try actions.addExpense(title: "Coffee", amount: 8, group: nil, friend: fixture.sam.id.rawValue)
+        #expect(coffee.sentence(locale: english) == "Added Coffee, $8.00, with Sam.")
+        let pizza = try actions.addExpense(title: "Pizza", amount: 30, group: fixture.group.id.rawValue, friend: nil)
+        #expect(pizza.sentence(locale: english) == "Added Pizza, $30.00, to Flat.")
+    }
+
+    @Test func aFailedSaveNamesWhatWasNotSaved() {
+        #expect(String(localized: IntentError(.saveFailed).localizedStringResource) == "The expense couldn't be saved. Try again.")
+        #expect(String(localized: IntentError.paymentNotSaved.localizedStringResource) == "The payment couldn't be saved. Try again.")
+    }
+
     @Test func refusesBadInput() throws {
         let fixture = try Fixture()
         let actions = actions(fixture)
@@ -120,7 +134,7 @@ struct IntentActionsTests {
         let fixture = try Fixture()
         let actions = actions(fixture)
         #expect(try actions.balanceSentence(friend: nil, group: fixture.group.id.rawValue, locale: english) == "You're settled up in Flat.")
-        #expect(try actions.balanceSentence(friend: nil, group: nil, locale: english) == "You're all settled up.")
+        #expect(try actions.balanceSentence(friend: nil, group: nil, locale: english) == "You're settled up.")
         try fixture.addExpense("Dinner", cents: 3000)
         #expect(try actions.balanceSentence(friend: nil, group: fixture.group.id.rawValue, locale: english) == "In Flat, you're owed $20.00.")
         #expect(try actions.balanceSentence(friend: nil, group: nil, locale: english) == "You're owed $20.00.")
@@ -205,6 +219,91 @@ struct IntentEntityTests {
         #expect(entity.name == "Maya Chen")
         let group = SplitGroup(name: "Trip", currencyCode: "EUR")
         #expect(GroupEntity(group).id == group.id.rawValue)
+    }
+
+    // MARK: With the Face ID lock on
+
+    /// The words the system can show or say for an entity.
+    private func words(_ display: DisplayRepresentation) -> [String] {
+        [display.title, display.subtitle].compactMap { $0.map { String(localized: $0) } }
+    }
+
+    @Test func withTheLockOnNoFriendIsOfferedOrNamed() throws {
+        let fixture = try Fixture()
+        let store = isolatedDefaults(), visibility = FriendVisibilityStore(defaults: isolatedDefaults())
+        let sam = fixture.sam.id.rawValue
+        func suggested() -> [String] {
+            IntentFriends.suggested(services: fixture.services, visibility: visibility, store: store).map(\.name).sorted()
+        }
+        func matching() throws -> [UUID] {
+            try IntentFriends.matching("sa", services: fixture.services, visibility: visibility, store: store).map(\.id)
+        }
+        func saved() -> [FriendEntity] {
+            IntentFriends.saved([sam], services: fixture.services, visibility: visibility, store: store)
+        }
+        #expect(suggested() == ["Priya", "Sam"])
+        #expect(try matching() == [sam])
+        #expect(saved().map(\.name) == ["Sam"])
+
+        store.set(true, forKey: Preferences.Key.biometricLockEnabled)
+        // nobody for the pickers and the "Settle up with" phrases
+        #expect(suggested().isEmpty)
+        // an error and not an empty answer, so a shortcut never goes on without the friend it asked for
+        #expect(throws: IntentError.self) { try matching() }
+        // a saved shortcut still finds its friend, with nothing about them
+        let hidden = saved()
+        #expect(hidden.map(\.id) == [sam])
+        #expect(hidden.map(\.name) == ["Hidden Friend"])
+        #expect(hidden.map { words($0.displayRepresentation) } == [["Hidden Friend", "Splt Is Locked"]])
+
+        store.set(false, forKey: Preferences.Key.biometricLockEnabled)
+        #expect(suggested() == ["Priya", "Sam"])
+        #expect(try matching() == [sam])
+        #expect(saved().map(\.name) == ["Sam"])
+    }
+
+    @Test func withTheLockOnNoGroupIsOfferedOrNamed() throws {
+        let fixture = try Fixture()
+        let store = isolatedDefaults(), left = LeftGroupsStore(defaults: isolatedDefaults())
+        let flat = fixture.group.id.rawValue
+        func suggested() -> [String] { IntentGroups.suggested(services: fixture.services, left: left, store: store).map(\.name) }
+        func matching() throws -> [UUID] { try IntentGroups.matching("fl", services: fixture.services, left: left, store: store).map(\.id) }
+        func saved() -> [GroupEntity] { IntentGroups.saved([flat], services: fixture.services, left: left, store: store) }
+        #expect(suggested() == ["Flat"])
+        #expect(try matching() == [flat])
+        #expect(saved().map(\.name) == ["Flat"])
+
+        store.set(true, forKey: Preferences.Key.biometricLockEnabled)
+        #expect(suggested().isEmpty)
+        #expect(throws: IntentError.self) { try matching() }
+        let hidden = saved()
+        #expect(hidden.map(\.id) == [flat])
+        #expect(hidden.map { words($0.displayRepresentation) } == [["Hidden Group", "Splt Is Locked"]])
+        // a Focus still sends payments to its group, and doesn't name it in Settings
+        let filter = SpltFocusFilter()
+        filter.group = hidden.first
+        #expect(!words(filter.displayRepresentation).joined().contains("Flat"))
+
+        store.set(false, forKey: Preferences.Key.biometricLockEnabled)
+        #expect(suggested() == ["Flat"])
+        #expect(saved().map(\.name) == ["Flat"])
+    }
+
+    /// A shortcut saved before the lock was turned on adds to its own group, never to the one used last.
+    @Test func aSavedShortcutKeepsItsGroupAndFriendWithTheLockOn() throws {
+        let fixture = try Fixture()
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        let defaults = isolatedDefaults(), store = isolatedDefaults()
+        defaults.set(fixture.group.id.description, forKey: ExpenseFormModel.lastGroupKey)
+        store.set(true, forKey: Preferences.Key.biometricLockEnabled)
+        let actions = IntentActions(services: fixture.services, now: { fixture.clock.start }, defaults: defaults)
+
+        let group = try #require(IntentGroups.saved([trip.id.rawValue], services: fixture.services, left: LeftGroupsStore(defaults: defaults), store: store).first)
+        #expect(try actions.addExpense(title: "Museum", amount: 20, group: group.id, friend: nil).groupName == "Trip")
+        let friend = try #require(IntentFriends.saved([fixture.sam.id.rawValue], services: fixture.services, visibility: FriendVisibilityStore(defaults: defaults), store: store).first)
+        #expect(try actions.addExpense(title: "Coffee", amount: 8, group: nil, friend: friend.id).groupName == "Sam")
+        #expect(try fixture.services.expenses.expenses(in: fixture.group.id).isEmpty)
     }
 
     @Test func settleUpOpensTheFriendThroughTheDeepLink() throws {

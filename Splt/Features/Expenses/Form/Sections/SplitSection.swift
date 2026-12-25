@@ -5,37 +5,35 @@ struct SplitSection: View {
     @Bindable var model: ExpenseFormModel
 
     var body: some View {
-        // no header: the first row already says "Split"
         Section {
             RaisedRows {
-                // Through the model, so the split is carried over as it is from the switcher, and with its animation.
-                Picker("Split", selection: Binding(get: { model.split.method }, set: { method in Motion.perform(Motion.snappy) { model.selectMethod(method) } })) {
-                    ForEach(SplitMethod.allCases) { method in
-                        Label(method.title, systemImage: method.symbolName).tag(method)
-                    }
+                // through the model, so the split is carried over as it is from the switcher above the bar
+                SplitMethodSwitcher(selection: model.split.method) { method in
+                    Motion.perform(Motion.snappy) { model.selectMethod(method) }
                 }
 
+                // in Items the people come from the items, so there is no one to add or take out here
                 if model.split.method != .itemized {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Split with")
-                            .font(.subheadline)
-                            .foregroundStyle(Ink.secondary)
-                        // the editor's rows below come and go as the picker above moves them
-                        PeopleChips(
-                            people: model.members, selected: model.participants,
-                            currentPerson: model.me?.id, toggle: { id in Motion.perform(Motion.snappy) { model.toggleParticipant(id) } }
-                        )
+                    ForEach(model.members) { person in
+                        PersonSwitch(
+                            person: person, name: model.displayName(for: person.id), members: model.members.map(\.id),
+                            isOn: model.participants.contains(person.id)
+                        ) {
+                            // the editor's rows below come and go as the picker above moves them
+                            Motion.perform(Motion.snappy) { model.toggleParticipant(person.id) }
+                        }
                     }
                 }
             }
+        } header: {
+            SectionHeader("Split").paperHeader()
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 // a method that would move money is turned down, and this says why
                 if let notice = model.methodNotice { Text(notice) }
                 Text(model.split.method.explanation)
             }
-            .foregroundStyle(Ink.secondary)
-            .padding(.horizontal, Depth.pageMargin + 4)
+            .paperFooter()
         }
         .raisedSection()
 
@@ -72,7 +70,7 @@ struct SharePreviewSection: View {
             Section {
                 RaisedRows {
                     ForEach(rows, id: \.person.id) { row in
-                        HStack {
+                        HStack(spacing: 12) {
                             AvatarView(person: row.person, members: model.members.map(\.id), size: 28)
                             Text(model.displayName(for: row.person.id))
                             Spacer(minLength: 8)
@@ -88,8 +86,7 @@ struct SharePreviewSection: View {
                     }
                 }
             } header: {
-                SectionHeader("Each person pays")
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                SectionHeader("Each person pays").paperHeader()
             }
             .raisedSection()
         }

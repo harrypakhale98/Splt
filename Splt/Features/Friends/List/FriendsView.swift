@@ -48,14 +48,12 @@ private struct FriendsContent: View {
             if !model.hasNoFriends, model.query.isEmpty {
                 Section {
                     NetPositionHero(
-                        scope: "With friends",
+                        scope: .friends,
                         totals: model.totals,
-                        owedBy: model.summaries.filter { $0.balance.contains(where: \.isPositive) }.map(\.person),
-                        owedTo: model.summaries.filter { !$0.isSettled && !$0.balance.contains(where: \.isPositive) }.map(\.person)
+                        owedBy: BalanceParty.owing(you: model.summaries),
+                        owedTo: BalanceParty.owed(byYou: model.summaries)
                     )
-                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 16, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                    .paperRow(bottom: 16)
                 }
                 if model.unreadableCount > 0 {
                     Section {
@@ -82,6 +80,7 @@ private struct FriendsContent: View {
         .listRowSeparatorTint(Ink.hairline)
         .paperBackground()
         .searchable(text: $model.query, prompt: "Search friends")
+        .refreshable { model.refresh() }
         .overlay { emptyState(sections) }
         .toolbar {
             AccountToolbarItem()
@@ -116,19 +115,24 @@ private struct FriendsContent: View {
         }
     }
 
-    /// Starts an expense with one friend, outside any shared group.
+    /// Starts an expense with one friend, outside any shared group. With nobody to choose it does what it does on
+    /// the other tabs, which says how to start when there is no group either.
+    @ViewBuilder
     private var addExpenseMenu: some View {
         let friends = model.expenseFriends
-        return Menu("Add Expense", systemImage: "plus") {
-            Section("Split with") {
-                ForEach(friends) { friend in
-                    Button(friend.name) {
-                        expenseTarget = model.expenseGroup(with: friend.id).map(ExpenseTarget.init)
+        if friends.isEmpty {
+            Button("Add Expense", systemImage: "plus") { router.present(.addExpense) }
+        } else {
+            Menu("Add Expense", systemImage: "plus") {
+                Section("Split with") {
+                    ForEach(friends) { friend in
+                        Button(friend.name) {
+                            expenseTarget = model.expenseGroup(with: friend.id).map(ExpenseTarget.init)
+                        }
                     }
                 }
             }
         }
-        .disabled(friends.isEmpty)
     }
 
     private var errorBinding: Binding<Bool> {
@@ -140,14 +144,14 @@ private struct FriendsContent: View {
         if !summaries.isEmpty {
             if titled {
                 Section {
-                    rows(summaries)
+                    rows(summaries, isUnderHeader: true)
                 } header: {
-                    SectionHeader(title).plainListHeader()
+                    SectionHeader(title).paperHeader()
                 }
             } else {
-                // the hero and the rows already say it, so no header repeats it, as on Groups
+                // the rows say it themselves, so no header repeats it, as on Groups
                 Section {
-                    rows(summaries)
+                    rows(summaries, isUnderHeader: false)
                 }
             }
         }
@@ -171,11 +175,11 @@ private struct FriendsContent: View {
         }
     }
 
-    private func rows(_ summaries: [FriendSummary]) -> some View {
+    private func rows(_ summaries: [FriendSummary], isUnderHeader: Bool) -> some View {
         RaisedRows {
             ForEach(summaries) { summary in
                 NavigationLink(value: Route.friend(summary.id.rawValue)) {
-                    FriendRow(summary: summary)
+                    FriendRow(summary: summary, isUnderHeader: isUnderHeader)
                 }
                 .zoomSource(for: .friend(summary.id.rawValue))
                 .swipeActions(edge: .leading) {
@@ -183,19 +187,19 @@ private struct FriendsContent: View {
                         Button("Settle Up", systemImage: "checkmark.circle") {
                             settleRequest = model.settleRequest(for: summary)
                         }
-                        .tint(Ink.whiteLabelFill)
+                        .swipeActionStyle()
                     }
                 }
                 .swipeActions(edge: .trailing) {
                     Button("Hide", systemImage: "eye.slash") {
                         Motion.perform { model.setState(.hidden, for: summary.id) }
                     }
-                    .tint(Ink.whiteLabelFill)
+                    .swipeActionStyle()
                     if summary.balance.contains(where: \.isPositive) {
                         Button("Remind", systemImage: "bell") {
                             remindTarget = RemindTarget(summary: summary, model: model)
                         }
-                        .tint(Ink.whiteLabelFill)
+                        .swipeActionStyle()
                     }
                 }
                 .raisedContextMenuShape()
@@ -219,7 +223,7 @@ private struct FriendsContent: View {
         Button("Hide", systemImage: "eye.slash") {
             Motion.perform { model.setState(.hidden, for: summary.id) }
         }
-        Button("Block\u{2026}", systemImage: "nosign", role: .destructive) {
+        Button("Block", systemImage: "nosign", role: .destructive) {
             blockTarget = summary.person
         }
     }
@@ -243,6 +247,29 @@ private struct FriendsContent: View {
                 description: "Your friends are hidden or blocked. Bring them back from Hidden and Blocked."
             )
         }
+    }
+}
+
+extension BalanceParty {
+    init(_ summary: FriendSummary) {
+        self.init(person: summary.person, amounts: summary.balance)
+    }
+
+    /// The friends who owe you something, in any currency.
+    static func owing(you friends: [FriendSummary]) -> [BalanceParty] {
+        friends.filter { $0.balance.contains(where: \.isPositive) }.map(BalanceParty.init)
+    }
+
+    /// The friends you only owe.
+    static func owed(byYou friends: [FriendSummary]) -> [BalanceParty] {
+        friends.filter { !$0.isSettled && !$0.balance.contains(where: \.isPositive) }.map(BalanceParty.init)
+    }
+}
+
+extension BalanceStrip {
+    /// The strip of the Friends tab, which the Your Balance widget shows too.
+    init(friends: [FriendSummary], unitValues: [String: Double] = [:]) {
+        self.init(owedBy: BalanceParty.owing(you: friends), owedTo: BalanceParty.owed(byYou: friends), unitValues: unitValues)
     }
 }
 

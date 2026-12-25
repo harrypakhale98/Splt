@@ -29,6 +29,14 @@ struct UINotificationDestinationTests {
         #expect(NotificationCoordinator.destination(identifier: "other", userInfo: [:]) == nil)
     }
 
+    @Test func aFriendsChangeOpensWhatItIsAbout() {
+        let link = DeepLink.expense(id).url.absoluteString
+        let url = NotificationCoordinator.destination(
+            identifier: "splt.activity.abc", userInfo: [SystemReminderCenter.linkKey: link]
+        )
+        #expect(url == DeepLink.expense(id).url)
+    }
+
     @Test func activityLinkRoundTrips() {
         #expect(DeepLink(url: DeepLink.activity.url) == .activity)
     }

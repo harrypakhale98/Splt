@@ -135,7 +135,11 @@ final class ReplyReviewModel {
                 try services.claims.setPicks(Set(items.map(\.id)), on: expense.id, for: picker.id)
             }
         } catch {
-            errorMessage = String(localized: "It couldn't be saved. Try again.")
+            errorMessage = switch proposal.item {
+            case .expense: String(localized: "The expense couldn't be saved. Try again.")
+            case .payment: String(localized: "The payment couldn't be saved. Try again.")
+            case .picks: String(localized: "The picks couldn't be saved. Try again.")
+            }
             return nil
         }
         store.markAdded(replyID, token: token)

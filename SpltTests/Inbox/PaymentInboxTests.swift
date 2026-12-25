@@ -96,6 +96,60 @@ struct PaymentInboxStateTests {
         #expect(read.merchants["blue bottle"]?.isMuted == true)
     }
 
+    // MARK: Muted shops
+
+    /// Marks two payments from the shop Mine, which mutes it.
+    private func mute(_ merchant: String, in state: inout PaymentInboxState) -> [PendingPayment] {
+        let payments = [0.0, 1.0].map { day in
+            state.capture(merchant: merchant, amount: usd(9), date: now.addingTimeInterval(-day * 86_400), source: .wallet, now: now).payment
+        }
+        for payment in payments { state.resolve(id: payment.id, as: .dismissed, now: now) }
+        return payments
+    }
+
+    @Test func aMutedShopIsListedByItsOwnName() throws {
+        var state = PaymentInboxState()
+        for shop in ["Joe's Coffee", "7-Eleven", "CVS", "H&M"] { _ = mute(shop, in: &state) }
+        #expect(state.mutedShops.map(\.name) == ["7-Eleven", "CVS", "H&M", "Joe's Coffee"])
+        #expect(Set(state.mutedShops.map(\.key)) == Set(state.merchants.keys))
+        let read = try JSONDecoder().decode(PaymentInboxState.self, from: JSONEncoder().encode(state))
+        #expect(read.mutedShops == state.mutedShops)
+    }
+
+    @Test func aShopMutedBeforeNamesWereKeptIsStillListed() throws {
+        let older = Data(#"{"payments":[],"merchants":{"blue bottle":{"splitCount":0,"dismissCount":2,"isMuted":true}}}"#.utf8)
+        let read = try JSONDecoder().decode(PaymentInboxState.self, from: older)
+        #expect(read.mutedShops.map(\.name) == ["Blue Bottle"])
+    }
+
+    @Test func aShopsNameIsKeptOnlyWhileItIsMuted() throws {
+        // unmuted in Catch Payments
+        var state = PaymentInboxState()
+        _ = mute("CVS", in: &state)
+        state.setMuted(false, merchantKey: "cvs")
+        #expect(state.mutedShops.isEmpty)
+        #expect(state.merchants["cvs"]?.name == nil)
+
+        // put back from Marked Mine: with both Mines taken back, nothing is left to remember
+        state = PaymentInboxState()
+        let marked = mute("CVS", in: &state)
+        for payment in marked { state.putBack(id: payment.id, now: now) }
+        #expect(state.merchants["cvs"]?.name == nil)
+        #expect(state.mutedShops.isEmpty)
+
+        // a split unmutes it, and Undo on that split mutes it again, by the same name
+        state = PaymentInboxState()
+        _ = mute("CVS", in: &state)
+        let next = state.capture(merchant: "CVS", amount: usd(12), date: now, source: .text, now: now).payment
+        let before = state.memory(for: next)
+        state.resolve(id: next.id, as: .split, now: now)
+        let after = state.memory(for: next)
+        #expect(after?.name == nil)
+        let reopened = state.reopen(id: next.id, from: .split, before: before, after: after)
+        #expect(reopened)
+        #expect(state.mutedShops.map(\.name) == ["CVS"])
+    }
+
     // MARK: The first tap
 
     @Test func aWalletTapCountsEvenWhenATextCaughtThePaymentFirst() {
@@ -207,6 +261,45 @@ struct PaymentInboxStateTests {
         #expect(state.payments.isEmpty)
     }
 
+    /// The privacy page's 30 and 90 days hold with no new payment: opening the app is enough.
+    @MainActor
+    @Test func openingTheAppForgetsOldPayments() throws {
+        let file = PaymentInboxFile(url: FileManager.default.temporaryDirectory.appending(path: "PaymentInbox-\(UUID().uuidString).json"))
+        defer { try? FileManager.default.removeItem(at: file.url) }
+        /// A new number each time the file is written, since the write replaces it.
+        func written() throws -> Int? {
+            try FileManager.default.attributesOfItem(atPath: file.url.path(percentEncoded: false))[.systemFileNumber] as? Int
+        }
+        let day: TimeInterval = 86_400
+        let waiting = try #require(file.update { state in
+            let mine = state.capture(merchant: "Uber", amount: usd(20), date: now, source: .wallet, now: now).payment
+            state.resolve(id: mine.id, as: .dismissed, now: now)
+            let id = state.capture(merchant: "Nobu", amount: usd(90), date: now, source: .wallet, now: now).payment.id
+            state.setCategory(.dining, for: id)
+            return id
+        })
+        let inbox = PaymentInbox(file: file)
+        inbox.runsEffects = false
+        inbox.services = try DataServices.inMemory()
+
+        let untouched = try #require(try written())
+        inbox.now = { now.addingTimeInterval(29 * day) }
+        inbox.refresh()
+        #expect(try written() == untouched)
+        #expect(file.read().payments.count == 2)
+
+        inbox.now = { now.addingTimeInterval(31 * day) }
+        inbox.refresh()
+        #expect(file.read().payments.map(\.id) == [waiting])
+        #expect(inbox.state.payments.map(\.id) == [waiting])
+
+        inbox.now = { now.addingTimeInterval(91 * day) }
+        inbox.refresh()
+        #expect(file.read().payments.isEmpty)
+        // what was learned about the shop stays
+        #expect(file.read().merchants["uber"]?.dismissCount == 1)
+    }
+
     @Test func monthlyChargeIsRecurring() {
         var state = PaymentInboxState()
         let first = state.capture(merchant: "Netflix", amount: usd(15), date: now, source: .wallet, now: now).payment
@@ -244,6 +337,90 @@ struct PaymentInboxStateTests {
         #expect(file.read().payments.count == 1)
     }
 
+    /// The privacy page's 90 days hold for a damaged inbox too, and never cost anything that can be read.
+    @MainActor
+    @Test func aDamagedInboxPutAsideIsForgottenAfter90Days() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "inbox-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = PaymentInboxFile(url: folder.appending(path: "PaymentInbox.json"))
+        let aside = PaymentInboxFile.aside(of: file.url)
+        func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) }
+        /// As if the file had last been written this many days ago.
+        func age(_ url: URL, days: Double) throws {
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date().addingTimeInterval(-days * 86_400)], ofItemAtPath: url.path(percentEncoded: false)
+            )
+        }
+        let damaged = Data("not json".utf8)
+        try damaged.write(to: file.url)
+        // damaged long ago and only found now, so the copy is new
+        try age(file.url, days: 200)
+        let inbox = PaymentInbox(file: file)
+        inbox.runsEffects = false
+        inbox.services = try DataServices.inMemory()
+        inbox.refresh()
+        #expect(try Data(contentsOf: aside) == damaged)
+        #expect(try Data(contentsOf: file.url) == damaged)
+
+        // reading the damaged inbox again, as every opening does, never makes the copy new
+        try age(aside, days: 89)
+        inbox.refresh()
+        #expect(try Data(contentsOf: aside) == damaged)
+        #expect(try Data(contentsOf: file.url) == damaged)
+        try age(aside, days: 91)
+        inbox.refresh()
+        #expect(!exists(aside))
+        // still there, and readable again, so the damaged one isn't put aside once more
+        #expect(try JSONDecoder().decode(PaymentInboxState.self, from: Data(contentsOf: file.url)) == PaymentInboxState())
+        inbox.refresh()
+        #expect(!exists(aside))
+    }
+
+    @MainActor
+    @Test func forgettingADamagedCopyKeepsWhatWasCaughtSince() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "inbox-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = PaymentInboxFile(url: folder.appending(path: "PaymentInbox.json"))
+        try Data("not json".utf8).write(to: file.url)
+        let caught = try #require(file.update { $0.capture(merchant: "Cafe", amount: usd(4), date: Date(), source: .text, now: Date()).payment })
+        let aside = PaymentInboxFile.aside(of: file.url)
+        file.forgetAside(now: Date().addingTimeInterval(89 * 86_400))
+        #expect(FileManager.default.fileExists(atPath: aside.path(percentEncoded: false)))
+        file.forgetAside(now: Date().addingTimeInterval(91 * 86_400))
+        #expect(!FileManager.default.fileExists(atPath: aside.path(percentEncoded: false)))
+        #expect(file.read().payments.map(\.id) == [caught.id])
+    }
+
+    /// An extension can find the inbox damaged again, and put a new copy aside, while the app waits to delete an old one.
+    @Test func aCopyPutAsideWhileTheAppWaitsIsKept() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "inbox-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = PaymentInboxFile(url: folder.appending(path: "PaymentInbox.json"))
+        let aside = PaymentInboxFile.aside(of: file.url)
+        try Data("damaged long ago".utf8).write(to: aside)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-91 * 86_400)], ofItemAtPath: aside.path(percentEncoded: false)
+        )
+        let fresh = Data("damaged just now".utf8)
+        let (holding, held) = AsyncStream.makeStream(of: Void.self)
+        let other = Task.detached {
+            var error: NSError?
+            NSFileCoordinator().coordinate(writingItemAt: file.url, options: .forMerging, error: &error) { _ in
+                held.finish()
+                // long enough for the app to see the old copy and start to wait
+                Thread.sleep(forTimeInterval: 0.5)
+                try? fresh.write(to: aside, options: .atomic)
+            }
+        }
+        for await _ in holding {}
+        file.forgetAside(now: Date())
+        await other.value
+        #expect(try Data(contentsOf: aside) == fresh)
+    }
+
     @Test func aFileThatCannotBeOpenedIsLeftAlone() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "inbox-\(UUID().uuidString)")
         let file = PaymentInboxFile(url: folder.appending(path: "PaymentInbox.json"))
@@ -254,6 +431,23 @@ struct PaymentInboxStateTests {
         var isFolder: ObjCBool = false
         #expect(FileManager.default.fileExists(atPath: file.url.path(percentEncoded: false), isDirectory: &isFolder))
         #expect(isFolder.boolValue)
+    }
+
+    @MainActor
+    @Test func aFileThatCannotBeReadIsNotTakenForEmpty() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "inbox-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = PaymentInboxFile(url: folder.appending(path: "PaymentInbox.json"))
+        file.update { $0.capture(merchant: "Cafe", amount: usd(4), date: now, source: .text, now: now) }
+        let inbox = PaymentInbox(file: file)
+        inbox.runsEffects = false
+        // something is there, but it can't be read as a file
+        try FileManager.default.removeItem(at: file.url)
+        try FileManager.default.createDirectory(at: file.url, withIntermediateDirectories: true)
+        #expect(file.readIfPossible() == nil)
+        let isRead = inbox.reload()
+        #expect(!isRead)
+        #expect(inbox.state.payments.count == 1)
     }
 
     @Test func noFileYetStartsEmpty() {

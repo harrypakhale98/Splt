@@ -6,6 +6,8 @@ struct LocalNotificationContent: Equatable, Sendable {
     var identifier: String
     var title: String
     var body: String
+    /// The `splt://` address a tap opens. Nil opens Activity.
+    var link: URL?
 }
 
 /// Where local notifications go, so tests do not need the system notification center.
@@ -34,6 +36,7 @@ struct SystemNotificationPoster: LocalNotificationPosting {
         message.title = content.title
         message.body = content.body
         message.sound = .default
+        if let link = content.link { message.userInfo = [SystemReminderCenter.linkKey: link.absoluteString] }
         let request = UNNotificationRequest(identifier: content.identifier, content: message, trigger: nil)
         try? await UNUserNotificationCenter.current().add(request)
     }

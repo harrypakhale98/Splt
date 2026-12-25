@@ -50,6 +50,17 @@ struct NetPosition: Equatable, Sendable {
         }
     }
 
+    /// The words above the figure on the Friends tab and in the Your Balance widget, which read on into the amount.
+    static func friendsWords(isOwed: Bool) -> String {
+        isOwed ? String(localized: "Friends owe you") : String(localized: "You owe friends")
+    }
+
+    /// Whether the figures are what is left after taking what you owe from what you are owed. Otherwise a sentence
+    /// with both sides would only say the same amounts again.
+    static func netsSomething(owedToYou: [Money], youOwe: [Money]) -> Bool {
+        !Set(owedToYou.map(\.currencyCode)).isDisjoint(with: youOwe.map(\.currencyCode))
+    }
+
     /// The quiet sentence under the number: "You're owed €600.00 and you owe €88.15."
     static func sentence(owedToYou: [Money], youOwe: [Money], locale: Locale = .current) -> String {
         let owed = ListFormatter.localizedString(byJoining: owedToYou.map { MoneyFormatting.magnitudeString($0, locale: locale) })

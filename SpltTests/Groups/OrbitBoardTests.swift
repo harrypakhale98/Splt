@@ -61,7 +61,7 @@ struct OrbitBoardTests {
         #expect(board.isSettled)
         #expect(board.center(for: .none).kind == .settled)
         #expect(board.center(for: .none).amount.isZero)
-        #expect(board.summary(locale: english) == "Everyone is settled up")
+        #expect(board.summary(locale: english) == "All settled up")
     }
 
     @Test func withoutAProfileTheCenterShowsWhatIsLeftToPay() {

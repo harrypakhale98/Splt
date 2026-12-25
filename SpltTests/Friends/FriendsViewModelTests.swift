@@ -1,3 +1,4 @@
+import Foundation
 import SpltCore
 import Testing
 @testable import Splt
@@ -167,5 +168,30 @@ struct FriendsViewModelTests {
         let trip = SplitGroup(name: "Trip", currencyCode: "USD")
         #expect(SettleLeg.displayName(of: direct) == "Direct expenses")
         #expect(SettleLeg.displayName(of: trip) == "Trip")
+    }
+
+    /// With no header over the rows, color would be the only sign of who owes whom.
+    @Test func aBalanceSaysItsDirectionUnlessAHeaderDoes() {
+        let owed = BalanceLine.lines(for: [usdAmount(1_000)])
+        let mixed = BalanceLine.lines(for: [usdAmount(1_000), Money(minorUnits: -500, currencyCode: "EUR")])
+        #expect(FriendRow.saysDirection(owed, isUnderHeader: false))
+        #expect(!FriendRow.saysDirection(owed, isUnderHeader: true))
+        #expect(FriendRow.saysDirection(mixed, isUnderHeader: true))
+    }
+
+    @Test func anExpenseThatComesToNothingBetweenYouIsEven() {
+        let english = Locale(identifier: "en_US")
+        let me = PersonID(), sam = PersonID(), priya = PersonID()
+        let expense = Expense(
+            title: "Taxi", total: usdAmount(3000), date: Date(timeIntervalSince1970: 0), paidBy: priya,
+            split: .equal(participants: [me, sam, priya])
+        )
+        func row(_ withFriend: Money?) -> ExpenseRowSummary {
+            ExpenseRowSummary(expense: expense, currentPerson: me, names: [priya: "Priya"], withFriend: withFriend)
+        }
+        #expect(row(usdAmount(0)).detail(locale: english) == "even")
+        #expect(row(nil).detail(locale: english) == nil)
+        // what is between the two of you, never your net in the whole expense
+        #expect(row(usdAmount(500)).detail(locale: english) == "you lent $5.00")
     }
 }

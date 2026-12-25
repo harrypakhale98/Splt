@@ -22,11 +22,6 @@ enum OnboardingPage: Int, CaseIterable {
     }
 }
 
-/// One edge for the whole tour, matching the cards and the rest of the app.
-enum OnboardingLayout {
-    static let margin = Depth.pageMargin
-}
-
 /// An invite pasted on the welcome page: to join a group, or to become friends with whoever sent it.
 enum PastedInvite: Equatable {
     case group(JoinInvite)
@@ -65,12 +60,14 @@ struct OnboardingWelcomePage: View {
                     .foregroundStyle(Ink.secondary)
                 inviteCard
                     .padding(.top, 8)
+                    // a card keeps the edge every card does, a little outside the words
+                    .padding(.horizontal, Depth.pageMargin - Depth.paperMargin)
                     // an invite link that opened Splt and can't be read says so here, as a pasted one does
                     .onChange(of: router?.isInviteDuringTourBroken == true, initial: true) { _, isBroken in
                         if isBroken { notAnInvite = true }
                     }
             }
-            .padding(.horizontal, OnboardingLayout.margin)
+            .padding(.horizontal, Depth.paperMargin)
             .padding(.top, 48)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -143,9 +140,7 @@ struct OnboardingProfilePage: View {
                         .foregroundStyle(Ink.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .listRowInsets(EdgeInsets(top: 48, leading: OnboardingLayout.margin, bottom: 16, trailing: OnboardingLayout.margin))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .paperRow(top: 48, bottom: 16)
             }
 
             Section {
@@ -211,7 +206,7 @@ struct OnboardingDemoPage: View {
                 // room above the bar for the label that floats over a divider while it is held
                 .padding(.top, showsList ? 0 : 20)
             }
-            .padding(.horizontal, OnboardingLayout.margin)
+            .padding(.horizontal, Depth.paperMargin)
             .padding(.top, 48)
             .frame(maxWidth: .infinity, alignment: .leading)
         }

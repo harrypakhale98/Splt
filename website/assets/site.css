@@ -11,7 +11,7 @@
 
 a { color: var(--text); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 a:hover { text-decoration-thickness: 2px; }
-a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 :where(a):focus-visible { border-radius: 6px; }
 
 /* The column: the page margin, the safe area or the centred column, whichever is widest. The screens
@@ -42,7 +42,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   font-size: clamp(44px, 10.5vw, 68px);
   line-height: 1.04;
   letter-spacing: -.02em;
-  text-shadow: 0 1px 0 var(--letterpress);
+  text-shadow: var(--letterpress);
 }
 .lead { font-size: clamp(19px, 4.6vw, 21px); line-height: 1.4; letter-spacing: -.3px; color: var(--secondary); max-width: 30em; }
 .sh { font-weight: 400; font-size: 13px; letter-spacing: -.08px; color: var(--secondary); padding-bottom: 6px; }
@@ -50,8 +50,8 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
 /* The share strip, the app's one recurring mark, grooved like the one under the big number */
 
-.strip { display: flex; gap: 3px; height: 4px; }
-.strip i { flex: 1; display: block; box-shadow: inset 0 1px .5px rgba(0, 0, 0, .35), 0 1px 0 var(--letterpress); }
+.strip { display: flex; gap: 2px; height: 4px; }
+.strip i { flex: 1; display: block; box-shadow: var(--groove); }
 .p0 { background: var(--p0); } .p2 { background: var(--p2); } .p4 { background: var(--p4); }
 .p6 { background: var(--p6); } .p8 { background: var(--p8); }
 
@@ -61,10 +61,10 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .primary {
   display: inline-grid; place-items: center; min-height: 52px; padding: 0 28px; border-radius: var(--control-radius);
   background: var(--text); color: var(--paper); font-size: 17px; font-weight: 500; text-decoration: none;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 4px rgba(42, 33, 24, .2);
+  box-shadow: var(--button);
 }
 .primary:hover { text-decoration: none; }
-.primary:active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 1px 1px rgba(42, 33, 24, .2); }
+.primary:active { box-shadow: var(--button-pressed); }
 @media (prefers-reduced-motion: no-preference) {
   .primary { transition: translate var(--motion-quick), scale var(--motion-quick), box-shadow var(--motion-quick); }
   .primary:active { translate: 0 1px; scale: .985; }
@@ -72,6 +72,8 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .primary:active { opacity: .7; }
 }
+/* The App Store button and the line about it, side by side where there's room */
+.get { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
 .soon { font-size: 15px; letter-spacing: -.24px; line-height: 1.4; color: var(--secondary); }
 .soon strong { font-weight: 500; color: var(--text); }
 
@@ -79,7 +81,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
 .card { background: var(--sheet); border-radius: var(--card-radius); box-shadow: var(--toplight), var(--shadow); overflow: hidden; }
 .card ul { list-style: none; }
-.card li { position: relative; display: flex; align-items: center; padding: 11px var(--inset); min-height: 50px; line-height: 1.35; }
+.card li { position: relative; display: flex; align-items: center; padding: 10px var(--inset); min-height: 52px; line-height: 1.35; }
 .card li + li::before { content: ""; position: absolute; top: 0; left: var(--inset); right: 0; border-top: .5px solid var(--hairline); }
 
 /* Home */
@@ -88,7 +90,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .hero { padding-top: 36px; padding-bottom: 8px; }
 .hero .strip { max-width: 360px; margin-bottom: 26px; }
 .hero .lead { margin-top: 20px; }
-.hero .get { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 30px; }
+.hero .get { margin-top: 30px; }
 .hero .aside { margin-top: 12px; }
 .soon a { color: var(--text); white-space: nowrap; }
 /* three plain facts, set like the footnotes under a hero amount in the app */
@@ -164,7 +166,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
     border-style: solid; border-width: 7px 0 7px 11px; border-color: transparent transparent transparent var(--text);
   }
   .reel-pause:active { background: var(--paper); }
-  .reel-toggle:focus-visible ~ .reel-bar .reel-pause { outline: 2px solid var(--text); outline-offset: 3px; }
+  .reel-toggle:focus-visible ~ .reel-bar .reel-pause { outline: 2px solid var(--text); outline-offset: 2px; }
 }
 
 @keyframes reel { to { transform: translateX(-50%); } }
@@ -177,7 +179,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .groups { display: grid; gap: 22px; margin-top: 24px; }
 
 .closing { font-family: var(--serif); font-size: 22px; line-height: 1.3; max-width: 30em; }
-.closing + .get { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 22px; }
+.closing + .get { margin-top: 22px; }
 
 /* How it works: three numbered cards, one column on a phone and a row once there's room */
 .steps { display: grid; gap: 14px; list-style: none; margin-top: 18px; }
@@ -186,7 +188,9 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .steps h3, .uses h3 { font-size: 17px; font-weight: 600; letter-spacing: -.4px; margin-bottom: 4px; }
 .steps p, .uses p { font-size: 15px; letter-spacing: -.24px; line-height: 1.4; color: var(--secondary); }
 .uses { display: grid; gap: 14px; margin-top: 18px; }
-.uses .card { padding: 16px var(--inset) 18px; }
+.uses .card { position: relative; padding: 16px var(--inset) 18px; }
+/* the whole card, or the whole question, is the link */
+.uses h3 a::after, .faq dt a::after { content: ""; position: absolute; inset: 0; }
 @media (min-width: 640px) {
   .steps, .uses { grid-template-columns: repeat(3, 1fr); }
   .steps li { flex-direction: column; gap: 10px; }
@@ -195,10 +199,10 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 /* Try it: the welcome tour's sample dinner and the app's Split Bar (SplitBarView). Without the
    script it offers three set splits; split-demo.js swaps them for the bar you drag. You are in
    pine and Sam in cobalt, as in the tour, and every segment is 56 points tall with 14 point corners. */
-.try .try-lead { color: var(--secondary); font-size: 19px; line-height: 1.4; letter-spacing: -.3px; max-width: 30em; }
+.section .try-lead { color: var(--secondary); font-size: 19px; line-height: 1.4; letter-spacing: -.3px; max-width: 30em; }
 .try .hero-amount {
   margin-top: 18px; font-family: var(--serif); font-size: 52px; line-height: 1.1; letter-spacing: -.01em;
-  font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 var(--letterpress);
+  font-variant-numeric: tabular-nums; text-shadow: var(--letterpress);
 }
 .try .stage { max-width: 520px; margin-top: 18px; }
 
@@ -227,7 +231,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   background: var(--sheet); box-shadow: var(--toplight), var(--shadow); font-size: 15px; letter-spacing: -.24px;
 }
 .presets input:checked + label { background: var(--text); color: var(--paper); box-shadow: none; }
-.presets input:focus-visible + label { outline: 2px solid var(--text); outline-offset: 3px; }
+.presets input:focus-visible + label { outline: 2px solid var(--text); outline-offset: 2px; }
 .fallback .option { display: none; }
 .fallback:has(#split-equal:checked) .equal,
 .fallback:has(#split-60:checked) .p60,
@@ -253,7 +257,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .callout .friend i { background: var(--p7); }
 .callout b { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .splitbar .range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
-.splitbar:has(.range:focus-visible) { outline: 2px solid var(--text); outline-offset: 3px; }
+.splitbar:has(.range:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   /* Motion.snappy for the bar settling when a key steps it, Motion.quick for the handle and the label
      as a drag starts and ends. Under the pointer nothing animates, so the bar keeps up. The handle
@@ -274,7 +278,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
 /* The orbit: the group's balances as the app draws them (BalanceOrbitView). Arcs take the color of
    the person who owes, at three quarters opacity; the ring and the disc are hairlines. */
-.orbit-frame { max-width: 400px; margin: 22px auto 0; }
+.orbit-frame { max-width: 400px; margin-top: 22px; }
 .orbit { display: block; width: 100%; height: auto; overflow: visible; }
 .orbit .ring, .orbit .disc { fill: none; stroke: var(--hairline); stroke-width: 1; }
 .orbit .arc { opacity: .75; }
@@ -283,6 +287,9 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .orbit .figure { font-family: var(--serif); font-variant-numeric: tabular-nums; fill: var(--text); }
 .orbit .label { font-size: 12px; font-weight: 500; fill: var(--secondary); }
 .orbit .initials, .stage .initials { font-family: var(--sans); font-weight: 500; fill: var(--on); text-anchor: middle; dominant-baseline: central; }
+/* the disc's highlight and shadow, solidDisc in CardSurface.swift, under the initials */
+.lit { stop-color: #fff; stop-opacity: var(--disc-light); } .clear { stop-color: #fff; stop-opacity: 0; } .dim { stop-color: #000; stop-opacity: var(--disc-dark); }
+.cast { stop-color: var(--disc-shadow); } .gone { stop-color: var(--disc-shadow); stop-opacity: 0; }
 .hue-0 { fill: var(--p0); } .hue-1 { fill: var(--p1); } .hue-2 { fill: var(--p2); } .hue-3 { fill: var(--p3); }
 .hue-4 { fill: var(--p4); } .hue-5 { fill: var(--p5); } .hue-6 { fill: var(--p6); } .hue-7 { fill: var(--p7); }
 .hue-8 { fill: var(--p8); } .hue-9 { fill: var(--p9); } .hue-10 { fill: var(--p10); } .hue-11 { fill: var(--p11); }
@@ -292,29 +299,31 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
    the calculators, through .calc-switch below. */
 .switch-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .switch { position: relative; flex: none; width: 51px; height: 31px; border-radius: 16px; background: var(--hairline); }
-.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: var(--sheet); box-shadow: var(--shadow); }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: var(--sheet); box-shadow: 0 1px 2px var(--disc-shadow); }
 @media (prefers-color-scheme: dark) {
   .switch::after { background: var(--text); }
 }
-.orbit-demo:has(#simplify:checked) .switch, .calc-switch input:checked + .switch { background: var(--switch-on); }
-.orbit-demo:has(#simplify:checked) .switch::after, .calc-switch input:checked + .switch::after { translate: 20px 0; }
+.orbit-demo:has(#simplify:checked) .switch, .calc-switch input:checked ~ .switch { background: var(--switch-on); }
+.orbit-demo:has(#simplify:checked) .switch::after, .calc-switch input:checked ~ .switch::after { translate: 20px 0; }
 
 /* Simplify Debts */
-.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 520px; margin: 22px auto 0; padding: 0 var(--inset); min-height: 52px; cursor: pointer; }
-.orbit-demo:has(#simplify:focus-visible) .toggle-row { outline: 2px solid var(--text); outline-offset: 3px; }
-.toggle-note { max-width: 520px; margin: 10px auto 0; padding: 0 var(--inset); font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 520px; margin-top: 22px; padding: 0 var(--inset); min-height: 52px; cursor: pointer; }
+.orbit-demo:has(#simplify:focus-visible) .toggle-row { outline: 2px solid var(--text); outline-offset: 2px; }
+.section > .toggle-note { max-width: 520px; margin-top: 10px; padding: 0 var(--inset); font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
 .toggle-note .on, .orbit-demo:has(#simplify:checked) .toggle-note .off { display: none; }
 .orbit-demo:has(#simplify:checked) .toggle-note .on { display: inline; }
 /* The two lists share one place. The one showing opens to its height and the other folds away,
    so the page below moves once, as smoothly as the orbit above. */
-.payments-stack { display: grid; max-width: 520px; margin: 14px auto 0; }
+.payments-stack { display: grid; max-width: 520px; margin-top: 14px; }
 .fold { grid-area: 1 / 1; align-self: start; display: grid; grid-template-rows: 1fr; }
 .fold .payments { min-height: 0; list-style: none; }
 .fold.simple, .orbit-demo:has(#simplify:checked) .fold.direct { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
 .orbit-demo:has(#simplify:checked) .fold.simple { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
-.payments li { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px var(--inset); line-height: 1.35; }
-.payments li + li::before { content: ""; position: absolute; top: 0; left: var(--inset); right: 0; border-top: .5px solid var(--hairline); }
+.payments li { justify-content: space-between; gap: 12px; }
 .payments .figure { flex: none; font-family: var(--serif); font-variant-numeric: tabular-nums; }
+/* your own payments take their direction's color, as in the app's list */
+.payments .owe { color: var(--owe); }
+.payments .owed { color: var(--owed); }
 @media (prefers-reduced-motion: no-preference) {
   /* Motion.quick for the switch, a toggle of a single control; Motion.smooth for the list, a layout change */
   .switch { transition: background-color var(--motion-quick); }
@@ -327,9 +336,11 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
    The arc's contraction is the curve scaled toward the middle of the row, which is exactly how the
    app slides its ends in and flattens its bow. Timings are the ceremony's own. */
 .settle-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.settle-stage { max-width: 400px; margin: 22px auto 0; text-align: center; }
+.settle-stage { max-width: 400px; margin-top: 22px; text-align: center; }
 .stage { display: block; width: 100%; height: auto; overflow: visible; }
-.stage .track, .stage .paid { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* The line stops at the knob. Its dash is a share of the path, so the stroke has to scale with the drawing:
+   with vector-effect: non-scaling-stroke the browser measures the dash in screen pixels and misses the knob. */
+.stage .track, .stage .paid { fill: none; stroke-linecap: round; }
 .stage .track { stroke: var(--hairline); stroke-width: 4; }
 .stage .paid { stroke: var(--text); stroke-width: 4; }
 .stage .contract { transform-origin: 0 0; }
@@ -337,14 +348,14 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .stage .knob { fill: var(--paper); stroke: var(--text); stroke-width: 1.5; }
 .stage .closing-ring { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
 .settle-stage .headline { margin-top: 10px; font-size: 17px; font-weight: 600; letter-spacing: -.4px; }
-.settle-amount { position: relative; height: 62px; margin-top: 4px; overflow: hidden; font-family: var(--serif); font-size: 52px; line-height: 62px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 var(--letterpress); }
+.settle-amount { position: relative; height: 62px; margin-top: 4px; overflow: hidden; font-family: var(--serif); font-size: 52px; line-height: 62px; font-variant-numeric: tabular-nums; text-shadow: var(--letterpress); }
 .settle-amount span { position: absolute; inset: 0; }
 .settle-amount .after { visibility: hidden; opacity: 0; transform: translateY(60%); }
 .settle-stage .note { margin-top: 2px; min-height: 22px; font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
 .settle-stage .note span { visibility: hidden; opacity: 0; }
-.settle-button { display: grid; width: 100%; max-width: 400px; margin: 18px auto 0; cursor: pointer; }
+.settle-button { display: grid; width: 100%; max-width: 400px; margin-top: 18px; cursor: pointer; }
 .settle-button .undo { display: none; }
-.settle-demo:has(#settle-play:focus-visible) .settle-button { outline: 2px solid var(--text); outline-offset: 3px; }
+.settle-demo:has(#settle-play:focus-visible) .settle-button { outline: 2px solid var(--text); outline-offset: 2px; }
 
 .settle-demo:has(#settle-play:checked) .settle-button .record { display: none; }
 .settle-demo:has(#settle-play:checked) .settle-button .undo { display: inline; }
@@ -360,11 +371,11 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 /* One calm second when it plays, step by step as SettleCeremony plays it: the arc, the knob and the
    track contract, the ring closes, the amount rolls, then it settles. Undoing puts it back at once. */
 @media (prefers-reduced-motion: no-preference) {
-  .settle-demo:has(#settle-play:checked) .stage :is(.track, .paid) { stroke-dasharray: 1 1; }
-  .settle-demo:has(#settle-play:checked) .stage .paid { stroke-width: 2; }
+  /* playing, the whole line contracts at one thickness, so it takes no dash and its stroke doesn't scale */
+  .settle-demo:has(#settle-play:checked) .stage :is(.track, .paid) { stroke-dasharray: none; vector-effect: non-scaling-stroke; }
   .settle-demo:has(#settle-play:checked) .stage :is(.contract, .track, .paid, .dot, .knob) {
     transition: var(--ceremony-contract) var(--ceremony-contract-at);
-    transition-property: transform, stroke-dasharray, stroke-width, opacity;
+    transition-property: transform, opacity;
   }
   .settle-demo:has(#settle-play:checked) .stage .closing-ring { transition: stroke-dashoffset var(--ceremony-ring) var(--ceremony-ring-at); }
   .settle-demo:has(#settle-play:checked) .settle-amount span { transition: opacity var(--ceremony-roll) var(--ceremony-roll-at), transform var(--ceremony-roll) var(--ceremony-roll-at), visibility 0s var(--ceremony-roll-at); }
@@ -389,38 +400,40 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .faq > div { position: relative; padding: 12px var(--inset) 13px; }
 .faq > div + div::before { content: ""; position: absolute; top: 0; left: var(--inset); right: 0; border-top: .5px solid var(--hairline); }
 .faq dt { font-weight: 500; }
-.faq dt a { text-decoration: none; }
-.faq dt a:hover { text-decoration: underline; }
 .faq dd { margin-top: 2px; font-size: 15px; letter-spacing: -.24px; line-height: 1.4; color: var(--secondary); }
 .section .more { margin-top: 14px; }
 
 /* Prose: privacy, support and the like */
 
 .prose { padding-top: 28px; padding-bottom: 8px; }
-.prose > * { max-width: 40em; }
-.prose h1 { font-family: var(--serif); font-weight: 400; font-size: 38px; line-height: 1.15; letter-spacing: .1px; margin-bottom: 14px; }
+.prose > * { max-width: 680px; }
+.prose h1 { max-width: none; font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.15; letter-spacing: .1px; margin-bottom: 14px; }
 .prose .updated { color: var(--secondary); font-size: 15px; letter-spacing: -.24px; }
 .prose h2 { font-family: var(--serif); font-weight: 400; font-size: 24px; line-height: 1.25; letter-spacing: .1px; margin: 36px 0 10px; }
 .prose h3 { font-size: 17px; font-weight: 600; letter-spacing: -.4px; margin: 26px 0 6px; }
-.prose p, .prose li { line-height: 1.5; }
-.prose p + p, .prose ul + p, .prose p + ul { margin-top: 12px; }
+/* :where, so a class such as .lead, .small or .calc-each keeps its own line height and margin */
+:where(.prose p, .prose li) { line-height: 1.5; }
+:where(.prose p + p) { margin-top: 12px; }
+.prose ul + p, .prose p + ul { margin-top: 12px; }
 .prose ul { padding-left: 22px; }
 .prose li + li { margin-top: 6px; }
 .prose li::marker { color: var(--tertiary); }
+.prose ol > li::marker { color: var(--secondary); }
 .prose strong { font-weight: 600; }
 .prose code { font: 15px ui-monospace, Menlo, monospace; }
 .prose h2, .prose h3 { scroll-margin-top: 16px; }
 
 /* Contents: the page's sections as a card of rows, like a list in the app */
 .prose .contents {
-  list-style: none; padding: 4px 0; margin-top: 22px;
+  list-style: none; padding: 0; margin-top: 22px;
   background: var(--sheet); border-radius: var(--card-radius); box-shadow: var(--toplight), var(--shadow);
 }
-.prose .contents li { margin: 0; }
-.prose .contents a { display: block; padding: 9px var(--inset); text-decoration: none; }
+.prose .contents li { position: relative; margin: 0; }
+.prose .contents li + li::before, .prose .contents ul li::before { content: ""; position: absolute; top: 0; left: var(--inset); right: 0; border-top: .5px solid var(--hairline); }
+.prose .contents a { display: flex; align-items: center; min-height: 52px; padding: 10px var(--inset); text-decoration: none; }
 .prose .contents a:hover { text-decoration: underline; }
-.prose .contents ul { list-style: none; padding: 0 0 6px 14px; }
-.prose .contents ul a { padding: 12px var(--inset); font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
+.prose .contents ul { list-style: none; padding: 0 0 0 14px; }
+.prose .contents ul a { min-height: 44px; font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
 .prose .contents ul a:hover { color: var(--text); }
 
 /* At a glance: a table that reads as rows on a phone */
@@ -440,26 +453,33 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
 .prose ol { padding-left: 22px; }
 .prose ol li + li { margin-top: 6px; }
-.prose p + ol, .prose ol + p, .prose ul + ul, .prose table + p, .prose p + table { margin-top: 12px; }
+.prose p + ol, .prose ol + p, .prose ul + ul, .prose table + p, .prose > :is(p, ol, ul) + table { margin-top: 12px; }
 .prose .lead { margin-bottom: 4px; }
 .prose .get { margin-top: 30px; }
 .prose .sums { width: 100%; border-collapse: collapse; font-size: 15px; letter-spacing: -.24px; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .prose .sums th { text-align: left; font-weight: 400; font-size: 13px; letter-spacing: -.08px; color: var(--secondary); padding: 0 10px 6px 0; }
 .prose .sums td { padding: 10px 10px 10px 0; border-top: .5px solid var(--hairline); vertical-align: top; }
+/* a table of numbers: what each row is, then the numbers to the right */
+.prose .sums.numbers :is(th, td):not(:first-child) { text-align: right; }
+.prose .sums.numbers :is(th, td):last-child { padding-right: 0; }
+.prose .figure { font-family: var(--serif); font-weight: 400; font-variant-numeric: tabular-nums; }
 
 /* The calculators. Every one of them uses these controls, so they look and behave alike: fields on the
-   paper, Add as the app's QuietButtonStyle, Remove as plain secondary text, a chip for each person who
+   paper, Add as a hairline outline, Remove as plain secondary text, a chip for each person who
    shares something, and the switch above. Each page's own style sheet only lays out its rows. */
 .calc { margin-top: 22px; padding: 16px var(--inset) 18px; }
 .calc[hidden], .calc [hidden] { display: none; }
 .calc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
 .calc fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .calc legend { padding: 0 0 6px; }
+/* a group's name stands a little clear of the labels under it */
+.calc .calc-group > legend { padding-bottom: 12px; }
+.calc .calc-currency { grid-template-columns: minmax(0, 220px); }
 .calc .calc-group { margin-top: 22px; }
 .calc .calc-group:first-child { margin-top: 0; }
 .calc label { display: grid; gap: 6px; font-size: 13px; letter-spacing: -.08px; color: var(--secondary); }
 .calc input:not([type="checkbox"], [type="radio"]), .calc select {
-  width: 100%; min-height: 44px; padding: 0 12px; border: .5px solid var(--hairline); border-radius: 10px;
+  width: 100%; min-height: 44px; padding: 0 12px; border: .5px solid var(--hairline); border-radius: var(--control-radius);
   background: var(--paper); color: var(--text); font: inherit; font-size: 17px; letter-spacing: -.4px;
 }
 .calc ::placeholder { color: var(--secondary); opacity: 1; }
@@ -476,6 +496,12 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .calc-remove:hover:not(:disabled) { color: var(--text); }
 .calc-add:disabled, .calc-remove:disabled { color: var(--tertiary); cursor: default; }
 
+/* Pressed, they dim as the app's QuietButtonStyle does, with Motion.quick */
+:is(.calc-add, .calc-remove):not(:disabled):active, .calc .calc-chip:active, .calc .presets label:active { opacity: .7; }
+@media (prefers-reduced-motion: no-preference) {
+  .calc-add, .calc-remove, .calc .calc-chip, .calc .presets label { transition: opacity var(--motion-quick); }
+}
+
 /* A chip for each person: a box to tick and their name, with an ink edge once ticked */
 .calc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .calc .calc-chip {
@@ -490,9 +516,9 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .calc .calc-who { margin-top: 10px; }
 .calc .calc-who legend { font-size: 13px; letter-spacing: -.08px; color: var(--secondary); }
 
-/* A switch with its words, the whole row a 44px target */
+/* A switch after its words, as in the app, the whole row a 44px target */
 .calc .calc-switch {
-  position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer;
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer;
   font-size: 15px; letter-spacing: -.24px; color: var(--text);
 }
 .calc-switch input { position: absolute; left: 0; top: 50%; width: 1px; height: 1px; margin: 0; opacity: 0; }
@@ -508,13 +534,13 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 /* One focus ring for every control */
 .calc :is(input, select, button):focus-visible,
 .calc .calc-chip:has(input:focus-visible),
-.calc .calc-switch input:focus-visible + .switch,
+.calc .calc-switch input:focus-visible ~ .switch,
 .calc .presets input:focus-visible + label { outline: 2px solid var(--text); outline-offset: 2px; }
 .calc :is(.calc-chip, .calc-switch, .presets) input:focus-visible { outline: none; }
 
 /* The answer. Money is always the serif figure, set in tabular numbers. */
 .calc-result { margin-top: 20px; padding-top: 14px; border-top: .5px solid var(--hairline); }
-.calc-each { font-family: var(--serif); font-weight: 400; font-size: 52px; line-height: 1.1; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 var(--letterpress); overflow-wrap: anywhere; }
+.calc-each { margin-top: 0; font-family: var(--serif); font-weight: 400; font-size: 52px; line-height: 1.1; font-variant-numeric: tabular-nums; text-shadow: var(--letterpress); overflow-wrap: anywhere; }
 .calc-detail { margin-top: 4px; font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
 .calc .figure { font-family: var(--serif); font-weight: 400; font-variant-numeric: tabular-nums; }
 .calc .share { margin-top: 10px; }
@@ -529,6 +555,7 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .calc-list .share > span:first-child { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
 .calc-list .figure { flex: none; }
 .calc-list .small { margin-top: 2px; }
+.prose .calc .calc-list:empty { display: none; }
 /* tables of shares: the person's name, then figures to the right */
 .prose .calc .sums :is(th, td):not(:first-child) { text-align: right; }
 .prose .calc .sums :is(th, td):last-child { padding-right: 0; }
@@ -549,11 +576,11 @@ a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .missing .mark { justify-content: center; margin-bottom: 22px; }
 .missing .mark i { width: 22px; height: 22px; }
 .missing .mark i:last-child { margin-left: -7px; }
-.missing h1 { font-family: var(--serif); font-weight: 400; font-size: 34px; margin-bottom: 8px; }
-.missing p { color: var(--secondary); }
+.missing h1 { font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.15; letter-spacing: .1px; margin-bottom: 8px; }
+.missing p { font-size: 15px; letter-spacing: -.24px; color: var(--secondary); }
 .missing .primary { margin-top: 24px; }
 .missing .also { margin-top: 18px; font-size: 15px; letter-spacing: -.24px; }
-.missing .also a { display: inline-block; padding: 10px 8px; color: var(--secondary); }
+.missing .also a { display: inline-block; padding: 12px 8px; color: var(--secondary); }
 
 /* The footer */
 

@@ -181,4 +181,14 @@ struct ExpenseFormValidationTests {
     }
 
     private var usd10: Money { usd(1000) }
+
+    /// Percentages say whether they are short or over in words, as amounts do.
+    @Test func whatIsLeftIsSpokenWithItsDirection() {
+        let locale = Locale(identifier: "en_US")
+        #expect(RemainingRow.Remaining.percent(1_250).spoken(locale: locale) == "12.5% left to assign")
+        #expect(RemainingRow.Remaining.percent(-1_000).spoken(locale: locale) == "10% over")
+        #expect(RemainingRow.Remaining.percent(0).spoken(locale: locale) == "All assigned")
+        #expect(RemainingRow.Remaining.money(usd(500)).spoken(locale: locale) == "$5.00 left to assign")
+        #expect(RemainingRow.Remaining.money(usd(-500)).spoken(locale: locale) == "$5.00 over")
+    }
 }

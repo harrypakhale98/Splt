@@ -11,6 +11,21 @@ enum ListDates {
         return date.formatted(style)
     }
 
+    /// The day at the end of a line of words, kept whole when large text wraps the line, so "May" is never left
+    /// above "13".
+    static func unbrokenDay(_ date: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current) -> String {
+        day(date, now: now, calendar: calendar, locale: locale).replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
+
+    /// One moment in a sentence: "Nov 14 at 8:10 PM", with the year when it isn't this year.
+    static func dayAndTime(_ date: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current) -> String {
+        let time = date.formatted(base(calendar: calendar, locale: locale).hour().minute())
+        return String(
+            localized: "\(day(date, now: now, calendar: calendar, locale: locale)) at \(time)",
+            comment: "A date and a time, such as Nov 14 at 8:10 PM."
+        )
+    }
+
     /// A day heading: "Today", "Yesterday", "Sat, Nov 14", or "Sat, Nov 14, 2025" when it isn't this year.
     static func dayTitle(_ day: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current) -> String {
         if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today") }

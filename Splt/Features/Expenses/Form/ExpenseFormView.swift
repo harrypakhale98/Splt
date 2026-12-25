@@ -94,7 +94,7 @@ private struct ExpenseFormScreen: View {
         }
         .sheet(item: $sheet) { sheet in
             FormSheetContent(model: model, sheet: sheet) { self.sheet = nil }
-                .presentationDetents(FormSheetContent.detents(for: sheet))
+                .modifier(FormSheetHeight(sheet: sheet))
                 .presentationDragIndicator(.visible)
         }
         .sheet(item: $fineTune) { selection in
@@ -185,7 +185,7 @@ private struct ExpenseFormScreen: View {
                     sheet = opened
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Depth.paperMargin)
             .padding(.top, isPacked ? 0 : 8)
             .padding(.bottom, 16)
         }
@@ -205,10 +205,12 @@ private struct ExpenseFormScreen: View {
         .onAppear { model.applySampleReceiptIfAsked() }
         #endif
         .onChange(of: focus) { _, new in if new != nil { closeKeypad() } }
+        // the bar has its own fade, and the system's blur on top of it smeared what was behind
+        .scrollEdgeEffectHidden(true, for: .bottom)
         .safeAreaBar(edge: .bottom) {
             // while the title is typed in, the keyboard's Done is the one button, and Save comes back once it closes
             if padIsInline || focus == nil {
-                VStack(spacing: isTight ? 0 : 8) {
+                VStack(spacing: isTight ? 8 : 16) {
                     if padIsInline {
                         NumberPad(exponent: Currency.minorUnitExponent(for: model.currencyCode), keyHeight: keyHeight) { key in
                             keysCanGrow = false
@@ -217,7 +219,7 @@ private struct ExpenseFormScreen: View {
                                 locale: model.locale
                             )
                         }
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, Depth.paperMargin)
                         .motionTransition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     if focus == nil {
@@ -226,9 +228,9 @@ private struct ExpenseFormScreen: View {
                         }
                     }
                 }
-                .padding(.top, isPacked ? 4 : 8)
-                .background(Ink.paper)
-                .overlay(alignment: .top) { Rectangle().fill(Ink.hairline).frame(height: 1) }
+                .padding(.top, !padIsInline ? BottomBarFade.height : isPacked ? 4 : 8)
+                .bottomBarGap(fixed: padIsInline ? 4 : nil)
+                .bottomBarSurface(fades: !padIsInline)
             }
         }
         .sheet(isPresented: Binding(

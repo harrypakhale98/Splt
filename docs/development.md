@@ -58,7 +58,7 @@ Prefer `swift test` in SpltKit when a change only touches SpltCore. Builds witho
 - **New strings go in the String Catalog.** CI fails if `Splt/Resources/Localizable.xcstrings` is missing a key the code uses or keeps one it no longer uses.
 - **Commit the website fixtures.** Some `SpltTests` rewrite files in `website/` (balance link and demo fixtures). If they change, commit them, or CI fails.
 - **Keep the CloudKit schema in step.** A field added to `RecordSchema.swift` must also go in `Config/CloudKitSchema.ckdb`; a test fails until it does.
-- **Website colors and motion follow the app.** Changing `Shared/Design/InkAndType.swift`, `Splt/DesignSystem/PersonPalette.swift`, `Splt/DesignSystem/Motion.swift` or `SettleCeremony.swift` also redeploys and rechecks the website. So does changing anything in `SpltCore`, because the website's calculators copy its money reading, splitting and settling.
+- **Website colors and motion follow the app.** Changing `Shared/Design/InkAndType.swift`, `Splt/DesignSystem/PersonPalette.swift`, `Splt/DesignSystem/Motion.swift`, `SettleCeremony.swift`, `Shared/Design/CardSurface.swift`, `Shared/Design/ShareStrip.swift` or `Splt/DesignSystem/Ink.swift` also redeploys and rechecks the website. So does changing anything in `SpltCore`, because the website's calculators copy its money reading, splitting and settling.
 - **No third-party packages.** The app uses Apple frameworks only. Ask before adding a dependency.
 
 ## Style

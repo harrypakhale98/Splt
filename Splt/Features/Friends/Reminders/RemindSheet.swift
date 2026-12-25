@@ -11,6 +11,7 @@ struct RemindSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @Environment(Router.self) private var router
     @Environment(\.dataServices) private var services
@@ -40,8 +41,8 @@ struct RemindSheet: View {
             Form {
                 Section {
                     RaisedRows {
-                        Text(message)
-                            .textSelection(.enabled)
+                        // at the largest text the words alone fill the screen, so the ways to send them come first
+                        if !typeSize.isAccessibilitySize { words }
                         if inApp != .unavailable {
                             Button("Remind in Splt", systemImage: "bell", action: remindInApp)
                                 .disabled(!inApp.isReady)
@@ -49,15 +50,14 @@ struct RemindSheet: View {
                         ShareLink(item: message, subject: Text("A quick reminder")) {
                             Label("Send Reminder", systemImage: "paperplane")
                         }
+                        if typeSize.isAccessibilitySize { words }
                     }
+                    .labelStyle(.cardRow)
                 } header: {
-                    SectionHeader("Message")
-                        .padding(.horizontal, Depth.pageMargin + 4)
+                    SectionHeader("Message").paperHeader()
                 } footer: {
                     if let inAppNote {
-                        Text(inAppNote)
-                            .sectionFooterStyle()
-                            .padding(.horizontal, Depth.pageMargin + 4)
+                        Text(inAppNote).paperFooter()
                     }
                 }
                 .raisedSection()
@@ -72,12 +72,9 @@ struct RemindSheet: View {
                         }
                     }
                 } header: {
-                    reminderHeader
-                        .padding(.horizontal, Depth.pageMargin + 4)
+                    reminderHeader.paperHeader()
                 } footer: {
-                    footer
-                        .sectionFooterStyle()
-                        .padding(.horizontal, Depth.pageMargin + 4)
+                    footer.paperFooter()
                 }
                 .raisedSection()
             }
@@ -106,7 +103,7 @@ struct RemindSheet: View {
             } message: {
                 Text("The reminder couldn't be saved. Try again.")
             }
-            .alert("Turn On Notifications", isPresented: $showsSettingsPrompt) {
+            .alert("Turn On Notifications?", isPresented: $showsSettingsPrompt) {
                 // it opens Account, where the switch is, so it says so
                 Button("Open Account") {
                     opensAccount = true
@@ -117,7 +114,12 @@ struct RemindSheet: View {
                 Text("Reminders need notifications turned on in Account.")
             }
         }
-        .presentationDetents([.medium, .large])
+        .halfHeightSheet()
+    }
+
+    private var words: some View {
+        Text(message)
+            .textSelection(.enabled)
     }
 
     /// What the friend owes you now. `owed` stays as it was when the Friends list opened the sheet.
@@ -155,6 +157,7 @@ struct RemindSheet: View {
         do {
             try InAppReminder(services: services).send(to: friend.id, targets: targets)
             inApp = .sent
+            Haptics.play(.success)
             if let inAppNote { AccessibilityNotification.Announcement(inAppNote).post() }
         } catch {
             inAppFailed = true

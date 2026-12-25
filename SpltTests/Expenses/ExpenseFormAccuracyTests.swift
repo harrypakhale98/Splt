@@ -254,8 +254,11 @@ struct ExpenseFormAccuracyTests {
             title: "Return", total: usd(-4000), date: harness.fixture.clock.start, paidBy: harness.sam,
             split: .equal(participants: [harness.me, harness.sam])
         )
-        let summary = ExpenseSummary(expense: refund, currentPerson: harness.me, names: [harness.sam: "Sam"])
-        #expect(ExpenseRowView.accessibilityText(expense: refund, summary: summary, locale: locale).contains("Your share minus $20.00"))
+        // Sam has the money back, and half of it is yours
+        let summary = ExpenseRowSummary(expense: refund, currentPerson: harness.me, names: [harness.sam: "Sam"])
+        let spoken = ExpenseRowView.accessibilityText(expense: refund, summary: summary, locale: locale)
+        #expect(spoken.contains("Sam paid refund $40.00"))
+        #expect(spoken.contains("you lent $20.00"))
         #expect(SignedAmount.text(usd(-2000), locale: locale) == "\u{2212}$20.00")
         #expect(SharePreviewSection.spokenRow(name: "Sam", amount: usd(-2000), locale: locale) == "Sam pays minus $20.00")
         #expect(SharePreviewSection.spokenRow(name: "Sam", amount: usd(2000), locale: locale) == "Sam pays $20.00")

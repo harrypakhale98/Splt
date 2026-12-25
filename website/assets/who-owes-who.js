@@ -260,7 +260,7 @@
     for (const person of list) checks.append(sharerCheck(person.key, true));
     const foot = make("div", "who-expense-foot");
     foot.append(removeButton("data-remove-expense"));
-    row.append(fields, shared, foot);
+    row.append(fields, foot, shared);
     return row;
   }
 
@@ -327,6 +327,14 @@
     while (element.firstChild) element.removeChild(element.firstChild);
   }
 
+  function balanceRow(person, paid, share, status) {
+    const row = make("tr");
+    const name = make("th", null, person);
+    name.setAttribute("scope", "row");
+    row.append(name, make("td", "figure", paid), make("td", "figure", share), status);
+    return row;
+  }
+
   function update() {
     const currency = currencyInput.value;
     const format = formatter(currency);
@@ -378,6 +386,8 @@
     if (problem || expenses.length === 0) {
       out("total").textContent = "–";
       out("detail").textContent = problem || "Add an amount to an expense.";
+      // everyone keeps their row, with dashes, as in the other calculators
+      for (const person of list) balances.append(balanceRow(person.name, "–", "–", make("td", "who-even", "–")));
       return;
     }
 
@@ -386,7 +396,7 @@
     const left = skipped === 0 ? "" : ` ${skipped === 1 ? "1 empty expense is" : `${skipped} empty expenses are`} left out.`;
     out("total").textContent = money(result.total);
     out("detail").textContent = (count === 0
-      ? "Everyone is even. Nothing to settle."
+      ? "Everyone is settled up."
       : `${count} ${count === 1 ? "payment settles" : "payments settle"} everyone.`) + left;
     for (const payment of result.payments) {
       const item = make("li");
@@ -396,15 +406,11 @@
       payments.append(item);
     }
     list.forEach((person, index) => {
-      const row = make("tr");
-      const name = make("th", null, person.name);
-      name.setAttribute("scope", "row");
       const balance = result.balance[index];
       const status = balance > 0 ? make("td", "who-owed", "Owed ")
-        : balance < 0 ? make("td", "who-owes", "Owes ") : make("td", "who-even", "Even");
+        : balance < 0 ? make("td", "who-owes", "Owes ") : make("td", "who-even", "Settled up");
       if (balance !== 0) status.append(make("span", "figure", money(Math.abs(balance))));
-      row.append(name, make("td", "figure", money(result.paid[index])), make("td", "figure", money(result.share[index])), status);
-      balances.append(row);
+      balances.append(balanceRow(person.name, money(result.paid[index]), money(result.share[index]), status));
     });
   }
 

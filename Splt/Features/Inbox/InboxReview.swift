@@ -30,9 +30,9 @@ struct PaymentScorer: Sendable {
         guard let big = Self.bigAmount(for: payment.amount.currencyCode, in: state) else { return .normal }
         if units >= big { return .high }
         if let kind = Self.kind(of: payment), Self.sharedKinds.contains(kind), units * 2 >= big {
-            // lunch alone is common, dinner and drinks are usually shared
+            // lunch alone is common, dinner and drinks are usually shared. With only the day known it could be either.
             let isMeal = kind == .dining || kind == .drinks
-            if !isMeal || calendar.component(.hour, from: payment.date) >= 17 { return .high }
+            if !isMeal || (payment.isTimeKnown && calendar.component(.hour, from: payment.date) >= 17) { return .high }
         }
         return .normal
     }
@@ -61,7 +61,8 @@ struct PaymentScorer: Sendable {
 }
 
 /// Picks the group a payment most likely belongs in: the group a Focus points at, a trip on that day,
-/// where this merchant went last time, an expense added within three hours, then your busiest group.
+/// where this merchant went last time, an expense within three hours of it when its time is known, then your
+/// busiest group.
 @MainActor
 struct SplitTargetPicker {
     nonisolated static let focusGroupKey = "inbox.focusGroupID"
@@ -105,7 +106,9 @@ struct SplitTargetPicker {
         if let focus = group(focusGroupID) { return focus }
         if let trip = Self.activeTrip(among: regular, on: payment.date, calendar: calendar) { return trip }
         if let remembered = group(memory?.groupID) { return remembered }
-        let near = recent.filter { abs($0.date.timeIntervalSince(payment.date)) <= 3 * 3_600 }.max { $0.date < $1.date }
+        let near = payment.isTimeKnown
+            ? recent.filter { abs($0.date.timeIntervalSince(payment.date)) <= 3 * 3_600 }.max { $0.date < $1.date }
+            : nil
         if let near, let found = groups.first(where: { $0.id == near.group }) { return found }
         let monthAgo = now.addingTimeInterval(-30 * 86_400)
         var counts: [GroupID: Int] = [:]

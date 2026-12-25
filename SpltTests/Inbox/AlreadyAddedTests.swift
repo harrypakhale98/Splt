@@ -242,7 +242,7 @@ struct AlreadyAddedTests {
         #expect(setup.status(payment) == .split)
         #expect(setup.inbox.payment(id: payment.id)?.expenseID == dinner.id.rawValue)
         #expect(try setup.live() == [dinner.id])
-        #expect(setup.controller.undoNotice?.message == "Already added as Dinner.")
+        #expect(setup.controller.undoNotice?.message == "Already added as Dinner")
     }
 
     @Test func splitAnywayAddsItOnce() throws {

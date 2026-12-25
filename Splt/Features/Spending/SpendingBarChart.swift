@@ -58,7 +58,10 @@ struct SpendingBarChart: View {
                 name
                 HStack(spacing: 8) {
                     amount.minimumScaleFactor(0.5)
-                    if onSelect != nil { chevron }
+                    if onSelect != nil {
+                        Spacer(minLength: 0)
+                        RowChevron()
+                    }
                 }
             }
         } else {
@@ -70,19 +73,9 @@ struct SpendingBarChart: View {
                 amount
                     .minimumScaleFactor(0.6)
                     .layoutPriority(1)
-                if onSelect != nil { chevron }
+                if onSelect != nil { RowChevron() }
             }
         }
-    }
-}
-
-private extension SpendingBarChart {
-    /// The same quiet chevron as other rows that open something.
-    var chevron: some View {
-        Image(systemName: "chevron.right")
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(Ink.tertiary)
-            .accessibilityHidden(true)
     }
 }
 

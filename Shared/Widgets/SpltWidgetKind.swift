@@ -19,4 +19,8 @@ enum SpltWidgetKind {
     static func paymentURL(_ id: UUID) -> URL {
         URL(string: "splt://payment/\(id.uuidString)")!
     }
+
+    static func wrapUpURL(_ trip: UUID) -> URL {
+        URL(string: "splt://wrap-up/\(trip.uuidString)")!
+    }
 }

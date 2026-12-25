@@ -16,7 +16,7 @@ kramdown:
   input: GFM
   hard_wrap: false
   auto_ids: true
-  # straight quotes and apostrophes, as in the app
+  # straight quotes and apostrophes. The app's apostrophes are straight too; its double quotes are curly.
   smart_quotes: ["apos", "apos", "quot", "quot"]
 
 # No theme: every page uses _layouts/default.html, which draws with assets/ink.css like the app.

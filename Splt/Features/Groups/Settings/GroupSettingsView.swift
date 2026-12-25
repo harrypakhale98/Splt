@@ -187,14 +187,13 @@ private struct GroupSettingsForm: View {
                     NavigationLink {
                         GroupCurrencyPickerView(selection: $model.currencyCode)
                     } label: {
-                        LabeledContent("Currency", value: model.currencyCode)
+                        LabeledContent("Currency", value: CurrencyCatalog.name(for: model.currencyCode))
                     }
                 }
             } footer: {
                 if model.canHaveCover {
                     Text("The photo shows on the group and in your list of groups. Without a photo, the symbol shows.")
-                        .sectionFooterStyle()
-                        .padding(.horizontal, Depth.pageMargin + 4)
+                        .paperFooter()
                 }
             }
             .raisedSection()
@@ -233,12 +232,15 @@ private struct GroupSettingsForm: View {
                     }
                     // you leave a group you joined and delete one of your own, never the other way round
                     if model.canLeave {
-                        Button("Leave Group", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                        Button(role: .destructive) {
                             if let reason = model.leaveBlock {
                                 model.leaveBlockedMessage = reason
                             } else {
                                 showsLeaveConfirmation = true
                             }
+                        } label: {
+                            Label("Leave Group", systemImage: "rectangle.portrait.and.arrow.right")
+                                .foregroundStyle(Ink.owe)
                         }
                         .confirmationDialog("Leave Group?", isPresented: $showsLeaveConfirmation, titleVisibility: .visible) {
                             Button("Leave Group", role: .destructive, action: leave)
@@ -248,8 +250,11 @@ private struct GroupSettingsForm: View {
                         .dropsQuestionWhenGone($showsLeaveConfirmation)
                     }
                     if model.canDelete {
-                        Button("Delete Group", systemImage: "trash", role: .destructive) {
+                        Button(role: .destructive) {
                             showsDeleteConfirmation = true
+                        } label: {
+                            Label("Delete Group", systemImage: "trash")
+                                .foregroundStyle(Ink.owe)
                         }
                         .confirmationDialog("Delete Group?", isPresented: $showsDeleteConfirmation, titleVisibility: .visible) {
                             Button("Delete Group", role: .destructive, action: delete)
@@ -259,6 +264,7 @@ private struct GroupSettingsForm: View {
                         .dropsQuestionWhenGone($showsDeleteConfirmation)
                     }
                 }
+                .labelStyle(.cardRow)
             }
             .raisedSection()
         }
@@ -277,7 +283,7 @@ private struct GroupSettingsForm: View {
                 if let data = try? await item.loadTransferable(type: Data.self) {
                     await model.setCover(data)
                 } else {
-                    model.errorMessage = String(localized: "That photo couldn't be loaded.")
+                    model.errorMessage = String(localized: "That photo couldn't be read. Try another one.")
                 }
             }
         }
@@ -296,7 +302,7 @@ private struct GroupSettingsForm: View {
     /// Opens a menu to pick, take or remove the photo. Shows the photo itself, or Add without one.
     private var coverRow: some View {
         Menu {
-            Button("Choose from Photos", systemImage: "photo") { showsPhotoPicker = true }
+            Button("Choose from Photos", systemImage: "photo.on.rectangle") { showsPhotoPicker = true }
             if CameraPicker.isSupported {
                 Button("Take Photo", systemImage: "camera") { showsCamera = true }
             }
@@ -320,10 +326,7 @@ private struct GroupSettingsForm: View {
                     Text("Add")
                         .foregroundStyle(Ink.secondary)
                 }
-                Image(systemName: "chevron.down")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Ink.tertiary)
-                    .accessibilityHidden(true)
+                RowChevron(kind: .actions)
             }
             .contentShape(Rectangle())
         }
@@ -345,8 +348,7 @@ private struct GroupSettingsForm: View {
             }
         } footer: {
             Text("New expenses in this group start with this split.")
-                .sectionFooterStyle()
-                .padding(.horizontal, Depth.pageMargin + 4)
+                .paperFooter()
         }
         .raisedSection()
     }
@@ -364,7 +366,7 @@ private struct GroupSettingsForm: View {
                     NavigationLink {
                         GroupCurrencyPickerView(selection: $model.rateCurrencyCode)
                     } label: {
-                        LabeledContent("Other Currency", value: model.rateCurrencyCode)
+                        LabeledContent("Other Currency", value: CurrencyCatalog.name(for: model.rateCurrencyCode))
                     }
                     LabeledContent("1 \(model.rateCurrencyCode) in \(model.currencyCode)") {
                         TextField("Rate", text: $model.rateText)
@@ -377,13 +379,11 @@ private struct GroupSettingsForm: View {
                 }
             }
         } header: {
-            SectionHeader("Trip")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Trip").paperHeader()
         } footer: {
             if model.pinsRate {
                 Text("Expenses in the other currency use this rate instead of the daily one.")
-                    .sectionFooterStyle()
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                    .paperFooter()
             }
         }
         .raisedSection()
@@ -399,7 +399,7 @@ private struct GroupSettingsForm: View {
                             Button("Remove", systemImage: "person.badge.minus", role: .destructive) {
                                 model.remove(row)
                             }
-                            .tint(Ink.whiteLabelFill)
+                            .swipeActionStyle()
                         }
                     }
                     // where the joined line on the group screen opens the sheet
@@ -409,13 +409,11 @@ private struct GroupSettingsForm: View {
                 if !model.isDirect { addMemberRows }
             }
         } header: {
-            SectionHeader("Members")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Members").paperHeader()
         } footer: {
             if !model.isDirect {
                 Text("Someone can be removed once they are settled up.")
-                    .sectionFooterStyle()
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                    .paperFooter()
             }
         }
         .raisedSection()
@@ -434,7 +432,7 @@ private struct GroupSettingsForm: View {
                 .buttonStyle(.borderless)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
-                .accessibilityLabel("Add Member")
+                .accessibilityLabel("Add Person")
                 .disabled(newMemberName.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .id(FriendSuggestionRows.fieldID)
@@ -460,12 +458,13 @@ private struct GroupSettingsForm: View {
                     canToggle: { !model.isMember($0) }
                 )
             } label: {
-                Label("Add from Friends", systemImage: "person.2")
+                Label("Add from Friends", systemImage: "person.2").labelStyle(.cardRow)
             }
         }
         Button("Add from Contacts", systemImage: "person.crop.circle.badge.plus") {
             showsContacts = true
         }
+        .labelStyle(.cardRow)
         .id(ContactAdded.rowID)
     }
 
@@ -534,6 +533,7 @@ private struct GroupSettingsForm: View {
 
     private func delete() {
         if model.delete() {
+            DeletionFeedback.give(String(localized: "Group deleted"))
             dismiss()
             onGroupRemoved()
         }

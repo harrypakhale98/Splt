@@ -107,21 +107,16 @@ private struct BackupContent: View {
                     }
                 }
             } header: {
-                SectionHeader("Backup").plainListHeader()
+                SectionHeader("Backup").paperHeader()
             } footer: {
                 Text(footer)
-                    .font(.footnote)
-                    .foregroundStyle(Ink.secondary)
-                    .listRowBackground(Ink.paper)
-                    .listRowSeparator(.hidden)
+                    .paperFooter()
             }
             .paperSection()
 
             Section {
                 action
-                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                    .paperRow()
             }
         }
         .listStyle(.plain)
@@ -148,7 +143,7 @@ private struct BackupContent: View {
             Button {} label: {
                 HStack(spacing: 12) {
                     ProgressView()
-                    Text("Making Backup…")
+                    Text("Making backup…")
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
@@ -169,7 +164,7 @@ private struct BackupContent: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(message)
                     .font(.subheadline)
-                    .foregroundStyle(Ink.owe)
+                    .foregroundStyle(Ink.secondary)
                 Button("Try Again") { Task { await model.prepare() } }
                     .buttonStyle(PrimaryButtonStyle())
             }

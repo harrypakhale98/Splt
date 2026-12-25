@@ -30,6 +30,26 @@ struct ActivityModelTests {
         #expect(model.text(for: payment, locale: Locale(identifier: "en_US")) == "Sam paid you $10.00")
     }
 
+    /// A friend's one-to-one group is stored under the friend's name, so "You created Sam" read as if you made them.
+    @Test func splittingWithAFriendIsNotSaidAsCreatingThem() throws {
+        let fixture = try Fixture()
+        let direct = SplitGroup(name: "Sam", currencyCode: "USD", kind: .friend, memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(direct)
+        let model = ActivityModel(services: fixture.services, calendar: calendar)
+        let english = Locale(identifier: "en_US")
+        let created = try #require(model.entries.first { $0.groupID == direct.id && $0.event.kind == .groupCreated })
+        #expect(model.text(for: created, locale: english) == "You started splitting with Sam")
+
+        // the friend's side of it, and an ordinary group
+        let text = GroupActivityText(
+            currentPerson: fixture.me.id, names: [fixture.sam.id: "Sam"], pairs: [direct.id: direct.memberIDs], locale: english
+        )
+        let theirs = ActivityEntry(groupID: direct.id, actorID: fixture.sam.id, event: .groupCreated(name: "Me"))
+        #expect(text.sentence(for: theirs) == "Sam started splitting with you")
+        let group = ActivityEntry(groupID: fixture.group.id, actorID: fixture.me.id, event: .groupCreated(name: "Flat"))
+        #expect(text.sentence(for: group) == "You created Flat")
+    }
+
     @Test func aGroupYouLeftIsNotOfferedAsAFilter() throws {
         let fixture = try Fixture()
         try fixture.addExpense("Dinner", cents: 3000)

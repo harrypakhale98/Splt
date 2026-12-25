@@ -10,9 +10,21 @@ published: 2026-12-08
 updated: 2026-12-08
 ---
 <h1>Who owes who calculator</h1>
-<p class="lead">Add the people and what each one paid. See who owes who, and the fewest payments that settle the group.</p>
+<p class="lead">Add the people and what each one paid. See who owes whom, and the fewest payments that settle the group.</p>
 
 <form class="calc card who" data-who-owes-who hidden>
+  <div class="calc-fields calc-currency">
+    <label><span>Currency</span><select name="currency">
+      <option value="USD" selected>US dollar</option>
+      <option value="EUR">Euro</option>
+      <option value="GBP">British pound</option>
+      <option value="CAD">Canadian dollar</option>
+      <option value="AUD">Australian dollar</option>
+      <option value="INR">Indian rupee</option>
+      <option value="JPY">Japanese yen</option>
+    </select></label>
+  </div>
+
   <fieldset class="calc-group">
     <legend class="sh">People</legend>
     <ol class="who-people" data-people>
@@ -20,22 +32,11 @@ updated: 2026-12-08
       <li class="who-person" data-person="p2"><label><span class="hidden">Person 2</span><input data-field="name" autocomplete="off" maxlength="40" placeholder="Person 2" value="Priya"></label><button class="calc-remove" type="button" data-remove-person>Remove<span class="hidden"> Priya</span></button></li>
       <li class="who-person" data-person="p3"><label><span class="hidden">Person 3</span><input data-field="name" autocomplete="off" maxlength="40" placeholder="Person 3" value="Alex"></label><button class="calc-remove" type="button" data-remove-person>Remove<span class="hidden"> Alex</span></button></li>
     </ol>
-    <button class="calc-add" type="button" data-add-person>Add person</button>
+    <button class="calc-add" type="button" data-add-person>Add Person</button>
   </fieldset>
 
   <fieldset class="calc-group">
     <legend class="sh">Expenses</legend>
-    <div class="calc-fields who-currency">
-      <label><span>Currency</span><select name="currency">
-        <option value="USD" selected>US dollar</option>
-        <option value="EUR">Euro</option>
-        <option value="GBP">British pound</option>
-        <option value="CAD">Canadian dollar</option>
-        <option value="AUD">Australian dollar</option>
-        <option value="INR">Indian rupee</option>
-        <option value="JPY">Japanese yen</option>
-      </select></label>
-    </div>
     <ol class="who-expenses" data-expenses>
       <li class="who-expense" data-expense="e4">
         <div class="calc-fields">
@@ -43,12 +44,12 @@ updated: 2026-12-08
           <label><span>Amount</span><input data-field="amount" autocomplete="off" inputmode="decimal" placeholder="0.00" value="450.00"></label>
           <label><span>Paid by</span><select data-field="payer"><option value="p1" selected>Sam</option><option value="p2">Priya</option><option value="p3">Alex</option></select></label>
         </div>
+        <div class="who-expense-foot"><button class="calc-remove" type="button" data-remove-expense>Remove<span class="hidden"> Cabin</span></button></div>
         <fieldset class="calc-who"><legend>Split equally between</legend><div class="calc-chips" data-sharers>
           <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
           <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
           <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
         </div></fieldset>
-        <div class="who-expense-foot"><button class="calc-remove" type="button" data-remove-expense>Remove<span class="hidden"> Cabin</span></button></div>
       </li>
       <li class="who-expense" data-expense="e5">
         <div class="calc-fields">
@@ -56,12 +57,12 @@ updated: 2026-12-08
           <label><span>Amount</span><input data-field="amount" autocomplete="off" inputmode="decimal" placeholder="0.00" value="150.00"></label>
           <label><span>Paid by</span><select data-field="payer"><option value="p1">Sam</option><option value="p2" selected>Priya</option><option value="p3">Alex</option></select></label>
         </div>
+        <div class="who-expense-foot"><button class="calc-remove" type="button" data-remove-expense>Remove<span class="hidden"> Car rental</span></button></div>
         <fieldset class="calc-who"><legend>Split equally between</legend><div class="calc-chips" data-sharers>
           <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
           <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
           <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
         </div></fieldset>
-        <div class="who-expense-foot"><button class="calc-remove" type="button" data-remove-expense>Remove<span class="hidden"> Car rental</span></button></div>
       </li>
       <li class="who-expense" data-expense="e6">
         <div class="calc-fields">
@@ -69,15 +70,15 @@ updated: 2026-12-08
           <label><span>Amount</span><input data-field="amount" autocomplete="off" inputmode="decimal" placeholder="0.00" value="90.00"></label>
           <label><span>Paid by</span><select data-field="payer"><option value="p1">Sam</option><option value="p2">Priya</option><option value="p3" selected>Alex</option></select></label>
         </div>
+        <div class="who-expense-foot"><button class="calc-remove" type="button" data-remove-expense>Remove<span class="hidden"> Dinner</span></button></div>
         <fieldset class="calc-who"><legend>Split equally between</legend><div class="calc-chips" data-sharers>
           <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p1" checked><span>Sam</span></label>
           <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p2" checked><span>Priya</span></label>
           <label class="calc-chip"><input data-field="sharer" autocomplete="off" type="checkbox" value="p3" checked><span>Alex</span></label>
         </div></fieldset>
-        <div class="who-expense-foot"><button class="calc-remove" type="button" data-remove-expense>Remove<span class="hidden"> Dinner</span></button></div>
       </li>
     </ol>
-    <button class="calc-add" type="button" data-add-expense>Add expense</button>
+    <button class="calc-add" type="button" data-add-expense>Add Expense</button>
   </fieldset>
 
   <div class="calc-result">
@@ -106,18 +107,18 @@ updated: 2026-12-08
   <li>Add everyone in the group, from 2 to 20 people.</li>
   <li>Add each expense: what it was for, the amount and who paid.</li>
   <li>Untick anyone who didn't share an expense. It's split equally between the people left ticked.</li>
-  <li>Make the payments it lists. After that, everyone is even.</li>
+  <li>Make the payments it lists. After that, everyone is settled up.</li>
 </ol>
 
 <h2 id="how-balances-work">How balances work</h2>
 <p>Each person's balance is what they paid minus their share. A positive balance means the group owes them money. A negative balance means they owe the group.</p>
-<p>Every dollar someone pays for the group is a dollar that other people owe. So the balances always add up to zero. That's why it doesn't matter who paid for whom: the people who owe pay the people who are owed, and everyone comes out even.</p>
+<p>Every dollar someone pays for the group is a dollar that other people owe. So the balances always add up to zero. That's why it doesn't matter who paid for whom: the people who owe pay the people who are owed, and everyone is settled up.</p>
 <p>When an amount doesn't divide evenly, the leftover cents go to the first people in the list. A $100 dinner for three is $33.34, $33.33 and $33.33, so the shares add up to exactly $100.</p>
 
 <h2 id="worked-example">A worked example</h2>
 <p>Sam, Priya and Alex share a weekend away. These are the numbers the calculator starts with.</p>
 <table class="sums">
-  <thead><tr><th>Cost</th><th>Paid by</th><th>Split</th></tr></thead>
+  <thead><tr><th scope="col">Cost</th><th scope="col">Paid by</th><th scope="col">Split</th></tr></thead>
   <tbody>
     <tr><td>Cabin, $450</td><td>Sam</td><td>Equally, 3 ways</td></tr>
     <tr><td>Car rental, $150</td><td>Priya</td><td>Equally, 3 ways</td></tr>
@@ -156,5 +157,5 @@ updated: 2026-12-08
 <ul>
   <li><a href="/split-travel-expenses">How to split travel expenses with friends</a></li>
   <li><a href="/bill-split-calculator">Bill split calculator</a></li>
-  <li><a href="/debt-simplification">How debt simplification works</a></li>
+  <li><a href="/debt-simplification">Debt simplification</a></li>
 </ul>

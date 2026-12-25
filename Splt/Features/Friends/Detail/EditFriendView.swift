@@ -6,6 +6,7 @@ import SwiftUI
 struct EditFriendView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: EditFriendModel
+    @State private var confirmsDiscard = false
 
     init(friend: Person, services: DataServices) {
         _model = State(initialValue: EditFriendModel(friend: friend, services: services))
@@ -60,10 +61,17 @@ struct EditFriendView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
+                    Button("Cancel", role: .cancel) {
+                        if model.hasChanges { confirmsDiscard = true } else { dismiss() }
+                    }
+                    // on Cancel itself, so the question points at the button that asked
+                    .confirmationDialog("Discard Changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                        Button("Discard Changes", role: .destructive) { dismiss() }
+                        Button("Keep Editing", role: .cancel) {}
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { if model.save() { dismiss() } }
+                    Button("Save", action: save)
                         .disabled(!model.canSave)
                 }
             }
@@ -73,20 +81,23 @@ struct EditFriendView: View {
                 Text(model.errorMessage ?? "")
             }
         }
-        // a swipe would drop a saveable edit, so only Save or Cancel closes it then
-        .interactiveDismissDisabled(model.hasChanges && model.canSave)
-        .presentationDetents([.medium, .large])
+        .guardsUnsavedWork { model.hasChanges }
+        .halfHeightSheet()
+    }
+
+    private func save() {
+        let hadChanges = model.hasChanges
+        guard model.save() else { return }
+        if hadChanges { Haptics.play(.success) }
+        dismiss()
     }
 
     private func header(_ title: LocalizedStringKey) -> some View {
-        SectionHeader(title)
-            .padding(.horizontal, Depth.pageMargin + 4)
+        SectionHeader(title).paperHeader()
     }
 
     private func note(_ text: Text) -> some View {
-        text
-            .sectionFooterStyle()
-            .padding(.horizontal, Depth.pageMargin + 4)
+        text.paperFooter()
     }
 
     private var errorBinding: Binding<Bool> {

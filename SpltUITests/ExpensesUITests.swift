@@ -318,6 +318,42 @@ final class ExpensesUITests: XCTestCase {
         waitForExpectations(timeout: 10)
         XCTAssertTrue(field("expense-save", in: app).isEnabled)
     }
+
+    /// The question opens from a row's menu, and Cancel leaves the comment where it was.
+    @MainActor
+    func testDeletingACommentAsksFirst() {
+        let app = launchApp("-sampledata")
+        openGroup("Lisbon Trip", in: app)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'paid'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        reveal(row, in: app)
+        row.tap()
+        let comment = app.textFields["Add a comment"].firstMatch
+        reveal(comment, in: app)
+        comment.tap()
+        comment.typeText("Wrong expense")
+        app.buttons["Send comment"].tap()
+        let posted = app.staticTexts["Wrong expense"]
+        XCTAssertTrue(posted.waitForExistence(timeout: 5))
+        tapKeyboardDone(in: app)
+
+        let question = app.alerts["Delete Comment?"]
+        func ask() {
+            reveal(posted, in: app)
+            posted.press(forDuration: 1.2)
+            let delete = app.buttons["Delete"].firstMatch
+            XCTAssertTrue(waitUntilHittable(delete), visibleControls(in: app))
+            delete.tap()
+            XCTAssertTrue(question.waitForExistence(timeout: 5), "nothing asked before deleting the comment")
+        }
+        ask()
+        question.buttons["Cancel"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(posted.exists, "Cancel deleted the comment")
+        ask()
+        question.buttons["Delete Comment"].tap()
+        XCTAssertTrue(posted.waitForNonExistence(timeout: 5), "the comment is still there")
+    }
 }
 
 extension XCTestCase {

@@ -1,8 +1,9 @@
 import SpltCore
 import SwiftUI
 
-/// The top of a friend's screen, on paper: who they are, the net balance in one big ink number with
-/// a sentence that says which way it goes, and the one thing to do next. Settle up is left out when you are square.
+/// The top of a friend's screen, on paper: their disc beside words that say which way the money goes and one big
+/// number, and the one thing to do next. Their name is the screen's title, so it isn't said again here. Settle up
+/// is left out when you are square.
 struct FriendHero: View {
     let friend: Person
     /// One amount per group and currency, positive when they owe you. The hero nets them, and says
@@ -33,26 +34,20 @@ struct FriendHero: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
-                // the name follows, so the disc would only repeat it
-                AvatarView(person: friend, size: 36)
+            HStack(spacing: 12) {
+                // the bar and the words beside it say the name, so the disc would only repeat it
+                AvatarView(person: friend, size: 44)
                     .accessibilityHidden(true)
-                Text(friend.name)
-                    .font(.headline)
-                    .lineLimit(2)
+                figure
             }
-            .accessibilityElement(children: .combine)
-            figure
             inviteLine
-            VStack(spacing: 4) {
+            VStack(spacing: 12) {
                 if canSettle {
                     Button("Settle Up", action: onSettle)
                         .buttonStyle(PrimaryButtonStyle())
                 }
                 Button("Add Expense", action: onAdd)
-                    .font(.body)
-                    .foregroundStyle(Ink.text)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .buttonStyle(QuietButtonStyle())
             }
         }
         .padding(.vertical, 8)
@@ -99,9 +94,7 @@ struct FriendHero: View {
     private var inviteLabel: some View {
         HStack(spacing: 4) {
             Text("Added by name · Invite", comment: "On a friend's page, for someone nobody has joined as yet. The whole line is a button that sends them an invite.")
-            Image(systemName: invite.choices.isEmpty ? "chevron.right" : "chevron.down")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Ink.tertiary)
+            RowChevron(kind: invite.choices.isEmpty ? .opens : .actions)
         }
         .font(.subheadline)
         .foregroundStyle(Ink.secondary)
@@ -113,22 +106,12 @@ struct FriendHero: View {
     private var figure: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let amount = position.primary {
-                HeroAmount(amount, showsSign: false)
-                Text(sentence(for: amount))
-                    .font(.subheadline)
-                    .foregroundStyle(Ink.secondary)
-                if !position.others.isEmpty {
-                    Text("Also \(position.otherAmounts(locale: locale))")
-                        .font(Typeface.figure)
-                        .foregroundStyle(Ink.secondary)
-                        .accessibilityLabel(Text("Also \(position.spokenOthers(locale: locale))"))
-                }
+                BalanceStatement(
+                    main: .init(words: words(for: amount), money: amount),
+                    others: position.others.map { .init(words: words(for: $0), money: $0) }
+                )
             } else {
-                Text(position.settledTitle)
-                    .font(Typeface.hero(size: 44))
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                    .letterpress()
+                SettledStatement(words: position.settledTitle)
                 Group {
                     if position.isEven {
                         Text(NetPosition.sentence(owedToYou: totals.owedToYou, youOwe: totals.youOwe, locale: locale))
@@ -143,7 +126,7 @@ struct FriendHero: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func sentence(for amount: Money) -> String {
+    private func words(for amount: Money) -> String {
         let first = ReminderMessage.firstName(friend.name)
         return amount.isPositive
             ? String(localized: "\(first) owes you")

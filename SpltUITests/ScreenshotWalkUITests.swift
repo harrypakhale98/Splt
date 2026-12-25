@@ -63,7 +63,7 @@ final class ScreenshotWalkUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Groups"].waitForExistence(timeout: 10))
         shot("01-groups")
 
-        app.buttons["New Group"].firstMatch.tap()
+        app.buttons["Create Group"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["New Group"].waitForExistence(timeout: 5))
         shot("02-create-group")
         app.buttons["Cancel"].firstMatch.tap()
@@ -165,7 +165,7 @@ final class ScreenshotWalkUITests: XCTestCase {
             shot("15-account")
             app.swipeUp()
             shot("16-account-more")
-            let backup = app.buttons["Back Up Everything…"].firstMatch
+            let backup = app.buttons["Back Up Everything"].firstMatch
             for _ in 0..<2 where !backup.isHittable { app.swipeUp() }
             if backup.waitForExistence(timeout: 5) {
                 backup.tap()

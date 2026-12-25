@@ -166,11 +166,22 @@
     node.append(...children);
   }
 
-  function showNothing(message) {
+  function shareRow(name, amount, detail) {
+    const item = element("li");
+    const line = element("p", "share");
+    line.append(element("span", "", name), element("span", "figure", amount));
+    item.append(line);
+    if (detail) item.append(element("p", "small", detail));
+    return item;
+  }
+
+  // Every guest keeps a row, with a dash, as in the other calculators
+  function showNothing(message, guests) {
     out("per").textContent = "–";
     out("detail").textContent = message;
-    fill(out("shares"), []);
+    fill(out("shares"), guests.map((guest) => shareRow(guest.name, "–")));
     out("check").textContent = "";
+    out("check").hidden = true;
   }
 
   function update() {
@@ -200,22 +211,18 @@
     });
 
     const moneyProblem = stay.problem || cleaning.problem || other.problem;
-    if (moneyProblem) return showNothing(moneyProblem);
-    if (!nightsValid) return showNothing(`Enter 1 to ${MAX_NIGHTS} nights booked.`);
-    if (!guests.every((guest) => guest.valid)) return showNothing(`Each guest stays 1 to ${plural(nightsValue, "night", "nights")}.`);
+    if (moneyProblem) return showNothing(moneyProblem, guests);
+    if (!nightsValid) return showNothing(`Enter 1 to ${MAX_NIGHTS} nights booked.`, guests);
+    if (!guests.every((guest) => guest.valid)) return showNothing(`Each guest stays 1 to ${plural(nightsValue, "night", "nights")}.`, guests);
     const result = calculate(stay.value, cleaning.value + other.value, guests.map((guest) => guest.nights), guests.map((guest) => guest.honored));
-    if (!result) return showNothing("At least one guest has to pay.");
+    if (!result) return showNothing("At least one guest has to pay.", guests);
 
     const honorCount = result.guests.filter((guest) => guest.honored).length;
     out("per").textContent = money(result.perNight);
     out("detail").textContent = perNightDetail(result, money);
-    fill(out("shares"), result.guests.map((guest, index) => {
-      const item = element("li");
-      const line = element("p", "share");
-      line.append(element("span", "", guests[index].name), element("span", "figure", money(guest.total)));
-      item.append(line, element("p", "small", guestDetail(guest, honorCount, money)));
-      return item;
-    }));
+    fill(out("shares"), result.guests.map((guest, index) =>
+      shareRow(guests[index].name, money(guest.total), guestDetail(guest, honorCount, money))));
+    out("check").hidden = false;
     out("check").textContent = checkLine(result, money);
   }
 

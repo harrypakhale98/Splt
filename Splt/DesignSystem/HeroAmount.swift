@@ -7,6 +7,9 @@ struct HeroAmount: View {
     var showsSign = true
     /// Defaults to the primary text color. Never use color as the only sign of direction.
     var tint: Color?
+    /// Whether a sign says who owes whom. Off for what something came to, where a minus is money back,
+    /// such as a refund: VoiceOver then says "minus" rather than "You owe".
+    private var isBalance = true
 
     /// The hero's size at the default text size, and the most it grows to with larger text.
     static let baseSize: CGFloat = 52
@@ -20,6 +23,14 @@ struct HeroAmount: View {
         self.money = money
         self.showsSign = showsSign
         self.tint = tint
+    }
+
+    /// What something came to: an expense's total, or your share of the spending. It shows a minus sign,
+    /// and VoiceOver says "minus", only when it is money back.
+    init(cost money: Money) {
+        self.money = money
+        showsSign = money.isNegative
+        isBalance = false
     }
 
     var body: some View {
@@ -38,11 +49,12 @@ struct HeroAmount: View {
                 }
             }
             .letterpress()
-            .accessibilityLabel(spokenText)
+            .accessibilityLabel(spokenText(locale: locale))
     }
 
-    private var spokenText: String {
-        showsSign ? MoneyLabel.spokenBalance(money, locale: locale) : MoneyFormatting.magnitudeString(money, locale: locale)
+    func spokenText(locale: Locale) -> String {
+        guard isBalance else { return SignedAmount.spoken(money, locale: locale) }
+        return showsSign ? MoneyLabel.spokenBalance(money, locale: locale) : MoneyFormatting.magnitudeString(money, locale: locale)
     }
 }
 

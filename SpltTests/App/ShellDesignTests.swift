@@ -48,12 +48,54 @@ struct UINetPositionTests {
         #expect(rated.others == [yen])
     }
 
+    /// With one side in each currency the figures already say it all, so no sentence repeats them.
+    @Test func theSentenceIsOnlyForAmountsThatWereNetted() {
+        #expect(!NetPosition.netsSomething(owedToYou: [eur(9_000)], youOwe: [usd(500)]))
+        #expect(!NetPosition.netsSomething(owedToYou: [usd(500)], youOwe: []))
+        #expect(NetPosition.netsSomething(owedToYou: [usd(500)], youOwe: [usd(200)]))
+    }
+
     @Test func theBiggestSwingLeadsAndTheRestFollowByCode() {
         let totals = BalanceTotals(owedToYou: [usd(500), eur(9_000)], youOwe: [Money(minorUnits: 300, currencyCode: "GBP")])
         let position = NetPosition(totals: totals)
         #expect(position.primary == eur(9_000))
         #expect(position.others.map(\.currencyCode) == ["GBP", "USD"])
         #expect(position.others.first?.minorUnits == -300)
+    }
+}
+
+@Suite("The strip under a balance")
+struct BalanceStripTests {
+    private let maya = Person(name: "Maya"), priya = Person(name: "Priya"), sam = Person(name: "Sam")
+    private func usd(_ minor: Int64) -> Money { Money(minorUnits: minor, currencyCode: "USD") }
+
+    @Test func eachPersonIsAsWideAsWhatIsBetweenYou() {
+        let strip = BalanceStrip(
+            owedBy: [BalanceParty(person: priya, amounts: [usd(2_500)]), BalanceParty(person: maya, amounts: [usd(5_000)])],
+            owedTo: [BalanceParty(person: sam, amounts: [usd(-2_500)])]
+        )
+        // who owes you comes first, the biggest leading
+        #expect(strip.people == [maya.id, priya.id, sam.id])
+        #expect(strip.weights == [5_000, 2_500, 2_500])
+    }
+
+    @Test func aSmallAmountKeepsASliver() {
+        let strip = BalanceStrip(owedBy: [
+            BalanceParty(person: maya, amounts: [usd(99_990)]), BalanceParty(person: priya, amounts: [usd(10)])
+        ], owedTo: [])
+        #expect(strip.weights == [99_990, 100_000 * PaidStrip.sliver])
+    }
+
+    @Test func ratesWeighOneCurrencyAgainstAnother() {
+        let yen = Money(minorUnits: 5_000, currencyCode: "JPY")
+        let parties = [BalanceParty(person: maya, amounts: [yen]), BalanceParty(person: priya, amounts: [usd(4_000)])]
+        #expect(BalanceStrip(owedBy: parties, owedTo: [], unitValues: ["USD": 1, "JPY": 0.0066]).people == [priya.id, maya.id])
+    }
+
+    @Test func nothingToWeighGivesEveryoneTheSame() {
+        let strip = BalanceStrip(owedBy: [BalanceParty(person: maya, amounts: []), BalanceParty(person: sam, amounts: [])], owedTo: [])
+        #expect(strip.people == [maya.id, sam.id])
+        #expect(strip.weights == nil)
     }
 }
 

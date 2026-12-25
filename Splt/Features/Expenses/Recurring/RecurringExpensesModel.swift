@@ -57,18 +57,23 @@ final class RecurringExpensesModel {
         }
     }
 
-    func delete(_ template: RecurringExpense) {
+    /// Returns false, with an error to show, when it couldn't be deleted.
+    @discardableResult
+    func delete(_ template: RecurringExpense) -> Bool {
         perform { try services.recurring.delete(id: template.id) }
     }
 
     func dismissError() { actionError = nil }
 
-    private func perform(_ work: () throws -> Void) {
+    @discardableResult
+    private func perform(_ work: () throws -> Void) -> Bool {
         do {
             try work()
             reload()
+            return true
         } catch {
-            actionError = String(localized: "That didn't work. Try again.")
+            actionError = String(localized: "Something went wrong. Try again.")
+            return false
         }
     }
 }

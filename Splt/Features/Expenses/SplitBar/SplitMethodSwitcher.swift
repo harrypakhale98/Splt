@@ -1,23 +1,30 @@
 import SwiftUI
 
-/// The segmented control above the bar: Equal, Percent, Shares, Exact, Adjust, Items.
+/// The segmented control for how to split: Equally, Percent, Shares, Exact, Adjust, Items. The expense
+/// form, its More sheet and a group's default split all use it.
 /// It is the system control. At accessibility text sizes it becomes a scrolling row of plain
-/// text buttons that never truncate.
+/// text buttons that never truncate, or with only a few methods a menu, as on a group and in Activity.
 struct SplitMethodSwitcher: View {
     let selection: SplitMethod
+    /// The ways offered, in `SplitMethod`'s order. A group's default split has only some of them.
+    var methods = SplitMethod.allCases
+    /// A menu at accessibility text sizes, for a short list of methods.
+    var isMenuWhenLarge = false
     var onSelect: @MainActor @Sendable (SplitMethod) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private let order = SplitMethod.allCases
-
     var body: some View {
         Group {
             if typeSize.isAccessibilitySize {
-                scrolling
+                if isMenuWhenLarge {
+                    ViewMenu("Split method", options: methods, selection: chosen) { Text($0.title) }
+                } else {
+                    scrolling
+                }
             } else {
-                Picker("Split method", selection: Binding(get: { selection }, set: { select($0) })) {
-                    ForEach(order) { method in
+                Picker("Split method", selection: chosen) {
+                    ForEach(methods) { method in
                         Text(method.shortTitle)
                             .accessibilityLabel(method.spokenShortTitle)
                             .tag(method)
@@ -27,6 +34,10 @@ struct SplitMethodSwitcher: View {
                 .accessibilityIdentifier("split-method")
             }
         }
+    }
+
+    private var chosen: Binding<SplitMethod> {
+        Binding(get: { selection }, set: { select($0) })
     }
 
     /// The tick plays from the tap, so a method change made by dragging the bar only gets the bar's detent.
@@ -39,11 +50,11 @@ struct SplitMethodSwitcher: View {
     private var scrolling: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 20) {
-                ForEach(order) { method in
+                ForEach(methods) { method in
                     button(for: method)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Depth.paperMargin)
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()

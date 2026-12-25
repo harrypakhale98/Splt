@@ -64,9 +64,12 @@ final class PaymentInbox {
         self.state = file.read()
     }
 
-    func reload() {
-        let latest = file.read()
+    /// False when the file can't be read right now. What was read before is kept, so nothing takes the payments for gone.
+    @discardableResult
+    func reload() -> Bool {
+        guard let latest = file.readIfPossible() else { return false }
         if latest != state { state = latest }
+        return true
     }
 
     func payment(id: UUID) -> PendingPayment? {
@@ -86,8 +89,13 @@ final class PaymentInbox {
                 merchant: merchant, amount: amount, date: date, source: source, category: remembered, timeKnown: timeKnown, now: now
             )
         }) else { return nil }
+        let before = state.payments
         reload()
-        guard result.isNew else { return result.payment }
+        guard result.isNew else {
+            // a payment caught again can give the time an earlier capture didn't have
+            if state.payments != before { afterChange() }
+            return result.payment
+        }
         let isNudged = afterChange(new: result.payment)
         guard result.payment.category == nil, let category = await detectCategory(merchant: merchant) else { return result.payment }
         file.update { $0.setCategory(category, for: result.payment.id) }
@@ -223,12 +231,28 @@ final class PaymentInbox {
         afterChange()
     }
 
-    /// Picks up what an extension added and brings everything that shows the inbox up to date.
+    /// Picks up what an extension added, forgets what is too old and brings everything that shows the inbox up to date.
     func refresh() {
-        reload()
+        let isRead = reload()
+        forgetOld()
         if let services = services ?? IntentServices.shared.live() { settleRestored(services: services) }
+        // whatever forgot a payment, this or the share sheet, a widget or a new payment coming in. Only after a good
+        // read: an inbox that couldn't be read looks empty, and would clear notifications for payments still waiting.
+        if isRead, runsEffects { notify { [weak self] in if let self { await PaymentNotifier.removeForgotten(self.state) } } }
         afterChange()
         fillMissingCategories()
+    }
+
+    /// Old payments are otherwise forgotten only as one comes in or is split or marked Mine, so opening Splt forgets
+    /// them too, as the privacy page says. It writes only when there is something to forget.
+    private func forgetOld() {
+        let now = now()
+        file.forgetAside(now: now)
+        var kept = state
+        kept.prune(now: now)
+        guard kept != state else { return }
+        file.update { $0.prune(now: now) }
+        reload()
     }
 
     /// The category you chose for this merchant last time. Nil for a payment with no merchant name.
@@ -281,10 +305,12 @@ final class PaymentInbox {
         }
     }
 
-    /// Writes the nudges still waiting again, after the Face ID lock was turned on or off.
+    /// Writes the nudges still waiting again, after the Face ID lock was turned on or off. Turning it on also takes
+    /// every notification of Splt's off the screen, even when the store can't be opened to write the others again.
     func rewritePendingNudges() {
-        guard runsEffects, let services = services ?? IntentServices.shared.live() else { return }
-        let review = InboxReview(state: state, services: services, now: now())
+        guard runsEffects else { return }
+        let services = services ?? IntentServices.shared.live()
+        let review = services.map { InboxReview(state: state, services: $0, now: now()) }
         notify { await PaymentNotifier.rewritePendingNudges(review: review, services: services) }
     }
 
@@ -319,6 +345,30 @@ final class PaymentInbox {
     }
 }
 
+extension PaymentInboxFile {
+    /// Forgets the copy of a damaged inbox once it is more than 90 days old, since every payment in it would have
+    /// been forgotten by then. Only the app does, as it opens. A copy whose age can't be told is kept.
+    func forgetAside(now: Date) {
+        let aside = Self.aside(of: url)
+        func isOld() -> Bool {
+            let attributes = try? FileManager.default.attributesOfItem(atPath: aside.path(percentEncoded: false))
+            guard let putAside = attributes?[.modificationDate] as? Date else { return false }
+            return now.timeIntervalSince(putAside) > PaymentInboxState.keepPendingFor
+        }
+        guard isOld() else { return }
+        var error: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forMerging, error: &error) { url in
+            // an extension can put a new copy there while this waits its turn
+            guard isOld() else { return }
+            // Nothing was caught since, so the inbox itself is still the damaged one and would be copied again as
+            // new. It starts empty, as it does when the next payment comes in.
+            if let copy = try? Data(contentsOf: aside), copy == (try? Data(contentsOf: url)),
+               !Self.write(PaymentInboxState(), to: url) { return }
+            try? FileManager.default.removeItem(at: aside)
+        }
+    }
+}
+
 private struct PaymentInboxRefresh: ViewModifier {
     let services: DataServices?
     @Environment(\.scenePhase) private var scenePhase
@@ -337,7 +387,7 @@ private struct PaymentInboxRefresh: ViewModifier {
             // the widgets hide what was bought while the Face ID lock is on
             .onChange(of: lockEnabled) {
                 PaymentInbox.shared.refresh()
-                // and a nudge scheduled before the lock was on hides what was bought too
+                // a nudge scheduled before the lock was on hides what was bought too, and what is on screen goes
                 PaymentInbox.shared.rewritePendingNudges()
                 BalanceWidgetPublisher.refresh()
             }

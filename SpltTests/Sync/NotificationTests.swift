@@ -58,7 +58,7 @@ struct ChangeMessagesTests {
         return ChangeMessages.Names(
             me: me,
             person: { $0 == sam ? "Sam" : ($0 == me ? "Me" : nil) },
-            group: { $0 == group ? "Lisbon" : nil }
+            group: { $0 == group ? "Lisbon" : nil }, locale: Locale(identifier: "en_US")
         )
     }
 
@@ -81,27 +81,76 @@ struct ChangeMessagesTests {
     @Test func friendsAreToldWhatSomeoneAdded() {
         let payload = activity(.expenseAdded(reference("Dinner")), name: "A1")
         let contents = ChangeMessages.contents(for: [payload], names: names, now: now)
-        #expect(contents == [LocalNotificationContent(identifier: "splt.activity.A1", title: "Splt", body: "Sam added Dinner in Lisbon")])
+        #expect(contents.map(\.identifier) == ["splt.activity.A1"])
+        #expect(contents.map(\.title) == ["Splt"])
+        #expect(contents.map(\.body) == ["Sam added Dinner in Lisbon"])
     }
 
     @Test func eachKindOfEventHasASentence() {
         let events: [(ActivityEvent, String)] = [
             (.expenseEdited(reference("Taxi")), "Sam edited Taxi in Lisbon"),
             (.expenseDeleted(reference("Taxi")), "Sam deleted Taxi in Lisbon"),
-            (.paymentRecorded(PaymentReference(id: PaymentID(), payer: sam, receiver: me, amount: Money(minorUnits: 1, currencyCode: "EUR"))), "Sam recorded a payment in Lisbon"),
-            (.commentAdded(expense: reference("Taxi"), text: "ha"), "Sam commented on Taxi in Lisbon"),
-            (.commentAdded(expense: nil, text: "hi"), "Sam left a comment in Lisbon"),
-            (.memberAdded(me), "Sam added you in Lisbon"),
-            (.memberRemoved(me), "Sam removed you in Lisbon"),
+            (.paymentRecorded(payment(sam, me)), "Sam paid you $20.00 in Lisbon"),
+            (.paymentRecorded(payment(me, sam)), "You paid Sam $20.00 in Lisbon"),
+            (.paymentRecorded(payment(PersonID(), me)), "Someone paid you $20.00 in Lisbon"),
+            (.paymentRecorded(payment(sam, PersonID())), "Sam paid someone $20.00 in Lisbon"),
+            (.paymentUndone(payment(me, sam)), "Sam undid you paying Sam $20.00 in Lisbon"),
+            // the comment is the end of the line, so the group isn't put after it
+            (.commentAdded(expense: reference("Taxi"), text: "ha"), "Sam commented on Taxi: ha"),
+            (.commentAdded(expense: nil, text: "hi"), "Sam commented: hi"),
+            (.memberAdded(me), "Sam added you to Lisbon"),
+            (.memberRemoved(me), "Sam removed you from Lisbon"),
             (.memberAdded(sam), "Sam joined Lisbon"),
             (.memberRemoved(sam), "Sam left Lisbon"),
-            (.memberAdded(PersonID()), "Sam added someone in Lisbon"),
-            (.groupRenamed(from: "A", to: "B"), "Sam renamed the group to B"),
+            (.memberAdded(PersonID()), "Sam added someone to Lisbon"),
+            (.memberRemoved(PersonID()), "Sam removed someone from Lisbon"),
+            (.groupArchived, "Sam archived Lisbon"),
+            (.groupRestored, "Sam restored Lisbon"),
+            (.groupRenamed(from: "A", to: "B"), "Sam renamed A to B"),
+            (.expensesImported(expenses: 5, payments: 1), "Sam imported 5 expenses and 1 payment in Lisbon"),
         ]
         for (event, expected) in events {
             let contents = ChangeMessages.contents(for: [activity(event)], names: names, now: now)
             #expect(contents.first?.body == expected)
         }
+    }
+
+    private func payment(_ payer: PersonID, _ receiver: PersonID) -> PaymentReference {
+        PaymentReference(id: PaymentID(), payer: payer, receiver: receiver, amount: Money(minorUnits: 2_000, currencyCode: "USD"))
+    }
+
+    @Test func aMessageSaysWhatActivitySays() {
+        var names = names
+        // a friend's direct group is never named, so the whole line is Activity's
+        names.group = { _ in nil }
+        let feed = GroupActivityText(currentPerson: me, names: [sam: "Sam", me: "Me"], locale: Locale(identifier: "en_US"))
+        let events: [ActivityEvent] = [
+            .expenseAdded(reference("Taxi")), .expenseRestored(reference("Taxi")), .paymentRecorded(payment(sam, me)),
+            .paymentUndone(payment(sam, me)), .commentAdded(expense: reference("Taxi"), text: "ha"), .memberAdded(me),
+            .memberRemoved(sam), .groupRenamed(from: "A", to: "B"), .groupArchived,
+            .reminderSent(to: me, amounts: [Money(minorUnits: 1_200, currencyCode: "USD")]),
+        ]
+        for event in events {
+            let told = ChangeMessages.contents(for: [activity(event)], names: names, now: now).first?.body
+            #expect(told == feed.sentence(for: ActivityEntry(groupID: group, actorID: sam, event: event)))
+        }
+    }
+
+    /// Tapping a message leads where tapping its row in Activity does.
+    @Test func aMessageOpensWhatItsRowInActivityOpens() {
+        let dinner = reference("Dinner")
+        func link(_ event: ActivityEvent, in kind: GroupKind = .trip) -> URL? {
+            var names = names
+            names.details = { [me, sam] in SplitGroup(id: $0, name: "Lisbon", currencyCode: "USD", kind: kind, memberIDs: [me, sam]) }
+            return ChangeMessages.contents(for: [activity(event)], names: names, now: now).first?.link
+        }
+        #expect(link(.expenseAdded(dinner)) == DeepLink.expense(dinner.id.rawValue).url)
+        #expect(link(.commentAdded(expense: dinner, text: "ha")) == DeepLink.expense(dinner.id.rawValue).url)
+        #expect(link(.paymentRecorded(payment(sam, me))) == DeepLink.friend(sam.rawValue).url)
+        #expect(link(.reminderSent(to: me, amounts: [])) == DeepLink.friend(sam.rawValue).url)
+        #expect(link(.groupArchived) == DeepLink.group(group.rawValue).url)
+        // the hidden group behind a friend opens the friend
+        #expect(link(.commentAdded(expense: nil, text: "hi"), in: .friend) == DeepLink.friend(sam.rawValue).url)
     }
 
     @Test func joiningAndLeavingReadWellWithoutAGroupName() {
@@ -126,6 +175,8 @@ struct ChangeMessagesTests {
         let contents = ChangeMessages.contents(for: batch, names: names, now: now)
         #expect(contents.count == 1)
         #expect(contents[0].body == "5 new updates in your groups.")
+        // about no one thing, so it opens the list
+        #expect(contents[0].link == nil)
     }
 
     // MARK: An expense added and deleted again before this phone had it
@@ -174,7 +225,7 @@ struct ChangeMessagesTests {
         ]
         let contents = ChangeMessages.contents(for: batch, names: names, now: now)
         #expect(contents.map(\.identifier) == ["splt.activity.T1", "splt.activity.C1"])
-        #expect(contents.map(\.body) == ["Sam added Taxi in Lisbon", "Sam left a comment in Lisbon"])
+        #expect(contents.map(\.body) == ["Sam added Taxi in Lisbon", "Sam commented: hi"])
     }
 
     @Test func aSummaryDoesNotCountWhatCameAndWent() {
@@ -193,7 +244,8 @@ struct ChangeMessagesTests {
         #expect(first.map(\.body) == ["Sam added Dinner in Lisbon"])
         // this phone showed the expense, so its going is news
         let later = ChangeMessages.contents(for: [activity(.expenseDeleted(dinner), age: 10, name: "D1")], names: names, now: now)
-        #expect(later == [LocalNotificationContent(identifier: "splt.activity.D1", title: "Splt", body: "Sam deleted Dinner in Lisbon")])
+        #expect(later.map(\.identifier) == ["splt.activity.D1"])
+        #expect(later.map(\.body) == ["Sam deleted Dinner in Lisbon"])
     }
 
     @Test func anExpenseEditedThenDeletedInOneBatchIsToldInOrder() {
@@ -327,6 +379,7 @@ struct RemoteChangeNotifierTests {
         notifier(poster).notify(for: try report(for: populated, actor: populated.sam, in: direct), services: services)
         #expect(await eventually { poster.posted.count == 1 })
         #expect(poster.posted[0].body == "Sam added Dinner")
+        #expect(poster.posted[0].link.flatMap(DeepLink.init(url:)) != nil)
         #expect(!poster.posted[0].body.contains(" in "))
     }
 

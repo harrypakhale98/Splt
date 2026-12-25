@@ -168,4 +168,9 @@ struct SplitBarPresentationTests {
         #expect(abs(ratio - 21) < 0.01)
         #expect(ContrastInk.ratio(ContrastInk.white, ContrastInk.white) == 1)
     }
+
+    @Test func takingYourselfOutSaysYourself() {
+        #expect(SplitShareList.removeTitle(name: "You", isYou: true) == "Take Yourself Out of the Split")
+        #expect(SplitShareList.removeTitle(name: "Maya", isYou: false) == "Take Maya Out of the Split")
+    }
 }

@@ -25,7 +25,7 @@ struct ActivityFeed: View {
             } header: {
                 Text(model.title(for: section, locale: locale))
                     .sectionHeaderStyle()
-                    .plainListHeader()
+                    .paperHeader()
             }
         }
     }
@@ -42,10 +42,10 @@ struct ActivityFeed: View {
         .swipeActions(edge: .leading) {
             if !entry.isRead {
                 Button("Read", systemImage: "envelope.open") { model.markRead(entry) }
-                    .tint(Ink.whiteLabelFill)
+                    .swipeActionStyle()
             }
         }
-        .swipeActions(edge: .trailing) { rowAction(for: entry) }
+        .swipeActions(edge: .trailing) { rowAction(for: entry).swipeActionStyle() }
         .raisedContextMenuShape(padding: Self.rowPadding)
         .contextMenu { rowAction(for: entry) }
         .onAppear { model.loadMore(after: entry) }
@@ -61,7 +61,6 @@ struct ActivityFeed: View {
     private func rowAction(for entry: ActivityEntry) -> some View {
         if model.restorableExpenses.contains(entry.id) {
             Button("Restore Expense", systemImage: "arrow.uturn.forward") { Motion.perform { model.restoreExpense(on: entry) } }
-                .tint(Ink.whiteLabelFill)
         } else {
             paymentAction(for: entry)
         }
@@ -73,10 +72,8 @@ struct ActivityFeed: View {
         case .undo:
             // the new entry slides in as the To Split rows above move when swiped
             Button("Undo Payment", systemImage: "arrow.uturn.backward") { Motion.perform { model.perform(.undo, on: entry) } }
-                .tint(Ink.whiteLabelFill)
         case .restore:
             Button("Restore Payment", systemImage: "arrow.uturn.forward") { Motion.perform { model.perform(.restore, on: entry) } }
-                .tint(Ink.whiteLabelFill)
         case nil:
             EmptyView()
         }

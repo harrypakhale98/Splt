@@ -35,12 +35,20 @@
   --owe: #B83A1E;
   --switch-on: #1A1917;
 
-  /* Depth: stacked card stock under one light */
+  /* Depth: stacked card stock under one light, from CardSurface.swift, ShareStrip.swift and
+     PrimaryButtonStyle. A SwiftUI shadow's radius is half a CSS blur. assets/test/demos.mjs checks them. */
   --card-radius: 24px;
   --control-radius: 14px;
-  --shadow: 0 0 0 .5px rgba(42, 33, 24, .05), 0 1px 2px rgba(42, 33, 24, .06), 0 6px 14px -4px rgba(42, 33, 24, .12);
+  --shadow: 0 1px 1px rgba(42, 33, 24, .06), 0 6px 16px rgba(42, 33, 24, .06);
   --toplight: inset 0 1px 0 #fff;
-  --letterpress: rgba(255, 255, 255, .85);
+  --letterpress: 0 1px 0 rgba(255, 255, 255, .95);
+  --groove: inset 0 1px 1px rgba(0, 0, 0, .4), 0 1px 0 rgba(255, 255, 255, .95);
+  --button: inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 8px rgba(42, 33, 24, .2);
+  --button-pressed: inset 0 1px 0 rgba(255, 255, 255, .08), 0 1px 2px rgba(42, 33, 24, .2);
+  /* a person's disc: a soft highlight up and to the left, and a small shadow where it meets the page */
+  --disc-light: .16;
+  --disc-dark: .08;
+  --disc-shadow: rgba(42, 33, 24, .22);
   --press: rgba(26, 25, 23, .05);
 
   /* PersonPalette, light fills carry white text */
@@ -61,9 +69,15 @@
     --owed: #6FBF96;
     --owe: #EE7B5C;
     --switch-on: #8A877E;
-    --shadow: 0 1px 1px rgba(0, 0, 0, .5);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .5);
     --toplight: inset 0 1px 0 rgba(255, 255, 255, .07);
-    --letterpress: rgba(255, 255, 255, .05);
+    --letterpress: 0 -1px 0 rgba(0, 0, 0, .9);
+    --groove: inset 0 1px 1px rgba(0, 0, 0, .4), 0 1px 0 rgba(255, 255, 255, .08);
+    --button: inset 0 1px 0 rgba(255, 255, 255, .9), 0 3px 8px rgba(0, 0, 0, .5);
+    --button-pressed: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(0, 0, 0, .5);
+    --disc-light: .12;
+    --disc-dark: .1;
+    --disc-shadow: rgba(0, 0, 0, .6);
     --press: rgba(239, 237, 230, .06);
     --on: #0E0E12;
     --p0: #E58E7A; --p1: #E3A26A; --p2: #D9BC6A; --p3: #B4C676;
@@ -72,8 +86,13 @@
   }
 }
 
+/* Increase Contrast: a plain outline in place of the shadow, and everything else lies flat, as in the app.
+   --toplight is listed beside --shadow, where "none" would make the browser drop both. */
 @media (prefers-contrast: more) {
-  :root { --shadow: 0 0 0 1px var(--hairline); --toplight: none; --letterpress: transparent; }
+  :root {
+    --shadow: 0 0 0 1.5px var(--tertiary); --toplight: 0 0 transparent; --letterpress: none; --groove: none;
+    --button: none; --button-pressed: none; --disc-light: 0; --disc-dark: 0; --disc-shadow: transparent;
+  }
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }

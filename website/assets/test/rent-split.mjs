@@ -215,7 +215,7 @@ check("every field has a label and every button a name", () => {
   const wrapped = [...form.matchAll(/<label[^>]*><span[^>]*>[^<]+<\/span><(input|select) /g)].length;
   assert.equal(wrapped, inputs.length - radios.length + 2, "each field sits in its label");
   for (const [button] of form.matchAll(/<button [^>]*>[\s\S]*?<\/button>/g)) {
-    assert.ok(/^<button type="button"[^>]*>(Add roommate|Remove<span class="hidden"> \w+<\/span>)<\/button>$/.test(button), `${button} isn't Add or a named Remove`);
+    assert.ok(/^<button type="button"[^>]*>(Add Roommate|Remove<span class="hidden"> \w+<\/span>)<\/button>$/.test(button), `${button} isn't Add or a named Remove`);
   }
   assert.ok(/<fieldset[^>]*>\s*<legend/.test(form));
 });

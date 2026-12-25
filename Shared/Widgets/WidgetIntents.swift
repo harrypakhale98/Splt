@@ -7,8 +7,8 @@ import WidgetKit
 
 /// Opens a new expense, for the Add Expense control. Siri and Shortcuts use `AddExpenseIntent` instead.
 struct OpenAddExpenseIntent: AppIntent {
-    static let title: LocalizedStringResource = "New Expense"
-    static let description = IntentDescription("Opens a new expense.")
+    static let title: LocalizedStringResource = "Add Expense"
+    static let description = IntentDescription("Opens a new expense in the group you used last.")
     static let openAppWhenRun = true
     static let isDiscoverable = false
 
@@ -22,7 +22,9 @@ struct OpenAddExpenseIntent: AppIntent {
 /// Shortcuts and the Split Last Payment control.
 struct SplitLastPaymentIntent: AppIntent {
     static let title: LocalizedStringResource = "Split Last Payment"
-    static let description = IntentDescription("Opens your last payment waiting in To Split, ready to split.")
+    static let description = IntentDescription(
+        "Opens your last payment waiting in To Split, ready to split, or To Split when none is waiting."
+    )
     static let openAppWhenRun = true
 
     @MainActor

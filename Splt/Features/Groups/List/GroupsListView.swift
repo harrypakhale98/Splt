@@ -46,10 +46,8 @@ private struct GroupsListContent: View {
         List {
             if model.hasGroups && !model.isSearching {
                 Section {
-                    NetPositionHero(scope: "Across all groups", totals: model.totals, owedBy: model.owedBy, owedTo: model.owedTo)
-                        .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 16, trailing: 20))
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
+                    NetPositionHero(scope: .groups, totals: model.totals, owedBy: model.owedBy, owedTo: model.owedTo)
+                        .paperRow(bottom: 16)
                 }
             }
             if !model.active.isEmpty {
@@ -73,7 +71,7 @@ private struct GroupsListContent: View {
                             row(summary)
                         }
                     } header: {
-                        SectionHeader("Settled up").plainListHeader()
+                        SectionHeader("Settled up").paperHeader()
                     }
                 }
                 if model.foldsSettled {
@@ -93,7 +91,7 @@ private struct GroupsListContent: View {
                         row(summary)
                     }
                 } header: {
-                    SectionHeader("Archived").plainListHeader()
+                    SectionHeader("Archived").paperHeader()
                 }
             }
         }
@@ -107,13 +105,12 @@ private struct GroupsListContent: View {
         .toolbar {
             AccountToolbarItem()
             ToolbarItemGroup(placement: .primaryAction) {
-                Button("New Group", systemImage: "person.2.badge.plus") {
+                Button("Create Group", systemImage: "person.2.badge.plus") {
                     router.present(.newGroup)
                 }
                 Button("Add Expense", systemImage: "plus") {
                     router.present(.addExpense)
                 }
-                .disabled(!model.hasGroups)
             }
         }
         // a sheet, as from the group screen, so Done is the one way out and nothing is dropped by Back
@@ -179,10 +176,10 @@ private struct GroupsListContent: View {
                 Button("Restore", systemImage: "tray.and.arrow.up") {
                     Motion.perform { model.restore(summary.group.id) }
                 }
-                .tint(Ink.whiteLabelFill)
+                .swipeActionStyle()
             } else {
                 Button("Archive", systemImage: "archivebox") { archive(summary.group) }
-                    .tint(Ink.whiteLabelFill)
+                    .swipeActionStyle()
             }
         }
         .raisedContextMenuShape()
@@ -207,7 +204,9 @@ private struct GroupsListContent: View {
         // on the row, so the question comes from the group it is about
         .confirmationDialog("Delete Group?", isPresented: asksToDelete, titleVisibility: .visible) {
             Button("Delete Group", role: .destructive) {
-                Motion.perform { model.delete(id) }
+                var deleted = false
+                Motion.perform { deleted = model.delete(id) }
+                if deleted { DeletionFeedback.give(String(localized: "Group deleted")) }
             }
         } message: {
             Text("Every expense and payment in this group is removed for everyone. This can't be undone.")

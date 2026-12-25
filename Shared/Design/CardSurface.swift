@@ -105,6 +105,11 @@ private struct Letterpress: ViewModifier {
 enum Depth {
     /// The distance a raised card keeps from the screen's edge.
     static let pageMargin: CGFloat = 16
+    /// Where text and buttons that sit on paper start, on every screen: a little inside a card's edge.
+    static let paperMargin: CGFloat = pageMargin + 4
+    /// Between one section and the next. With the room under a card and above a heading it leaves 25 points
+    /// from a card to the next heading, in every list and form.
+    static let sectionSpacing: CGFloat = 4
     /// Empty row above and below a card, for its shadow to fall into.
     static let roomAbove: CGFloat = 4
     static let roomBelow: CGFloat = 12
@@ -171,10 +176,36 @@ extension View {
         contentShape(.contextMenuPreview, LiftedRowShape(padding: padding))
     }
 
-    /// Lets a section's `raisedRow()` reach the edges of a grouped List.
+    /// Lets a section's rows start where they do in a plain List: `raisedRow()` cards at `Depth.pageMargin` and
+    /// `paperRow()`s at `Depth.paperMargin`. Put it on every section of a grouped List or Form, which otherwise
+    /// adds a margin of its own to both.
     func raisedSection() -> some View {
         listSectionMargins(.horizontal, 0)
-            .listSectionSpacing(0)
+            .listSectionSpacing(Depth.sectionSpacing)
+    }
+
+    /// A row of text or a button that sits on paper, not on a card, such as a screen's big number.
+    func paperRow(top: CGFloat = 8, bottom: CGFloat = 8) -> some View {
+        listRowInsets(EdgeInsets(top: top, leading: Depth.paperMargin, bottom: bottom, trailing: Depth.paperMargin))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+    }
+
+    /// The note under a card, the same in every List and Form: small, secondary, on the edge the headings keep,
+    /// and closer to the card it explains than to whatever comes next. Put it on what goes in `footer:`.
+    func paperFooter() -> some View {
+        // a Form's own footer grey is only 3.3:1 on paper in light mode, too faint for small text
+        font(.footnote)
+            .foregroundStyle(Ink.secondary)
+            .textCase(nil)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Depth.paperMargin)
+            .padding(.bottom, 16)
+            .listRowInsets(EdgeInsets())
+            // a plain list gives a footer its own backing and line, which show on paper. Set here and not on
+            // the section, where it would take the card from the rows
+            .listRowBackground(Ink.paper)
+            .listRowSeparator(.hidden)
     }
 
     /// Sets the one big number into the page, as if printed by letterpress: a lit lip where the

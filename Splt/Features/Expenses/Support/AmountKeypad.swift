@@ -46,7 +46,8 @@ enum AmountKeypad {
         let isNegative = parts[0].hasPrefix("-")
         let whole = isNegative ? String(parts[0].dropFirst()) : parts[0]
         var shown = wholeNumber(whole).flatMap { formatter(locale).string(for: $0) } ?? whole
-        if isNegative { shown.insert("-", at: shown.startIndex) }
+        // the text keeps the hyphen it is read back with; the figure shows the app's minus
+        if isNegative { shown = MoneyFormatting.minus + shown }
         guard parts.count > 1 else { return shown }
         return shown + separator + parts[1].map { character in
             character.wholeNumberValue.map { digit($0, locale: locale) } ?? String(character)

@@ -39,7 +39,7 @@ private struct SettleUndoBannerModifier: ViewModifier {
                 .overlay(alignment: .bottom) {
                     if let banner = center.banner {
                         SettleUndoBanner(banner: banner, center: center, isAccessory: false)
-                            .padding(.horizontal)
+                            .padding(.horizontal, Depth.paperMargin)
                             // iOS 26.0 has no way to sit above the tab bar, so clear its usual height.
                             .padding(.bottom, 96)
                             .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -51,8 +51,7 @@ private struct SettleUndoBannerModifier: ViewModifier {
     }
 }
 
-/// A compact banner: at most two lines of text and a single Undo button, whatever the text size.
-/// The full sentence is always what VoiceOver reads.
+/// What Settle Up did, with Undo while the payment can be taken back.
 struct SettleUndoBanner: View {
     let banner: SettleUndoCenter.Banner
     let center: SettleUndoCenter
@@ -62,38 +61,12 @@ struct SettleUndoBanner: View {
     @Environment(\.dataServices) private var services
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(banner.message)
-                .font(.subheadline)
-                .lineLimit(isAccessory ? 1 : 2)
-                .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel(banner.message)
-            if case .recorded = banner, let services {
-                Button("Undo") { center.undo(using: services.payments) }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Ink.text)
-                    .fixedSize()
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, isAccessory ? 0 : 2)
-        .frame(minHeight: 44)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .modifier(BannerSurface(isOn: !isAccessory))
-        .motion(Motion.smooth, value: banner)
-        .accessibilityElement(children: .contain)
+        UndoBanner(message: banner.message, isAccessory: isAccessory, undo: undo)
+            .motion(Motion.smooth, value: banner)
     }
-}
 
-/// The card the banner sits on when it floats over the content by itself.
-private struct BannerSurface: ViewModifier {
-    let isOn: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if isOn { content.cardSurface() } else { content }
+    private var undo: (() -> Void)? {
+        guard banner.offersUndo, let services else { return nil }
+        return { center.undo(using: services.payments) }
     }
 }

@@ -19,12 +19,10 @@ struct GroupExportRow: View {
             HStack {
                 // an icon like the share and archive rows, so the labels line up down the card
                 Label("Export", systemImage: "arrow.up.doc")
+                    .labelStyle(.cardRow)
                     .foregroundStyle(Ink.text)
                 Spacer()
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.footnote)
-                    .foregroundStyle(Ink.tertiary)
-                    .accessibilityHidden(true)
+                RowChevron(kind: .actions)
             }
             .contentShape(Rectangle())
         }
@@ -40,11 +38,12 @@ struct GroupExportRow: View {
             EmptyView()
         case .preparing:
             Label {
-                Text("Preparing \(shortName(kind))")
+                Text("Preparing \(shortName(kind))…")
                     .foregroundStyle(Ink.secondary)
             } icon: {
                 ProgressView()
             }
+            .labelStyle(.cardRow)
             .accessibilityElement(children: .combine)
         case .ready(let url):
             ShareLink(item: url, subject: Text(groupName)) {
@@ -60,13 +59,15 @@ struct GroupExportRow: View {
                 } icon: {
                     Image(systemName: "square.and.arrow.up")
                 }
+                .labelStyle(.cardRow)
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 8) {
                 Text(message)
                     .font(.subheadline)
-                    .foregroundStyle(Ink.owe)
+                    .foregroundStyle(Ink.secondary)
                 Button("Try Again", systemImage: "arrow.clockwise") { prepare(kind) }
+                    .labelStyle(.cardRow)
             }
         }
     }

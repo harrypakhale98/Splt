@@ -8,6 +8,8 @@ enum ChangeMessages {
         var me: PersonID?
         var person: (PersonID) -> String?
         var group: (GroupID) -> String?
+        /// The group itself, for where a tap leads: a friend's direct group opens the friend.
+        var details: (GroupID) -> SplitGroup? = { _ in nil }
         var locale: Locale = .current
     }
 
@@ -100,12 +102,22 @@ enum ChangeMessages {
               let event = try? RecordCoding.decode(ActivityEvent.self, from: data) else {
             return nil
         }
-        let groupName = payload.fields.uuid("groupID").flatMap { names.group(GroupID(rawValue: $0)) }
-        guard let body = sentence(for: event, actor: actorName, actorID: actor, group: groupName, names: names) else { return nil }
+        let entry = ActivityEntry(
+            groupID: payload.fields.uuid("groupID").map(GroupID.init(rawValue:)), actorID: actor, event: event, createdAt: created
+        )
+        guard let body = sentence(for: entry, actor: actorName, names: names) else { return nil }
         return Item(
-            content: LocalNotificationContent(identifier: identifier(forRecordName: payload.recordName), title: "Splt", body: body),
+            content: LocalNotificationContent(
+                identifier: identifier(forRecordName: payload.recordName), title: "Splt", body: body, link: link(for: entry, names: names)
+            ),
             date: created
         )
+    }
+
+    /// What tapping the same row in Activity opens. Nil, which opens Activity, for a row that opens nothing.
+    private static func link(for entry: ActivityEntry, names: Names) -> URL? {
+        let groups = entry.groupID.flatMap(names.details).map { [$0.id: $0] } ?? [:]
+        return ActivityDestination.route(for: entry, me: names.me, groups: groups).flatMap { DeepLink($0) }?.url
     }
 
     /// The notification that tells of one activity row, so it can be taken back if the row is.
@@ -113,66 +125,63 @@ enum ChangeMessages {
         "splt.activity.\(recordName)"
     }
 
-    private static func sentence(
-        for event: ActivityEvent, actor: String, actorID: PersonID, group: String?, names: Names
-    ) -> String? {
-        let place = group
-        switch event {
-        case .expenseAdded(let expense):
-            return inGroup(String(localized: "\(actor) added \(expense.title)"), place)
-        case .expenseEdited(let expense):
-            return inGroup(String(localized: "\(actor) edited \(expense.title)"), place)
-        case .expenseDeleted(let expense):
-            return inGroup(String(localized: "\(actor) deleted \(expense.title)"), place)
-        case .expenseRestored(let expense):
-            return inGroup(String(localized: "\(actor) restored \(expense.title)"), place)
-        case .paymentRecorded:
-            return inGroup(String(localized: "\(actor) recorded a payment"), place)
-        case .paymentUndone:
-            return inGroup(String(localized: "\(actor) undid a payment"), place)
-        case .commentAdded(let expense, _):
-            if let expense {
-                return inGroup(String(localized: "\(actor) commented on \(expense.title)"), place)
-            }
-            return inGroup(String(localized: "\(actor) left a comment"), place)
-        case .memberAdded(let person):
-            // someone who adds themselves joined, as GroupActivityText says it too
-            if person == actorID {
-                guard let place, !place.isEmpty else { return String(localized: "\(actor) joined the group") }
-                return String(localized: "\(actor) joined \(place)")
-            }
-            return inGroup(String(localized: "\(actor) added \(member(person, names))"), place)
-        case .memberRemoved(let person):
-            if person == actorID {
-                guard let place, !place.isEmpty else { return String(localized: "\(actor) left the group") }
-                return String(localized: "\(actor) left \(place)")
-            }
-            return inGroup(String(localized: "\(actor) removed \(member(person, names))"), place)
-        case .groupRenamed(_, let to):
-            return String(localized: "\(actor) renamed the group to \(to)")
-        case .groupArchived:
-            return inGroup(String(localized: "\(actor) archived the group"), place)
-        case .groupRestored:
-            return inGroup(String(localized: "\(actor) restored the group"), place)
-        case .expensesImported(let expenses, _):
-            return inGroup(String(localized: "\(actor) imported \(expenses) expenses"), place)
-        case .reminderSent(let recipient, let amounts):
-            // only the person it was for hears about it; the rest of the group syncs it silently
-            guard recipient == names.me, names.me != nil else { return nil }
-            let owed = ListFormatter.localizedString(byJoining: amounts.map { MoneyFormatting.magnitudeString($0, locale: names.locale) })
-            return inGroup(String(localized: "\(actor) reminded you: you owe \(owed)"), place)
+    /// Activity's sentence for the row, with the group it happened in. Nil for a row nobody is told about.
+    private static func sentence(for entry: ActivityEntry, actor: String, names: Names) -> String? {
+        let place = entry.groupID.flatMap(names.group).flatMap { $0.isEmpty ? nil : $0 }
+        switch entry.event {
         case .groupCreated:
             return nil
+        case .reminderSent(let recipient, _) where recipient != names.me || names.me == nil:
+            // only the person it was for hears about it; the rest of the group syncs it silently
+            return nil
+        case .memberAdded(let person) where person == entry.actorID:
+            // someone who adds themselves joined, as Activity says it, here with the group in place of "the group"
+            if let place { return String(localized: "\(actor) joined \(place)") }
+        case .memberRemoved(let person) where person == entry.actorID:
+            if let place { return String(localized: "\(actor) left \(place)") }
+        case .memberAdded(let person):
+            if let place { return String(localized: "\(actor) added \(member(person, names: names)) to \(place)").drawable }
+        case .memberRemoved(let person):
+            if let place { return String(localized: "\(actor) removed \(member(person, names: names)) from \(place)").drawable }
+        case .groupArchived:
+            if let place { return String(localized: "\(actor) archived \(place)") }
+        case .groupRestored:
+            if let place { return String(localized: "\(actor) restored \(place)") }
+        case .commentAdded, .groupRenamed:
+            // a comment ends in someone's own words, where the group would read as one of them, and a new name is the
+            // group's own
+            return activitySentence(for: entry, actor: actor, names: names)
+        default:
+            break
         }
+        let sentence = activitySentence(for: entry, actor: actor, names: names)
+        guard let place else { return sentence }
+        return String(localized: "\(sentence) in \(place)")
     }
 
-    private static func member(_ person: PersonID, _ names: Names) -> String {
+    /// The sentence the Activity tab shows for the row, so both say the same thing about it.
+    private static func activitySentence(for entry: ActivityEntry, actor: String, names: Names) -> String {
+        // someone this phone doesn't know is "someone" inside a sentence. Activity starts one with "Someone" itself
+        let inside = peopleInside(entry.event).map { ($0, names.person($0) ?? String(localized: "someone")) }
+        var known = Dictionary(inside, uniquingKeysWith: { first, _ in first })
+        if case .paymentRecorded(let payment) = entry.event { known[payment.payer] = names.person(payment.payer) }
+        if let id = entry.actorID { known[id] = actor }
+        return GroupActivityText(currentPerson: names.me, names: known, locale: names.locale).sentence(for: entry).drawable
+    }
+
+    /// Someone inside a sentence: "you", their name, or "someone" when this phone doesn't know them.
+    private static func member(_ person: PersonID, names: Names) -> String {
         if person == names.me { return String(localized: "you") }
         return names.person(person) ?? String(localized: "someone")
     }
 
-    private static func inGroup(_ sentence: String, _ group: String?) -> String {
-        guard let group, !group.isEmpty else { return sentence }
-        return String(localized: "\(sentence) in \(group)")
+    /// The people a sentence about the event names after its first word.
+    private static func peopleInside(_ event: ActivityEvent) -> [PersonID] {
+        switch event {
+        case .memberAdded(let person), .memberRemoved(let person), .reminderSent(let person, _): [person]
+        case .paymentRecorded(let payment): [payment.receiver]
+        case .paymentUndone(let payment): [payment.payer, payment.receiver]
+        default: []
+        }
     }
 }

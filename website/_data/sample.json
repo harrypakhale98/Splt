@@ -65,55 +65,68 @@
       "rows" : [
         {
           "amount" : "$157.00",
-          "text" : "Priya Nair owes Maya Chen"
+          "text" : "Priya Nair owes Maya Chen",
+          "tone" : ""
         },
         {
           "amount" : "$142.41",
-          "text" : "Hana Sato owes Maya Chen"
+          "text" : "Hana Sato owes Maya Chen",
+          "tone" : ""
         },
         {
           "amount" : "$113.49",
-          "text" : "Diego Alvarez owes Maya Chen"
+          "text" : "Diego Alvarez owes Maya Chen",
+          "tone" : ""
         },
         {
           "amount" : "$99.93",
-          "text" : "You owe Maya Chen"
+          "text" : "You owe Maya Chen",
+          "tone" : "owe"
         },
         {
           "amount" : "$74.97",
-          "text" : "Priya Nair owes Jonas Weber"
+          "text" : "Priya Nair owes Jonas Weber",
+          "tone" : ""
         },
         {
           "amount" : "$51.07",
-          "text" : "Priya Nair owes you"
+          "text" : "Priya Nair owes you",
+          "tone" : "owed"
         },
         {
           "amount" : "$48.50",
-          "text" : "Jonas Weber owes Maya Chen"
+          "text" : "Jonas Weber owes Maya Chen",
+          "tone" : ""
         },
         {
           "amount" : "$35.01",
-          "text" : "Jonas Weber owes Diego Alvarez"
+          "text" : "Jonas Weber owes Diego Alvarez",
+          "tone" : ""
         },
         {
           "amount" : "$32.69",
-          "text" : "Priya Nair owes Diego Alvarez"
+          "text" : "Priya Nair owes Diego Alvarez",
+          "tone" : ""
         },
         {
           "amount" : "$26.83",
-          "text" : "You owe Diego Alvarez"
+          "text" : "You owe Diego Alvarez",
+          "tone" : "owe"
         },
         {
           "amount" : "$25.16",
-          "text" : "You owe Jonas Weber"
+          "text" : "You owe Jonas Weber",
+          "tone" : "owe"
         },
         {
           "amount" : "$12.70",
-          "text" : "Hana Sato owes you"
+          "text" : "Hana Sato owes you",
+          "tone" : "owed"
         },
         {
           "amount" : "$1.12",
-          "text" : "Hana Sato owes Diego Alvarez"
+          "text" : "Hana Sato owes Diego Alvarez",
+          "tone" : ""
         }
       ]
     },
@@ -293,23 +306,28 @@
       "rows" : [
         {
           "amount" : "$315.73",
-          "text" : "Priya Nair owes Maya Chen"
+          "text" : "Priya Nair owes Maya Chen",
+          "tone" : ""
         },
         {
           "amount" : "$156.23",
-          "text" : "Hana Sato owes Maya Chen"
+          "text" : "Hana Sato owes Maya Chen",
+          "tone" : ""
         },
         {
           "amount" : "$88.15",
-          "text" : "You owe Maya Chen"
+          "text" : "You owe Maya Chen",
+          "tone" : "owe"
         },
         {
           "amount" : "$16.62",
-          "text" : "Diego Alvarez owes Jonas Weber"
+          "text" : "Diego Alvarez owes Jonas Weber",
+          "tone" : ""
         },
         {
           "amount" : "$1.22",
-          "text" : "Diego Alvarez owes Maya Chen"
+          "text" : "Diego Alvarez owes Maya Chen",
+          "tone" : ""
         }
       ]
     }

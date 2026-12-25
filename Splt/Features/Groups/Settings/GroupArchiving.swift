@@ -20,7 +20,6 @@ extension View {
     func archiveConfirmation(isPresented: Binding<Bool>, archive: @escaping () -> Void) -> some View {
         confirmationDialog("Archive Group?", isPresented: isPresented, titleVisibility: .visible) {
             Button("Archive Group", action: archive)
-            Button("Cancel", role: .cancel) {}
         } message: {
             Text("Archives the group for everyone in it.")
         }

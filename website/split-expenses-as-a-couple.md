@@ -20,8 +20,8 @@ Each of you pays the same share of your income. If you earn $6,000 a month and y
 
 | Shared costs this month | You pay 60% | Your partner pays 40% |
 | --- | --- | --- |
-| $3,000 | $1,800 | $1,200 |
-{: .sums}
+| <span class="figure">$3,000</span> | <span class="figure">$1,800</span> | <span class="figure">$1,200</span> |
+{: .sums .numbers}
 
 This keeps the same amount of spending money in proportion for each of you, which many couples find fairer than an even split.
 

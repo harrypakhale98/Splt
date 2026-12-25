@@ -20,17 +20,14 @@ extension View {
             .textCase(nil)
     }
 
-    /// The backing for a section header in a plain List. Such a header stays at the top while its rows scroll
-    /// under it, and on iOS 26 it has no background of its own, so the rows would show through the words. Put it
-    /// on every header in a list with `.listStyle(.plain)`. Grouped lists don't pin theirs and don't need it.
-    func plainListHeader() -> some View {
-        modifier(PlainListHeader())
-    }
-
-    /// The one color for the note under a section. A Form's own footer grey is only 3.3:1 on paper
-    /// in light mode, too faint for small text.
-    func sectionFooterStyle() -> some View {
-        foregroundStyle(Ink.secondary)
+    /// Where a section's label sits, in every List and Form: on the edge that text on paper keeps, with paper
+    /// behind it. In a plain List it stays at the top while its rows scroll under it, and on iOS 26 it has no
+    /// background of its own, so the rows would show through the words. Put it on whatever goes in `header:`.
+    /// The note under the card is `paperFooter()`.
+    ///
+    /// `hasAction` is for a header with a `headerActionStyle()` button, whose 44 points are room enough.
+    func paperHeader(hasAction: Bool = false) -> some View {
+        modifier(PaperHeader(verticalPadding: hasAction ? 0 : 6))
     }
 }
 
@@ -46,20 +43,35 @@ private struct PaperBackground: ViewModifier {
         content
             .scrollContentBackground(.hidden)
             .background(Ink.paper.ignoresSafeArea())
+            // one gap from a card to the next heading, whatever kind of list it is
+            .listSectionSpacing(Depth.sectionSpacing)
+            // the first card or heading starts at one height below the bar. Left to itself, a grouped list keeps 35
+            // points above a card, and a plain one 22 above a heading
+            .contentMargins(.top, 0, for: .scrollContent)
+            // a row on a card has its own least height, `Depth.rowMinHeight`. The list's would stretch a short note
+            // under a card and put it halfway to the next one
+            .environment(\.defaultMinListRowHeight, 1)
             .environment(\.pageColorScheme, colorScheme)
     }
 }
 
-private struct PlainListHeader: ViewModifier {
+private struct PaperHeader: ViewModifier {
+    /// How far the paper runs on past the header on both sides, which is more than any iPhone keeps clear there.
+    private static let overhang: CGFloat = 200
+
+    let verticalPadding: CGFloat
+
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.pageColorScheme) private var pageColorScheme
 
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Depth.pageMargin + 4)
-            .padding(.vertical, 6)
-            .background(Ink.paper)
+            .padding(.horizontal, Depth.paperMargin)
+            .padding(.vertical, verticalPadding)
+            // the list keeps a header clear of the camera and the corners in landscape, so paper only as wide as the
+            // header would stand as a box against the bar. The list cuts off what is past its own edges
+            .background { Ink.paper.padding(.horizontal, -Self.overhang) }
             // when something dark, such as Settle Up, scrolls under the bar, the system turns the bar and the
             // header pinned below it dark, which would put a black strip across a light page
             .environment(\.colorScheme, pageColorScheme ?? colorScheme)
@@ -111,9 +123,7 @@ struct SettledFoldFooter: View {
             .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity)
-        .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
+        .paperRow(top: 16, bottom: 16)
     }
 }
 
@@ -128,7 +138,8 @@ extension Typeface {
 }
 
 /// The screen's one main action: full width, a slab of ink that sinks when pressed. A disabled
-/// button lies flat on the page, so only what can be pressed looks raised.
+/// button lies flat on the page, so only what can be pressed looks raised. Its label stops growing at the
+/// same size on every screen, so a short title stays on one line.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
@@ -142,6 +153,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         let isDark = colorScheme == .dark
         return configuration.label
             .font(.body.weight(.medium))
+            .dynamicTypeSize(...ButtonText.largest)
             .foregroundStyle(Ink.paper)
             .multilineTextAlignment(.center)
             .buttonLabelPadding()
@@ -174,6 +186,7 @@ struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body)
+            .dynamicTypeSize(...ButtonText.largest)
             .foregroundStyle(Ink.text)
             .multilineTextAlignment(.center)
             .buttonLabelPadding()
@@ -184,6 +197,10 @@ struct QuietButtonStyle: ButtonStyle {
             .contentShape(RoundedRectangle(cornerRadius: Depth.controlRadius, style: .continuous))
             .pressEffect(isPressed: configuration.isPressed)
     }
+}
+
+private enum ButtonText {
+    static let largest = DynamicTypeSize.accessibility1
 }
 
 private extension View {

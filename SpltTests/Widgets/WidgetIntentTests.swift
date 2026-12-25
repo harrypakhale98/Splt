@@ -116,6 +116,28 @@ struct WidgetIntentTests {
         #expect(try JSONDecoder().decode(ToSplitSnapshot.self, from: older).targets.isEmpty)
     }
 
+    @Test func theWidgetSaysWhenAsTheListDoes() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let english = Locale(identifier: "en_US")
+        func at(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0, year: Int = 2026) -> Date {
+            calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+        }
+        let now = at(11, 16, 21, 30)
+        func when(_ date: Date) -> String {
+            PaymentWhen.text(for: date, now: now, calendar: calendar, locale: english)
+        }
+        #expect(when(at(11, 16, 19, 30)) == "2 hours ago")
+        #expect(when(at(11, 15, 23, 30)) == "22 hours ago")
+        #expect(when(at(11, 15, 20)) == "yesterday")
+        // nearly two days before, and still yesterday
+        #expect(when(at(11, 15, 0, 10)) == "yesterday")
+        // from then on the day, as every other list writes it
+        #expect(when(at(11, 14, 23, 50)) == "Nov 14")
+        #expect(when(at(10, 27, 12)) == "Oct 27")
+        #expect(when(at(12, 30, 12, year: 2025)) == "Dec 30, 2025")
+    }
+
     @Test func totalsAddUpPerCurrency() {
         let amounts = [
             Money(minorUnits: 1_000, currencyCode: "USD"), Money(minorUnits: 500, currencyCode: "EUR"),

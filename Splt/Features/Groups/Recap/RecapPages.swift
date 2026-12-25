@@ -49,7 +49,7 @@ struct RecapTotalPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(group.name)
-                .font(.system(.largeTitle, design: .serif))
+                .font(Typeface.display)
                 .minimumScaleFactor(0.6)
             RecapTitle(text: "You spent together")
             RecapNumber(money: stats.total, hidden: hidesAmounts, active: active, size: 68)
@@ -86,7 +86,7 @@ struct RecapDaysPage: View {
                     x: .value("Date", slice.start, unit: stats.bucket == .day ? .day : .month),
                     y: .value("Spent", active || reduceMotion ? RecapStats.chartValue(slice.total) : 0)
                 )
-                .cornerRadius(1)
+                .cornerRadius(2)
                 .foregroundStyle(slice == stats.busiest ? Ink.text : Ink.tertiary)
             }
             .chartYAxis(.hidden)
@@ -213,12 +213,14 @@ struct RecapBiggestPage: View {
     let hidesAmounts: Bool
     let active: Bool
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         if let biggest = stats.biggest {
             VStack(alignment: .leading, spacing: 14) {
                 RecapTitle(text: "The biggest one")
                 Text(biggest.title)
-                    .font(.system(.largeTitle, design: .serif))
+                    .font(Typeface.display)
                     .minimumScaleFactor(0.6)
                     .lineLimit(3)
                 RecapNumber(money: biggest.amount, hidden: hidesAmounts, active: active, size: 52)
@@ -232,7 +234,7 @@ struct RecapBiggestPage: View {
     }
 
     private func detail(_ biggest: RecapStats.Biggest) -> String {
-        let date = biggest.date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+        let date = biggest.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(locale))
         guard let payer = biggest.payerName else { return date }
         return String(localized: "Paid by \(payer) on \(date)")
     }
@@ -265,7 +267,7 @@ struct RecapPayerPage: View {
                 }
                 .accessibilityHidden(true)
                 Text(recapPayerNames(payer, locale: locale))
-                    .font(.system(.largeTitle, design: .serif))
+                    .font(Typeface.display)
                     .minimumScaleFactor(0.6)
                 Group {
                     if tied {
@@ -338,6 +340,8 @@ struct RecapCategoriesPage: View {
             }
             .frame(height: 210)
             .motion(Motion.reveal, value: active)
+            let percents = stats.categories.map { $0.percent.formatted(.percent.locale(locale)) }
+            let amounts = stats.categories.map { MoneyFormatting.string($0.amount, locale: locale) }
             VStack(spacing: 10) {
                 ForEach(Array(stats.categories.enumerated()), id: \.element.id) { index, share in
                     // large text has no room beside the category, so its figures go underneath it
@@ -349,16 +353,15 @@ struct RecapCategoriesPage: View {
                             : AnyLayout(HStackLayout(spacing: 10))
                         layout {
                             Label(share.category.title, systemImage: share.category.symbolName)
+                                .labelStyle(.cardRow)
                                 .font(.body)
                             if !stacked { Spacer(minLength: 4) }
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                Text(share.percent.formatted(.percent.locale(locale)))
+                                FigureColumn(text: percents[index], all: stacked ? [] : percents)
                                     .font(.body)
-                                    .monospacedDigit()
                                 if !hidesAmounts {
-                                    Text(MoneyFormatting.string(share.amount, locale: locale))
-                                        .font(.subheadline)
-                                        .monospacedDigit()
+                                    FigureColumn(text: amounts[index], all: stacked ? [] : amounts)
+                                        .font(Typeface.figure)
                                         .foregroundStyle(Ink.secondary)
                                 }
                             }
@@ -370,6 +373,24 @@ struct RecapCategoriesPage: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A figure in a column as wide as the widest one in it, so the figures of every row end on one line.
+private struct FigureColumn: View {
+    let text: String
+    let all: [String]
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            ForEach(Array(all.enumerated()), id: \.offset) { _, other in
+                Text(other).hidden()
+            }
+            Text(text)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
     }
 }
 
@@ -390,7 +411,7 @@ struct RecapSummaryPage: View {
                     Text(facts)
                 }
             }
-            .font(.system(.largeTitle, design: .serif))
+            .font(Typeface.display)
             .minimumScaleFactor(0.6)
             .opacity(active || reduceMotion ? 1 : 0)
             .offset(y: active || reduceMotion ? 0 : 12)
@@ -443,7 +464,7 @@ struct RecapShareCard: View {
                     x: .value("Date", slice.start, unit: stats.bucket == .day ? .day : .month),
                     y: .value("Spent", RecapStats.chartValue(slice.total))
                 )
-                .cornerRadius(1)
+                .cornerRadius(2)
                 .foregroundStyle(slice == stats.busiest ? Ink.text : Ink.tertiary)
             }
             .chartXAxis(.hidden)

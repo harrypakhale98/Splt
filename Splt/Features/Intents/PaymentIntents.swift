@@ -34,7 +34,7 @@ struct LogPaymentIntent: AppIntent {
             throw IntentError(.badAmount)
         }
         guard await PaymentInbox.shared.capture(merchant: merchant ?? "", amount: money, date: date ?? Date(), source: .wallet) != nil else {
-            throw IntentError(.saveFailed)
+            throw IntentError.paymentNotSaved
         }
         return .result()
     }
@@ -67,7 +67,7 @@ struct LogPaymentTextIntent: AppIntent {
             merchant: merchant ?? "", amount: parsed.amount, date: parsed.date?.date ?? Date(), source: .text,
             timeKnown: parsed.date?.hasTime ?? true
         )
-        guard saved != nil else { throw IntentError(.saveFailed) }
+        guard saved != nil else { throw IntentError.paymentNotSaved }
         return .result()
     }
 }
@@ -81,7 +81,7 @@ struct SpltFocusFilter: SetFocusFilterIntent {
     var group: GroupEntity?
 
     var displayRepresentation: DisplayRepresentation {
-        if let group {
+        if let group, !group.isMissing {
             DisplayRepresentation(title: "Splt", subtitle: "Payments go to \(group.name)")
         } else {
             DisplayRepresentation(title: "Splt", subtitle: "Payments go to the usual group")
@@ -90,7 +90,8 @@ struct SpltFocusFilter: SetFocusFilterIntent {
 
     func perform() async throws -> some IntentResult {
         let defaults = PaymentInboxFile.sharedDefaults
-        if let group {
+        // a group that is gone sends them to the usual one, as To Split does
+        if let group, !group.isMissing {
             defaults.set(group.id.uuidString, forKey: SplitTargetPicker.focusGroupKey)
         } else {
             defaults.removeObject(forKey: SplitTargetPicker.focusGroupKey)

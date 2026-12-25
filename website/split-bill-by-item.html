@@ -13,6 +13,18 @@ updated: 2026-12-08
 <p class="lead">Enter what each person ordered, the tax and the tip. See what each person pays, to the cent.</p>
 
 <form class="calc card" data-item-calculator hidden>
+  <div class="calc-fields calc-currency">
+    <label><span>Currency</span><select name="currency">
+      <option value="USD" selected>US dollar</option>
+      <option value="EUR">Euro</option>
+      <option value="GBP">British pound</option>
+      <option value="CAD">Canadian dollar</option>
+      <option value="AUD">Australian dollar</option>
+      <option value="INR">Indian rupee</option>
+      <option value="JPY">Japanese yen</option>
+    </select></label>
+  </div>
+
   <fieldset class="calc-group">
     <legend class="sh">People</legend>
     <div data-people>
@@ -20,7 +32,7 @@ updated: 2026-12-08
       <div class="ic-row" data-person="p2"><label class="ic-grow"><span class="hidden">Person 2</span><input name="person" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Person 2" value="Sam"></label><button type="button" class="calc-remove" data-action="remove-person">Remove<span class="hidden"> Sam</span></button></div>
       <div class="ic-row" data-person="p3"><label class="ic-grow"><span class="hidden">Person 3</span><input name="person" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Person 3" value="Leo"></label><button type="button" class="calc-remove" data-action="remove-person">Remove<span class="hidden"> Leo</span></button></div>
     </div>
-    <button type="button" class="calc-add" data-action="add-person">Add person</button>
+    <button type="button" class="calc-add" data-action="add-person">Add Person</button>
   </fieldset>
 
   <fieldset class="calc-group">
@@ -43,7 +55,7 @@ updated: 2026-12-08
         <fieldset class="calc-who"><legend><span aria-hidden="true">Who had it</span><span class="hidden">Who had Salad</span></legend><div class="calc-chips"><label class="calc-chip"><input type="checkbox" value="p1"><span data-name="p1">Maya</span></label><label class="calc-chip"><input type="checkbox" value="p2"><span data-name="p2">Sam</span></label><label class="calc-chip"><input type="checkbox" value="p3" checked><span data-name="p3">Leo</span></label></div></fieldset>
       </div>
     </div>
-    <button type="button" class="calc-add" data-action="add-item">Add item</button>
+    <button type="button" class="calc-add" data-action="add-item">Add Item</button>
   </fieldset>
 
   <div class="calc-fields calc-group">
@@ -56,15 +68,6 @@ updated: 2026-12-08
     <label><span>Tip on</span><select name="tip-on">
       <option value="subtotal" selected>Before tax</option>
       <option value="total">With tax</option>
-    </select></label>
-    <label><span>Currency</span><select name="currency">
-      <option value="USD" selected>US dollar</option>
-      <option value="EUR">Euro</option>
-      <option value="GBP">British pound</option>
-      <option value="CAD">Canadian dollar</option>
-      <option value="AUD">Australian dollar</option>
-      <option value="INR">Indian rupee</option>
-      <option value="JPY">Japanese yen</option>
     </select></label>
   </div>
 
@@ -100,13 +103,13 @@ updated: 2026-12-08
 <h2 id="worked-example">A worked example</h2>
 <p>Maya, Sam and Leo go out to dinner. They share nachos for $13.50. Maya has a burger for $16.00, Sam has pasta for $19.50 and Leo has a salad for $12.00. The items come to $61.00. Tax is $5.49, and they tip 18% before tax, which is $10.98. The bill is $77.47.</p>
 <p>The nachos split three ways, so each person adds $4.50. That makes Maya's items $20.50, Sam's $24.00 and Leo's $16.50.</p>
-<table class="sums">
+<table class="sums numbers">
   <thead><tr><th scope="col">Person</th><th scope="col">Items</th><th scope="col">Tax</th><th scope="col">Tip</th><th scope="col">Total</th></tr></thead>
   <tbody>
-    <tr><td>Maya</td><td>$20.50</td><td>$1.85</td><td>$3.69</td><td>$26.04</td></tr>
-    <tr><td>Sam</td><td>$24.00</td><td>$2.16</td><td>$4.32</td><td>$30.48</td></tr>
-    <tr><td>Leo</td><td>$16.50</td><td>$1.48</td><td>$2.97</td><td>$20.95</td></tr>
-    <tr><td>Bill</td><td>$61.00</td><td>$5.49</td><td>$10.98</td><td>$77.47</td></tr>
+    <tr><td>Maya</td><td class="figure">$20.50</td><td class="figure">$1.85</td><td class="figure">$3.69</td><td class="figure">$26.04</td></tr>
+    <tr><td>Sam</td><td class="figure">$24.00</td><td class="figure">$2.16</td><td class="figure">$4.32</td><td class="figure">$30.48</td></tr>
+    <tr><td>Leo</td><td class="figure">$16.50</td><td class="figure">$1.48</td><td class="figure">$2.97</td><td class="figure">$20.95</td></tr>
+    <tr><td>Bill</td><td class="figure">$61.00</td><td class="figure">$5.49</td><td class="figure">$10.98</td><td class="figure">$77.47</td></tr>
   </tbody>
 </table>
 <p>The tax is 9% of the items, so each person's tax is 9% of their items. Maya's comes to $1.845 and Leo's to $1.485, and neither is a whole cent. Rounding both down leaves one cent of tax unpaid, so it goes to Maya, the first of the two. The totals add up to $77.47, exactly the bill.</p>
@@ -129,7 +132,7 @@ updated: 2026-12-08
 
 <h2 id="more-guides">More guides</h2>
 <ul>
-  <li><a href="/bill-split-calculator">Bill split calculator with tip</a></li>
+  <li><a href="/bill-split-calculator">Bill split calculator</a></li>
   <li><a href="/who-owes-who-calculator">Who owes who calculator</a></li>
   <li><a href="/split-travel-expenses">How to split travel expenses with friends</a></li>
 </ul>

@@ -44,12 +44,12 @@ struct AddExpenseIntent: AppIntent {
         try await IntentLock.requireUnlocked()
         guard let services = IntentServices.shared.live() else { throw IntentError.noStorage }
         do {
+            let chosen = try IntentActions.chosen(group: group, friend: friend)
             let added = try IntentActions(services: services).addExpense(
-                title: title, amount: amount, group: group?.id, friend: friend?.id
+                title: title, amount: amount, group: chosen.group, friend: chosen.friend
             )
             await IntentServices.shared.sendChanges()
-            let total = MoneyFormatting.magnitudeString(added.amount)
-            return .result(dialog: "Added \(added.title), \(total), to \(added.groupName).")
+            return .result(dialog: IntentDialog(stringLiteral: added.sentence()))
         } catch let failure as IntentActions.Failure {
             throw IntentError(failure)
         }
@@ -69,7 +69,9 @@ struct SettleUpIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & OpensIntent {
-        .result(opensIntent: OpenURLIntent(DeepLink.settle(friend.id).url))
+        // one who is gone since the shortcut was saved is asked for again, as when nobody was chosen
+        guard !friend.isMissing else { throw $friend.needsValueError("Who do you want to settle up with?") }
+        return .result(opensIntent: OpenURLIntent(DeepLink.settle(friend.id).url))
     }
 }
 
@@ -104,7 +106,8 @@ struct ViewBalanceIntent: AppIntent {
         try await IntentLock.requireUnlocked()
         guard let services = IntentServices.shared.live() else { throw IntentError.noStorage }
         do {
-            let text = try IntentActions(services: services).balanceSentence(friend: friend?.id, group: group?.id)
+            let chosen = try IntentActions.chosen(group: group, friend: friend)
+            let text = try IntentActions(services: services).balanceSentence(friend: chosen.friend, group: chosen.group)
             return .result(dialog: IntentDialog(stringLiteral: text))
         } catch let failure as IntentActions.Failure {
             throw IntentError(failure)
@@ -118,6 +121,12 @@ struct IntentError: Error, CustomLocalizedStringResourceConvertible {
 
     static let noStorage = IntentError(localizedStringResource: "Splt couldn't open its data.")
     static let locked = IntentError(localizedStringResource: "Splt is locked. Unlock it to continue.")
+    /// For a friend or group asked for by name. Unlocking doesn't help, since no name is given out while the lock is on,
+    /// so it names the switch in Account that does.
+    static func namesHidden(_ kind: BiometricKind = BiometricAuth().kind()) -> IntentError {
+        IntentError(localizedStringResource: "Turn off Require \(kind.name) in Splt to choose by name.")
+    }
+    static let paymentNotSaved = IntentError(localizedStringResource: "The payment couldn't be saved. Try again.")
 
     init(localizedStringResource: LocalizedStringResource) {
         self.localizedStringResource = localizedStringResource
@@ -129,7 +138,7 @@ struct IntentError: Error, CustomLocalizedStringResourceConvertible {
         case .badAmount: self.init(localizedStringResource: "That isn't an amount Splt can add.")
         case .unknownFriend: self.init(localizedStringResource: "Splt can't find that friend.")
         case .unknownGroup: self.init(localizedStringResource: "Splt can't find that group.")
-        case .saveFailed: self.init(localizedStringResource: "Splt couldn't save that. Try again.")
+        case .saveFailed: self.init(localizedStringResource: "The expense couldn't be saved. Try again.")
         }
     }
 }
@@ -144,7 +153,7 @@ struct SpltShortcuts: AppShortcutsProvider {
                 "Split a bill with \(.applicationName)"
             ],
             shortTitle: "Add Expense",
-            systemImageName: "plus.circle"
+            systemImageName: "plus"
         )
         AppShortcut(
             intent: SettleUpIntent(),
@@ -171,7 +180,8 @@ struct SpltShortcuts: AppShortcutsProvider {
                 "Split my last purchase with \(.applicationName)"
             ],
             shortTitle: "Split Last Payment",
-            systemImageName: "creditcard"
+            // To Split's one mark, as on the control for the same action
+            systemImageName: "tray.full"
         )
     }
 }

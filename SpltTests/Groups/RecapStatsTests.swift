@@ -203,8 +203,8 @@ struct RecapStatsTests {
 
     @Test func refundsKeepTheirMinusSign() {
         let refund = Money(minorUnits: -1000, currencyCode: "USD")
-        #expect(recapAmount(refund, hidden: false, locale: Locale(identifier: "en_US")).hasPrefix("-"))
-        #expect(!recapAmount(usdAmount(1000), hidden: false, locale: Locale(identifier: "en_US")).hasPrefix("-"))
+        #expect(recapAmount(refund, hidden: false, locale: Locale(identifier: "en_US")).hasPrefix("\u{2212}"))
+        #expect(!recapAmount(usdAmount(1000), hidden: false, locale: Locale(identifier: "en_US")).hasPrefix("\u{2212}"))
     }
 
     @Test func theAxisStartsAtTheFirstSlice() throws {

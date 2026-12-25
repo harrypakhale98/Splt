@@ -46,10 +46,7 @@ struct MemberStatusRow: View {
         HStack {
             Text("Invite")
                 .foregroundStyle(Ink.secondary)
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Ink.tertiary)
-                .accessibilityHidden(true)
+            RowChevron()
         }
     }
 
@@ -63,7 +60,7 @@ struct MemberStatusRow: View {
                 Text(name)
                     .foregroundStyle(Ink.text)
                 statusLine
-                    .font(.subheadline)
+                    .font(.footnote)
                     .foregroundStyle(Ink.secondary)
                 if inviteBelow {
                     inviteCue

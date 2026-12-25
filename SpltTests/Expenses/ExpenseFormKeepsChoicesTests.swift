@@ -191,7 +191,7 @@ struct ExpenseFormKeepsChoicesTests {
         let harness = try ExpenseFormHarness()
         let model = harness.newExpense()
         model.scannerFailed()
-        #expect(model.scanNotice == "That scan couldn't be read.")
+        #expect(model.scanNotice == "That scan couldn't be read. Try again.")
         #expect(!model.isScanning)
     }
 

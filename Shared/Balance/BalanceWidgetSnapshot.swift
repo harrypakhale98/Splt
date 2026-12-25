@@ -34,6 +34,8 @@ struct BalanceWidgetSnapshot: Codable, Hashable, Sendable {
     var friends: [Friend] = []
     /// The strip under the Friends tab hero: everyone you have money with, those who owe you first.
     var strip: [PersonColor] = []
+    /// How wide each person in the strip is, by what is owed between you. Nil gives everyone the same width.
+    var stripWeights: [Double]?
     /// The Face ID lock is on, so nothing here names a person or an amount.
     var hidesDetails = false
     /// What one unit of each currency is worth, from the app's rates, so the widget leads with the same currency as the app.
@@ -43,23 +45,25 @@ struct BalanceWidgetSnapshot: Codable, Hashable, Sendable {
 
     init(
         owedToYou: [Money] = [], youOwe: [Money] = [], friends: [Friend] = [], strip: [PersonColor] = [],
-        hidesDetails: Bool = false, unitValues: [String: Double] = [:]
+        stripWeights: [Double]? = nil, hidesDetails: Bool = false, unitValues: [String: Double] = [:]
     ) {
         self.owedToYou = owedToYou
         self.youOwe = youOwe
         self.friends = friends
         self.strip = strip
+        self.stripWeights = stripWeights
         self.hidesDetails = hidesDetails
         self.unitValues = unitValues
     }
 
-    /// Reads one saved by an earlier build, which had no strip.
+    /// Reads one saved by an earlier build, which had no strip, or one with everyone the same width.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         owedToYou = try container.decode([Money].self, forKey: .owedToYou)
         youOwe = try container.decode([Money].self, forKey: .youOwe)
         friends = try container.decode([Friend].self, forKey: .friends)
         strip = try container.decodeIfPresent([PersonColor].self, forKey: .strip) ?? []
+        stripWeights = try container.decodeIfPresent([Double].self, forKey: .stripWeights)
         hidesDetails = try container.decode(Bool.self, forKey: .hidesDetails)
         unitValues = try container.decodeIfPresent([String: Double].self, forKey: .unitValues) ?? [:]
     }

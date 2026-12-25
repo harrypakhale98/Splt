@@ -21,15 +21,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--text); outline-
 
 /* Header */
 
-.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0 14px; }
-.brand { display: flex; align-items: center; gap: 8px; font-family: var(--serif); font-size: 18px; letter-spacing: 0; }
+/* one height in every view, with room for a 44px link */
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; }
+.brand { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; font-family: var(--serif); font-size: 20px; letter-spacing: 0; color: var(--text); text-decoration: none; }
 .whoami { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .whoami .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link { text-decoration: underline; text-underline-offset: 3px; color: var(--text); }
 
 /* Type */
 
-.title { font-family: var(--serif); font-size: 28px; font-weight: 400; letter-spacing: .2px; line-height: 1.2; overflow-wrap: anywhere; }
+.title { font-family: var(--serif); font-size: 34px; font-weight: 400; letter-spacing: .1px; line-height: 1.15; overflow-wrap: anywhere; }
 .sub { font-size: 15px; color: var(--secondary); letter-spacing: -.24px; }
 .foot { font-size: 13px; color: var(--secondary); letter-spacing: -.08px; line-height: 1.38; }
 .sh { font-weight: 400; font-size: 13px; color: var(--secondary); letter-spacing: -.08px; padding: 20px 0 4px; }
@@ -40,7 +41,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--text); outline-
   letter-spacing: -.6px;
   line-height: 1.08;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 0 var(--letterpress);
+  text-shadow: var(--letterpress);
   overflow-wrap: anywhere;
 }
 .settled { font-family: var(--serif); font-size: 22px; margin-top: 14px; }
@@ -52,7 +53,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--text); outline-
 /* The share strip, grooved under the one big number */
 
 .strip { display: flex; gap: 2px; height: 4px; margin: 14px 0 8px; }
-.strip i { display: block; height: 4px; min-width: 2px; box-shadow: inset 0 1px .5px rgba(0, 0, 0, .35), 0 1px 0 var(--letterpress); }
+.strip i { display: block; height: 4px; min-width: 2px; box-shadow: var(--groove); }
 
 .snapline { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; }
 .snapline svg { flex: none; margin-top: 2px; }
@@ -60,8 +61,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--text); outline-
 
 /* Cards and rows */
 
-.card { background: var(--sheet); border-radius: 24px; box-shadow: var(--toplight), var(--shadow); margin: 4px 0 12px; overflow: hidden; }
-.row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; min-height: 50px; position: relative; width: 100%; }
+.card { background: var(--sheet); border-radius: var(--card-radius); box-shadow: var(--toplight), var(--shadow); margin: 4px 0 12px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 52px; position: relative; width: 100%; }
 .row + .row::before { content: ""; position: absolute; top: 0; left: 14px; right: 0; border-top: .5px solid var(--hairline); }
 .row.inset + .row.inset::before { left: 56px; }
 button.row:active { background: var(--press); }
@@ -70,7 +71,7 @@ button.row:active { background: var(--press); }
 /* small text links still get a finger-sized target */
 .link:not(.quiet), .foot a { display: inline-flex; align-items: center; min-height: 44px; }
 h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
-h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 [tabindex="-1"]:focus { outline: none; }
 [tabindex="-1"]:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }
 .chev { flex: none; color: var(--tertiary); }
@@ -85,23 +86,32 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: 2px 
 .av {
   width: 30px; height: 30px; border-radius: 50%;
   display: inline-grid; place-items: center; flex: none;
-  font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--on);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 1px 2px rgba(0, 0, 0, .18);
+  font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--on);
 }
-.av.s { width: 24px; height: 24px; font-size: 11px; }
+/* solidDisc in CardSurface.swift: a soft highlight up and to the left, and a small shadow */
+span.av {
+  background-image: radial-gradient(85% 85% at 32% 22%, rgba(255, 255, 255, var(--disc-light)), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, var(--disc-dark)));
+  box-shadow: 0 1px 2px var(--disc-shadow);
+}
+.av.s { width: 24px; height: 24px; font-size: 10px; }
 .av.r { margin: 0 4px; }
+/* more than one payer: a dot each, up to three, in the same column as a disc */
+.payers { display: flex; justify-content: center; flex: none; width: 32px; }
+.payers i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--sheet); }
+.payers i + i { margin-left: -4px; }
 .p0 { background: var(--p0); } .p1 { background: var(--p1); } .p2 { background: var(--p2); } .p3 { background: var(--p3); }
 .p4 { background: var(--p4); } .p5 { background: var(--p5); } .p6 { background: var(--p6); } .p7 { background: var(--p7); }
 .p8 { background: var(--p8); } .p9 { background: var(--p9); } .p10 { background: var(--p10); } .p11 { background: var(--p11); }
 
 .quiet { display: block; width: 100%; text-align: center; font-size: 15px; padding: 6px 0 18px; }
 .get { padding: 8px 0 4px; }
-.get a { color: var(--text); font-weight: 600; text-decoration: none; }
+.get a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
 /* A link that doesn't open */
 
-.problem { padding-top: 18vh; text-align: center; }
-.problem .title { margin: 18px 0 8px; }
+/* The mark starts as far down as on the 404 page, whose bar is 20px taller */
+.problem { padding-top: calc(20px + 14vh); text-align: center; }
+.problem .title { margin: 22px 0 8px; }
 .problem .sub { max-width: 320px; margin: 0 auto; }
 .problem .mark { justify-content: center; }
 .problem .mark i { width: 22px; height: 22px; }
@@ -113,15 +123,15 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: 2px 
 .discrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 18px; }
 
 .primary, .secondary {
-  display: grid; place-items: center; height: 52px; border-radius: 14px;
-  font-size: 17px; font-weight: 500; text-decoration: none; margin-top: 10px;
+  display: grid; place-items: center; min-height: 52px; padding: 10px 16px; border-radius: var(--control-radius);
+  font-size: 17px; font-weight: 500; text-align: center; text-decoration: none; margin-top: 10px;
 }
-.primary { background: var(--text); color: var(--paper); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 4px rgba(42, 33, 24, .2); margin-top: 16px; }
-.secondary { color: var(--text); border: 1px solid var(--hairline); }
+.primary { background: var(--text); color: var(--paper); box-shadow: var(--button); margin-top: 16px; }
+.secondary { color: var(--text); font-weight: 400; border: 1px solid var(--hairline); }
 .primary:focus-visible, .secondary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 /* Pressed as in the app: the primary button sinks a point and gives a little, the outlined one dims,
    both with Motion.quick from ink.css. With Reduce Motion on they dim at once. */
-.primary:not(:disabled):active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 1px 1px rgba(42, 33, 24, .2); }
+.primary:not(:disabled):active { box-shadow: var(--button-pressed); }
 .secondary:active { opacity: .7; }
 @media (prefers-reduced-motion: no-preference) {
   .primary { transition: translate var(--motion-quick), scale var(--motion-quick), box-shadow var(--motion-quick); }
@@ -138,10 +148,11 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: 2px 
 
 /* Sending an expense or a payment back */
 
-button.primary, button.secondary { width: 100%; text-align: center; }
+button.primary, button.secondary { width: 100%; }
 .compose { margin-top: 14px; }
 .chev.down { transform: rotate(90deg); margin-left: -6px; }
-button.primary:disabled { opacity: .45; cursor: default; }
+/* lies flat while there's nothing to press, as PrimaryButtonStyle does */
+button.primary:disabled { background: var(--tertiary); box-shadow: none; cursor: default; }
 .field { cursor: text; }
 .field .label { flex: none; }
 .field input, .field select {
@@ -150,19 +161,27 @@ button.primary:disabled { opacity: .45; cursor: default; }
   -webkit-appearance: none; appearance: none;
 }
 .field select { cursor: pointer; text-align-last: right; color: var(--secondary); }
-.field input::placeholder { color: var(--tertiary); }
+.field input::placeholder { color: var(--secondary); opacity: 1; }
 .field input:focus-visible, .field select:focus-visible, .pick input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .field input[type="date"] { color: var(--secondary); min-height: 1.35em; }
 .field .code { flex: none; color: var(--secondary); }
 .money input { font-family: var(--serif); font-variant-numeric: tabular-nums; }
 .pick { cursor: pointer; }
 .pick input { flex: none; width: 22px; height: 22px; accent-color: var(--text); }
-.error { color: var(--owe); margin: 4px 4px 0; min-height: 0; }
+/* grey, as in the calculators: red is only for money you owe and for deleting */
+.error { margin: 4px 4px 0; min-height: 0; }
 .error:empty { display: none; }
 .linkbox {
-  display: block; width: 100%; margin-top: 12px; padding: 12px 14px; border-radius: 14px;
+  display: block; width: 100%; margin-top: 12px; padding: 12px 14px; border-radius: var(--control-radius);
   background: var(--sheet); box-shadow: var(--toplight), var(--shadow);
   font: 13px/1.38 ui-monospace, Menlo, monospace; color: var(--secondary); overflow-wrap: anywhere;
   user-select: all; -webkit-user-select: all;
 }
+.summary { margin-top: 14px; }
 .summary .amt { font-size: 22px; }
+
+/* Windows High Contrast drops shadows and fills, so cards, buttons and discs get a plain outline there */
+@media (forced-colors: active) {
+  .card, .primary, .linkbox, .av { border: 1px solid CanvasText; }
+  .strip i, .payers i { background: CanvasText; }
+}

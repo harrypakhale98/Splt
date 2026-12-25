@@ -97,6 +97,9 @@ final class ExpenseDetailModel {
     }
 
     var isDeleted: Bool { expense?.isDeleted ?? false }
+    /// Deleted here a moment ago, so bringing it back is an undo. One that was gone when you opened it, or that
+    /// someone else deleted, is restored instead, as in Activity.
+    private(set) var wasDeletedHere = false
     /// The expense while it can be edited, shared and deleted: nil once it is deleted or can't be found.
     var editableExpense: Expense? { failed || isDeleted ? nil : expense }
     /// Never in a group you left or are leaving, as in Activity: it would come back where you no longer are.
@@ -155,6 +158,8 @@ final class ExpenseDetailModel {
                 return
             }
             self.expense = expense
+            // it came back, by an undo here or a restore elsewhere, so a later delete elsewhere isn't one to undo here
+            if !expense.isDeleted { wasDeletedHere = false }
             details = try services.expenses.details(id: expenseID)
             group = try expense.groupID.flatMap { try services.groups.group(id: $0) }
             isPartOfRecurring = try hasRecurringExpense(expense)
@@ -219,14 +224,15 @@ final class ExpenseDetailModel {
     /// Returns false, with an error to show, when the expense couldn't be deleted.
     @discardableResult
     func delete() -> Bool {
-        perform { try services.expenses.delete(id: expenseID) }
+        wasDeletedHere = perform { try services.expenses.delete(id: expenseID) }
+        return wasDeletedHere
     }
 
     func undoDelete() {
         // the group can have gone since the last reload
         reload()
         guard canRestore else { return }
-        perform { try services.expenses.restore(id: expenseID) }
+        if perform({ try services.expenses.restore(id: expenseID) }) { wasDeletedHere = false }
     }
 
     func dismissError() { actionError = nil }
@@ -254,7 +260,9 @@ final class ExpenseDetailModel {
         perform { try services.comments.toggleReaction(emoji, by: author, on: comment.id) }
     }
 
-    func deleteComment(_ comment: ExpenseComment) {
+    /// Returns false, with an error to show, when the comment couldn't be deleted.
+    @discardableResult
+    func deleteComment(_ comment: ExpenseComment) -> Bool {
         perform { try services.comments.delete(id: comment.id) }
     }
 
@@ -266,7 +274,7 @@ final class ExpenseDetailModel {
             reload()
             return true
         } catch {
-            actionError = String(localized: "That didn't work. Try again.")
+            actionError = String(localized: "Something went wrong. Try again.")
             return false
         }
     }

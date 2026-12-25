@@ -13,6 +13,7 @@ struct ShareBalanceLinkView: View {
     @State private var balances: GroupBalances?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// For who has joined the group: they pick their items in the app, everyone else on the page.
     @Environment(\.dataServices) private var services
     @State private var includesExpenses = true
@@ -79,14 +80,6 @@ struct ShareBalanceLinkView: View {
                 .raisedSection()
                 Section {
                     RaisedRows {
-                        HStack {
-                            Text("Who owes whom")
-                            Spacer()
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(Ink.secondary)
-                                .accessibilityLabel("Always included")
-                        }
-                        .accessibilityElement(children: .combine)
                         Toggle("Recent Expenses", isOn: $includesExpenses)
                             .tint(Ink.switchOn)
                         Toggle("Let Them Send Expenses Back", isOn: $allowsReplies)
@@ -95,14 +88,11 @@ struct ShareBalanceLinkView: View {
                     }
                 } footer: {
                     Text(footer(fits: link != nil))
-                        .sectionFooterStyle()
-                        .padding(.horizontal, Depth.pageMargin + 4)
+                        .paperFooter()
                 }
                 .raisedSection()
             }
             .paperBackground()
-            // the footer fades under Share Link rather than meeting a hard edge
-            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .navigationTitle("Share as a Link")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -110,7 +100,7 @@ struct ShareBalanceLinkView: View {
                     Button("Close", role: .close) { dismiss() }
                 }
             }
-            .safeAreaBar(edge: .bottom) {
+            .bottomBar {
                 Group {
                     if let link {
                         ShareLink(
@@ -126,11 +116,9 @@ struct ShareBalanceLinkView: View {
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .padding(.horizontal, Depth.pageMargin + 4)
-                .padding(.bottom, 8)
             }
         }
-        .presentationDetents([.medium, .large])
+        .halfHeightSheet()
         .task {
             guard replyToken == nil else { return }
             replyToken = BalanceReplyStore().token(
@@ -149,7 +137,7 @@ struct ShareBalanceLinkView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(DirectGroupName.title(of: group, me: me, people: people)) · balances")
                     .font(.headline)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 Text("Opens in any browser, as of \(now.formatted(date: .omitted, time: .shortened))")
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
@@ -160,9 +148,9 @@ struct ShareBalanceLinkView: View {
 
     private func footer(fits: Bool) -> LocalizedStringKey {
         if fits, allowsReplies {
-            "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts, and can send you an expense, a payment or their item picks as a link, which you check on this iPhone before it's added."
+            "The link always shows who owes whom. The numbers travel inside it, so nothing is uploaded, and it won't change after you send it. Anyone with the link can see these names and amounts. They can also send you an expense, a payment or their item picks as a link. You check each one on this iPhone before it's added."
         } else if fits {
-            "The numbers travel inside the link, so nothing is uploaded. It's a snapshot and won't change after you send it. Anyone with the link can see these names and amounts."
+            "The link always shows who owes whom. The numbers travel inside it, so nothing is uploaded, and it won't change after you send it. Anyone with the link can see these names and amounts."
         } else {
             "This group has too many people to fit in a link."
         }

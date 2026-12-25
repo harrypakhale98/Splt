@@ -137,7 +137,7 @@ struct OrbitBoard: Equatable {
 
     /// One description of the whole ring for VoiceOver.
     func summary(locale: Locale = .current) -> String {
-        if transfers.isEmpty { return String(localized: "Everyone is settled up") }
+        if transfers.isEmpty { return String(localized: "All settled up") }
         let count = transfers.count
         return String(AttributedString(localized: "^[\(count) payment](inflect: true) would settle this group.").characters)
     }

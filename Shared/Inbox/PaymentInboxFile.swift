@@ -22,11 +22,21 @@ struct PaymentInboxFile: Sendable {
         UserDefaults(suiteName: appGroupID) ?? .standard
     }
 
+    /// Where a copy of a damaged inbox is kept, in case it can still be saved.
+    static func aside(of url: URL) -> URL {
+        url.deletingPathExtension().appendingPathExtension("unreadable.json")
+    }
+
     func read() -> PaymentInboxState {
-        var state = PaymentInboxState()
+        readIfPossible() ?? PaymentInboxState()
+    }
+
+    /// Nil when the file is there but can't be read right now, which is not the same as an empty inbox.
+    func readIfPossible() -> PaymentInboxState? {
+        var state: PaymentInboxState?
         var error: NSError?
         NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &error) { url in
-            state = Self.decode(at: url) ?? PaymentInboxState()
+            state = Self.decode(at: url)
         }
         return state
     }
@@ -59,16 +69,22 @@ struct PaymentInboxFile: Sendable {
         }
         guard let state = try? JSONDecoder().decode(PaymentInboxState.self, from: data) else {
             // a file this build can't read at all is put aside, never written over, so nothing caught is lost for good
-            let aside = url.deletingPathExtension().appendingPathExtension("unreadable.json")
-            try? FileManager.default.removeItem(at: aside)
-            try? FileManager.default.copyItem(at: url, to: aside)
+            putAside(data, from: url)
             return PaymentInboxState()
         }
         return state
     }
 
+    /// Keeps a copy of a damaged inbox, dated the day it was put aside. The same one is found again each time the
+    /// inbox is read until something is caught, and keeps its first date.
+    private static func putAside(_ data: Data, from url: URL) {
+        let aside = aside(of: url)
+        guard (try? Data(contentsOf: aside)) != data else { return }
+        try? data.write(to: aside, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
     /// False when it couldn't be saved. The write is atomic, so the file is then as it was.
-    private static func write(_ state: PaymentInboxState, to url: URL) -> Bool {
+    static func write(_ state: PaymentInboxState, to url: URL) -> Bool {
         guard let data = try? JSONEncoder().encode(state) else { return false }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         do {

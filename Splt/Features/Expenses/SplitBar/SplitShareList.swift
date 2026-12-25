@@ -56,16 +56,25 @@ struct SplitShareList: View {
         .contentShape(.rect)
         .contextMenu {
             if let onRemove {
-                Button("Take \(name) Out of the Split", systemImage: "person.badge.minus", role: .destructive) {
+                Button(removeTitle(segment), systemImage: "person.badge.minus", role: .destructive) {
                     onRemove(segment.id)
                 }
             }
         }
         .accessibilityActions {
             if let onRemove {
-                Button("Take \(name) Out of the Split") { onRemove(segment.id) }
+                Button(removeTitle(segment)) { onRemove(segment.id) }
             }
         }
+    }
+
+    private func removeTitle(_ segment: SplitBarSegment) -> String {
+        Self.removeTitle(name: segment.person.name, isYou: segment.id == currentPerson)
+    }
+
+    /// The button that takes someone out of the split, which for the reader is "Yourself".
+    static func removeTitle(name: String, isYou: Bool) -> String {
+        isYou ? String(localized: "Take Yourself Out of the Split") : String(localized: "Take \(name) Out of the Split")
     }
 
     private func stackedRow(_ segment: SplitBarSegment, name: String, percent: Double) -> some View {
@@ -78,7 +87,7 @@ struct SplitShareList: View {
     }
 
     private func identity(_ segment: SplitBarSegment, name: String) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             if let hue = hues?[segment.id] {
                 AvatarView(name: segment.person.name, hue: hue, size: 28)
             } else {
@@ -94,7 +103,7 @@ struct SplitShareList: View {
                 SignedAmount(money: amount).font(Typeface.figure)
                     .contentTransition(.numericText(value: Double(amount.minorUnits)))
             }
-            Text((percent / 100).formatted(.percent.locale(locale).precision(.fractionLength(0))))
+            Text(SplitBarLabels.percent(segment, scale: data.scale, locale: locale))
                 .font(.caption)
                 .foregroundStyle(Ink.secondary)
                 .monospacedDigit()
@@ -124,7 +133,8 @@ struct SplitShareList: View {
     }
 
     private func spoken(_ segment: SplitBarSegment, percent: Double) -> String {
-        let percentText = percent.formatted(.number.precision(.fractionLength(0)))
+        // the same figure the row and the bar show
+        let percentText = percent.formatted(.number.locale(locale).precision(.fractionLength(0...1)))
         guard let amount = segment.amount else { return String(localized: "\(percentText) percent") }
         return String(localized: "\(SignedAmount.spoken(amount, locale: locale)), \(percentText) percent")
     }

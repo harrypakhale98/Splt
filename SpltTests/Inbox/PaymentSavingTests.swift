@@ -85,7 +85,7 @@ struct PaymentSavingTests {
         controller.dismiss(row)
         #expect(controller.undoNotice == nil)
         #expect(controller.errorTitle == "Couldn't Save")
-        #expect(controller.errorMessage == "Splt couldn't save that. Try again.")
+        #expect(controller.errorMessage == "The payment couldn't be saved. Try again.")
         #expect(controller.review?.row(for: waiting.id) != nil)
     }
 

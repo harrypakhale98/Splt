@@ -17,20 +17,18 @@ struct DefaultSplitEditor: View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: 14) {
-                    Picker("Split method", selection: $draft.method.motion()) {
-                        ForEach(DefaultSplit.Method.allCases, id: \.self) { method in
-                            Text(method.splitMethod.shortTitle)
-                                .accessibilityLabel(method.splitMethod.spokenShortTitle)
-                                .tag(method)
-                        }
+                    SplitMethodSwitcher(
+                        selection: draft.method.splitMethod, methods: DefaultSplit.Method.allCases.map(\.splitMethod),
+                        isMenuWhenLarge: true
+                    ) { method in
+                        guard let method = DefaultSplit.Method.allCases.first(where: { $0.splitMethod == method }) else { return }
+                        Motion.perform(Motion.snappy) { draft.method = method }
                     }
-                    .pickerStyle(.segmented)
                     strip
                 }
-                .listRowInsets(EdgeInsets(top: 8, leading: Depth.pageMargin, bottom: 8, trailing: Depth.pageMargin))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .paperRow()
             }
+            .raisedSection()
 
             Section {
                 RaisedRows {
@@ -41,12 +39,9 @@ struct DefaultSplitEditor: View {
                     }
                 }
             } header: {
-                SectionHeader(draft.method.header)
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                SectionHeader(draft.method.header).paperHeader()
             } footer: {
-                Text(footer)
-                    .sectionFooterStyle()
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                Text(footer).paperFooter()
             }
             .raisedSection()
         }
@@ -55,18 +50,17 @@ struct DefaultSplitEditor: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// Each member's part as a strip of their colors, like the split bar on an expense.
-    @ViewBuilder
+    /// Each member's part as a strip of their colors, like the split bar on an expense. An empty track while a new
+    /// expense couldn't start with it, such as percentages that don't add up yet, so nothing above it moves.
     private var strip: some View {
-        let weights = draft.weights(locale: locale) ?? [:]
+        let weights = draft.isValid(locale: locale) ? draft.weights(locale: locale) ?? [:] : [:]
         let inSplit = memberIDs.filter { weights[$0, default: 0] > 0 }
-        if !inSplit.isEmpty {
-            ShareStrip(
-                people: inSplit, members: memberIDs, weights: inSplit.map { Double(weights[$0, default: 0]) }, height: 6
-            )
-            .frame(height: 6)
-            .accessibilityHidden(true)
-        }
+        return ShareStrip(
+            people: inSplit, members: memberIDs, weights: inSplit.map { Double(weights[$0, default: 0]) }, height: 6
+        )
+        .frame(height: 6)
+        .background { if inSplit.isEmpty { Rectangle().fill(Ink.hairline) } }
+        .accessibilityHidden(true)
     }
 
     private func name(_ person: Person) -> String {
@@ -76,27 +70,12 @@ struct DefaultSplitEditor: View {
     private var equalRows: some View {
         ForEach(people) { person in
             let isIn = draft.included.contains(person.id)
-            Button {
-                Haptics.play(.tick)
+            PersonSwitch(person: person, name: name(person), members: memberIDs, isOn: isIn) {
                 // the strip above moves as the split bar does when someone joins or leaves
                 Motion.perform(Motion.snappy) {
                     if isIn { draft.included.remove(person.id) } else { draft.included.insert(person.id) }
                 }
-            } label: {
-                HStack(spacing: 12) {
-                    AvatarView(person: person, members: memberIDs, size: 28)
-                        .accessibilityHidden(true)
-                    Text(name(person))
-                        .foregroundStyle(Ink.text)
-                    Spacer()
-                    if isIn {
-                        Image(systemName: "checkmark")
-                            .foregroundStyle(Ink.text)
-                            .accessibilityHidden(true)
-                    }
-                }
             }
-            .accessibilityAddTraits(isIn ? .isSelected : [])
         }
     }
 
@@ -117,23 +96,7 @@ struct DefaultSplitEditor: View {
                 }
             }
         }
-        let remaining = draft.percentRemaining(locale: locale)
-        LabeledContent("Left to assign") {
-            if remaining == 0 {
-                Label {
-                    Text("All assigned")
-                } icon: {
-                    Image(systemName: "checkmark.circle")
-                }
-            } else {
-                Label {
-                    Text((Double(remaining) / 10_000).formatted(.percent.locale(locale).precision(.fractionLength(0...2)))).monospacedDigit()
-                } icon: {
-                    Image(systemName: remaining < 0 ? "minus.circle.fill" : "exclamationmark.circle.fill")
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
+        RemainingRow(percentRemaining: draft.percentRemaining(locale: locale))
         Button("Split Percentages Evenly") { draft.fillPercentagesEvenly(locale: locale) }
     }
 
@@ -144,12 +107,12 @@ struct DefaultSplitEditor: View {
                 get: { count },
                 set: { draft.setShareCount($0, for: person.id) }
             ), in: 0...100, step: 1) {
-                HStack {
+                HStack(spacing: 12) {
                     AvatarView(person: person, members: memberIDs, size: 28)
                     VStack(alignment: .leading) {
                         Text(name(person))
                         Text(SplitBarLabels.shares(count, locale: locale))
-                            .font(.subheadline)
+                            .font(.footnote)
                             .foregroundStyle(Ink.secondary)
                             .monospacedDigit()
                     }
@@ -164,7 +127,7 @@ struct DefaultSplitEditor: View {
         let later = String(localized: "You can still split any expense differently.")
         switch draft.method {
         case .equal:
-            return String(localized: "New expenses are split equally between the people ticked here. People who join later are included.")
+            return String(localized: "New expenses are split equally between the people switched on here. People who join later are included.")
                 + " " + later
         case .percentages:
             var text = String(localized: "New expenses start with these percentages. People who join later start at 0%, so the others still add up to 100%.")

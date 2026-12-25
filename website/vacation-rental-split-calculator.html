@@ -36,38 +36,38 @@ updated: 2026-12-08
       <legend class="hidden">Guest 1</legend>
       <label class="guest-name"><span>Name</span><input name="guest-name" autocomplete="off" placeholder="Guest 1" value="Maya"></label>
       <label class="guest-nights"><span>Nights</span><input name="guest-nights" type="number" inputmode="numeric" min="1" max="3" step="1" value="3"></label>
-      <label class="calc-switch"><input name="guest-honor" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span>Guest of honor, pays nothing</span></label>
       <button class="calc-remove" type="button" data-remove>Remove<span class="hidden"> Maya</span></button>
+      <label class="calc-switch"><input name="guest-honor" type="checkbox" role="switch"><span>Guest of honor, pays nothing</span><span class="switch" aria-hidden="true"></span></label>
     </fieldset>
     <fieldset class="guest" data-guest>
       <legend class="hidden">Guest 2</legend>
       <label class="guest-name"><span>Name</span><input name="guest-name" autocomplete="off" placeholder="Guest 2" value="Jordan"></label>
       <label class="guest-nights"><span>Nights</span><input name="guest-nights" type="number" inputmode="numeric" min="1" max="3" step="1" value="3"></label>
-      <label class="calc-switch"><input name="guest-honor" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span>Guest of honor, pays nothing</span></label>
       <button class="calc-remove" type="button" data-remove>Remove<span class="hidden"> Jordan</span></button>
+      <label class="calc-switch"><input name="guest-honor" type="checkbox" role="switch"><span>Guest of honor, pays nothing</span><span class="switch" aria-hidden="true"></span></label>
     </fieldset>
     <fieldset class="guest" data-guest>
       <legend class="hidden">Guest 3</legend>
       <label class="guest-name"><span>Name</span><input name="guest-name" autocomplete="off" placeholder="Guest 3" value="Priya"></label>
       <label class="guest-nights"><span>Nights</span><input name="guest-nights" type="number" inputmode="numeric" min="1" max="3" step="1" value="3"></label>
-      <label class="calc-switch"><input name="guest-honor" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span>Guest of honor, pays nothing</span></label>
       <button class="calc-remove" type="button" data-remove>Remove<span class="hidden"> Priya</span></button>
+      <label class="calc-switch"><input name="guest-honor" type="checkbox" role="switch"><span>Guest of honor, pays nothing</span><span class="switch" aria-hidden="true"></span></label>
     </fieldset>
     <fieldset class="guest" data-guest>
       <legend class="hidden">Guest 4</legend>
       <label class="guest-name"><span>Name</span><input name="guest-name" autocomplete="off" placeholder="Guest 4" value="Sam"></label>
       <label class="guest-nights"><span>Nights</span><input name="guest-nights" type="number" inputmode="numeric" min="1" max="3" step="1" value="2"></label>
-      <label class="calc-switch"><input name="guest-honor" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span>Guest of honor, pays nothing</span></label>
       <button class="calc-remove" type="button" data-remove>Remove<span class="hidden"> Sam</span></button>
+      <label class="calc-switch"><input name="guest-honor" type="checkbox" role="switch"><span>Guest of honor, pays nothing</span><span class="switch" aria-hidden="true"></span></label>
     </fieldset>
     <fieldset class="guest" data-guest>
       <legend class="hidden">Guest 5</legend>
       <label class="guest-name"><span>Name</span><input name="guest-name" autocomplete="off" placeholder="Guest 5" value="Leo"></label>
       <label class="guest-nights"><span>Nights</span><input name="guest-nights" type="number" inputmode="numeric" min="1" max="3" step="1" value="2"></label>
-      <label class="calc-switch"><input name="guest-honor" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span>Guest of honor, pays nothing</span></label>
       <button class="calc-remove" type="button" data-remove>Remove<span class="hidden"> Leo</span></button>
+      <label class="calc-switch"><input name="guest-honor" type="checkbox" role="switch"><span>Guest of honor, pays nothing</span><span class="switch" aria-hidden="true"></span></label>
     </fieldset>
-    <button class="calc-add" type="button" data-add>Add guest</button>
+    <button class="calc-add" type="button" data-add>Add Guest</button>
   </fieldset>
 
   <div class="calc-result">
@@ -96,11 +96,11 @@ updated: 2026-12-08
   <li>Check that it adds up: 3 × $276.92 + 2 × $184.62 = $1,200.00. When rounding leaves a cent over or short, one person pays a cent more or less. The calculator does this for you.</li>
   <li>Split the cleaning fee evenly: $150 ÷ 5 = $30.00 each.</li>
 </ol>
-<table class="sums">
-  <thead><tr><th>Guest</th><th>Stay</th><th>Fees</th><th>Pays</th></tr></thead>
+<table class="sums numbers">
+  <thead><tr><th scope="col">Guest</th><th scope="col">Stay</th><th scope="col">Fees</th><th scope="col">Pays</th></tr></thead>
   <tbody>
-    <tr><td>Maya, Jordan, Priya: 3 nights</td><td>$276.92</td><td>$30.00</td><td>$306.92 each</td></tr>
-    <tr><td>Sam, Leo: 2 nights</td><td>$184.62</td><td>$30.00</td><td>$214.62 each</td></tr>
+    <tr><td>Maya, Jordan, Priya: 3 nights</td><td class="figure">$276.92</td><td class="figure">$30.00</td><td><span class="figure">$306.92</span> each</td></tr>
+    <tr><td>Sam, Leo: 2 nights</td><td class="figure">$184.62</td><td class="figure">$30.00</td><td><span class="figure">$214.62</span> each</td></tr>
   </tbody>
 </table>
 <p>Three shares of $306.92 and two of $214.62 come to $1,350.00, the full cost.</p>
@@ -128,5 +128,5 @@ updated: 2026-12-08
 <ul>
   <li><a href="/split-travel-expenses">How to split travel expenses with friends</a></li>
   <li><a href="/who-owes-who-calculator">Who owes who calculator</a></li>
-  <li><a href="/bill-split-calculator">Bill split calculator with tip</a></li>
+  <li><a href="/bill-split-calculator">Bill split calculator</a></li>
 </ul>

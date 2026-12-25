@@ -41,26 +41,18 @@ struct OnboardingView: View {
     private func screen(_ page: OnboardingPage) -> some View {
         pageView(page)
             .accessibilityIdentifier(page.identifier)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 12) {
-                    Button { advance(from: page) } label: {
-                        Text(page.isLast ? "Start Splitting" : "Continue")
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .accessibilityIdentifier("onboarding.continue")
-                    if page.isLast {
-                        // someone moving over brings their groups instead of starting empty
-                        Button("Import", action: importInstead)
-                            .buttonStyle(QuietButtonStyle())
-                            .accessibilityIdentifier("onboarding.import")
-                    }
+            .bottomBar {
+                Button { advance(from: page) } label: {
+                    Text(page.isLast ? "Start Splitting" : "Continue")
                 }
-                .padding(.horizontal, OnboardingLayout.margin)
-                .padding(.vertical, 16)
-                // it stays on screen, so at the largest sizes it must leave room for the page above it
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .background(Ink.paper)
-                .overlay(alignment: .top) { Rectangle().fill(Ink.hairline).frame(height: 1) }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("onboarding.continue")
+                if page.isLast {
+                    // someone moving over brings their groups instead of starting empty
+                    Button("Import", action: importInstead)
+                        .buttonStyle(QuietButtonStyle())
+                        .accessibilityIdentifier("onboarding.import")
+                }
             }
             .toolbar {
                 if page.showsSkip {

@@ -1,6 +1,8 @@
 import SpltCore
 import SwiftUI
 
+/// The top of an expense, on paper: what it came to, who paid and when, and everyone's share as a strip. Its name is
+/// the screen's title, so it isn't said again here.
 struct ExpenseHeaderSection: View {
     let model: ExpenseDetailModel
     let expense: Expense
@@ -8,11 +10,8 @@ struct ExpenseHeaderSection: View {
     var body: some View {
         Section {
             VStack(spacing: 8) {
-                Text(expense.title)
-                    .font(Typeface.heading)
-                    .multilineTextAlignment(.center)
                 // a refund keeps its minus sign so it never reads as spending
-                HeroAmount(expense.total, showsSign: expense.isRefund)
+                HeroAmount(cost: expense.total)
                 Text(quietLine)
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
@@ -28,13 +27,12 @@ struct ExpenseHeaderSection: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
             .accessibilityElement(children: .combine)
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+            .paperRow()
         }
     }
 
     private var quietLine: String {
-        var parts = [payerText, ListDates.day(expense.date)]
+        var parts = [payerText, ListDates.unbrokenDay(expense.date)]
         if expense.isRefund { parts.append(String(localized: "Refund")) }
         return parts.joined(separator: " \u{00B7} ")
     }
@@ -56,17 +54,7 @@ struct PaidBySection: View {
             Section {
                 RaisedRows {
                     ForEach(model.payerLines, id: \.person.id) { line in
-                        HStack {
-                            AvatarView(person: line.person, members: model.memberIDs, size: 28)
-                            Text(line.name)
-                            Spacer(minLength: 8)
-                            // a refund's payers keep their minus sign, like the share rows
-                            SignedAmount(money: line.amount)
-                                .font(Typeface.figure)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.6)
-                                .layoutPriority(1)
-                        }
+                        PersonAmountRow(person: line.person, members: model.memberIDs, name: line.name, money: line.amount)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(
                             String(localized: "\(line.name) paid \(SignedAmount.spoken(line.amount, locale: locale))")
@@ -74,7 +62,7 @@ struct PaidBySection: View {
                     }
                 }
             } header: {
-                SectionHeader("Paid by").plainListHeader()
+                SectionHeader("Paid by").paperHeader()
             }
         }
     }

@@ -10,7 +10,7 @@ Splt is free forever: no daily limit on expenses, no ads, no account and no subs
 
 <table>
   <tr>
-    <td><img src="website/images/shots/1-groups.webp" width="180" alt="Groups: your overall balance across every group, then a trip you owe in and a flat you're owed in"></td>
+    <td><img src="website/images/shots/1-groups.webp" width="180" alt="Groups: your overall balance across every group, then a trip you owe in and an apartment you're owed in"></td>
     <td><img src="website/images/shots/2-orbit.webp" width="180" alt="A trip's balances as an orbit: six people in a ring, with lines for who owes whom"></td>
     <td><img src="website/images/shots/3-split-bar.webp" width="180" alt="A new expense split equally between six people on a bar of their colors, with handles to drag"></td>
     <td><img src="website/images/shots/6-settle.webp" width="180" alt="Settle Up: one total, then each payment with who pays whom and how much"></td>

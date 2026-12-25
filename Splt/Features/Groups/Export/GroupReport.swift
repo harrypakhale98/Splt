@@ -193,10 +193,10 @@ struct GroupReport: Equatable, Sendable {
         }
     }
 
-    /// An amount with its sign, so a refund never reads as spending: "-$24.00", with the same minus as the app.
+    /// An amount with its sign, so a refund never reads as spending: "−$24.00", with the same minus as the app.
     static func signedString(_ money: Money, locale: Locale) -> String {
         let magnitude = MoneyFormatting.magnitudeString(money, locale: locale)
-        return money.minorUnits < 0 ? "-" + magnitude : magnitude
+        return money.minorUnits < 0 ? MoneyFormatting.minus + magnitude : magnitude
     }
 
     /// The report as rows, shared by the PDF and the plain text so they always agree.
@@ -236,17 +236,17 @@ struct GroupReport: Equatable, Sendable {
         }
         rows.append(ReportRow(.spacer))
 
-        rows.append(ReportRow(.heading, String(localized: "To Settle Up")))
+        rows.append(ReportRow(.heading, String(localized: "Who owes whom")))
         if transfers.isEmpty {
-            rows.append(ReportRow(.body, String(localized: "Everyone is settled up")))
+            rows.append(ReportRow(.body, String(localized: "All settled up")))
         }
         for transfer in transfers {
-            rows.append(ReportRow(.body, String(localized: "\(transfer.from) pays \(transfer.to)"), trailing: money(transfer.amount)))
+            rows.append(ReportRow(.body, String(localized: "\(transfer.from) owes \(transfer.to)"), trailing: money(transfer.amount)))
         }
         rows.append(ReportRow(.spacer))
 
         if !people.isEmpty {
-            rows.append(ReportRow(.heading, String(localized: "By Person")))
+            rows.append(ReportRow(.heading, String(localized: "By person")))
             for (index, table) in people.enumerated() {
                 if index > 0 { rows.append(ReportRow(.spacer)) }
                 var labels = [String(localized: "Paid"), String(localized: "Share")]

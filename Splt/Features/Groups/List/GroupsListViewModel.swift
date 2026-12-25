@@ -15,9 +15,9 @@ final class GroupsListViewModel {
     /// sync has read its share, or all session when Splt opened offline.
     private(set) var sharedByMe: Set<GroupID> = []
 
-    /// Friends who owe you something, and friends you owe, for the hero at the top.
-    private(set) var owedBy: [Person] = []
-    private(set) var owedTo: [Person] = []
+    /// Friends who owe you something, and friends you owe, with how much, for the hero at the top.
+    private(set) var owedBy: [BalanceParty] = []
+    private(set) var owedTo: [BalanceParty] = []
 
     @ObservationIgnored private let store: GroupsStore
     @ObservationIgnored private let people: any PersonRepository
@@ -52,12 +52,13 @@ final class GroupsListViewModel {
         // only the money in the groups listed here, as the totals beside them count it: not the hidden two
         // person groups behind friends, nor groups you left
         let shown = listedIDs
-        let balances = ((try? people.friendBalances()) ?? []).compactMap { balance -> (id: PersonID, amounts: [Money])? in
+        let parties = ((try? people.friendBalances()) ?? []).compactMap { balance -> BalanceParty? in
             let amounts = balance.byGroup.filter { shown.contains($0.groupID) }.flatMap(\.amounts)
-            return amounts.isEmpty ? nil : (balance.friendID, amounts)
+            guard !amounts.isEmpty, let person = byID[balance.friendID] else { return nil }
+            return BalanceParty(person: person, amounts: MoneyTotals.sum(amounts))
         }
-        owedBy = balances.filter { MoneyTotals.sum($0.amounts).contains(where: \.isPositive) }.compactMap { byID[$0.id] }
-        owedTo = balances.filter { !MoneyTotals.sum($0.amounts).contains(where: \.isPositive) }.compactMap { byID[$0.id] }
+        owedBy = parties.filter { $0.amounts.contains(where: \.isPositive) }
+        owedTo = parties.filter { !$0.amounts.contains(where: \.isPositive) }
     }
 
     /// Groups people made and you have not left. The hidden two person groups behind friends are not among them.
@@ -141,9 +142,11 @@ final class GroupsListViewModel {
         !joined.contains(id)
     }
 
-    func delete(_ id: GroupID) {
-        guard canDelete(id) else { return }
-        perform { try groups.delete(id: id) }
+    /// Returns true once the group is gone.
+    @discardableResult
+    func delete(_ id: GroupID) -> Bool {
+        guard canDelete(id) else { return false }
+        return perform { try groups.delete(id: id) }
     }
 
     private var trimmedQuery: String {
@@ -155,13 +158,16 @@ final class GroupsListViewModel {
         return summaries.filter { $0.group.name.localizedStandardContains(trimmedQuery) }
     }
 
-    private func perform(_ work: () throws -> Void) {
+    @discardableResult
+    private func perform(_ work: () throws -> Void) -> Bool {
+        defer { refresh() }
         do {
             try work()
             errorMessage = nil
+            return true
         } catch {
             errorMessage = GroupErrorMessage.text(for: error)
+            return false
         }
-        refresh()
     }
 }

@@ -17,7 +17,7 @@ struct SpendingHero<Lines: View>: View {
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
                 // refunds can outweigh spending, and then the figure keeps its minus sign
-                HeroAmount(share, showsSign: share.minorUnits < 0)
+                HeroAmount(cost: share)
             }
             .accessibilityElement(children: .combine)
             lines
@@ -43,9 +43,7 @@ struct SpendingRangeMenu: View {
         } label: {
             HStack(spacing: 5) {
                 Text(range.title)
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
-                    .accessibilityHidden(true)
+                RowChevron(kind: .choices)
             }
             .font(.subheadline.weight(.medium))
             .foregroundStyle(Ink.text)

@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XC8toyzckrdqHL4zQEu40+qyKkzlwhhuxr/Ho+YEjbI='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OjTs2L2lLRTHAWfI+WSCcTnl5EUKq95rpyvuxC7rPJw='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F3F0EA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131210" media="(prefers-color-scheme: dark)">
 <title>Splt</title>
 <meta property="og:title" content="Splt">
 <meta property="og:description" content="Split costs with friends. Free for iPhone, with no ads and no account.">
@@ -22,7 +24,7 @@
 </head>
 <body>
 <main id="app">
-<noscript><div class="problem"><p class="title">This page needs JavaScript</p><p class="sub">The balances are inside the link, and the page reads them in your browser.</p></div></noscript>
+<noscript><div class="top"><a class="brand" href="https://splt-app.com/" rel="noopener noreferrer" aria-label="Splt home"><span class="mark" aria-hidden="true"><i></i><i></i></span>Splt</a></div><div class="problem"><p class="title">This page needs JavaScript</p><p class="sub">The balances are inside the link, and the page reads them in your browser.</p></div></noscript>
 </main>
 <script>
 "use strict";
@@ -617,7 +619,7 @@ function shortDay(date, now = new Date()) {
 
 function subtitle(snapshot) {
   const count = snapshot.members.filter((member) => !member.left).length;
-  const people = count === 1 ? "1 person" : count + " people";
+  const people = count === 1 ? "1 member" : count + " members";
   if (snapshot.trip) {
     const format = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
     const range = typeof format.formatRange === "function"
@@ -668,16 +670,21 @@ function expenseFor(expense, index) {
   return { paid, share, net: paid - share, involved };
 }
 
-// Who paid an expense, as its row says it, and its size. `me` is whose view it is, or -1 for the
+// Who paid an expense, as its row in the app says it: "Maya paid", "You and Leo paid" with you first, or
+// "3 people paid". And its size. `me` is whose view it is, or -1 for the
 // whole group. With `withAmount` the size goes in the label: "Maya paid €20.00". A refund has a
 // negative total, so it reads "Maya paid €20.00 back", and the size is never negative.
 function paidLabel(snapshot, expense, me, withAmount) {
   const amount = money(snapshot, Math.abs(expense.total), expense.currency);
   const payers = expense.payers;
   const tail = withAmount ? " " + amount : "";
+  const name = (index, start) => (index === me ? "You" : who(snapshot.members[index], start));
   let label;
-  if (payers.length === 1 && payers[0].person === me) label = "You paid" + tail;
-  else if (payers.length === 1) label = who(snapshot.members[payers[0].person], true) + " paid" + tail;
+  if (payers.length === 1) label = name(payers[0].person, true) + " paid" + tail;
+  else if (payers.length === 2) {
+    const [first, second] = payers[1].person === me ? [payers[1], payers[0]] : payers;
+    label = name(first.person, true) + " and " + name(second.person, false) + " paid" + tail;
+  }
   else if (payers.length > 1 || !withAmount) label = payers.length + " people paid" + tail;
   else label = amount;
   if (expense.total < 0) label += " back";
@@ -750,10 +757,30 @@ function disc(member, small) {
   return node;
 }
 
-function brand() {
+// Who paid, at the start of an expense's row: their disc, or for more than one a dot for each of the
+// first three, as in the app.
+function payerMark(snapshot, expense) {
+  if (expense.payers.length === 1) {
+    const only = disc(snapshot.members[expense.payers[0].person], true);
+    only.classList.add("r");
+    return only;
+  }
+  const dots = el("span", "payers");
+  dots.setAttribute("aria-hidden", "true");
+  for (const payer of expense.payers.slice(0, 3)) dots.appendChild(el("i", "p" + snapshot.members[payer.person].hue));
+  return dots;
+}
+
+// The bar every view starts with. The name leads to the website, which isn't told where you came from.
+function topBar() {
   const mark = el("span", "mark");
+  mark.setAttribute("aria-hidden", "true");
   add(mark, el("i"), el("i"));
-  return add(el("span", "brand"), mark, document.createTextNode("Splt"));
+  const home = add(el("a", "brand"), mark, document.createTextNode("Splt"));
+  home.href = "https://splt-app.com/";
+  home.rel = "noopener noreferrer";
+  home.setAttribute("aria-label", "Splt home");
+  return add(el("div", "top"), home);
 }
 
 function strip(snapshot) {
@@ -876,7 +903,7 @@ function inviteLink(snapshot, join) {
 function backToJoin(snapshot, state) {
   if (!(snapshot.join || snapshot.groupJoin) || !onIPhoneOrIPad()) return null;
   const row = rowButton(() => state.show(snapshot.join ? "join" : "joinPicker"), false);
-  add(row, add(el("span", "grow", snapshot.direct ? "Join on Splt" : "Join this group"), el("span", "foot", "Back to your invite")), icon("chevron", 14));
+  add(row, add(el("span", "grow", snapshot.direct ? "Join on Splt" : "Join This Group"), el("span", "foot", "Open your invite")), icon("chevron", 14));
   return add(el("div", "card"), row);
 }
 
@@ -903,7 +930,7 @@ function peopleCard(snapshot, state) {
 }
 
 function showEveryone(state) {
-  const everyone = el("button", "quiet", "Show everyone instead");
+  const everyone = el("button", "link quiet", "Show Everyone Instead");
   everyone.type = "button";
   everyone.addEventListener("click", () => state.show("everyone"));
   return everyone;
@@ -913,25 +940,25 @@ function showEveryone(state) {
 function drawPicker(root, snapshot, state) {
   const sharer = sharerName(snapshot);
   const invited = snapshot.join || snapshot.groupJoin;
-  add(root, add(el("div", "top"), brand()));
+  add(root, topBar());
   root.appendChild(el("p", "sub", sharer ? sharer + " shared the balances for" : "The balances for"));
   root.appendChild(header(snapshot));
   root.appendChild(strip(snapshot));
   add(root, backToJoin(snapshot, state));
-  root.appendChild(el("h2", "sh", "Which one are you?"));
+  root.appendChild(el("h2", "sh", "Which One Are You?"));
   root.appendChild(peopleCard(snapshot, state));
   if (invited && snapshot.reply) root.appendChild(el("p", "foot center", "Not on the list? To send an expense or a payment, " + notListed(snapshot)));
   root.appendChild(showEveryone(state));
   root.appendChild(snapLine(snapshot, "It won't change when the group does."));
 }
 
-function counterpartRows(snapshot, transfers, side, words) {
+function counterpartRows(snapshot, transfers, side, words, tone) {
   const card = el("div", "card");
   for (const transfer of transfers) {
     const other = snapshot.members[transfer[side]];
     const row = el("div", "row inset");
     add(row, disc(other, false), el("div", "grow", other.name),
-      amountCell(money(snapshot, transfer.amount, transfer.currency), words, null));
+      amountCell(money(snapshot, transfer.amount, transfer.currency), words, tone));
     card.appendChild(row);
   }
   return card;
@@ -940,9 +967,9 @@ function counterpartRows(snapshot, transfers, side, words) {
 // Step 2: one person's view.
 function drawPerson(root, snapshot, index, state) {
   const me = snapshot.members[index];
-  const top = add(el("div", "top"), brand());
+  const top = topBar();
   const whoami = el("span", "sub whoami");
-  const notMe = el("button", "link", "Not you?");
+  const notMe = el("button", "link", "Not You?");
   notMe.type = "button";
   notMe.addEventListener("click", () => state.choose(null));
   add(whoami, disc(me, true), el("span", "name", me.name + " ·"), notMe);
@@ -955,7 +982,8 @@ function drawPerson(root, snapshot, index, state) {
   const paying = pays.length > 0;
 
   if (lead.length === 0) {
-    root.appendChild(el("p", "settled", "All settled up"));
+    // as in the app, "All settled up" only when nobody in the group owes anything
+    root.appendChild(el("p", "settled", snapshot.transfers.length ? "You're settled up" : "All settled up"));
   } else {
     const line = el("p", "sub lead");
     if (lead.length === 1) {
@@ -980,20 +1008,20 @@ function drawPerson(root, snapshot, index, state) {
     let expense = null;
     if (canAddExpense(snapshot, index)) {
       expense = rowButton(() => state.compose("e"), false);
-      add(expense, add(el("span", "grow", "Add an expense"), el("span", "foot", "Something paid for the group")), icon("chevron", 14));
+      add(expense, add(el("span", "grow", "Add Expense"), el("span", "foot", "Something paid for the group")), icon("chevron", 14));
     }
     const payment = rowButton(() => state.compose("p"), false);
-    add(payment, add(el("span", "grow", "Record a payment"), el("span", "foot", "Money you paid someone back")), icon("chevron", 14));
+    add(payment, add(el("span", "grow", "Record Payment"), el("span", "foot", "Money you paid someone back")), icon("chevron", 14));
     root.appendChild(add(actions, expense, payment));
   }
 
   if (lead.length > 1) {
     root.appendChild(el("h2", "sh", paying ? "Who you owe" : "Who owes you"));
-    root.appendChild(counterpartRows(snapshot, lead, paying ? "to" : "from", paying ? "you owe" : "owes you"));
+    root.appendChild(counterpartRows(snapshot, lead, paying ? "to" : "from", paying ? "you owe" : "owes you", paying ? "owe" : "owed"));
   }
   if (paying && gets.length) {
     root.appendChild(el("h2", "sh", "You're also owed"));
-    root.appendChild(counterpartRows(snapshot, gets, "from", "owes you"));
+    root.appendChild(counterpartRows(snapshot, gets, "from", "owes you", "owed"));
   }
 
   if (snapshot.expenses && snapshot.expenses.length) {
@@ -1001,7 +1029,6 @@ function drawPerson(root, snapshot, index, state) {
     const card = el("div", "card");
     for (const [place, expense] of shownExpenses(snapshot, state)) {
       const mine = expenseFor(expense, index);
-      const payer = snapshot.members[(expense.payers[0] || { person: index }).person];
       const who = paidLabel(snapshot, expense, index, true).label;
       const label = add(el("div", "grow", expense.title), el("div", "foot", who + " · " + shortDay(expense.day)));
       let cell;
@@ -1009,8 +1036,7 @@ function drawPerson(root, snapshot, index, state) {
       else if (mine.net > 0) cell = amountCell(money(snapshot, mine.net, expense.currency), "you lent", "owed");
       else if (mine.net < 0) cell = amountCell(money(snapshot, -mine.net, expense.currency), "you owe", "owe");
       else cell = amountCell(null, "even", null);
-      const avatar = disc(payer, true);
-      avatar.classList.add("r");
+      const avatar = payerMark(snapshot, expense);
       if (canPick(snapshot, expense, index)) {
         // as in the app, someone in a bill split by item can pick the items they had
         label.appendChild(el("div", "foot", "Pick Your Items"));
@@ -1030,7 +1056,7 @@ function drawPerson(root, snapshot, index, state) {
 
   const card = el("div", "card");
   const everyone = rowButton(() => state.show("everyone"), false);
-  add(everyone, el("span", "grow", "Everyone in the group"), icon("chevron", 14));
+  add(everyone, el("span", "grow", "Everyone in the Group"), icon("chevron", 14));
   root.appendChild(add(card, everyone));
   root.appendChild(getSplt(snapshot, state));
 }
@@ -1128,10 +1154,10 @@ function drawJoin(root, snapshot, state) {
   // nobody, for someone new
   const me = join.person === null ? null : snapshot.members[join.person];
   const sharer = sharerName(snapshot);
-  const top = add(el("div", "top"), brand());
+  const top = topBar();
   if (snapshot.groupJoin && snapshot.groupJoin.seats.length) {
     // came from the group's list, so the list is one tap back
-    const toList = el("button", "link sub", me ? "Not you?" : "Back to the list");
+    const toList = el("button", "link sub", me ? "Not You?" : "Back to the List");
     toList.type = "button";
     toList.addEventListener("click", () => state.show("joinPicker"));
     top.appendChild(toList);
@@ -1177,7 +1203,7 @@ function drawJoin(root, snapshot, state) {
   helpIfNothingOpens(open, help);
   add(root, get, next, el("p", "foot center have", "Already have Splt?"), open, help);
   root.appendChild(el("p", "foot note", "Joining needs an iPhone with iOS 26 or later, and iCloud. No account, no ads, no daily limit."));
-  const look = el("button", "link quiet", "Just see the balances");
+  const look = el("button", "link quiet", "Just See the Balances");
   look.type = "button";
   look.addEventListener("click", () => state.look());
   root.appendChild(look);
@@ -1189,11 +1215,11 @@ function drawJoin(root, snapshot, state) {
 function drawJoinPicker(root, snapshot, state) {
   const group = snapshot.groupJoin;
   const canJoin = onIPhoneOrIPad();
-  root.appendChild(add(el("div", "top"), brand()));
+  root.appendChild(topBar());
   invitedTo(root, snapshot);
   root.appendChild(strip(snapshot));
   if (!canJoin) root.appendChild(cannotJoin(snapshot, true));
-  root.appendChild(el("h2", "sh", "Which one are you?"));
+  root.appendChild(el("h2", "sh", "Which One Are You?"));
 
   if (!canJoin) {
     root.appendChild(peopleCard(snapshot, state));
@@ -1213,11 +1239,11 @@ function drawJoinPicker(root, snapshot, state) {
   root.appendChild(snapLine(snapshot, "It won't change when the group does."));
 
   const note = el("p", "foot note", "Not on the list? ");
-  const someoneNew = el("button", "link", "Join as someone new");
+  const someoneNew = el("button", "link", "Join as Someone New");
   someoneNew.type = "button";
   someoneNew.addEventListener("click", () => state.joinAsNew());
   root.appendChild(add(note, someoneNew));
-  const look = el("button", "link quiet", "Just see the balances");
+  const look = el("button", "link quiet", "Just See the Balances");
   look.type = "button";
   look.addEventListener("click", () => state.show("picker"));
   root.appendChild(look);
@@ -1291,7 +1317,7 @@ function shownExpenses(snapshot, state) {
 function showAll(card, snapshot, state) {
   if (state.allExpenses || snapshot.expenses.length <= FIRST_EXPENSES) return;
   const more = rowButton(() => { state.allExpenses = true; state.redraw(); }, false);
-  add(more, el("span", "grow", "Show all " + snapshot.expenses.length + " expenses"), icon("chevron", 14));
+  add(more, el("span", "grow", "Show All " + snapshot.expenses.length + " Expenses"), icon("chevron", 14));
   card.appendChild(more);
 }
 
@@ -1303,7 +1329,7 @@ function canPick(snapshot, expense, me) {
 }
 
 // An expense can go back from anyone but the person who shared the link. The app refuses one from
-// someone who left, so they only get Record a payment.
+// someone who left, so they only get Record Payment.
 function canAddExpense(snapshot, me) {
   return Boolean(snapshot.reply && me !== snapshot.sharedBy && !snapshot.members[me].left);
 }
@@ -1326,7 +1352,7 @@ function picksInApp(snapshot, expense, me) {
 function drawPicks(root, snapshot, me, place, state) {
   const expense = snapshot.expenses[place];
   const sharer = sharerName(snapshot);
-  root.appendChild(add(el("div", "top"), brand()));
+  root.appendChild(topBar());
   root.appendChild(el("h1", "title", "Pick Your Items"));
   root.appendChild(el("p", "sub", expense.title + (snapshot.direct ? "" : " in " + snapshot.name) + ". " + (sharer ? sharer + " checks your picks" : "Your picks are checked") + " in Splt before the split changes."));
 
@@ -1338,7 +1364,7 @@ function drawPicks(root, snapshot, me, place, state) {
   const card = el("div", "card");
   const boxes = [];
   expense.items.forEach((item, index) => {
-    const row = el("label", "row inset pick");
+    const row = el("label", "row pick");
     const box = textInput("checkbox", { "aria-label": item.name });
     box.checked = item.people.includes(me);
     boxes.push({ box, index, start: box.checked });
@@ -1351,7 +1377,7 @@ function drawPicks(root, snapshot, me, place, state) {
   const error = el("p", "foot error");
   error.setAttribute("role", "alert");
   form.appendChild(error);
-  const make = el("button", "primary", "Make the link");
+  const make = el("button", "primary", "Make the Link");
   make.type = "submit";
   form.appendChild(make);
   form.addEventListener("submit", async (event) => {
@@ -1394,8 +1420,8 @@ function keptForm(root, draft, state) {
 // Step 3: one expense or one payment to send back.
 function drawCompose(root, snapshot, me, kind, state) {
   const sharer = sharerName(snapshot);
-  root.appendChild(add(el("div", "top"), brand()));
-  root.appendChild(el("h1", "title", kind === "e" ? "Add an expense" : "Record a payment"));
+  root.appendChild(topBar());
+  root.appendChild(el("h1", "title", kind === "e" ? "Add Expense" : "Record Payment"));
   root.appendChild(el("p", "sub", (snapshot.direct ? "" : "For " + snapshot.name + ". ") + (sharer ? sharer + " checks it" : "It's checked") + " in Splt before it's added."));
 
   const draft = kind + ":" + me;
@@ -1479,7 +1505,7 @@ function drawCompose(root, snapshot, me, kind, state) {
   }
 
   form.appendChild(error);
-  const make = el("button", "primary", "Make the link");
+  const make = el("button", "primary", "Make the Link");
   make.type = "submit";
   form.appendChild(make);
   form.addEventListener("submit", async (event) => {
@@ -1530,14 +1556,14 @@ function replyCard(reply, mine) {
 // Step 4: the link is made; send it to the person who shared the balances.
 function drawSent(root, snapshot, me, sent, state) {
   const sharer = sharerName(snapshot);
-  root.appendChild(add(el("div", "top"), brand()));
+  root.appendChild(topBar());
   root.appendChild(el("h1", "title", sharer ? "Send this to " + sharer : "Send this back"));
   root.appendChild(el("p", "sub", "Nothing " + (snapshot.direct ? "is added" : "goes into " + snapshot.name) + " until " + (sharer ? sharer + " opens the link in Splt and adds it." : "they open the link in Splt and add it.")));
   root.appendChild(replyCard(sent.reply, me));
 
   const what = sent.reply.kind === "e" ? "An expense" : sent.reply.kind === "i" ? "My items on " + sent.reply.title : "A payment";
   const message = what + (snapshot.direct ? "" : " for " + snapshot.name) + ", to add in Splt";
-  const copy = el("button", "secondary", "Copy the link");
+  const copy = el("button", "secondary", "Copy the Link");
   copy.type = "button";
   const copied = async () => {
     try {
@@ -1549,7 +1575,7 @@ function drawSent(root, snapshot, me, sent, state) {
   };
   copy.addEventListener("click", copied);
   if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-    const share = el("button", "primary", sharer ? "Send to " + sharer : "Send the link");
+    const share = el("button", "primary", sharer ? "Send to " + sharer : "Send the Link");
     share.type = "button";
     share.addEventListener("click", async () => {
       try { await navigator.share({ text: message, url: sent.link }); } catch (_) {
@@ -1563,7 +1589,7 @@ function drawSent(root, snapshot, me, sent, state) {
   }
   root.appendChild(el("p", "linkbox", sent.link));
 
-  const back = el("button", "link quiet", "Back to the balances");
+  const back = el("button", "link quiet", "Back to the Balances");
   back.type = "button";
   // sent, so the next one starts empty
   back.addEventListener("click", () => { state.forms.delete(sent.draft); state.back(2); });
@@ -1572,7 +1598,7 @@ function drawSent(root, snapshot, me, sent, state) {
 
 // A reply link opened in a browser: what it says, and the way into Splt.
 function drawReply(root, reply, payload) {
-  root.appendChild(add(el("div", "top"), brand()));
+  root.appendChild(topBar());
   const author = reply.names.get(reply.author) || "Someone";
   root.appendChild(el("p", "sub lead invited", author + " sent this for"));
   root.appendChild(add(el("div"), el("h1", "title", reply.group)));
@@ -1580,7 +1606,7 @@ function drawReply(root, reply, payload) {
   if (!onIPhoneOrIPad()) {
     root.appendChild(el("p", "foot center note", "Open this link on the iPhone that shared the balances. Splt adds it there, after a check."));
   } else {
-    const open = el("a", "primary", "Check it in Splt");
+    const open = el("a", "primary", "Check It in Splt");
     open.href = appReplyLink(payload);
     root.appendChild(open);
     root.appendChild(el("p", "foot center note", "Opens on the iPhone that shared the balances. Nothing is added until it's checked there."));
@@ -1589,23 +1615,23 @@ function drawReply(root, reply, payload) {
   document.title = reply.group + " · Splt";
 }
 
-// Everyone: who pays whom across the group.
+// Everyone: who owes whom across the group.
 function drawEveryone(root, snapshot, state) {
-  add(root, add(el("div", "top"), brand()));
+  add(root, topBar());
   root.appendChild(header(snapshot));
   root.appendChild(strip(snapshot));
   root.appendChild(snapLine(snapshot, "It won't change when the group does."));
   add(root, backToJoin(snapshot, state));
-  root.appendChild(el("h2", "sh", "Who pays whom"));
+  root.appendChild(el("h2", "sh", "Who owes whom"));
   const card = el("div", "card");
   if (snapshot.transfers.length === 0) {
-    card.appendChild(el("div", "row", "Everyone is settled up."));
+    card.appendChild(el("div", "row", "All settled up"));
   }
   for (const transfer of snapshot.transfers) {
     const from = snapshot.members[transfer.from];
     const to = snapshot.members[transfer.to];
     const row = el("div", "row inset");
-    add(row, disc(from, false), el("div", "grow", who(from, true) + " pays " + who(to)),
+    add(row, disc(from, false), el("div", "grow", who(from, true) + " owes " + who(to)),
       amountCell(money(snapshot, transfer.amount, transfer.currency), null, null));
     card.appendChild(row);
   }
@@ -1615,13 +1641,9 @@ function drawEveryone(root, snapshot, state) {
     root.appendChild(el("h2", "sh", "Recent expenses"));
     const list = el("div", "card");
     for (const [place, expense] of shownExpenses(snapshot, state)) {
-      const payer = expense.payers.length === 1 ? snapshot.members[expense.payers[0].person] : null;
       const paid = paidLabel(snapshot, expense, -1, false);
       const label = add(el("div", "grow", expense.title), el("div", "foot", paid.label + " · " + shortDay(expense.day)));
-      const avatar = payer ? disc(payer, true) : el("span", "av s");
-      avatar.classList.add("r");
-      avatar.setAttribute("aria-hidden", "true");
-      const row = add(el("div", "row inset"), avatar, label, amountCell(paid.amount, null, null));
+      const row = add(el("div", "row inset"), payerMark(snapshot, expense), label, amountCell(paid.amount, null, null));
       row.dataset.place = String(place);
       list.appendChild(row);
     }
@@ -1629,12 +1651,18 @@ function drawEveryone(root, snapshot, state) {
     root.appendChild(list);
   }
 
-  const back = el("div", "card");
-  const row = rowButton(() => state.show("back"), false);
-  const label = el("span", "grow", state.chosen === null ? "Which one are you?" : "Back to " + who(snapshot.members[state.chosen]));
-  if (state.chosen === null && snapshot.reply) label.appendChild(el("span", "foot", "Pick your name to send an expense or a payment"));
-  add(row, label, icon("chevron", 14));
-  root.appendChild(add(back, row));
+  // forward is a row with a chevron, and back is an underlined line, as on the other views
+  if (state.chosen === null) {
+    const row = rowButton(() => state.show("back"), false);
+    const label = el("span", "grow", "Which One Are You?");
+    if (snapshot.reply) label.appendChild(el("span", "foot", "Pick your name to send an expense or a payment"));
+    root.appendChild(add(el("div", "card"), add(row, label, icon("chevron", 14))));
+  } else {
+    const back = el("button", "link quiet", "Back to " + who(snapshot.members[state.chosen]));
+    back.type = "button";
+    back.addEventListener("click", () => state.show("back"));
+    root.appendChild(back);
+  }
   root.appendChild(getSplt(snapshot, state));
 }
 
@@ -1644,13 +1672,13 @@ function drawProblem(root, kind) {
   add(mark, el("i"), el("i"));
   const messages = {
     empty: ["Nothing to show yet", "Invites and balance links from Splt open on this page. Open the whole link you were sent."],
-    newer: ["This link doesn't open", "It was made by a newer version of Splt than this page understands. Try again later. If it's an invite and you have Splt, update Splt and tap the invite again."],
-    browser: ["This link doesn't open here", "This browser can't read the link. Try a recent version of Chrome, Safari, Firefox or Edge."],
-    broken: ["This link doesn't open", "It may have been cut short when it was copied. Tap the invite or balance link in the message you were sent, or ask for a new one."]
+    newer: ["This Link Doesn't Open", "It was made by a newer version of Splt than this page understands. Try again later. If it's an invite and you have Splt, update Splt and tap the invite again."],
+    browser: ["This Link Doesn't Open Here", "This browser can't read the link. Try a recent version of Chrome, Safari, Firefox or Edge."],
+    broken: ["This Link Doesn't Open", "It may have been cut short when it was copied. Tap the invite or balance link in the message you were sent, or ask for a new one."]
   };
   const [title, body] = messages[kind] || messages.broken;
   add(box, mark, el("h1", "title", title), el("p", "sub", body));
-  root.appendChild(box);
+  add(root, topBar(), box);
   document.title = "Splt";
 }
 
@@ -1810,7 +1838,7 @@ async function start() {
     const y = window.scrollY;
     draw(true);
     window.scrollTo(0, y);
-    // Show all keeps your place: focus goes to the first expense it added, or else to the list
+    // Show All keeps your place: focus goes to the first expense it added, or else to the list
     const first = root.querySelector('[data-place="' + FIRST_EXPENSES + '"]');
     const any = root.querySelector("[data-place]");
     const target = first || (any && any.parentElement);

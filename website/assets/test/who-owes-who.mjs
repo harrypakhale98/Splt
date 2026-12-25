@@ -334,7 +334,7 @@ check("the form is accessible: labels, named buttons, a live answer, hidden unti
   }
   for (const control of form.match(/<button\b[^>]*>[\s\S]*?<\/button>/g)) {
     assert.ok(/type="button"/.test(control), `${control} would submit`);
-    assert.ok(/^<button[^>]*>(Add (person|expense)|Remove<span class="hidden"> [^<]+<\/span>)<\/button>$/.test(control), `${control} isn't Add or a named Remove`);
+    assert.ok(/^<button[^>]*>(Add (Person|Expense)|Remove<span class="hidden"> [^<]+<\/span>)<\/button>$/.test(control), `${control} isn't Add or a named Remove`);
   }
   assert.ok(script.includes("next.querySelector(`[data-field=\"${field}\"]`).focus()"), "Remove moves focus to the next row");
 });

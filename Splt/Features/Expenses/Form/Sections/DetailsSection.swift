@@ -15,7 +15,7 @@ struct DetailsSection: View {
                     )
                     .navigationTitle("Currency")
                 } label: {
-                    LabeledContent("Currency", value: model.currencyCode)
+                    LabeledContent("Currency", value: CurrencyCatalog.name(for: model.currencyCode))
                 }
                 .accessibilityIdentifier("more-currency")
 
@@ -27,20 +27,20 @@ struct DetailsSection: View {
                         ReceiptAttachmentRow(model: model)
                     } else {
                         ReceiptActions(model: model)
-                            .labelStyle(.titleAndIcon)
+                            .labelStyle(.cardRow)
                     }
                     if model.isScanning {
                         HStack {
                             ProgressView()
-                            Text("Reading the receipt")
+                            Text("Reading the receipt…")
+                                .foregroundStyle(Ink.secondary)
                         }
                         .accessibilityElement(children: .combine)
                     }
                 }
             }
         } header: {
-            SectionHeader("Details")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Details").paperHeader()
         }
         .raisedSection()
     }
@@ -55,11 +55,11 @@ private struct ReceiptAttachmentRow: View {
                 fileName: model.receipt.storedFileName, pendingImage: model.receipt.pendingImage,
                 store: model.dependencies.receipts
             )
-            Text("Receipt attached")
+            Text("Receipt added")
             Spacer()
             Button(role: .destructive, action: model.clearReceipt) {
                 // the label fills a 44 point tall target, so a tap finds the button and not just its word
-                Text("Remove").frame(minHeight: 44).contentShape(Rectangle())
+                Text("Remove Receipt").foregroundStyle(Ink.owe).frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
         }

@@ -6,7 +6,6 @@ struct CurrencyPickerView: View {
 
     var body: some View {
         CurrencyPicker(selection: preferences.$defaultCurrencyCode, title: "Default Currency")
-            .haptic(.selection, trigger: preferences.defaultCurrencyCode)
     }
 }
 

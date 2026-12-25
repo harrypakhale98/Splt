@@ -80,12 +80,28 @@ final class LaunchTests: XCTestCase {
         let app = launchApp()
         tabButton("Activity", in: app).tap()
         // With no group yet, Activity's empty state asks for one rather than offering an Add Expense that
-        // could only ask for a group; Add Expense itself sits in the toolbar's overflow menu.
+        // could only ask for a group; Add Expense itself is the plus in the bar.
         let createGroup = app.buttons["Create Group"].firstMatch
         XCTAssertTrue(createGroup.waitForExistence(timeout: 5), "the empty Activity tab offers no action")
         createGroup.tap()
         XCTAssertTrue(app.navigationBars["New Group"].waitForExistence(timeout: 5))
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Activity"].waitForExistence(timeout: 5))
+    }
+
+    /// With no group and no friend yet, the plus answers on all three tabs, and says what to do first.
+    @MainActor
+    func testAddExpenseSaysWhatToDoFirstOnEveryTab() {
+        let app = launchApp()
+        for tab in ["Groups", "Friends", "Activity"] {
+            openTab(tab, in: app)
+            let add = app.buttons["Add Expense"].firstMatch
+            XCTAssertTrue(add.waitForExistence(timeout: 5), "\(tab) has no Add Expense")
+            XCTAssertTrue(add.isEnabled, "Add Expense is dimmed on \(tab)")
+            add.tap()
+            XCTAssertTrue(app.staticTexts["Create a Group First"].waitForExistence(timeout: 5), "nothing opened from \(tab)")
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["Create a Group First"].waitForNonExistence(timeout: 5))
+        }
     }
 }

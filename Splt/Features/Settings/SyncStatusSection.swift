@@ -16,6 +16,15 @@ enum SyncStatusPresentation {
         if case .error = status { true } else { false }
     }
 
+    /// Whether the row has the status's icon: only while groups are not syncing, so it catches the eye when there
+    /// is something to know. No other row of Account has one.
+    static func showsIcon(for status: SyncStatus) -> Bool {
+        switch status {
+        case .idle, .idleWithLocalGroups, .syncing, .waitingToSend: false
+        case .error, .offline, .noAccount, .restricted, .unavailable: true
+        }
+    }
+
     static func tint(for status: SyncStatus) -> Color {
         switch status {
         case .error: Ink.owe
@@ -42,23 +51,25 @@ struct SyncStatusSectionContent: View {
             LabeledContent {
                 Text(status.title)
             } label: {
-                Label {
+                if SyncStatusPresentation.showsIcon(for: status) {
+                    Label {
+                        Text("iCloud Sync")
+                    } icon: {
+                        Image(systemName: status.symbolName)
+                            .foregroundStyle(SyncStatusPresentation.tint(for: status))
+                    }
+                    .labelStyle(.cardRow)
+                } else {
                     Text("iCloud Sync")
-                } icon: {
-                    Image(systemName: status.symbolName)
-                        .foregroundStyle(SyncStatusPresentation.tint(for: status))
                 }
             }
             .accessibilityElement(children: .combine)
             .raisedRow()
         } header: {
-            SectionHeader("Sync").plainListHeader()
+            SectionHeader("Sync").paperHeader()
         } footer: {
             Text(SyncStatusPresentation.detail(for: status))
-                .font(.footnote)
-                .foregroundStyle(Ink.secondary)
-                .listRowBackground(Ink.paper)
-                .listRowSeparator(.hidden)
+                .paperFooter()
         }
         .paperSection()
     }

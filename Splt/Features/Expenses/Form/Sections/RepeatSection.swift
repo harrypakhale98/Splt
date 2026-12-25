@@ -33,8 +33,7 @@ struct RepeatSection: View {
         } footer: {
             if let frequency = model.repeatChoice.frequency, !model.isEditingRecurring {
                 Text("A new expense is added automatically \(frequency.footerPhrase), starting after this one.")
-                    .sectionFooterStyle()
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                    .paperFooter()
             }
         }
         .raisedSection()
@@ -77,10 +76,10 @@ extension RecurrenceFrequency {
         switch self {
         case .daily: String(localized: "every day")
         case .weekly: String(localized: "every week")
-        case .biweekly: String(localized: "every two weeks")
+        case .biweekly: String(localized: "every 2 weeks")
         case .semiMonthly: String(localized: "twice a month")
         case .monthly: String(localized: "every month")
-        case .quarterly: String(localized: "every three months")
+        case .quarterly: String(localized: "every 3 months")
         case .yearly: String(localized: "every year")
         }
     }

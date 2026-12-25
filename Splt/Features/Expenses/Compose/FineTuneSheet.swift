@@ -35,7 +35,7 @@ struct FineTuneSheet: View {
                 if let amount = segment.amount {
                     HeroAmount(amount, showsSign: false)
                 }
-                Text(percentText(segment, scale: data.scale))
+                Text(SplitBarLabels.percent(segment, scale: data.scale, locale: locale))
                     .font(.headline.weight(.regular))
                     .foregroundStyle(Ink.secondary)
                     .monospacedDigit()
@@ -47,9 +47,12 @@ struct FineTuneSheet: View {
                     }
                 }
                 if model.split.method != .itemized {
-                    Button("Take \(model.displayName(for: segment.id)) Out of the Split", role: .destructive) {
+                    Button(role: .destructive) {
                         Motion.perform(Motion.snappy) { model.toggleParticipant(segment.id) }
                         onDone()
+                    } label: {
+                        Text(SplitShareList.removeTitle(name: segment.person.name, isYou: segment.id == model.me?.id))
+                            .foregroundStyle(Ink.owe)
                     }
                     .frame(minHeight: 44)
                 }
@@ -71,11 +74,5 @@ struct FineTuneSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
-    }
-
-    private func percentText(_ segment: SplitBarSegment, scale: Int64) -> String {
-        guard scale > 0 else { return "" }
-        let percent = Double(segment.weight) / Double(scale) * 100
-        return (percent / 100).formatted(.percent.locale(locale).precision(.fractionLength(0...1)))
     }
 }

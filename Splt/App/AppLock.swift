@@ -125,10 +125,12 @@ final class AppLock {
 private struct LockScreen: View {
     let lock: AppLock
 
+    @ScaledMetric(relativeTo: .largeTitle) private var symbolSize: CGFloat = 56
+
     var body: some View {
         VStack(spacing: 28) {
             Image(systemName: lock.kind.symbol)
-                .font(.system(size: 56, weight: .light))
+                .font(.system(size: min(symbolSize, 88), weight: .light))
                 .foregroundStyle(Ink.secondary)
                 .accessibilityHidden(true)
             Text("Splt Is Locked")

@@ -31,6 +31,7 @@ final class FriendDetailModel {
             timelineGrouping = ExpenseSectioning.grouping(for: expenses, isTrip: false, calendar: .current)
             timeline = ExpenseSectioning.sections(expenses, grouping: timelineGrouping, calendar: .current)
             nets = [:]
+            summaries = [:]
         }
     }
     /// Days when the shared expenses fall within about a month, months otherwise, as in a group.
@@ -61,6 +62,10 @@ final class FriendDetailModel {
     @ObservationIgnored private var refreshScheduled = false
     /// Your net in each expense, kept once a row has asked, so a redraw doesn't split every expense again.
     @ObservationIgnored private var nets: [ExpenseID: Money?] = [:]
+    /// What each expense's row says, kept the same way.
+    @ObservationIgnored private var summaries: [ExpenseID: ExpenseRowSummary] = [:]
+    /// Who is in each group, so a payer's color in a row is the one they have there.
+    @ObservationIgnored private var membersByGroup: [GroupID: [PersonID]] = [:]
 
     /// "November 2026", "Today" or "Sat, Nov 14".
     func timelineTitle(_ section: ExpenseSection, now: Date = Date(), locale: Locale = .current) -> String {
@@ -90,6 +95,7 @@ final class FriendDetailModel {
             let allGroups = try services.groups.groups(includeArchived: true)
             let byID = Dictionary(allGroups.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             groupNames = SettleLeg.displayNames(of: allGroups)
+            membersByGroup = byID.mapValues(\.memberIDs)
             friendGroups = allGroups.filter { $0.memberIDs.contains(friendID) }
             visibility = visibilityStore.state(of: friendID)
             let summary = try services.people.friendBalance(with: friendID)
@@ -153,9 +159,19 @@ final class FriendDetailModel {
         return net
     }
 
-    /// Who paid, in the words the group's list uses: "You and Jonas Weber paid".
-    func payerText(for expense: Expense) -> String {
-        ExpenseSummary.payerText(expense.payers, currentPerson: me?.id, names: people.mapValues(\.name))
+    /// What the expense's row says, as in the group's list, with what it left between the two of you.
+    func rowSummary(for expense: Expense) -> ExpenseRowSummary {
+        if let known = summaries[expense.id] { return known }
+        let summary = ExpenseRowSummary(
+            expense: expense, currentPerson: me?.id, names: people.mapValues(\.name), withFriend: netWithFriend(in: expense)
+        )
+        summaries[expense.id] = summary
+        return summary
+    }
+
+    /// Everyone in the group the expense is in, for the color of who paid.
+    func memberIDs(of expense: Expense) -> [PersonID] {
+        expense.groupID.flatMap { membersByGroup[$0] } ?? []
     }
 
     func name(of id: PersonID) -> String {

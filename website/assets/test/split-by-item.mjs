@@ -172,7 +172,7 @@ check("the worked example: Maya $26.04, Sam $30.48, Leo $20.95", () => {
     subtotal: 6100, tax: 549, tip: 1098, total: 7747,
     items: [2050, 2400, 1650], taxes: [185, 216, 148], tips: [369, 432, 297], totals: [2604, 3048, 2095],
   });
-  const rows = [...page.matchAll(/<tr><td>(\w+)<\/td><td>(\$[\d.,]+)<\/td><td>(\$[\d.,]+)<\/td><td>(\$[\d.,]+)<\/td><td>(\$[\d.,]+)<\/td><\/tr>/g)];
+  const rows = [...page.matchAll(/<tr><td>(\w+)<\/td><td class="figure">(\$[\d.,]+)<\/td><td class="figure">(\$[\d.,]+)<\/td><td class="figure">(\$[\d.,]+)<\/td><td class="figure">(\$[\d.,]+)<\/td><\/tr>/g)];
   assert.deepEqual(rows.map((row) => row.slice(1)), [
     ["Maya", ...[0, 0, 0, 0].map((_, at) => usd([result.items, result.taxes, result.tips, result.totals][at][0]))],
     ["Sam", ...[0, 0, 0, 0].map((_, at) => usd([result.items, result.taxes, result.tips, result.totals][at][1]))],

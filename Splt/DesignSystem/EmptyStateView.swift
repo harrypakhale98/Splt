@@ -18,7 +18,8 @@ struct EmptyStateView: View {
     var body: some View {
         ContentUnavailableView {
             Label {
-                Text(title).font(Typeface.heading)
+                // the system's own bold would make it heavier than the same face everywhere else
+                Text(title).font(Typeface.heading).fontWeight(.regular)
             } icon: {
                 if showsProgress {
                     ProgressView()
@@ -68,13 +69,15 @@ extension EmptyStateView {
         )
     }
 
-    /// The store couldn't be opened, so there is nothing to show. Use on any screen that needs it.
-    static var dataUnavailable: EmptyStateView {
+    /// The store couldn't be opened, so there is nothing to show. Use on any screen that needs it, with the
+    /// screen's own title. It brings its own paper.
+    static var dataUnavailable: some View {
         EmptyStateView(
             title: "Can't Open Your Data",
             systemImage: "exclamationmark.triangle",
             description: dataUnavailableDescription
         )
+        .paperBackground()
     }
 
     /// Said wherever the store can't be opened, at launch too. Deleting the app would lose the data, so it says not to.

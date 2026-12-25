@@ -5,12 +5,18 @@ import SpltCore
 struct GroupActivityText {
     var currentPerson: PersonID?
     var names: [PersonID: String]
+    /// The two people of each friend's one-to-one group. Nobody named or created it: it was made for the
+    /// first expense with that friend.
+    var pairs: [GroupID: [PersonID]] = [:]
     var locale: Locale = .current
 
     func sentence(for entry: ActivityEntry) -> String {
         let actor = name(entry.actorID)
         switch entry.event {
         case .groupCreated(let name):
+            if let pair = entry.groupID.flatMap({ pairs[$0] }), let other = pair.first(where: { $0 != entry.actorID }) {
+                return String(localized: "\(actor) started splitting with \(member(other))")
+            }
             return String(localized: "\(actor) created \(name)")
         case .groupRenamed(let from, let to):
             return String(localized: "\(actor) renamed \(from) to \(to)")

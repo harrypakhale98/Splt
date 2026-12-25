@@ -32,6 +32,8 @@ struct CreateGroupView: View {
                     }
             } else {
                 EmptyStateView.dataUnavailable
+                    .navigationTitle("New Group")
+                    .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Close", role: .close) { dismiss() }
@@ -134,7 +136,7 @@ private struct CreateGroupForm: View {
                     NavigationLink {
                         GroupCurrencyPickerView(selection: $model.currencyCode)
                     } label: {
-                        LabeledContent("Currency", value: model.currencyCode)
+                        LabeledContent("Currency", value: CurrencyCatalog.name(for: model.currencyCode))
                     }
                 }
             }
@@ -148,8 +150,7 @@ private struct CreateGroupForm: View {
                         DatePicker("Ends", selection: $model.tripEnd, in: model.tripStart..., displayedComponents: .date)
                     }
                 } header: {
-                    SectionHeader("Trip")
-                        .padding(.horizontal, Depth.pageMargin + 4)
+                    SectionHeader("Trip").paperHeader()
                 }
                 .raisedSection()
             }
@@ -162,8 +163,7 @@ private struct CreateGroupForm: View {
                     .raisedRow()
             } footer: {
                 Text("Combines debts so the group settles with as few payments as possible.")
-                    .sectionFooterStyle()
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                    .paperFooter()
             }
             .raisedSection()
         }
@@ -251,7 +251,7 @@ private struct CreateGroupForm: View {
                                 model.removeMembers(at: IndexSet(integer: index))
                             }
                         }
-                        .tint(Ink.whiteLabelFill)
+                        .swipeActionStyle()
                     }
                 }
 
@@ -266,7 +266,7 @@ private struct CreateGroupForm: View {
                         .buttonStyle(.borderless)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
-                        .accessibilityLabel("Add Member")
+                        .accessibilityLabel("Add Person")
                         .disabled(newMemberName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 .id(FriendSuggestionRows.fieldID)
@@ -289,21 +289,20 @@ private struct CreateGroupForm: View {
                             friends: model.friends, isSelected: { model.isSelected($0) }, toggle: { model.toggle($0) }
                         )
                     } label: {
-                        Label("Add from Friends", systemImage: "person.2")
+                        Label("Add from Friends", systemImage: "person.2").labelStyle(.cardRow)
                     }
                 }
                 Button("Add from Contacts", systemImage: "person.crop.circle.badge.plus") {
                     showsContacts = true
                 }
+                .labelStyle(.cardRow)
                 .id(ContactAdded.rowID)
             }
         } header: {
-            SectionHeader("Members")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Members").paperHeader()
         } footer: {
             Text(GroupInvites.unavailableReason ?? String(localized: "You can invite people after you create the group."))
-                .sectionFooterStyle()
-                .padding(.horizontal, Depth.pageMargin + 4)
+                .paperFooter()
         }
         .raisedSection()
     }
@@ -343,7 +342,9 @@ private struct CreateGroupForm: View {
         let leftover = newMemberName
         newMemberName = ""
         do {
-            onCreated(try model.create(leftoverName: leftover))
+            let id = try model.create(leftoverName: leftover)
+            Haptics.play(.success)
+            onCreated(id)
         } catch {
             errorMessage = GroupErrorMessage.text(for: error)
         }
@@ -363,7 +364,7 @@ private struct DraftAvatar: View {
             .frame(width: diameter, height: diameter)
             .overlay {
                 Text(AvatarStyle.initials(for: name))
-                    .font(.system(size: diameter * 0.4))
+                    .font(.system(size: diameter * 0.4, weight: .medium))
                     .foregroundStyle(Ink.text)
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)

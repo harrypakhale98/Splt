@@ -318,7 +318,7 @@ struct ReminderTests {
         store.set(true, forKey: Preferences.Key.biometricLockEnabled)
         let request = NotificationPrivacy.apply(to: waitingReminder(for: PersonID(), body: "Sam may still owe you $15.00."), store: store)
         #expect(request.title == "Splt")
-        #expect(request.body == NotificationPrivacy.genericBody)
+        #expect(request.body == NotificationPrivacy.reminderBody)
     }
 
     @Test func turningNotificationsOffFindsEveryPaymentNotification() {

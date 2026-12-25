@@ -2,8 +2,9 @@ import Foundation
 
 /// A parsed `splt://` address.
 ///
-/// Supported forms: `splt://group/<uuid>`, `splt://friend/<uuid>`, `splt://settle/<friend uuid>`,
-/// `splt://add-expense`, `splt://activity`, `splt://friends`, `splt://payment/<uuid>`, `splt://invite?name=<name>&id=<uuid>`,
+/// Supported forms: `splt://group/<uuid>`, `splt://friend/<uuid>`, `splt://expense/<uuid>`, `splt://settle/<friend uuid>`,
+/// `splt://add-expense`, `splt://activity`, `splt://friends`, `splt://payment/<uuid>`, `splt://wrap-up/<trip uuid>`,
+/// `splt://invite?name=<name>&id=<uuid>`,
 /// `splt://join?share=<iCloud invite link>&as=<person uuid>` and `splt://reply?d=<balance reply>`.
 /// Two links on the web open Splt too: an invite, `https://join.splt-app.com/#<invite>`, and a reply,
 /// `https://splt-app.com/b/#r.<reply>`.
@@ -12,6 +13,8 @@ enum DeepLink: Hashable, Sendable {
 
     case group(UUID)
     case friend(UUID)
+    /// Opens an expense over Activity, from a notification about a friend's change.
+    case expense(UUID)
     /// Opens a friend with the settle up sheet ready.
     case settle(UUID)
     case addExpense
@@ -21,6 +24,8 @@ enum DeepLink: Hashable, Sendable {
     case friends
     /// Opens a payment from To Split in the expense form, from a notification or Siri.
     case payment(UUID)
+    /// Opens a trip's Wrap Up sheet over To Split, from the widget or the trip's notification.
+    case wrapUp(UUID)
     case invite(FriendInvite)
     /// Joins a group as the person the invite was made for.
     case join(JoinInvite)
@@ -56,6 +61,9 @@ enum DeepLink: Hashable, Sendable {
         case ("friend", 2):
             guard let id = UUID(uuidString: parts[1]) else { return nil }
             self = .friend(id)
+        case ("expense", 2):
+            guard let id = UUID(uuidString: parts[1]) else { return nil }
+            self = .expense(id)
         case ("settle", 2):
             guard let id = UUID(uuidString: parts[1]) else { return nil }
             self = .settle(id)
@@ -66,6 +74,9 @@ enum DeepLink: Hashable, Sendable {
         case ("payment", 2):
             guard let id = UUID(uuidString: parts[1]) else { return nil }
             self = .payment(id)
+        case ("wrap-up", 2):
+            guard let id = UUID(uuidString: parts[1]) else { return nil }
+            self = .wrapUp(id)
         case ("invite", 1):
             guard let invite = FriendInvite(url: url) else { return nil }
             self = .invite(invite)
@@ -79,6 +90,16 @@ enum DeepLink: Hashable, Sendable {
             self = .reply(packed)
         default:
             return nil
+        }
+    }
+
+    /// The link to a screen, or nil for one that has none.
+    init?(_ route: Route) {
+        switch route {
+        case .group(let id): self = .group(id)
+        case .friend(let id): self = .friend(id)
+        case .expense(let id): self = .expense(id)
+        case .recurringExpenses, .groupActivity, .spending: return nil
         }
     }
 
@@ -113,11 +134,13 @@ enum DeepLink: Hashable, Sendable {
         switch self {
         case .group(let id): URL(string: "\(Self.scheme)://group/\(id.uuidString)")!
         case .friend(let id): URL(string: "\(Self.scheme)://friend/\(id.uuidString)")!
+        case .expense(let id): URL(string: "\(Self.scheme)://expense/\(id.uuidString)")!
         case .settle(let id): URL(string: "\(Self.scheme)://settle/\(id.uuidString)")!
         case .addExpense: URL(string: "\(Self.scheme)://add-expense")!
         case .activity: URL(string: "\(Self.scheme)://activity")!
         case .friends: URL(string: "\(Self.scheme)://friends")!
         case .payment(let id): URL(string: "\(Self.scheme)://payment/\(id.uuidString)")!
+        case .wrapUp(let id): URL(string: "\(Self.scheme)://wrap-up/\(id.uuidString)")!
         case .invite(let invite): invite.url
         case .join(let invite): invite.url
         case .brokenJoin: URL(string: "\(Self.scheme)://join")!

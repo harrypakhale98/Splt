@@ -20,13 +20,13 @@ struct ExpenseHistorySection: View {
                     }
                     let creator = details.createdBy.map { $0 == model.me?.id ? String(localized: "you") : model.name(for: $0) }
                         ?? String(localized: "someone")
-                    let created = details.createdAt.formatted(date: .abbreviated, time: .shortened)
+                    let created = ListDates.dayAndTime(details.createdAt, locale: locale)
                     Text("Added by \(creator) on \(created)")
                         .font(.subheadline)
                         .foregroundStyle(Ink.secondary)
                 }
             } header: {
-                SectionHeader("History").plainListHeader()
+                SectionHeader("History").paperHeader()
             }
         }
     }

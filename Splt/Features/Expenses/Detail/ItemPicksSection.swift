@@ -19,19 +19,16 @@ struct ItemPicksSection: View {
                         isPicking = true
                     } label: {
                         Label("Pick Your Items", systemImage: "checklist")
+                            .labelStyle(.cardRow)
                     }
                 }
             }
         } header: {
-            SectionHeader("Items").plainListHeader()
+            SectionHeader("Items").paperHeader()
         } footer: {
             if let name = model.waitingForName {
                 Text("Waiting for \(name) to update the split.")
-                    .font(.footnote)
-                    .foregroundStyle(Ink.secondary)
-                    // a plain list gives a footer its own backing and line, which show on paper
-                    .listRowBackground(Ink.paper)
-                    .listRowSeparator(.hidden)
+                    .paperFooter()
             }
         }
         .sheet(isPresented: $isPicking) {
@@ -73,8 +70,8 @@ struct PickItemsSheet: View {
     let save: (Set<UUID>) -> Void
     private let initial: Set<UUID>
     @State private var selected: Set<UUID>
+    @State private var confirmsDiscard = false
     @Environment(\.dismiss) private var dismiss
-    @Environment(Router.self) private var router: Router?
 
     init(items: [SplitItem], initial: Set<UUID>, creator: String?, save: @escaping (Set<UUID>) -> Void) {
         self.items = items
@@ -94,7 +91,7 @@ struct PickItemsSheet: View {
                         }
                     }
                 } header: {
-                    SectionHeader("What did you have?").plainListHeader()
+                    SectionHeader("What did you have?").paperHeader()
                 } footer: {
                     Group {
                         if let creator {
@@ -103,11 +100,7 @@ struct PickItemsSheet: View {
                             Text("Tax, tip and discount follow your items.")
                         }
                     }
-                    .font(.footnote)
-                    .foregroundStyle(Ink.secondary)
-                    // a plain list gives a footer its own backing and line, which show on paper
-                    .listRowBackground(Ink.paper)
-                    .listRowSeparator(.hidden)
+                    .paperFooter()
                 }
             }
             .listStyle(.plain)
@@ -116,7 +109,14 @@ struct PickItemsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
+                    Button("Cancel", role: .cancel) {
+                        if selected != initial { confirmsDiscard = true } else { dismiss() }
+                    }
+                    // on Cancel itself, so the question points at the button that asked
+                    .confirmationDialog("Discard Changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                        Button("Discard Changes", role: .destructive) { dismiss() }
+                        Button("Keep Editing", role: .cancel) {}
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
@@ -127,9 +127,8 @@ struct PickItemsSheet: View {
                 }
             }
         }
-        // a link waits while the picks differ from the saved ones, instead of closing the sheet and losing them
-        .onChange(of: selected != initial) { _, isChanged in router?.hasUnsavedForm = isChanged }
-        .onDisappear { router?.hasUnsavedForm = false }
+        // while the picks differ from the saved ones
+        .guardsUnsavedWork { selected != initial }
     }
 
     private func row(_ item: SplitItem) -> some View {
@@ -144,7 +143,6 @@ struct PickItemsSheet: View {
                 SignedAmount(money: item.amount).font(Typeface.figure)
                 // always laid out, so the price does not move when the check comes and goes
                 Image(systemName: "checkmark")
-                    .font(.body.weight(.semibold))
                     .foregroundStyle(Ink.text)
                     .opacity(isSelected ? 1 : 0)
                     .accessibilityHidden(true)

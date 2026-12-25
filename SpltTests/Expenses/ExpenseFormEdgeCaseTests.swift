@@ -292,8 +292,8 @@ struct ExpenseFormEdgeCaseTests {
 
     @Test func negativeAmountsDisplayWithoutAStrayGroupMark() {
         let english = Locale(identifier: "en_US")
-        #expect(AmountKeypad.display("-123.00", locale: english) == "-123.00")
-        #expect(AmountKeypad.display("-1234.00", locale: english) == "-1,234.00")
+        #expect(AmountKeypad.display("-123.00", locale: english) == "\u{2212}123.00")
+        #expect(AmountKeypad.display("-1234.00", locale: english) == "\u{2212}1,234.00")
         #expect(AmountKeypad.display("1234", locale: english) == "1,234")
     }
 

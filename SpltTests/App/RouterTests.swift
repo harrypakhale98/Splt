@@ -223,6 +223,27 @@ struct UIRouterTests {
         #expect(router.activityPath.isEmpty)
     }
 
+    @Test func expenseLinkOpensTheExpenseOverActivity() {
+        let router = Router()
+        router.present(.newGroup)
+        router.push(.friend(UUID()), in: .activity)
+        router.open(.expense(id))
+        #expect(router.selectedTab == .activity)
+        #expect(router.activityPath == [.expense(id)])
+        #expect(router.sheet == nil)
+    }
+
+    @Test func theLastOfTwoLinksToToSplitWins() {
+        let router = Router()
+        router.open(.payment(id))
+        router.open(.wrapUp(id))
+        #expect(router.pendingPayment == nil)
+        #expect(router.pendingWrapUp == id)
+        router.open(.payment(id))
+        #expect(router.pendingPayment == id)
+        #expect(router.pendingWrapUp == nil)
+    }
+
     @Test func friendsLinkOpensTheFriendsTabAtTheTop() throws {
         let router = Router(selectedTab: .groups)
         router.push(.friend(id), in: .friends)
@@ -444,13 +465,15 @@ struct UIDeepLinkTests {
     @Test func rejectsBadInput() {
         #expect(DeepLink(url: URL(string: "splt://group/not-a-uuid")!) == nil)
         #expect(DeepLink(url: URL(string: "splt://group")!) == nil)
+        #expect(DeepLink(url: URL(string: "splt://expense/not-a-uuid")!) == nil)
+        #expect(DeepLink(url: URL(string: "splt://wrap-up")!) == nil)
         #expect(DeepLink(url: URL(string: "splt://add-expense/extra")!) == nil)
         #expect(DeepLink(url: URL(string: "splt://")!) == nil)
         #expect(DeepLink(url: URL(string: "http://group/\(id.uuidString)")!) == nil)
     }
 
     @Test func urlRoundTrips() {
-        for link in [DeepLink.group(id), .friend(id), .addExpense] {
+        for link in [DeepLink.group(id), .friend(id), .expense(id), .payment(id), .wrapUp(id), .addExpense] {
             #expect(DeepLink(url: link.url) == link)
         }
     }

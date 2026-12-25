@@ -174,7 +174,7 @@ check("the worked example: a 3-night $1,200 house, $150 cleaning, five guests, t
   assert.equal(example.personNights, 13);
   assert.equal(example.perNight, 9231);
   for (const text of ["3 + 3 + 3 + 2 + 2 = 13", "$1,200 ÷ 13 = $92.31", "$1,200 × 3 ÷ 13 = $276.92", "$1,200 × 2 ÷ 13 = $184.62",
-    "3 × $276.92 + 2 × $184.62 = $1,200.00", "$150 ÷ 5 = $30.00", "$306.92 each", "$214.62 each", "come to $1,350.00"]) {
+    "3 × $276.92 + 2 × $184.62 = $1,200.00", "$150 ÷ 5 = $30.00", ">$306.92</span> each", ">$214.62</span> each", "come to $1,350.00"]) {
     assert.ok(page.includes(text), `the page says "${text}"`);
   }
 });
@@ -218,7 +218,7 @@ check("each guest row has real labels and a named Remove button", () => {
     assert.ok(row.includes(`placeholder="Guest ${index + 1}"`));
     assert.ok(row.includes('type="checkbox" role="switch"'));
   });
-  assert.ok(page.includes('<button class="calc-add" type="button" data-add>Add guest</button>'));
+  assert.ok(page.includes('<button class="calc-add" type="button" data-add>Add Guest</button>'));
   assert.ok(/<fieldset class="calc-group" data-guests>\s*<legend class="sh">Guests<\/legend>/.test(page), "the guests are a group with a legend");
 });
 

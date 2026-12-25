@@ -59,7 +59,8 @@ final class RemoteChangeNotifier {
             group: { id in
                 guard let group = try? services.groups.group(id: id), group.kind != .friend else { return nil }
                 return group.name
-            }
+            },
+            details: { try? services.groups.group(id: $0) }
         )
         let contents = ChangeMessages.contents(for: activities, names: names, now: now())
         guard !contents.isEmpty else { return }

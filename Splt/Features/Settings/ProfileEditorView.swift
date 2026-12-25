@@ -25,7 +25,6 @@ struct ProfileEditorView: View {
             Section {
                 RaisedRows {
                     TextField("Name", text: $profile.displayName, prompt: Text("Your Name"))
-                        .font(Typeface.heading)
                         .foregroundStyle(Ink.text)
                         .textContentType(.name)
                         .textInputAutocapitalization(.words)
@@ -35,7 +34,7 @@ struct ProfileEditorView: View {
                         .accessibilityIdentifier("profile.name")
                 }
             } header: {
-                SectionHeader("Name").plainListHeader()
+                SectionHeader("Name").paperHeader()
             } footer: {
                 note("Friends see this name in groups and when you invite them. It stays on your devices.")
             }
@@ -79,11 +78,7 @@ struct ProfileEditorView: View {
     }
 
     private func note(_ text: LocalizedStringKey) -> some View {
-        Text(text)
-            .font(.footnote)
-            .foregroundStyle(Ink.secondary)
-            .listRowBackground(Ink.paper)
-            .listRowSeparator(.hidden)
+        Text(text).paperFooter()
     }
 
     @ViewBuilder

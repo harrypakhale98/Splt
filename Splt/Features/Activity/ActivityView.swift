@@ -52,10 +52,7 @@ private struct ActivityContent: View {
             // a row, since over the list it would cover To Split, and the picker at the largest text sizes
             if nothingMatches {
                 Section {
-                    nothingMatchesState
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                    NothingMatchesNote { model.clearFilters() }
                 }
             }
             ActivityFeed(model: model) { router.push($0, in: .activity) }
@@ -63,6 +60,11 @@ private struct ActivityContent: View {
         .listStyle(.plain)
         .paperBackground()
         .overlay { emptyState }
+        .refreshable {
+            model.refresh()
+            spending.refresh()
+            inbox.inbox.refresh()
+        }
         .inboxPresentation(inbox)
         .toolbar { toolbar }
         .alert("Couldn't Finish", isPresented: errorBinding) {
@@ -82,16 +84,6 @@ private struct ActivityContent: View {
         model.didLoad && model.isFiltering && model.sections.isEmpty
     }
 
-    private var nothingMatchesState: some View {
-        EmptyStateView(
-            title: "Nothing Matches",
-            systemImage: "line.3.horizontal.decrease.circle",
-            description: "Try a different filter.",
-            actionTitle: "Clear Filters",
-            action: { Motion.perform(Motion.smooth) { model.clearFilters() } }
-        )
-    }
-
     @ViewBuilder
     private var emptyState: some View {
         if model.entries.isEmpty, !model.isFiltering, model.didLoad, inboxIsEmpty {
@@ -99,7 +91,7 @@ private struct ActivityContent: View {
             if model.hasGroupToAddTo {
                 EmptyStateView(
                     title: "No Activity Yet",
-                    systemImage: "list.bullet.rectangle",
+                    systemImage: "clock",
                     description: "Expenses and payments from your groups will show up here.",
                     actionTitle: "Add Expense",
                     action: { router.present(.addExpense) }
@@ -107,7 +99,7 @@ private struct ActivityContent: View {
             } else {
                 EmptyStateView(
                     title: "No Activity Yet",
-                    systemImage: "list.bullet.rectangle",
+                    systemImage: "clock",
                     description: "Expenses and payments from your groups will show up here.",
                     actionTitle: "Create Group",
                     action: { router.present(.newGroup) }
@@ -126,7 +118,7 @@ private struct ActivityContent: View {
                     Text("Your share in \(Date().formatted(.dateTime.month(.wide).locale(locale)))")
                         .font(.subheadline)
                         .foregroundStyle(Ink.secondary)
-                    HeroAmount(spending.share, showsSign: spending.share.minorUnits < 0)
+                    HeroAmount(cost: spending.share)
                     let left = spending.notConvertedAmounts
                     if !left.isEmpty {
                         Text("Also \(ListFormatter.localizedString(byJoining: left.map { MoneyFormatting.string($0, locale: locale, showsSign: $0.minorUnits < 0) }))")
@@ -142,10 +134,7 @@ private struct ActivityContent: View {
                     HStack(spacing: 3) {
                         Text("See Spending")
                             .foregroundStyle(Ink.secondary)
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Ink.tertiary)
-                            .accessibilityHidden(true)
+                        RowChevron()
                     }
                     .font(.subheadline)
                     .frame(minHeight: 44)
@@ -155,9 +144,7 @@ private struct ActivityContent: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 2, leading: 20, bottom: 2, trailing: 20))
+            .paperRow(top: 2, bottom: 2)
         }
     }
 
@@ -169,12 +156,7 @@ private struct ActivityContent: View {
         Section {
             Group {
                 if typeSize.isAccessibilitySize {
-                    Picker("Show", selection: $model.typeFilter.motion()) {
-                        ForEach(ActivityTypeFilter.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .accessibilityLabel("Show")
+                    ViewMenu("Show", options: ActivityTypeFilter.allCases, selection: $model.typeFilter.motion()) { Text($0.title) }
                 } else {
                     // five equal segments would cut "Comments" short on most iPhones
                     ContentWidthSegments(
@@ -184,9 +166,7 @@ private struct ActivityContent: View {
                     ) { $0.shortTitle }
                 }
             }
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 4, leading: Depth.pageMargin, bottom: 8, trailing: Depth.pageMargin))
+            .paperRow(top: 4)
         }
     }
 
@@ -206,7 +186,7 @@ private struct ActivityContent: View {
             // label because a toolbar button doesn't pass on an accessibility value
             Label {
                 if let name = filteredGroupName {
-                    Text("Filter: \(name)", comment: "VoiceOver, the Activity filter button while a filter is on. The placeholder is the group's name.")
+                    Text("Filter: \(name)", comment: "VoiceOver, a filter button while a filter is on. The placeholder is what it shows, such as a group's name or \"Paid by you\".")
                 } else {
                     Text("Filter")
                 }
@@ -228,11 +208,11 @@ private struct ActivityContent: View {
         ToolbarItemGroup(placement: .primaryAction) {
             // a filter that is on always has the menu that takes it off
             if model.filterGroups.count > 1 || model.groupFilter != nil { groupFilterMenu }
-            Button("Mark All Read", systemImage: "envelope.open") { model.markAllRead() }
-                .disabled(model.unreadCount == 0)
+            Button("Add Expense", systemImage: "plus") { router.present(.addExpense) }
         }
         ToolbarItem(placement: .secondaryAction) {
-            Button("Add Expense", systemImage: "plus") { router.present(.addExpense) }
+            Button("Mark All Read", systemImage: "envelope.open") { model.markAllRead() }
+                .disabled(model.unreadCount == 0)
         }
     }
 

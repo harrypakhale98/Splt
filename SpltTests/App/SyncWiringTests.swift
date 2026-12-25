@@ -5,6 +5,16 @@ import Testing
 
 @Suite("Sync status presentation")
 struct UISyncStatusPresentationTests {
+    /// The cloud in Account means there is something to know, so it is gone while groups sync.
+    @Test func theIconShowsOnlyWhenSomethingIsWrong() {
+        for status in [SyncStatus.idle, .idleWithLocalGroups, .syncing, .waitingToSend] {
+            #expect(!SyncStatusPresentation.showsIcon(for: status))
+        }
+        for status in [SyncStatus.error("iCloud storage is full."), .offline, .noAccount, .restricted, .unavailable(.simulator)] {
+            #expect(SyncStatusPresentation.showsIcon(for: status))
+        }
+    }
+
     @Test func onlyAnErrorMarksTheAccountButton() {
         #expect(SyncStatusPresentation.needsAttention(.error("iCloud storage is full.")))
         for status: SyncStatus in [.idle, .syncing, .offline, .noAccount, .restricted, .unavailable(.simulator)] {

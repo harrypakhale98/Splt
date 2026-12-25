@@ -18,44 +18,48 @@ struct ExpenseSummaryTests {
 
     @Test func namesWhoPaid() {
         let names = [sam: "Sam", priya: "Priya"]
-        #expect(ExpenseSummary(expense: expense(payers: [me: usd(3000)]), currentPerson: me, names: names).paidBy == "You paid")
-        #expect(ExpenseSummary(expense: expense(payers: [sam: usd(3000)]), currentPerson: me, names: names).paidBy == "Sam paid")
+        #expect(ExpenseRowSummary(expense: expense(payers: [me: usd(3000)]), currentPerson: me, names: names).payerText == "You paid")
+        #expect(ExpenseRowSummary(expense: expense(payers: [sam: usd(3000)]), currentPerson: me, names: names).payerText == "Sam paid")
         let two = expense(payers: [sam: usd(1500), priya: usd(1500)])
-        let paidBy = ExpenseSummary(expense: two, currentPerson: me, names: names).paidBy
+        let paidBy = ExpenseRowSummary(expense: two, currentPerson: me, names: names).payerText
         #expect(paidBy.hasSuffix("paid"))
         #expect(paidBy.contains("Sam") && paidBy.contains("Priya"))
         let three = expense(payers: [me: usd(1000), sam: usd(1000), priya: usd(1000)])
-        #expect(ExpenseSummary(expense: three, currentPerson: me, names: names).paidBy == "3 people paid")
+        #expect(ExpenseRowSummary(expense: three, currentPerson: me, names: names).payerText == "3 people paid")
     }
 
     @Test func unknownPayersAreSomeone() {
-        let summary = ExpenseSummary(expense: expense(payers: [sam: usd(3000)]), currentPerson: me, names: [:])
-        #expect(summary.paidBy == "Someone paid")
+        let summary = ExpenseRowSummary(expense: expense(payers: [sam: usd(3000)]), currentPerson: me, names: [:])
+        #expect(summary.payerText == "Someone paid")
     }
 
-    @Test func yourShare() {
-        let paid = ExpenseSummary(expense: expense(payers: [me: usd(3000)]), currentPerson: me, names: [:])
-        #expect(paid.myShare == usd(1000))
+    @Test func whatItMeansForYou() {
+        let paid = ExpenseRowSummary(expense: expense(payers: [me: usd(3000)]), currentPerson: me, names: [:])
+        #expect(paid.yourNet == usd(2000))
+        let owed = ExpenseRowSummary(expense: expense(payers: [sam: usd(3000)]), currentPerson: me, names: [:])
+        #expect(owed.yourNet == usd(-1000))
 
-        let bystander = ExpenseSummary(
+        let bystander = ExpenseRowSummary(
             expense: expense(payers: [sam: usd(3000)], split: [sam, priya]), currentPerson: me, names: [:]
         )
-        #expect(bystander.myShare == nil)
+        #expect(bystander.yourNet == nil)
     }
 
-    @Test func anExpenseTheBalancesCantUseSaysSo() {
+    @MainActor @Test func anExpenseTheBalancesCantUseSaysSo() {
         let broken = Expense(
             title: "Dinner", total: usd(3000), date: Date(timeIntervalSince1970: 0), payers: [me: usd(2000)],
             split: .equal(participants: [me, sam, priya])
         )
-        let summary = ExpenseSummary(expense: broken, currentPerson: me, names: [:])
+        let summary = ExpenseRowSummary(expense: broken, currentPerson: me, names: [:])
         #expect(!summary.isCounted)
-        #expect(summary.myShare == usd(1000))
-        #expect(ExpenseSummary(expense: expense(payers: [me: usd(3000)]), currentPerson: me, names: [:]).isCounted)
+        #expect(summary.yourNet == nil)
+        let spoken = ExpenseRowView.accessibilityText(expense: broken, summary: summary, locale: Locale(identifier: "en_US"))
+        #expect(spoken.contains("This expense can't be counted"))
+        #expect(ExpenseRowSummary(expense: expense(payers: [me: usd(3000)]), currentPerson: me, names: [:]).isCounted)
     }
 
-    @Test func noCurrentPersonHasNoShare() {
-        let summary = ExpenseSummary(expense: expense(payers: [sam: usd(3000)]), currentPerson: nil, names: [:])
-        #expect(summary.myShare == nil)
+    @Test func noCurrentPersonHasNoNet() {
+        let summary = ExpenseRowSummary(expense: expense(payers: [sam: usd(3000)]), currentPerson: nil, names: [:])
+        #expect(summary.yourNet == nil)
     }
 }

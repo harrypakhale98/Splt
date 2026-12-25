@@ -43,7 +43,7 @@ private struct GroupActivityContent: View {
             if model.entries.isEmpty, model.didLoad {
                 EmptyStateView(
                     title: "No Activity Yet",
-                    systemImage: "list.bullet.rectangle",
+                    systemImage: "clock",
                     description: "Expenses, payments and changes in this group show up here."
                 )
             }

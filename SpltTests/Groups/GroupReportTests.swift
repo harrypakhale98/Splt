@@ -103,7 +103,7 @@ struct GroupReportTests {
         #expect(rows.contains(ReportRow(.body, "Me", trailing: "is owed $15.00")))
         #expect(rows.contains(ReportRow(.body, "Priya paid Me", trailing: "$5.00")))
         let headings = rows.filter { $0.style == .heading }.map(\.leading)
-        #expect(headings == ["Balances", "To Settle Up", "By Person", "Expenses", "Payments"])
+        #expect(headings == ["Balances", "Who owes whom", "By person", "Expenses", "Payments"])
     }
 
     @Test func plainTextHasEveryRow() {
@@ -120,7 +120,7 @@ struct GroupReportTests {
             group: group, people: people, expenses: [], payments: [], balances: balances, exportedAt: utcDate(2026, 5, 20)
         )
         let text = empty.plainText(locale: english)
-        #expect(text.contains("Everyone is settled up"))
+        #expect(text.contains("All settled up"))
         #expect(text.contains("No expenses"))
         #expect(text.contains("Me  Settled up"))
         #expect(!text.contains("Total Spent"))
@@ -138,7 +138,7 @@ struct GroupReportTests {
         #expect(document.pageCount == 1)
         let text = try #require(document.page(at: 0)?.string)
         #expect(!text.isEmpty)
-        for expected in ["Flat", "Balances", "Dinner", "$30.00", "Cab", "$15.00", "Priya pays Me", "Payments"] {
+        for expected in ["Flat", "Balances", "Dinner", "$30.00", "Cab", "$15.00", "Priya owes Me", "Payments"] {
             #expect(text.contains(expected), "missing \(expected)")
         }
         #expect(!text.contains("Mistake"))

@@ -72,6 +72,8 @@ final class Router {
     var pendingSettleFriend: UUID?
     /// A payment from To Split to open in the expense form once Activity shows.
     var pendingPayment: UUID?
+    /// A trip whose Wrap Up sheet should open once Activity shows.
+    var pendingWrapUp: UUID?
     /// A group invite made for one person, waiting for sync to accept it.
     var pendingJoin: JoinInvite?
     /// A join link that couldn't be read was opened, waiting to be said.
@@ -219,6 +221,10 @@ final class Router {
             sheet = nil
             friendsPath = [.friend(id)]
             selectedTab = .friends
+        case .expense(let id):
+            sheet = nil
+            activityPath = [.expense(id)]
+            selectedTab = .activity
         case .settle(let id):
             sheet = nil
             friendsPath = [.friend(id)]
@@ -239,6 +245,13 @@ final class Router {
             activityPath = []
             selectedTab = .activity
             pendingPayment = id
+            pendingWrapUp = nil
+        case .wrapUp(let id):
+            sheet = nil
+            activityPath = []
+            selectedTab = .activity
+            pendingWrapUp = id
+            pendingPayment = nil
         case .invite(let invite):
             pendingInvite = invite
             sheet = .newFriend

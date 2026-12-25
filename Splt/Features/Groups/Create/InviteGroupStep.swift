@@ -68,16 +68,12 @@ struct InviteGroupStepView: View {
                         }
                     }
                 } footer: {
-                    Text("You can also invite from Group Settings.")
-                        .sectionFooterStyle()
-                        .padding(.horizontal, Depth.pageMargin + 4)
+                    Text("You can also invite from Group Settings.").paperFooter()
                 }
                 .raisedSection()
             }
         }
         .paperBackground()
-        // the footer fades under Invite People rather than meeting a hard edge
-        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .navigationTitle("Invite Your Group")
         .navigationBarTitleDisplayMode(.inline)
         // the group is made, so there is no going back to the form
@@ -88,12 +84,10 @@ struct InviteGroupStepView: View {
                     .accessibilityIdentifier("inviteStep.done")
             }
         }
-        .safeAreaBar(edge: .bottom) {
+        .bottomBar(isShown: !waiting.isEmpty) {
             if let primary = InviteStep.primary(for: waiting) {
                 Button(primary.title) { invite(primary.invitee) }
                     .buttonStyle(PrimaryButtonStyle())
-                    .padding(.horizontal, Depth.pageMargin + 4)
-                    .padding(.bottom, 8)
                     .accessibilityIdentifier("inviteStep.everyone")
             }
         }

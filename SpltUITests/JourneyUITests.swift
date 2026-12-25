@@ -139,7 +139,7 @@ final class JourneyUITests: XCTestCase {
         reveal(placeholder, in: app)
         placeholder.tap()
         XCTAssertTrue(app.navigationBars["Hana Sato"].waitForExistence(timeout: 5))
-        chooseFromMore("Merge With…", in: app)
+        chooseFromMore("Merge With", in: app)
 
         let question = app.alerts["Merge Hana Sato?"]
         func pick(_ friend: String, answer: String) {
@@ -175,6 +175,35 @@ final class JourneyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["lunch box"].waitForExistence(timeout: 10))
         XCTAssertTrue(waitUntilHittable(app.searchFields.firstMatch, timeout: 5), "the search field is out of sight")
         snapshot(app, "search-with-recents")
+    }
+
+    /// With recent searches the list used to open scrolled past the large title, so Search started with a small one
+    /// that came back large once a search closed.
+    @MainActor
+    func testTheSearchTitleIsAsLargeAsTheOtherTabs() {
+        let app = launchApp("-sampledata", extra: ["-search.recent", "(\"lunch box\")"])
+        let large = app.navigationBars["Groups"].staticTexts["Groups"].firstMatch
+        XCTAssertTrue(large.waitForExistence(timeout: 10))
+        let height = large.frame.height
+        let title = app.navigationBars["Search"].staticTexts["Search"].firstMatch
+        func expectLargeTitle(_ when: String, line: UInt = #line) {
+            XCTAssertTrue(title.waitForExistence(timeout: 5), "no title \(when)", line: line)
+            // the title grows back while the field slides down from the bar
+            let settled = expectation(for: NSPredicate { _, _ in abs(title.frame.height - height) < 1 }, evaluatedWith: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 5), .completed, "a small title \(when)", line: line)
+        }
+
+        openTab("Search", in: app)
+        XCTAssertTrue(app.buttons["lunch box"].waitForExistence(timeout: 10))
+        expectLargeTitle("at first")
+        app.searchFields.firstMatch.tap()
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(waitUntilHittable(close), "the search has no close button")
+        close.tap()
+        expectLargeTitle("after a search")
+        openTab("Groups", in: app)
+        openTab("Search", in: app)
+        expectLargeTitle("after another tab")
     }
 
     @MainActor

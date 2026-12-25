@@ -20,6 +20,10 @@ struct SearchView: View {
 private struct SearchContent: View {
     @Environment(Router.self) private var router
     @State private var model: SearchModel
+    /// Holds the recent searches back until the bar above the list is built. On iOS 27 the list settles into place
+    /// before the search field joins the bar. An empty list then moves down with it, but one with rows stays where
+    /// it is, which counts as scrolled, so the title would start small and come back large once a search closes.
+    @State private var isBarBuilt = false
 
     init(services: DataServices) {
         _model = State(initialValue: SearchModel(services: services))
@@ -48,6 +52,10 @@ private struct SearchContent: View {
             .searchable(
                 text: $model.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Friends, groups, expenses"
             )
+            .task {
+                await Task.yield()
+                isBarBuilt = true
+            }
             .onSubmit(of: .search) { model.remember() }
             .onChange(of: router.searchPath) { old, new in
                 // opening a result keeps the query as a recent search
@@ -76,6 +84,7 @@ private struct SearchContent: View {
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(person.name)
+                                        .foregroundStyle(Ink.text)
                                     if person.isWithoutTheApp {
                                         Text("Added by name")
                                             .font(.footnote)
@@ -88,7 +97,7 @@ private struct SearchContent: View {
                     }
                 }
             } header: {
-                SectionHeader("People").plainListHeader()
+                SectionHeader("People").paperHeader()
             }
         }
         if !model.groups.isEmpty {
@@ -100,6 +109,7 @@ private struct SearchContent: View {
                                 GroupGlyph(symbol: group.symbol, cover: group.shownCoverFileName, size: 28)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(group.name)
+                                        .foregroundStyle(Ink.text)
                                     Text("^[\(group.memberIDs.count) member](inflect: true)")
                                         .font(.footnote)
                                         .foregroundStyle(Ink.secondary)
@@ -110,20 +120,24 @@ private struct SearchContent: View {
                     }
                 }
             } header: {
-                SectionHeader("Groups").plainListHeader()
+                SectionHeader("Groups").paperHeader()
             }
         }
         if !model.expenses.isEmpty {
             Section {
                 RaisedRows {
                     ForEach(model.expenses) { expense in
-                        NavigationLink(value: Route.expense(expense.id.rawValue)) {
-                            ExpenseRowView(expense: expense, currentPerson: model.me?.id, people: model.knownPeople)
+                        if let summary = model.rowSummaries[expense.id] {
+                            NavigationLink(value: Route.expense(expense.id.rawValue)) {
+                                ExpenseRowView(
+                                    expense: expense, summary: summary, memberIDs: model.memberIDs(of: expense), showsDate: true
+                                )
+                            }
                         }
                     }
                 }
             } header: {
-                SectionHeader("Expenses").plainListHeader()
+                SectionHeader("Expenses").paperHeader()
             }
         }
         if model.hasMore {
@@ -138,15 +152,14 @@ private struct SearchContent: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .paperRow()
             }
         }
     }
 
     @ViewBuilder
     private var recentSection: some View {
-        if !model.recents.isEmpty {
+        if isBarBuilt, !model.recents.isEmpty {
             Section {
                 RaisedRows {
                     ForEach(model.recents, id: \.self) { recent in
@@ -163,13 +176,9 @@ private struct SearchContent: View {
                     SectionHeader("Recent")
                     Spacer()
                     Button("Clear") { model.clearRecents() }
-                        .font(.footnote)
-                        .foregroundStyle(Ink.text)
-                        .textCase(nil)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                        .headerActionStyle()
                 }
-                .plainListHeader()
+                .paperHeader(hasAction: true)
             }
         }
     }
@@ -189,6 +198,7 @@ private struct SearchContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 SectionHeader("Try asking")
+                    .padding(.horizontal, Depth.paperMargin - Depth.pageMargin)
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(SearchModel.examples.enumerated()), id: \.element) { index, example in
                         if index > 0 { Divider().overlay(Ink.hairline) }

@@ -37,7 +37,7 @@ struct AddExpenseLauncher: View {
             EmptyStateView(
                 title: "Create a Group First",
                 systemImage: "person.3",
-                description: "Make one for your trip, home or night out. To split with one person, add it from Friends instead.",
+                description: "Create one for your trip, home or night out. To split with one person, add it from Friends instead.",
                 actionTitle: "Create Group",
                 action: { router.present(.newGroup) },
                 secondaryTitle: "Go to Friends",

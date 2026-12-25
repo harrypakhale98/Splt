@@ -51,15 +51,13 @@ struct InboxSection: View {
                     if !review.rows.isEmpty {
                         Button("Missed One? Add It") { router.present(.addExpense) }
                             .font(.subheadline)
-                            .foregroundStyle(Ink.secondary)
+                            .foregroundStyle(Ink.text)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("inbox.addMissed")
                     }
                 }
             } header: {
-                Text("To Split")
-                    .sectionHeaderStyle()
-                    .plainListHeader()
+                SectionHeader("To Split").paperHeader()
             }
         }
     }
@@ -93,16 +91,16 @@ struct InboxSection: View {
             InboxRowView(row: row, targetName: targetName)
         }
         .buttonStyle(.plain)
+        // the list offers both to VoiceOver by itself, so the row adds no actions of its own
         .swipeActions(edge: .leading) {
-            if let targetName { splitButton(row, with: targetName).tint(Ink.whiteLabelFill) }
+            if let targetName { splitButton(row, with: targetName).swipeActionStyle() }
         }
-        .swipeActions(edge: .trailing) { mineButton(row).tint(Ink.whiteLabelFill) }
+        .swipeActions(edge: .trailing) { mineButton(row).swipeActionStyle() }
         .raisedContextMenuShape(padding: Self.rowPadding)
         .contextMenu {
             if let targetName { splitButton(row, with: targetName) }
             mineButton(row)
         }
-        .accessibilityAction(named: "Mine") { Motion.perform(Motion.smooth) { controller.dismiss(row) } }
     }
 
     // the swipes and the long-press menu share these, so both ask "Already Added?" and both offer Undo
@@ -122,23 +120,21 @@ struct InboxSection: View {
         Button {
             controller.wrapping = wrapUp
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "suitcase.rolling")
-                    .foregroundStyle(Ink.secondary)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Wrap Up \(wrapUp.trip.name)")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(Ink.text)
-                    Text("^[\(wrapUp.payments.count) payment](inflect: true) from the trip, split in one go")
-                        .font(.footnote)
-                        .foregroundStyle(Ink.secondary)
+            HStack(spacing: 8) {
+                // the symbol's column and the words are the payment rows' below it
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    InboxRowSymbol(name: "suitcase.rolling")
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Wrap Up \(wrapUp.trip.name)")
+                            .font(.body)
+                            .foregroundStyle(Ink.text)
+                        Text("^[\(wrapUp.payments.count) payment](inflect: true) from the trip, split in one go")
+                            .font(.footnote)
+                            .foregroundStyle(Ink.secondary)
+                    }
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Ink.tertiary)
-                    .accessibilityHidden(true)
+                RowChevron()
             }
             .padding(.vertical, 10)
             .contentShape(Rectangle())
@@ -176,7 +172,7 @@ struct InboxSection: View {
                     .font(.body)
                     .foregroundStyle(Ink.text)
                     .lineLimit(2)
-                Text("\(payment.date.formatted(.relative(presentation: .named))) · \(MoneyFormatting.magnitudeString(payment.amount))")
+                Text("\(PaymentWhen.text(for: payment)) · \(MoneyFormatting.magnitudeString(payment.amount))")
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(Ink.secondary)
@@ -204,10 +200,9 @@ struct InboxSection: View {
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
                 Spacer()
-                Image(systemName: isShown ? "chevron.up" : "chevron.down")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Ink.secondary)
-                    .accessibilityHidden(true)
+                // turns down when open, as a share does on an expense
+                RowChevron()
+                    .rotationEffect(.degrees(isShown ? 90 : 0))
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -216,8 +211,8 @@ struct InboxSection: View {
         .accessibilityValue(isShown ? String(localized: "Shown") : String(localized: "Hidden"))
     }
 
-    /// "Split with Lisbon.", "Already added as Dinner.", "Marked Mine." or, when Mine muted the merchant, that Splt
-    /// won't ask again. Undo takes the swipe back.
+    /// "Split with Lisbon", "Already added as Dinner", "Marked Mine" or, when Mine muted the merchant, that Splt
+    /// won't ask again. Only that one is a full sentence, so only it ends in a full stop. Undo takes the swipe back.
     private func undoRow(_ notice: UndoNotice) -> some View {
         HStack {
             Text(notice.message)
@@ -235,14 +230,27 @@ struct InboxSection: View {
     }
 }
 
+/// The small mark at the start of a To Split row, in a column of its own so every row's words line up.
+private struct InboxRowSymbol: View {
+    let name: String
+    /// Grows with the symbol, so large text never pushes it out of its column.
+    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 18
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.footnote)
+            .foregroundStyle(Ink.secondary)
+            .frame(width: width)
+            .accessibilityHidden(true)
+    }
+}
+
 /// One payment: where, when and where it would go on the left, the amount on the right. At accessibility
 /// sizes the amount goes under them, so neither is squeezed.
 struct InboxRowView: View {
     let row: InboxReview.Row
     /// The group the payment would go to, named as To Split names it: a friend's own name for their direct group.
     let targetName: String?
-    /// Grows with the symbol, so large text never pushes it out of its column.
-    @ScaledMetric(relativeTo: .footnote) private var symbolWidth: CGFloat = 18
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -251,11 +259,7 @@ struct InboxRowView: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: symbol)
-                .font(.footnote)
-                .foregroundStyle(Ink.secondary)
-                .frame(width: symbolWidth)
-                .accessibilityHidden(true)
+            InboxRowSymbol(name: symbol)
             layout {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(row.payment.merchant)
@@ -268,8 +272,7 @@ struct InboxRowView: View {
                 }
                 if !stacked { Spacer(minLength: 8) }
                 Text(MoneyFormatting.magnitudeString(row.payment.amount))
-                    .font(.body)
-                    .monospacedDigit()
+                    .font(Typeface.figure)
                     .foregroundStyle(Ink.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -281,11 +284,11 @@ struct InboxRowView: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.payment.merchant), \(MoneyFormatting.magnitudeString(row.payment.amount)), \(caption)")
-        .accessibilityHint("Opens the expense, filled in. Swipe to split or keep it.")
+        .accessibilityHint("Opens the expense, filled in. Swipe to split it or mark it Mine.")
     }
 
     private var caption: String {
-        let when = row.payment.date.formatted(.relative(presentation: .named))
+        let when = PaymentWhen.text(for: row.payment)
         guard let targetName else { return when }
         return String(localized: "\(when) · \(targetName)")
     }
@@ -362,16 +365,17 @@ struct InboxPresentation: ViewModifier {
         }
     }
 
-    /// Makes way for a link, then opens the payment it asks for, if any, once what it closed has left the screen,
-    /// since a form or question can't open while a sheet is still closing. Two seconds at most.
+    /// Makes way for a link, then opens the payment or wrap-up it asks for, if any, once what it closed has left the
+    /// screen, since a sheet or question can't open while another is still closing. Two seconds at most.
     private func openPending() {
         controller.closeSheets(for: router)
-        guard router.pendingPayment != nil else { return }
+        guard router.pendingPayment != nil || router.pendingWrapUp != nil else { return }
         Task {
             for _ in 0..<40 where !PresentedScreens.isClear {
                 try? await Task.sleep(for: .milliseconds(50))
             }
             controller.openLinkedPayment(router: router)
+            controller.openLinkedWrapUp(router: router)
         }
     }
 }

@@ -1,7 +1,8 @@
 import PhotosUI
 import SwiftUI
 
-/// Scan with the document camera or pick a photo. Each button only appears where it can work.
+/// Scan with the document camera or pick a photo. Each button only appears where it can work. The buttons
+/// are bare labels: a card's row already gives them a tap's height, and the Receipt sheet adds its own.
 struct ReceiptActions: View {
     @Bindable var model: ExpenseFormModel
     @State private var showsScanner = false
@@ -13,15 +14,11 @@ struct ReceiptActions: View {
                 Button {
                     showsScanner = true
                 } label: {
-                    Label("Scan Receipt", systemImage: "doc.viewfinder")
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                    Label("Scan Receipt", systemImage: "doc.text.viewfinder")
                 }
             }
             PhotosPicker(selection: $pickedPhoto, matching: .images) {
                 Label("Choose Receipt Photo", systemImage: "photo.on.rectangle")
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
             }
         }
         .disabled(model.isScanning)

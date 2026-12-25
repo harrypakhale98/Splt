@@ -100,12 +100,11 @@ final class BalanceWidgetPublisher {
                     initials: AvatarStyle.initials(for: summary.person.name), color: color(of: summary.id)
                 )
             }
-        // as FriendsView passes the hero: those who owe you, then those you owe
-        let owedBy = summaries.filter { $0.balance.contains(where: \.isPositive) }
-        let owedTo = summaries.filter { !$0.isSettled && !$0.balance.contains(where: \.isPositive) }
+        // the strip under the Friends tab hero, person by person
+        let strip = BalanceStrip(friends: summaries, unitValues: unitValues)
         return BalanceWidgetSnapshot(
             owedToYou: totals.owedToYou, youOwe: totals.youOwe, friends: friends,
-            strip: (owedBy + owedTo).map { color(of: $0.id) }, unitValues: unitValues
+            strip: strip.people.map(color), stripWeights: strip.weights, unitValues: unitValues
         )
     }
 

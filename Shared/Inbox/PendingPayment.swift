@@ -23,8 +23,11 @@ struct PendingPayment: Codable, Hashable, Sendable, Identifiable {
     var id: UUID
     var merchant: String
     var amount: Money
-    /// When it was paid.
+    /// When it was paid. Midday on the day when only the day is known.
     var date: Date
+    /// False when only the day it was paid is known, so nothing shows its midday as a time. Nil when the time is
+    /// known, and in a file saved before this was kept. Older builds skip the field when they read the file.
+    var hasTime: Bool?
     /// When it came into To Split. Nil in a file saved before this was kept, where it counts from `date`.
     /// Older builds skip the field when they read the file, so the file stays readable both ways.
     var caughtAt: Date?
@@ -49,6 +52,8 @@ struct PendingPayment: Codable, Hashable, Sendable, Identifiable {
     var mineCounted: Bool?
 
     var merchantKey: String { MerchantKey.make(merchant) }
+
+    var isTimeKnown: Bool { hasTime != false }
 
     /// Where it was first caught, which tells the same payment caught again from two payments.
     var caughtFrom: Source { firstSource ?? source }
@@ -82,6 +87,7 @@ extension PendingPayment {
         merchant = try container.decode(String.self, forKey: .merchant)
         amount = try container.decode(Money.self, forKey: .amount)
         date = try container.decode(Date.self, forKey: .date)
+        hasTime = try? container.decodeIfPresent(Bool.self, forKey: .hasTime)
         caughtAt = try? container.decodeIfPresent(Date.self, forKey: .caughtAt)
         source = (try? container.decode(Source.self, forKey: .source)) ?? .wallet
         firstSource = try? container.decodeIfPresent(Source.self, forKey: .firstSource)
@@ -100,7 +106,12 @@ struct MerchantMemory: Codable, Hashable, Sendable {
     var category: ExpenseCategory?
     var splitCount = 0
     var dismissCount = 0
-    var isMuted = false
+    var isMuted = false {
+        didSet { if !isMuted { name = nil } }
+    }
+    /// The shop as it is written, for the Muted list, since its key drops capitals, digits and punctuation. Kept only
+    /// while it is muted. Nil for one muted before this was kept.
+    var name: String?
 }
 
 extension MerchantMemory {
@@ -117,7 +128,10 @@ extension MerchantMemory {
             dismissCount = before.dismissCount
         }
         guard !splitSince else { return }
-        if isMuted == after.isMuted { isMuted = before.isMuted }
+        if isMuted == after.isMuted {
+            isMuted = before.isMuted
+            name = before.name
+        }
         if groupID == after.groupID { groupID = before.groupID }
         if category == after.category { category = before.category }
     }
@@ -129,6 +143,7 @@ extension MerchantMemory {
         splitCount = (try? container.decodeIfPresent(Int.self, forKey: .splitCount)) ?? 0
         dismissCount = (try? container.decodeIfPresent(Int.self, forKey: .dismissCount)) ?? 0
         isMuted = (try? container.decodeIfPresent(Bool.self, forKey: .isMuted)) ?? false
+        name = try? container.decodeIfPresent(String.self, forKey: .name)
     }
 }
 
@@ -188,14 +203,27 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
             .sorted { $0.date > $1.date }
     }
 
+    struct MutedShop: Identifiable, Hashable {
+        let key: String
+        let name: String
+        var id: String { key }
+    }
+
+    /// The muted shops by name, for the Muted list. One muted before its name was kept shows its key, tidied.
+    var mutedShops: [MutedShop] {
+        merchants.filter(\.value.isMuted)
+            .map { MutedShop(key: $0.key, name: $0.value.name ?? $0.key.capitalized) }
+            .sorted { ($0.name.lowercased(), $0.key) < ($1.name.lowercased(), $1.key) }
+    }
+
     func memory(for payment: PendingPayment) -> MerchantMemory? {
         payment.isUnnamed ? nil : merchants[payment.merchantKey]
     }
 
     /// Adds a payment, or returns the one already caught when the same payment arrives again.
-    /// `timeKnown` is false when only the day of the payment is known. A payment added by hand again counts
-    /// as added by hand from now, and one you had marked Mine is put back to waiting, since sharing it again
-    /// says it wasn't yours alone.
+    /// `timeKnown` is false when only the day of the payment is known. One caught that way takes the time from a
+    /// later capture that has it. A payment added by hand again counts as added by hand from now, and one you had
+    /// marked Mine is put back to waiting, since sharing it again says it wasn't yours alone.
     @discardableResult
     mutating func capture(
         merchant: String, amount: Money, date: Date, source: PendingPayment.Source,
@@ -212,14 +240,20 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
                 : String(String.UnicodeScalarView(name.prefix(80).unicodeScalars.prefix(400))),
             amount: amount,
             date: date,
+            hasTime: timeKnown ? nil : false,
             caughtAt: now,
             source: source,
             category: category,
             hasName: name.isEmpty ? false : nil
         )
         // one still waiting or split is the answer before one marked Mine
-        let repeats = payments.indices.filter { Self.isRepeat(candidate, of: payments[$0], timeKnown: timeKnown) }
+        let repeats = payments.indices.filter { Self.isRepeat(candidate, of: payments[$0]) }
         if let index = repeats.first(where: { payments[$0].status != .dismissed }) ?? repeats.first {
+            // only the day was known until now, and this is the same day
+            if timeKnown, !payments[index].isTimeKnown {
+                payments[index].date = date
+                payments[index].hasTime = nil
+            }
             guard source.isByHand, payments[index].status != .split else { return (payments[index], false) }
             // it waits a week from now, as anything added by hand does, and still matches as where it was first caught
             payments[index].firstSource = payments[index].caughtFrom
@@ -243,16 +277,20 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
     /// Whether a new capture is a payment already caught. Two captures from one source are two payments,
     /// like two coffees a minute apart, unless the same one arrives again within seconds. From different
     /// sources, Wallet and a bank text name the shop differently, so the same amount within ten minutes
-    /// is the same payment. When only the day is known, it takes the same amount at the same shop that day.
+    /// is the same payment. When only the day is known for either one, midday can't say how far apart they
+    /// are, so from any source it takes the same amount at the same shop that day.
     /// A payment counts as from where it was first caught, so a Wallet payment shared twice is one payment.
-    static func isRepeat(_ candidate: PendingPayment, of existing: PendingPayment, timeKnown: Bool) -> Bool {
+    static func isRepeat(_ candidate: PendingPayment, of existing: PendingPayment) -> Bool {
         guard existing.amount == candidate.amount else { return false }
         let gap = abs(existing.date.timeIntervalSince(candidate.date))
         let sameShop = MerchantKey.loose(existing.merchant) == MerchantKey.loose(candidate.merchant)
-        if existing.caughtFrom == candidate.source { return gap <= retryWindow && sameShop }
-        if timeKnown { return gap <= otherSourceWindow }
-        return sameShop && !MerchantKey.loose(candidate.merchant).isEmpty
-            && Calendar.current.isDate(existing.date, inSameDayAs: candidate.date)
+        let sameSource = existing.caughtFrom == candidate.source
+        if sameSource, sameShop, gap <= retryWindow { return true }
+        guard existing.isTimeKnown, candidate.isTimeKnown else {
+            return sameShop && !MerchantKey.loose(candidate.merchant).isEmpty
+                && Calendar.current.isDate(existing.date, inSameDayAs: candidate.date)
+        }
+        return !sameSource && gap <= otherSourceWindow
     }
 
     /// Marks a payment split or yours alone and learns from it. Returns true when this merchant has just been muted.
@@ -289,6 +327,7 @@ struct PaymentInboxState: Codable, Hashable, Sendable {
             memory.dismissCount += 1
             if canMute, memory.dismissCount >= 2, memory.splitCount == 0, !memory.isMuted {
                 memory.isMuted = true
+                memory.name = payments[index].merchant
                 justMuted = true
             }
         case .pending:

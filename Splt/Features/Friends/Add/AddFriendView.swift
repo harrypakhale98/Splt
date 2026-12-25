@@ -12,6 +12,8 @@ struct AddFriendView: View {
         } else {
             NavigationStack {
                 EmptyStateView.dataUnavailable
+                    .navigationTitle("New Friend")
+                    .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Close", role: .close) { dismiss() }
@@ -77,11 +79,11 @@ private struct AddFriendContent: View {
                 if let result = model.accept(invite) { finish([result]) }
             } label: {
                 Label("Add \(invite.name)", systemImage: "person.badge.plus")
+                    .labelStyle(.cardRow)
             }
             .raisedRow()
         } header: {
-            SectionHeader("Invite")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Invite").paperHeader()
         }
         .raisedSection()
     }
@@ -120,11 +122,11 @@ private struct AddFriendContent: View {
                 Button("Add from Contacts", systemImage: "person.crop.circle.badge.plus") {
                     showsContacts = true
                 }
+                .labelStyle(.cardRow)
             }
         } footer: {
             Text("The app only sees the contacts you pick.")
-                .sectionFooterStyle()
-                .padding(.horizontal, Depth.pageMargin + 4)
+                .paperFooter()
         }
         .raisedSection()
     }

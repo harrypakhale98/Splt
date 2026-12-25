@@ -108,6 +108,8 @@ struct ExpenseFilterTests {
         let now = utcDate(2026, 5, 15)
         #expect(ListDates.day(utcDate(2026, 5, 2), now: now, calendar: calendar, locale: english) == "May 2")
         #expect(ListDates.day(utcDate(2025, 5, 3), now: now, calendar: calendar, locale: english) == "May 3, 2025")
+        // at the end of a line of words the day stays in one piece
+        #expect(ListDates.unbrokenDay(utcDate(2025, 5, 3), now: now, calendar: calendar, locale: english) == "May\u{00A0}3,\u{00A0}2025")
         #expect(ListDates.dayTitle(utcDate(2026, 5, 15, hour: 1), now: now, calendar: calendar, locale: english) == "Today")
         #expect(ListDates.dayTitle(utcDate(2026, 5, 14), now: now, calendar: calendar, locale: english) == "Yesterday")
         #expect(ListDates.dayTitle(utcDate(2026, 5, 2), now: now, calendar: calendar, locale: english) == "Sat, May 2")
@@ -155,5 +157,30 @@ struct ExpenseFilterTests {
         #expect(title(utcDate(2026, 5, 15), end: end) == "Fri, May 15")
         #expect(title(utcDate(2026, 12, 23), end: end) == "Today")
         #expect(title(utcDate(2026, 5, 15), end: nil) == "Day 8, Fri, May 15")
+    }
+
+    /// The rows under a heading keep their minus sign, so a day with more money back than spent has to as well.
+    @Test @MainActor func aDayWithMoreRefundedThanSpentKeepsItsMinusSign() throws {
+        let me = PersonID()
+        let english = GroupsTestCalendar.english
+        func expense(_ cents: Int64) -> Expense {
+            Expense(
+                groupID: GroupID(), title: "Tickets", total: usdAmount(cents), date: utcDate(2026, 5, 8),
+                paidBy: me, split: .equal(participants: [me])
+            )
+        }
+        let refunded = ExpenseSection(start: utcDate(2026, 5, 8), expenses: [expense(1_000), expense(-2_400)])
+        #expect(refunded.totalText(locale: english) == "\u{2212}$14.00")
+        let spent = ExpenseSection(start: utcDate(2026, 5, 8), expenses: [expense(1_000), expense(-400)])
+        #expect(spent.totalText(locale: english) == "$6.00")
+    }
+
+    @Test func aMomentSaysItsDayAndTime() {
+        let english = GroupsTestCalendar.english
+        let now = utcDate(2026, 5, 15, hour: 12)
+        let sent = ListDates.dayAndTime(utcDate(2026, 5, 2, hour: 20), now: now, calendar: calendar, locale: english)
+        #expect(sent.replacingOccurrences(of: "\u{202F}", with: " ") == "May 2 at 8:00 PM")
+        let old = ListDates.dayAndTime(utcDate(2025, 5, 3, hour: 20), now: now, calendar: calendar, locale: english)
+        #expect(old.hasPrefix("May 3, 2025 at "))
     }
 }

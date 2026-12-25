@@ -80,7 +80,7 @@ struct SpendingChartTests {
         let people = try hotelWithRefund().personRows(names: names)
         let refund = try #require(people.last)
         let english = Locale(identifier: "en_US")
-        #expect(refund.amountText(locale: english) == "-$30.00")
+        #expect(refund.amountText(locale: english) == "\u{2212}$30.00")
         #expect(people.first?.amountText(locale: english) == "$100.00")
         let spoken = SpendingRow.spokenSummary(people, locale: english)
         #expect(spoken.contains("Bob, refund $30.00"))

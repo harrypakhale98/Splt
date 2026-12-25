@@ -20,15 +20,22 @@ struct CommentsSection: View {
     let model: ExpenseDetailModel
     let translate: (String) -> Void
     @State private var draft = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The comment the question asks about, while it shows.
+    @State private var pendingDelete: ExpenseComment?
 
     var body: some View {
         Section {
             RaisedRows {
                 ForEach(model.comments) { comment in
-                    CommentRow(model: model, comment: comment, translate: translate)
+                    CommentRow(model: model, comment: comment, translate: translate) { pendingDelete = comment }
                 }
                 if model.me != nil {
-                    HStack(alignment: .bottom) {
+                    // the largest text has no room for the prompt beside the button, which goes under it
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0))
+                        : AnyLayout(HStackLayout(alignment: .bottom))
+                    layout {
                         TextField("Add a comment", text: $draft, axis: .vertical)
                             .lineLimit(1...5)
                             // as tall as the button, so one line sits level with it
@@ -48,7 +55,24 @@ struct CommentsSection: View {
                 }
             }
         } header: {
-            SectionHeader("Comments").plainListHeader()
+            SectionHeader("Comments").paperHeader()
+        }
+        // an alert, as for every other delete asked from a menu
+        .alert("Delete Comment?", isPresented: Binding(
+            get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
+        ), presenting: pendingDelete) { comment in
+            Button("Delete Comment", role: .destructive) { delete(comment) }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    /// Deletes once the question has left the screen, as Delete Expense does, so the alert for a failure can open.
+    private func delete(_ comment: ExpenseComment) {
+        Task {
+            await PresentedScreens.waitForAlertToClose()
+            var deleted = false
+            Motion.perform { deleted = model.deleteComment(comment) }
+            if deleted { DeletionFeedback.give(String(localized: "Comment deleted")) }
         }
     }
 
@@ -64,11 +88,12 @@ private struct CommentRow: View {
     let model: ExpenseDetailModel
     let comment: ExpenseComment
     let translate: (String) -> Void
-    @State private var confirmsDelete = false
+    /// Asks before the comment goes.
+    let askToDelete: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
+            HStack(spacing: 12) {
                 AvatarView(name: model.people[comment.authorID]?.name ?? "?", id: comment.authorID, members: model.memberIDs, size: 28)
                     .accessibilityHidden(true)
                 Text(model.name(for: comment.authorID)).font(.subheadline)
@@ -86,12 +111,8 @@ private struct CommentRow: View {
         .contextMenu {
             Button("Translate", systemImage: "translate") { translate(comment.text) }
             if comment.authorID == model.me?.id {
-                Button("Delete", systemImage: "trash", role: .destructive) { confirmsDelete = true }
+                Button("Delete", systemImage: "trash", role: .destructive, action: askToDelete)
             }
-        }
-        .confirmationDialog("Delete Comment?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-            Button("Delete Comment", role: .destructive) { Motion.perform { model.deleteComment(comment) } }
-            Button("Cancel", role: .cancel) {}
         }
     }
 

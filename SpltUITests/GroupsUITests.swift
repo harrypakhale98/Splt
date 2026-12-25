@@ -116,4 +116,26 @@ final class GroupsUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars[screen].waitForExistence(timeout: 5), "Back did not lead to \(screen)")
         }
     }
+
+    /// The row that says what is left used to be twice the height of its neighbors, with a gap under the words.
+    @MainActor
+    func testWhatIsLeftToAssignIsAsTallAsTheRowUnderIt() {
+        let app = launchApp("-sampledata")
+        openGroup("Lisbon Trip", in: app)
+        chooseFromMore("Group Settings", in: app)
+        let defaultSplit = element(labelStartingWith: "Default Split", in: app)
+        reveal(defaultSplit, in: app)
+        defaultSplit.tap()
+        let percent = app.segmentedControls["split-method"].buttons["Percent"]
+        XCTAssertTrue(percent.waitForExistence(timeout: 5), visibleControls(in: app))
+        percent.tap()
+
+        func cell(_ label: String) -> XCUIElement {
+            app.cells.containing(NSPredicate(format: "label == %@", label)).firstMatch
+        }
+        let left = cell("100% left to assign")
+        XCTAssertTrue(left.waitForExistence(timeout: 5), "VoiceOver isn't told what is left")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        XCTAssertLessThan(left.frame.height, cell("Hana Sato").frame.height * 1.3)
+    }
 }

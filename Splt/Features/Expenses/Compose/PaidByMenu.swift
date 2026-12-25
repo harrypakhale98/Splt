@@ -11,29 +11,15 @@ struct PaidByMenu: View {
         Menu {
             Section("Paid by") {
                 ForEach(model.members) { person in
-                    Button {
+                    choice(person, isOn: !model.payer.isMultiple && model.isPayer(person.id)) {
                         model.makeSolePayer(person.id)
-                        onChange()
-                    } label: {
-                        if model.isPayer(person.id), !model.payer.isMultiple {
-                            Label(model.displayName(for: person.id), systemImage: "checkmark")
-                        } else {
-                            Text(model.displayName(for: person.id))
-                        }
                     }
                 }
             }
             Section("Also paid") {
                 ForEach(model.members) { person in
-                    Button {
+                    choice(person, isOn: model.payer.isMultiple && model.isPayer(person.id)) {
                         model.toggleAlsoPaid(person.id)
-                        onChange()
-                    } label: {
-                        if model.payer.isMultiple, model.isPayer(person.id) {
-                            Label(model.displayName(for: person.id), systemImage: "checkmark")
-                        } else {
-                            Text(model.displayName(for: person.id))
-                        }
                     }
                 }
             }
@@ -41,9 +27,7 @@ struct PaidByMenu: View {
             HStack(spacing: 4) {
                 Text(title)
                 if isAutomatic { FilledSparkle() }
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2)
-                    .accessibilityHidden(true)
+                RowChevron(kind: .choices)
             }
             .font(.subheadline)
             .foregroundStyle(Ink.secondary)
@@ -55,6 +39,16 @@ struct PaidByMenu: View {
         .accessibilityValue(isAutomatic ? Text("Picked automatically") : Text(""))
         .accessibilityHint("Choose who paid")
         .accessibilityIdentifier("expense-paid-by")
+    }
+
+    /// A name the menu ticks by itself, so every name starts on one edge. It is a toggle and not a picker, since
+    /// choosing the name Splt picked, which keeps it, has to count as a choice too.
+    private func choice(_ person: Person, isOn: Bool, choose: @escaping () -> Void) -> some View {
+        Toggle(model.displayName(for: person.id), isOn: Binding(get: { isOn }, set: { _ in
+            choose()
+            onChange()
+        }))
+        .tint(Ink.switchOn)
     }
 
     private var title: String {

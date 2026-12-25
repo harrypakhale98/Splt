@@ -36,7 +36,7 @@ enum SplitMethod: String, CaseIterable, Identifiable, Hashable, Sendable {
     /// A word short enough for a segmented control.
     var shortTitle: String {
         switch self {
-        case .equal: String(localized: "Equal")
+        case .equal: title
         case .exact: String(localized: "Exact")
         case .percentage: String(localized: "%")
         case .shares: String(localized: "Shares")
@@ -50,22 +50,11 @@ enum SplitMethod: String, CaseIterable, Identifiable, Hashable, Sendable {
         self == .percentage ? String(localized: "Percent") : shortTitle
     }
 
-    var symbolName: String {
-        switch self {
-        case .equal: "equal"
-        case .exact: "number"
-        case .percentage: "percent"
-        case .shares: "chart.pie"
-        case .adjustment: "plusminus"
-        case .itemized: "list.bullet.rectangle"
-        }
-    }
-
     var explanation: String {
         switch self {
         case .equal: String(localized: "Everyone selected pays the same.")
         case .exact: String(localized: "Enter what each person owes. The amounts must add up to the total.")
-        case .percentage: String(localized: "Enter each person's percentage. They must add up to 100.")
+        case .percentage: String(localized: "Enter each person's percentage. They must add up to 100%.")
         case .shares: String(localized: "Each person pays in proportion to their shares, for example 2 shares for a couple and 1 for a single person.")
         case .adjustment: String(localized: "Split equally after adding or taking off an amount for some people.")
         case .itemized: String(localized: "Assign each item to the people who shared it. Tax, tip and discounts are spread in proportion.")

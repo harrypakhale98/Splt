@@ -122,12 +122,12 @@ private struct RestoreBackupContent: View {
     private var content: some View {
         switch model.step {
         case .reading:
-            ProgressView("Reading Backup…")
+            ProgressView { Text("Reading backup…").foregroundStyle(Ink.secondary) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .toolbar { cancel }
         case .restoring:
             // no Cancel and no swipe down: a restore is one save, and it can't be stopped part way
-            ProgressView("Restoring…")
+            ProgressView { Text("Restoring…").foregroundStyle(Ink.secondary) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .interactiveDismissDisabled()
         case .failed(let message):
@@ -167,31 +167,33 @@ private struct RestoreBackupContent: View {
                             } icon: {
                                 Image(systemName: "icloud.slash").foregroundStyle(Ink.tertiary)
                             }
+                            .labelStyle(.cardRow)
                         } else {
                             Label {
                                 Text("iCloud is still bringing your groups to this iPhone. Restoring before it's done can add a second copy of a group that is on its way, so wait here until this goes away.")
                             } icon: {
                                 ProgressView()
                             }
+                            .labelStyle(.cardRow)
                         }
                     }
                     .font(.subheadline)
                 } header: {
-                    SectionHeader(notChecked == nil ? "Waiting for iCloud" : "iCloud Sync").plainListHeader()
+                    SectionHeader(notChecked == nil ? "Waiting for iCloud" : "iCloud Sync").paperHeader()
                 }
                 .paperSection()
             }
 
             Section {
                 RaisedRows {
-                    LabeledContent("Made", value: plan.createdAt.formatted(date: .long, time: .shortened))
+                    LabeledContent("Made", value: ListDates.dayAndTime(plan.createdAt))
                     count("Groups", plan.groups)
                     count("Expenses", plan.expenses)
                     count("Payments", plan.payments)
                     count("Photos", plan.photos)
                 }
             } header: {
-                SectionHeader("In the backup").plainListHeader()
+                SectionHeader("In the backup").paperHeader()
             }
             .paperSection()
 
@@ -207,7 +209,7 @@ private struct RestoreBackupContent: View {
                 }
                 .font(.subheadline)
             } header: {
-                SectionHeader("What happens").plainListHeader()
+                SectionHeader("What happens").paperHeader()
             }
             .paperSection()
         }
@@ -254,14 +256,11 @@ private struct RestoreBackupContent: View {
                     count("Photos", summary.photos)
                 }
             } header: {
-                SectionHeader("Restored").plainListHeader()
+                SectionHeader("Restored").paperHeader()
             } footer: {
                 if summary.groupsAlreadyHere > 0 {
                     Text("\(summary.groupsAlreadyHere) groups were already here.")
-                        .font(.footnote)
-                        .foregroundStyle(Ink.secondary)
-                        .listRowBackground(Ink.paper)
-                        .listRowSeparator(.hidden)
+                        .paperFooter()
                 }
             }
             .paperSection()

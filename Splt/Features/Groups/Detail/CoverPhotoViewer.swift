@@ -19,13 +19,13 @@ struct CoverPhotoViewer: View {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFit()
-                        .accessibilityLabel("Cover photo")
+                        .accessibilityLabel("Cover Photo")
                         .accessibilityAddTraits(.isImage)
                 } else if didLoad {
                     EmptyStateView(
                         title: "Photo Unavailable",
                         systemImage: "photo",
-                        description: "The cover photo couldn't be opened."
+                        description: "The cover photo couldn't be opened. Close it and try again."
                     )
                 } else {
                     Color.clear

@@ -55,7 +55,7 @@ struct InboxUndoTests {
         setup.controller.quickSplit(try row(payment, in: setup))
         #expect(setup.inbox.payment(id: payment.id)?.status == .split)
         #expect(try setup.services.expenses.expenses(in: setup.flat.id).count == 1)
-        #expect(setup.controller.undoNotice?.message == "Split with Flat.")
+        #expect(setup.controller.undoNotice?.message == "Split with Flat")
 
         setup.controller.undo()
         #expect(setup.controller.undoNotice == nil)
@@ -122,7 +122,7 @@ struct InboxUndoTests {
         let payment = try capture("Blue Bottle", cents: 640, in: setup)
         setup.controller.dismiss(try row(payment, in: setup))
         #expect(setup.inbox.payment(id: payment.id)?.status == .dismissed)
-        #expect(setup.controller.undoNotice?.message == "Marked Mine.")
+        #expect(setup.controller.undoNotice?.message == "Marked Mine")
 
         setup.controller.undo()
         #expect(setup.inbox.payment(id: payment.id)?.status == .pending)
@@ -406,6 +406,52 @@ struct InboxUndoTests {
         setup.controller.openLinkedPayment(router: router)
         #expect(setup.controller.editing == nil)
         #expect(router.pendingPayment == nil)
+    }
+
+    // MARK: Links to a trip's wrap-up
+
+    /// A trip that ended yesterday, with a payment from it still waiting.
+    private func endedTrip(in setup: Setup) throws -> SplitGroup {
+        var trip = SplitGroup(name: "Porto", currencyCode: "USD", kind: .trip, memberIDs: setup.flat.memberIDs)
+        trip.tripStart = Date().addingTimeInterval(-4 * 86_400)
+        trip.tripEnd = Date().addingTimeInterval(-86_400)
+        try setup.services.groups.create(trip)
+        _ = try capture("Taberna", cents: 6_480, in: setup, hoursAgo: 48)
+        return trip
+    }
+
+    @Test func aLinkToATripOpensItsWrapUp() throws {
+        let setup = try setup()
+        // the list was worked out before the trip had anything to wrap up, as when its reminder fires
+        setup.controller.update()
+        #expect(setup.controller.review?.wrapUps.isEmpty == true)
+        let trip = try endedTrip(in: setup)
+        let router = Router()
+        router.push(.group(trip.id.rawValue), in: .activity)
+        // the widget's row, which can't see `DeepLink`
+        #expect(router.open(SpltWidgetKind.wrapUpURL(trip.id.rawValue)))
+        #expect(router.selectedTab == .activity)
+        #expect(router.activityPath.isEmpty)
+
+        setup.controller.openLinkedWrapUp(router: router)
+        #expect(setup.controller.wrapping?.trip.id == trip.id)
+        #expect(router.pendingWrapUp == nil)
+        // the list hears of the link too, before or after, and leaves the sheet it opened
+        setup.controller.closeSheets(for: router)
+        #expect(setup.controller.wrapping != nil)
+    }
+
+    @Test func aLinkToATripWithNothingLeftToWrapUpOnlyShowsToSplit() throws {
+        let setup = try setup()
+        let trip = try endedTrip(in: setup)
+        for payment in setup.file.read().pending { setup.inbox.dismiss(payment.id) }
+        let router = Router()
+        router.open(.wrapUp(trip.id.rawValue))
+
+        setup.controller.openLinkedWrapUp(router: router)
+        #expect(setup.controller.wrapping == nil)
+        #expect(router.pendingWrapUp == nil)
+        #expect(router.selectedTab == .activity)
     }
 
     // MARK: Links and what To Split has open

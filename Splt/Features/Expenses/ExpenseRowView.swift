@@ -1,123 +1,161 @@
 import SpltCore
 import SwiftUI
 
-/// One expense in a list: category symbol, title, who paid, the current person's share and the date.
+/// What an expense's row says, worked out in plain code so it can be tested.
+struct ExpenseRowSummary: Equatable {
+    var payerText: String
+    /// The people who paid, for the colored markers.
+    var payers: [PersonID]
+    /// What you paid minus what you owe, or on a friend's page what it left between the two of you. Nil when
+    /// you are not part of the expense.
+    var yourNet: Money?
+    /// False when the balances can't use the expense, such as when its payers don't add up to its total.
+    var isCounted: Bool
+
+    init(expense: Expense, currentPerson: PersonID?, names: [PersonID: String]) {
+        payerText = ExpenseSummary.payerText(expense.payers, currentPerson: currentPerson, names: names)
+        payers = expense.payers.keys.sorted()
+        yourNet = nil
+        let nets = try? expense.netBalances()
+        isCounted = nets != nil
+        guard let currentPerson, expense.participants.contains(currentPerson), let nets else { return }
+        yourNet = nets[currentPerson] ?? .zero(currencyCode: expense.total.currencyCode)
+    }
+
+    /// For a friend's page: `withFriend` is what the friend owes you for it (positive) or you owe them (negative).
+    init(expense: Expense, currentPerson: PersonID?, names: [PersonID: String], withFriend: Money?) {
+        self.init(expense: expense, currentPerson: currentPerson, names: names)
+        yourNet = withFriend
+    }
+
+    var caption: String? {
+        guard let yourNet else { return nil }
+        if yourNet.minorUnits > 0 { return String(localized: "you lent") }
+        if yourNet.minorUnits < 0 { return String(localized: "you owe") }
+        return String(localized: "even")
+    }
+
+    /// The short line under the total: "you owe $12.00", "you lent $20.00" or "even".
+    func detail(locale: Locale) -> String? {
+        guard let yourNet, let caption else { return nil }
+        if yourNet.isZero { return caption }
+        let amount = MoneyFormatting.magnitudeString(yourNet, locale: locale)
+        return yourNet.minorUnits > 0 ? String(localized: "you lent \(amount)") : String(localized: "you owe \(amount)")
+    }
+}
+
+/// One expense in any list, in a group, with a friend or in Search: a quiet category glyph, who paid with their
+/// color, what it came to, and what it means for you.
 struct ExpenseRowView: View {
     let expense: Expense
-    let currentPerson: PersonID?
-    /// Names for the payers. Anyone missing is looked up from the app's data.
-    var people: [Person]
+    /// Worked out once by the screen's model, not on every redraw.
+    let summary: ExpenseRowSummary
+    /// The members of the expense's group, so payers get their color within it.
+    var memberIDs: [PersonID] = []
+    /// The row says its day in every list where no day heading does.
+    var showsDate = false
 
-    @Environment(\.dataServices) private var services
-    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var fetched: [PersonID: Person] = [:]
-
-    init(expense: Expense, currentPerson: PersonID?, people: [Person] = []) {
-        self.expense = expense
-        self.currentPerson = currentPerson
-        self.people = people
-    }
-
-    private var summary: ExpenseSummary {
-        var names = Dictionary(fetched.map { ($0.key, $0.value.name) }, uniquingKeysWith: { first, _ in first })
-        for person in people { names[person.id] = person.name }
-        return ExpenseSummary(expense: expense, currentPerson: currentPerson, names: names)
-    }
-
-    private var unresolvedPayers: [PersonID] {
-        let known = Set(people.map(\.id)).union(fetched.keys)
-        return expense.payers.keys.filter { !known.contains($0) && $0 != currentPerson }.sorted()
-    }
+    @Environment(\.locale) private var locale
 
     var body: some View {
-        let summary = summary
-        HStack(spacing: 12) {
-            CategoryBadge(category: expense.category)
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) {
-                    details(summary)
-                    shareText(summary)
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            Image(systemName: expense.category.symbolName)
+                .font(.body)
+                .foregroundStyle(Ink.secondary)
+                .frame(minWidth: 28, minHeight: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(expense.title)
+                    .font(.body)
+                    .foregroundStyle(Ink.text)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                HStack(spacing: 6) {
+                    payerMarkers(summary.payers)
+                    Text(payerLine(summary))
+                        .font(.footnote)
+                        .foregroundStyle(Ink.secondary)
                 }
-            } else {
-                details(summary)
-                Spacer(minLength: 8)
-                shareText(summary)
-                    .multilineTextAlignment(.trailing)
             }
+            // the title takes the room first, so short names stay on one line. Stacked, that would squeeze the
+            // amounts under it to their smallest size
+            .layoutPriority(typeSize.isAccessibilitySize ? 0 : 1)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            // amounts keep their natural width rather than squeezing the title
+            trailing(summary)
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
         }
-        .strikethrough(expense.isDeleted)
-        .opacity(expense.isDeleted ? 0.6 : 1)
+        .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityText(expense: expense, summary: summary, locale: locale))
-        .task(id: unresolvedPayers) { await resolvePayers() }
     }
 
-    private func details(_ summary: ExpenseSummary) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(expense.title)
-                .font(.headline)
-            Text("\(summary.paidBy) \(MoneyFormatting.string(expense.total, locale: locale, showsSign: expense.isRefund))")
-                .font(.subheadline)
-                .foregroundStyle(Ink.secondary)
-            Text(ListDates.day(expense.date, locale: locale))
-                .font(.caption)
-                .foregroundStyle(Ink.secondary)
-        }
-    }
-
-    @ViewBuilder
-    private func shareText(_ summary: ExpenseSummary) -> some View {
-        if expense.isDeleted {
-            Text("Deleted")
-                .font(.subheadline)
-                .foregroundStyle(Ink.secondary)
-        } else if let share = summary.myShare {
-            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-                // a refund's share is money back, so it keeps its minus sign
-                SignedAmount(money: share)
+    private func trailing(_ summary: ExpenseRowSummary) -> some View {
+        Group {
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
+                // a refund keeps its minus sign, so the rows add up to the day's total
+                Text(MoneyFormatting.string(expense.total, locale: locale, showsSign: expense.isRefund))
                     .font(Typeface.figure)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .layoutPriority(1)
-                Text("Your share")
-                    .font(.caption)
-                    .foregroundStyle(Ink.secondary)
+                    .minimumScaleFactor(0.7)
+                if let net = summary.yourNet, let detail = summary.detail(locale: locale) {
+                    Text(detail)
+                        .font(.caption)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        // nothing to show the direction of, so quiet like "not involved"
+                        .foregroundStyle(net.isZero ? Ink.secondary : Ink.direction(of: net.minorUnits))
+                } else if !summary.isCounted {
+                    Text("can't be counted")
+                        .font(.caption)
+                        .foregroundStyle(Ink.secondary)
+                } else {
+                    Text("not involved")
+                        .font(.caption)
+                        .foregroundStyle(Ink.secondary)
+                }
             }
-        } else if !summary.isCounted {
-            Text("Can't be counted")
-                .font(.subheadline)
-                .foregroundStyle(Ink.secondary)
-        } else {
-            Text("Not involved")
-                .font(.subheadline)
-                .foregroundStyle(Ink.secondary)
         }
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
     }
 
-    static func accessibilityText(expense: Expense, summary: ExpenseSummary, locale: Locale) -> String {
+    /// "Dimitri paid", or "Dimitri paid · Nov 14" when the row says its day.
+    private func payerLine(_ summary: ExpenseRowSummary) -> String {
+        guard showsDate else { return summary.payerText }
+        return String(localized: "\(summary.payerText) · \(ListDates.unbrokenDay(expense.date, locale: locale))")
+    }
+
+    private func payerMarkers(_ ids: [PersonID]) -> some View {
+        let _ = PersonColorRevision.shared.value
+        return HStack(spacing: -3) {
+            ForEach(ids.prefix(3), id: \.self) { id in
+                Circle()
+                    .fill(PersonPalette.color(for: id, in: memberIDs))
+                    .frame(width: 10, height: 10)
+                    .overlay { Circle().strokeBorder(Ink.sheet, lineWidth: 1.5) }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// The row in one sentence for VoiceOver, which says "refund" rather than a minus sign.
+    static func accessibilityText(expense: Expense, summary: ExpenseRowSummary, locale: Locale) -> String {
         let amount = MoneyFormatting.magnitudeString(expense.total, locale: locale)
         let total = expense.isRefund ? String(localized: "refund \(amount)") : amount
-        let date = expense.date.formatted(date: .long, time: .omitted)
-        var parts = [expense.title, "\(summary.paidBy) \(total)"]
-        if expense.isDeleted {
-            parts.append(String(localized: "Deleted"))
-        } else if let share = summary.myShare {
-            let amount = SignedAmount.spoken(share, locale: locale)
-            parts.append(String(localized: "Your share \(amount)"))
+        var parts = [expense.title, "\(summary.payerText) \(total)"]
+        if let detail = summary.detail(locale: locale) {
+            parts.append(detail)
         } else if !summary.isCounted {
             parts.append(String(localized: "This expense can't be counted"))
         } else {
             parts.append(String(localized: "You're not involved"))
         }
-        parts.append(date)
+        parts.append(expense.date.formatted(date: .long, time: .omitted))
         return parts.joined(separator: ". ")
-    }
-
-    private func resolvePayers() async {
-        guard let services, !unresolvedPayers.isEmpty else { return }
-        let found = (try? services.people.people(ids: unresolvedPayers)) ?? []
-        for person in found { fetched[person.id] = person }
     }
 }
 
@@ -142,14 +180,13 @@ struct CategoryBadge: View {
     let services = SampleData.previewServices()
     let trip = (try? services.groups.groups(includeArchived: false).first { $0.name == "Lisbon Trip" }) ?? nil
     let me = try? services.people.me()
-    let expenses = trip.flatMap { try? services.expenses.expenses(in: $0.id, includeDeleted: true) } ?? []
-    NavigationStack {
-        List(expenses) { expense in
-            ExpenseRowView(expense: expense, currentPerson: me?.id)
-        }
-        .navigationTitle("Lisbon Trip")
+    let expenses = trip.flatMap { try? services.expenses.expenses(in: $0.id) } ?? []
+    List(expenses.prefix(6)) { expense in
+        ExpenseRowView(
+            expense: expense, summary: ExpenseRowSummary(expense: expense, currentPerson: me?.id, names: [:]),
+            memberIDs: trip?.memberIDs ?? [], showsDate: true
+        )
     }
-    .environment(\.dataServices, services)
 }
 
 #Preview("Large text") {
@@ -157,12 +194,12 @@ struct CategoryBadge: View {
     let trip = (try? services.groups.groups(includeArchived: false).first { $0.name == "Lisbon Trip" }) ?? nil
     let me = try? services.people.me()
     let expenses = trip.flatMap { try? services.expenses.expenses(in: $0.id) } ?? []
-    NavigationStack {
-        List(expenses.prefix(3)) { expense in
-            ExpenseRowView(expense: expense, currentPerson: me?.id)
-        }
+    List(expenses.prefix(3)) { expense in
+        ExpenseRowView(
+            expense: expense, summary: ExpenseRowSummary(expense: expense, currentPerson: me?.id, names: [:]),
+            memberIDs: trip?.memberIDs ?? []
+        )
     }
-    .environment(\.dataServices, services)
     .dynamicTypeSize(.accessibility3)
 }
 #endif

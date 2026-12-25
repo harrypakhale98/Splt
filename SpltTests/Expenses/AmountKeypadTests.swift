@@ -62,7 +62,7 @@ struct AmountKeypadTests {
         let india = Locale(identifier: "en_IN")
         #expect(AmountKeypad.display("100000", locale: india) == "1,00,000")
         #expect(AmountKeypad.display("12345678.5", locale: india) == "1,23,45,678.5")
-        #expect(AmountKeypad.display("-100000", locale: india) == "-1,00,000")
+        #expect(AmountKeypad.display("-100000", locale: india) == "\u{2212}1,00,000")
         #expect(AmountKeypad.display("1234567", locale: german) == "1.234.567")
     }
 

@@ -196,6 +196,7 @@ private struct PaymentRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
+            // each side brings its own height, so Mine can be a full 44 points tall without making the row taller
             Link(destination: SpltWidgetKind.paymentURL(payment.id)) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: symbol)
@@ -217,12 +218,16 @@ private struct PaymentRow: View {
                     }
                     Spacer(minLength: 4)
                     Text(MoneyFormatting.magnitudeString(payment.amount))
-                        .font(.subheadline)
-                        .monospacedDigit()
+                        .font(Typeface.figure)
                         .foregroundStyle(Ink.text)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .layoutPriority(1)
                         .privacySensitive()
                 }
+                // a point less than the wrap-up row, since the amount stands taller than the shop's name
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(payment.merchant), \(MoneyFormatting.magnitudeString(payment.amount)), \(caption)")
                 .accessibilityHint("Opens the expense, filled in.")
@@ -236,26 +241,20 @@ private struct PaymentRow: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .overlay { Capsule().strokeBorder(Ink.hairline) }
-                    .contentShape(Capsule())
+                    // the capsule stays small; the tap area around it reaches 44 points
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Mine: \(payment.merchant)")
         }
-        .padding(.vertical, 6)
     }
 
-    /// The list's caption: "2 hours ago · Lisbon", or just when it was paid when there is no group to suggest.
+    /// The list's caption: "2 hours ago · Lisbon", "Nov 14 · Lisbon", or just when it was paid when there is no group to suggest.
     private var caption: String {
-        let when = Self.when(payment.date, now: now)
+        let when = PaymentWhen.text(for: payment, now: now)
         guard let target else { return when }
         return String(localized: "\(when) · \(target)")
-    }
-
-    /// When it was paid, as the app says it: "2 hours ago", "yesterday".
-    static func when(_ date: Date, now: Date) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.dateTimeStyle = .named
-        return formatter.localizedString(for: date, relativeTo: now)
     }
 
     private var symbol: String {
@@ -272,26 +271,32 @@ private struct WrapUpRow: View {
     let wrapUp: ToSplitSnapshot.WrapUp
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "suitcase.rolling")
-                .font(.footnote)
-                .foregroundStyle(Ink.secondary)
-                .frame(width: 18)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Wrap Up \(wrapUp.tripName)")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Ink.text)
-                    .lineLimit(1)
-                    .privacySensitive()
-                Text("^[\(wrapUp.paymentIDs.count) payment](inflect: true) from the trip, split in one go")
-                    .font(.caption)
+        // opens the sheet the same row opens in the app
+        Link(destination: SpltWidgetKind.wrapUpURL(wrapUp.groupID)) {
+            HStack(spacing: 8) {
+                Image(systemName: "suitcase.rolling")
+                    .font(.footnote)
                     .foregroundStyle(Ink.secondary)
-                    .lineLimit(1)
+                    .frame(width: 18)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Wrap Up \(wrapUp.tripName)")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Ink.text)
+                        .lineLimit(1)
+                        .privacySensitive()
+                    Text("^[\(wrapUp.paymentIDs.count) payment](inflect: true) from the trip, split in one go")
+                        .font(.caption)
+                        .foregroundStyle(Ink.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Opens the trip's payments.")
         }
-        .padding(.vertical, 6)
     }
 }
 

@@ -44,12 +44,9 @@ struct SettleControls: View {
         return VStack(alignment: .leading, spacing: 12) {
             if model.fullAmount != nil {
                 HStack(spacing: 12) {
-                    Picker("Amount", selection: amountModeBinding) {
-                        Text("Full").tag(SettleModel.AmountMode.full)
-                        Text("Partial").tag(SettleModel.AmountMode.partial)
-                    }
-                    .pickerStyle(.segmented)
-                    .haptics(.tick, trigger: model.amountMode)
+                    amountModePicker
+                        .haptics(.tick, trigger: model.amountMode)
+                    if typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     Button {
                         // the line under the amount comes and goes as it does for Full and Partial beside it
                         Motion.perform { model.isReversed.toggle() }
@@ -87,6 +84,25 @@ struct SettleControls: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .motion(Motion.smooth, value: model.amountMode)
+    }
+
+    /// Full or Partial, as a menu at accessibility sizes, where the segments stay a third of the size of the
+    /// words around them. The group screen and Activity do the same.
+    @ViewBuilder
+    private var amountModePicker: some View {
+        if typeSize.isAccessibilitySize {
+            ViewMenu("Amount", options: [.full, .partial], selection: amountModeBinding) { mode in
+                mode == .full ? Text("Full") : Text("Partial")
+            }
+            // takes the row before the space beside it does, or "Partial" breaks in two
+            .layoutPriority(1)
+        } else {
+            Picker("Amount", selection: amountModeBinding) {
+                Text("Full").tag(SettleModel.AmountMode.full)
+                Text("Partial").tag(SettleModel.AmountMode.partial)
+            }
+            .pickerStyle(.segmented)
+        }
     }
 
     private var amountModeBinding: Binding<SettleModel.AmountMode> {
@@ -156,12 +172,17 @@ struct SettleControls: View {
 
         return VStack(spacing: 0) {
             detailRow("Paid with") {
-                Picker("Paid with", selection: $model.method) {
-                    ForEach(SettleMethod.allCases) { method in
-                        Text(method.title).tag(method)
+                if typeSize.isAccessibilitySize {
+                    // under its label there, so it starts where the label does
+                    ViewMenu("Paid with", options: SettleMethod.allCases, selection: $model.method) { Text($0.title) }
+                } else {
+                    Picker("Paid with", selection: $model.method) {
+                        ForEach(SettleMethod.allCases) { method in
+                            Text(method.title).tag(method)
+                        }
                     }
+                    .tint(Ink.text)
                 }
-                .tint(Ink.text)
             }
             Divider().overlay(Ink.hairline)
         }
@@ -194,7 +215,7 @@ struct SettleControls: View {
                 DatePicker("Date", selection: $model.date, in: ...Date.now.addingTimeInterval(86_400), displayedComponents: .date)
             }
             Divider().overlay(Ink.hairline)
-            TextField("Note", text: $model.note, axis: .vertical)
+            TextField("Note", text: $model.note, prompt: Text("Add a note"), axis: .vertical)
                 .lineLimit(1...3)
                 .frame(minHeight: 44)
             Divider().overlay(Ink.hairline)

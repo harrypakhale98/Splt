@@ -13,12 +13,12 @@ struct SharesSplitEditor: View {
                         get: { count },
                         set: { model.setShareCount($0, for: person.id) }
                     ), in: 0...100, step: 1) {
-                        HStack {
+                        HStack(spacing: 12) {
                             AvatarView(person: person, members: model.members.map(\.id), size: 28)
                             VStack(alignment: .leading) {
                                 Text(name)
                                 Text(SplitBarLabels.shares(count))
-                                    .font(.subheadline)
+                                    .font(.footnote)
                                     .foregroundStyle(Ink.secondary)
                                     .monospacedDigit()
                             }
@@ -29,8 +29,7 @@ struct SharesSplitEditor: View {
                 }
             }
         } header: {
-            SectionHeader("Shares")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Shares").paperHeader()
         }
         .raisedSection()
     }

@@ -71,7 +71,7 @@ struct GroupSpotlightTests {
         #expect(item.uniqueIdentifier == GroupSpotlight.identifier(for: group.id))
         #expect(item.domainIdentifier == GroupSpotlight.domain)
         #expect(item.attributeSet.title == "Lisbon Trip")
-        #expect(item.attributeSet.contentDescription?.contains("Maya, Jonas") == true)
+        #expect(item.attributeSet.contentDescription?.contains("Maya and Jonas") == true)
         #expect(item.attributeSet.thumbnailData != nil)
     }
 

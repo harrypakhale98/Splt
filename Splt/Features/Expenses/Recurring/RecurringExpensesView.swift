@@ -40,19 +40,19 @@ private struct RecurringExpensesScreen: View {
                         .raisedContextMenuShape()
                         .contextMenu {
                             Button(template.isActive ? "Pause" : "Resume", systemImage: template.isActive ? "pause" : "play") {
-                                model.setActive(!template.isActive, for: template)
+                                Motion.perform { model.setActive(!template.isActive, for: template) }
                             }
                             Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = template }
                         }
                         .swipeActions(edge: .trailing) {
                             Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = template }
-                                .tint(Ink.whiteLabelFill)
+                                .swipeActionStyle()
                         }
                         .swipeActions(edge: .leading) {
                             Button(template.isActive ? "Pause" : "Resume", systemImage: template.isActive ? "pause" : "play") {
-                                model.setActive(!template.isActive, for: template)
+                                Motion.perform { model.setActive(!template.isActive, for: template) }
                             }
-                            .tint(Ink.whiteLabelFill)
+                            .swipeActionStyle()
                         }
                     }
                 }
@@ -111,7 +111,9 @@ private struct RecurringExpensesScreen: View {
     private func delete(_ template: RecurringExpense) {
         Task {
             await PresentedScreens.waitForAlertToClose()
-            Motion.perform { model.delete(template) }
+            var deleted = false
+            Motion.perform { deleted = model.delete(template) }
+            if deleted { DeletionFeedback.give(String(localized: "Recurring expense deleted")) }
         }
     }
 }
@@ -131,7 +133,7 @@ private struct RecurringRow: View {
             CategoryBadge(category: template.category)
             layout {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(template.title).font(.headline)
+                    Text(template.title).font(.body).foregroundStyle(Ink.text)
                     Text(template.rule.frequency.title).font(.footnote).foregroundStyle(Ink.secondary)
                     Text(statusText).font(.caption).foregroundStyle(Ink.secondary)
                 }

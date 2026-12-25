@@ -8,6 +8,8 @@ enum NotificationPrivacy {
     }
 
     static var genericBody: String { String(localized: "Open Splt to see what changed.") }
+    /// Nothing changed for a reminder the person set, so it says what it is instead.
+    static var reminderBody: String { String(localized: "A reminder you set is due.") }
 
     /// The notification as it should be posted: as written, or with its details taken out.
     static func apply(
@@ -24,7 +26,7 @@ enum NotificationPrivacy {
         guard isHidingDetails(store: store) else { return request }
         var hidden = request
         hidden.title = "Splt"
-        hidden.body = genericBody
+        hidden.body = reminderBody
         return hidden
     }
 }

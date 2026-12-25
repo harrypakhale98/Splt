@@ -56,12 +56,11 @@ struct GroupInviteSection: View {
                         .accessibilityIdentifier("invite.manageAccess")
                     }
                 }
+                .labelStyle(.cardRow)
             }
         } footer: {
             if let footer = Self.footer(for: runtime.status, canInvite: canInvite, isSharedByMe: isSharedByMe) {
-                Text(footer)
-                    .sectionFooterStyle()
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                Text(footer).paperFooter()
             }
         }
         .raisedSection()

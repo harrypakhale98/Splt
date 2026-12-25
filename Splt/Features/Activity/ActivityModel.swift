@@ -199,7 +199,8 @@ final class ActivityModel {
             sentenceLocale = locale
         }
         if let sentence = sentences[entry.id] { return sentence }
-        let sentence = GroupActivityText(currentPerson: me?.id, names: names, locale: locale).sentence(for: entry).drawable
+        let pairs = groups.filter { $0.value.kind == .friend }.mapValues(\.memberIDs)
+        let sentence = GroupActivityText(currentPerson: me?.id, names: names, pairs: pairs, locale: locale).sentence(for: entry).drawable
         sentences[entry.id] = sentence
         return sentence
     }

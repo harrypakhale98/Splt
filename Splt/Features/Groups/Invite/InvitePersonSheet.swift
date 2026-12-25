@@ -29,7 +29,7 @@ struct InvitePersonSheet: View {
                     note {
                         HStack {
                             ProgressView()
-                            Text("Preparing invite")
+                            Text("Preparing invite…")
                                 .foregroundStyle(Ink.secondary)
                         }
                     }
@@ -41,6 +41,7 @@ struct InvitePersonSheet: View {
                             Button("Allow Anyone with the Link", systemImage: "link") {
                                 Task { await model.openToAnyone(using: sharing) }
                             }
+                            .labelStyle(.cardRow)
                         }
                     }
                     .raisedSection()
@@ -70,8 +71,7 @@ struct InvitePersonSheet: View {
                 if case .ready = state { onLinkReady() }
             }
         }
-        // half a screen has no room for the message and Send Invite at the largest text
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .halfHeightSheet()
         .accessibilityIdentifier("invite.sheet")
     }
 
@@ -82,6 +82,7 @@ struct InvitePersonSheet: View {
             Button("Try Again", systemImage: "arrow.clockwise") {
                 Task { await model.load(using: sharing) }
             }
+            .labelStyle(.cardRow)
             .accessibilityIdentifier("invite.retry")
         }
     }
@@ -138,13 +139,11 @@ struct InvitePersonSheet: View {
                 .accessibilityIdentifier("invite.qr")
                 if typeSize.isAccessibilitySize { words }
             }
+            .labelStyle(.cardRow)
         } header: {
-            SectionHeader("Message")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Message").paperHeader()
         } footer: {
-            Text(footer(direct: direct))
-                .sectionFooterStyle()
-                .padding(.horizontal, Depth.pageMargin + 4)
+            Text(footer(direct: direct)).paperFooter()
         }
         .raisedSection()
     }
@@ -165,8 +164,7 @@ struct InvitePersonSheet: View {
                     Text("Nobody can send anything back from the link's page. They can still join.")
                 }
             }
-            .sectionFooterStyle()
-            .padding(.horizontal, Depth.pageMargin + 4)
+            .paperFooter()
         }
         .raisedSection()
     }
@@ -193,8 +191,7 @@ struct InvitePersonSheet: View {
                 }
             }
         } header: {
-            SectionHeader("Haven't joined yet")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Haven't joined yet").paperHeader()
         }
         .raisedSection()
     }
@@ -230,9 +227,7 @@ private struct InviteQRView: View {
                         .accessibilityAddTraits(.isImage)
                 }
             } footer: {
-                Text(caption)
-                    .sectionFooterStyle()
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                Text(caption).paperFooter()
             }
             .raisedSection()
         }

@@ -10,7 +10,7 @@ updated: 2026-12-23
 
 There's no single fair way to split rent. There's the way your household agrees on. These are the four most common, with the numbers worked out. To use your own numbers, try the [rent split calculator](/rent-split-calculator).
 
-The examples use a $2,400 flat with three bedrooms: 150, 120 and 90 square feet.
+The examples use a $2,400 apartment with three bedrooms: 150, 120 and 90 square feet.
 
 ## 1. Equally
 
@@ -22,10 +22,10 @@ Each person pays in proportion to their bedroom. The rooms add up to 360 square 
 
 | Room | Size | Share | Rent |
 | --- | --- | --- | --- |
-| Largest | 150 sq ft | 41.7% | $1,000 |
-| Middle | 120 sq ft | 33.3% | $800 |
-| Smallest | 90 sq ft | 25% | $600 |
-{: .sums}
+| Largest | 150 sq ft | 41.7% | <span class="figure">$1,000</span> |
+| Middle | 120 sq ft | 33.3% | <span class="figure">$800</span> |
+| Smallest | 90 sq ft | 25% | <span class="figure">$600</span> |
+{: .sums .numbers}
 
 ## 3. Half shared, half by room size
 

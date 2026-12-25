@@ -182,11 +182,26 @@ struct InviteFriendTests {
 
     // MARK: What a link gives away
 
+    /// What a link unpacks to, which has to be all there is after its `#`.
+    private func contents(of link: URL) throws -> String {
+        let fragment = try #require(link.fragment)
+        let json = try BalanceLink.inflate(try #require(BalanceLink.data(base64URL: fragment)))
+        #expect(try BalanceLink.base64URL(BalanceLink.deflate(json)) == fragment, "the link holds more than its contents")
+        return try #require(String(data: json, encoding: .utf8))
+    }
+
+    /// Everything a link says: its address, and what the text after the `#` unpacks to. That text itself is left
+    /// out, because it is packed and made of letters and `_`, so it spells a short name like `_me` by chance.
+    private func words(in link: URL) throws -> String {
+        var address = try #require(URLComponents(url: link, resolvingAgainstBaseURL: false))
+        address.fragment = nil
+        let shown = try #require(address.string)
+        return try [shown, #require(shown.removingPercentEncoding), contents(of: link)].joined(separator: "\n")
+    }
+
     /// Every id in a link's contents, whatever key it sits under.
     private func ids(in link: URL) throws -> Set<UUID> {
-        let fragment = try #require(link.fragment)
-        let packed = try #require(BalanceLink.data(base64URL: fragment))
-        let json = try #require(String(data: try BalanceLink.inflate(packed), encoding: .utf8))
+        let json = try contents(of: link)
         let shape = /[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/
         return Set(try json.matches(of: shape).map { try #require(UUID(uuidString: String($0.output))) })
     }
@@ -253,9 +268,7 @@ struct InviteFriendTests {
                 #expect(!found.contains(person.id.rawValue), "\(kind) carries the id of \(person.name)")
             }
             // nor is an iCloud user named, in the link or in what it unpacks to
-            let fragment = try #require(link.fragment)
-            let packed = try #require(BalanceLink.data(base64URL: fragment))
-            let text = link.absoluteString + (String(data: try BalanceLink.inflate(packed), encoding: .utf8) ?? "")
+            let text = try words(in: link)
             for user in ["_maya", "_leo", "_ruchi", "_me", "_sam", "_priya"] {
                 #expect(!text.contains(user), "\(kind) names the iCloud user \(user)")
             }

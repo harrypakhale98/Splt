@@ -56,11 +56,7 @@ struct GroupBalancesSection: View {
                 Text("Show Orbit")
             }
         }
-        .buttonStyle(.borderless)
-        .font(.footnote)
-        .foregroundStyle(Ink.text)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
+        .headerActionStyle()
     }
 
     private var currency: String {
@@ -78,11 +74,12 @@ struct GroupBalancesSection: View {
                 }
                 NewerVersionNote(count: model.unreadableCount)
             }
+            .raisedSection()
         }
         Section {
             if mode == .orbit {
                 if model.balanceCurrencies.count > 1 {
-                    Picker("Currency", selection: Binding(get: { currency }, set: { chosenCurrency = $0 })) {
+                    Picker("Currency", selection: Binding(get: { currency }, set: { chosenCurrency = $0 }).motion()) {
                         ForEach(model.balanceCurrencies, id: \.self) { Text($0).tag($0) }
                     }
                     .raisedRow()
@@ -94,13 +91,11 @@ struct GroupBalancesSection: View {
                     onSettle: onSettle
                 )
                 .padding(.vertical, 4)
-                .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .paperRow()
             } else {
                 RaisedRows {
                     if model.transfers.isEmpty {
-                        Text("Settled up")
+                        Text("All settled up")
                             .foregroundStyle(Ink.secondary)
                     } else {
                         ForEach(model.transfers, id: \.self) { debt in
@@ -123,8 +118,7 @@ struct GroupBalancesSection: View {
                 Spacer()
                 modeButton
             }
-            .textCase(nil)
-            .padding(.horizontal, Depth.pageMargin + 4)
+            .paperHeader(hasAction: true)
         }
         .raisedSection()
 
@@ -139,8 +133,7 @@ struct GroupBalancesSection: View {
                     Text("Showing what each person owes each other person directly.")
                 }
             }
-            .sectionFooterStyle()
-            .padding(.horizontal, Depth.pageMargin + 4)
+            .paperFooter()
         }
         .raisedSection()
 
@@ -152,8 +145,7 @@ struct GroupBalancesSection: View {
                     }
                 }
             } header: {
-                SectionHeader("Net balances")
-                    .padding(.horizontal, Depth.pageMargin + 4)
+                SectionHeader("Net balances").paperHeader()
             }
             .raisedSection()
         }
@@ -193,10 +185,7 @@ private struct TransferRow: View {
                     amount
                         .minimumScaleFactor(0.7)
                 }
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Ink.tertiary)
-                    .accessibilityHidden(true)
+                RowChevron()
             }
             .contentShape(Rectangle())
         }

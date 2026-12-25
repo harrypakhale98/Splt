@@ -9,6 +9,7 @@ struct ItemizedSplitEditor: View {
             RaisedRows {
                 if let notice = model.scanNotice {
                     Label(notice, systemImage: "doc.text.viewfinder")
+                        .labelStyle(.cardRow)
                         .font(.footnote)
                         .foregroundStyle(Ink.secondary)
                 }
@@ -21,18 +22,17 @@ struct ItemizedSplitEditor: View {
                                     model.removeItems(at: IndexSet(integer: index))
                                 }
                             }
-                            .tint(Ink.whiteLabelFill)
+                            .swipeActionStyle()
                         }
                 }
                 Button {
                     model.addItem()
                 } label: {
-                    Label("Add Item", systemImage: "plus")
+                    Label("Add Item", systemImage: "plus").labelStyle(.cardRow)
                 }
             }
         } header: {
-            SectionHeader("Items")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Items").paperHeader()
         }
         .raisedSection()
 
@@ -49,12 +49,10 @@ struct ItemizedSplitEditor: View {
                 }
             }
         } header: {
-            SectionHeader("Tax, tip and discount")
-                .padding(.horizontal, Depth.pageMargin + 4)
+            SectionHeader("Tax, tip and discount").paperHeader()
         } footer: {
             Text("These are shared in proportion to what each person ordered.")
-                .foregroundStyle(Ink.secondary)
-                .padding(.horizontal, Depth.pageMargin + 4)
+                .paperFooter()
         }
         .raisedSection()
     }
@@ -97,8 +95,7 @@ private struct ItemRow: View {
                 Haptics.play(.tick)
                 model.assignEveryone(to: item.id)
             }
-            .buttonStyle(.borderless)
-            .font(.footnote)
+            .headerActionStyle(alignment: .leading)
         }
         .padding(.vertical, 4)
     }

@@ -150,7 +150,7 @@ struct AmountHero: View {
         } else if model.isFindingRate {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text("Finding the exchange rate").font(.footnote).foregroundStyle(Ink.secondary)
+                Text("Getting the exchange rate…").font(.footnote).foregroundStyle(Ink.secondary)
             }
         } else if model.lacksRate {
             Text("No exchange rate for \(model.currencyCode) yet. The amount stays in \(model.currencyCode).")

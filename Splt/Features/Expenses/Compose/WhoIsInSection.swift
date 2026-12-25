@@ -9,7 +9,7 @@ struct WhoIsInSection: View {
     var onChange: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(headline)
                 .sectionHeaderStyle()
             let ids = model.members.map(\.id)
@@ -18,6 +18,8 @@ struct WhoIsInSection: View {
                 ForEach(model.members) { person in chip(for: person, members: ids) }
             }
         }
+        // on the edge "Items" and "Split" below it keep, however short the names are
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var headline: LocalizedStringKey {

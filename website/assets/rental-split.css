@@ -4,11 +4,16 @@
 
 .calc .calc-hint { margin-top: 12px; }
 
-/* A guest: the name and nights on one line, the switch and Remove under them */
+/* A guest: the name, nights and Remove on one line, the switch under them */
 .calc .guest {
-  display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px 12px; align-items: center;
-  padding: 12px 0; border-bottom: .5px solid var(--hairline);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(64px, 96px) auto; gap: 8px; align-items: end;
+  padding: 14px 0 8px;
 }
-.calc .guest-name, .calc .guest-nights { align-self: end; }
-.calc .guest > .calc-remove { justify-self: end; }
+/* on a small phone the nights give the name some room */
+@media (max-width: 374px) {
+  .calc .guest { grid-template-columns: minmax(0, 1fr) 60px auto; }
+}
+.calc .guest + .guest { border-top: .5px solid var(--hairline); }
+.calc .calc-group > legend + .guest { padding-top: 0; }
+.calc .guest > :last-child { grid-column: 1 / -1; }
 .calc .rent-check { margin-top: 0; padding-top: 10px; border-top: .5px solid var(--hairline); }

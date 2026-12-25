@@ -13,9 +13,9 @@ Free tools and short guides for the times money gets shared. Each one works with
 
 - **[Bill split calculator](/bill-split-calculator).** Split a bill and tip evenly between any number of people.
 - **[Split a bill by item](/split-bill-by-item).** Each person pays for what they ordered, with tax and tip shared in proportion.
-- **[Who owes who](/who-owes-who-calculator).** Add who paid for what, and see the fewest payments that settle the group.
+- **[Who owes who calculator](/who-owes-who-calculator).** Add who paid for what, and see the fewest payments that settle the group.
 - **[Rent split calculator](/rent-split-calculator).** Split rent equally, by room size or by income.
-- **[Vacation rental split](/vacation-rental-split-calculator).** Split a rental house by the nights each person stayed.
+- **[Vacation rental split calculator](/vacation-rental-split-calculator).** Split a rental house by the nights each person stayed.
 
 ## Guides
 

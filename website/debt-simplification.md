@@ -8,7 +8,7 @@ updated: 2026-12-08
 ---
 # Debt simplification
 
-After a trip or a month of shared bills, a group can end up with a tangle of small debts. Debt simplification replaces them with the fewest payments that leave everyone even. Here's how it works, step by step.
+After a trip or a month of shared bills, a group can end up with a tangle of small debts. Debt simplification replaces them with the fewest payments that leave everyone settled up. Here's how it works, step by step.
 
 ## Step 1: Net balances
 
@@ -32,12 +32,12 @@ Five friends end a trip with these balances:
 
 | Person | Balance |
 | --- | --- |
-| Sam | owes $90 |
-| Priya | owes $60 |
-| Alex | is owed $40 |
-| Jo | is owed $50 |
-| Maya | is owed $60 |
-{: .sums}
+| Sam | owes <span class="figure">$90</span> |
+| Priya | owes <span class="figure">$60</span> |
+| Alex | is owed <span class="figure">$40</span> |
+| Jo | is owed <span class="figure">$50</span> |
+| Maya | is owed <span class="figure">$60</span> |
+{: .sums .numbers}
 
 The simple method starts with the biggest numbers. Sam pays Maya $60, Priya pays Jo $50, Sam pays Alex $30 and Priya pays Alex $10. That's four payments.
 

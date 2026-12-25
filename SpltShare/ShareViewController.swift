@@ -65,6 +65,11 @@ final class ShareModel {
 
     private static let allCurrencies = Locale.commonISOCurrencyCodes.sorted()
 
+    /// A currency in the menu: "USD · US Dollar", or the code alone when the system has no name for it.
+    static func menuTitle(for code: String) -> String {
+        Locale.current.localizedString(forCurrencyCode: code).map { String(localized: "\(code) · \($0)") } ?? code
+    }
+
     func load() async {
         defer { isReading = false }
         let providers = (context?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
@@ -160,8 +165,13 @@ struct ShareView: View {
                                 TextField("Amount", text: $model.amountText)
                                     .keyboardType(.decimalPad)
                                     .font(Typeface.figure)
-                                Picker("Currency", selection: $model.currencyCode) {
-                                    ForEach(model.currencyChoices, id: \.self) { Text($0).tag($0) }
+                                // names in the menu, and only the code once it closes, so the amount keeps its room
+                                Picker(selection: $model.currencyCode) {
+                                    ForEach(model.currencyChoices, id: \.self) { Text(ShareModel.menuTitle(for: $0)).tag($0) }
+                                } label: {
+                                    Text("Currency")
+                                } currentValueLabel: {
+                                    Text(model.currencyCode)
                                 }
                                 .pickerStyle(.menu)
                                 .labelsHidden()
@@ -173,8 +183,7 @@ struct ShareView: View {
                         Text(model.foundNothing
                              ? "Splt couldn't find an amount. Type it in, and it waits in To Split until you split it."
                              : "Check what Splt found. It waits in To Split on this iPhone until you split it.")
-                            .foregroundStyle(Ink.secondary)
-                            .padding(.horizontal, Depth.pageMargin + 4)
+                            .paperFooter()
                     }
                     .raisedSection()
                 }
@@ -195,7 +204,7 @@ struct ShareView: View {
             .alert("Couldn't Save", isPresented: $model.saveFailed) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Splt couldn't save that. Try again.")
+                Text("The payment couldn't be saved. Try again.")
             }
             .alert("Already Added", isPresented: $model.isAlreadySplit) {
                 Button("OK", role: .cancel) { model.finish() }

@@ -29,14 +29,14 @@ struct MergeFriendView: View {
                     Section {
                         RaisedRows { rows(model.suggestions) }
                     } header: {
-                        SectionHeader("Possible matches").plainListHeader()
+                        SectionHeader("Possible matches").paperHeader()
                     }
                 }
                 if !model.others.isEmpty {
                     Section {
                         RaisedRows { rows(model.others) }
                     } header: {
-                        SectionHeader("Everyone else").plainListHeader()
+                        SectionHeader("Everyone else").paperHeader()
                     }
                 }
             }
@@ -81,7 +81,7 @@ struct MergeFriendView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .halfHeightSheet()
     }
 
     /// Merges once the question has left the screen, since closing this sheet or showing why it failed
@@ -108,7 +108,7 @@ struct MergeFriendView: View {
                         Text(person.name).foregroundStyle(Ink.text)
                         if person.isWithoutTheApp {
                             Text("Added by name")
-                                .font(.subheadline)
+                                .font(.footnote)
                                 .foregroundStyle(Ink.secondary)
                         }
                     }

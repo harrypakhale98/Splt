@@ -12,9 +12,7 @@ struct ItemsTray: View {
                 SectionHeader("Items")
                 Spacer()
                 Button("Edit Items", action: onEdit)
-                    .font(.subheadline)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(.rect)
+                    .headerActionStyle()
             }
             if let notice = model.scanNotice {
                 Label(notice, systemImage: "doc.text.viewfinder")

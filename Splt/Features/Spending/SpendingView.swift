@@ -34,9 +34,7 @@ private struct SpendingContent: View {
         List {
             Section {
                 SpendingHero(range: $model.range, share: model.share) { heroLines }
-                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                    .paperRow()
             }
             if model.didLoad, model.summary.isEmpty {
                 Section {
@@ -77,9 +75,7 @@ private struct SpendingContent: View {
                         .font(.footnote)
                         .foregroundStyle(Ink.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .listRowInsets(EdgeInsets(top: 2, leading: Depth.pageMargin + 14, bottom: 24, trailing: Depth.pageMargin + 14))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                        .paperRow(top: 2, bottom: 24)
                 }
             }
         }
@@ -108,7 +104,7 @@ private struct SpendingContent: View {
         if !left.isEmpty {
             Label {
                 if model.isLoadingRates {
-                    Text("Getting exchange rates for \(list(left))")
+                    Text("Getting exchange rates for \(list(left))…")
                 } else {
                     Text("Not included: \(list(left)), with no exchange rate yet")
                 }
@@ -188,7 +184,7 @@ private struct SpendingContent: View {
     }
 
     private func header(_ title: LocalizedStringKey) -> some View {
-        SectionHeader(title).plainListHeader()
+        SectionHeader(title).paperHeader()
     }
 
     // MARK: Conversion
@@ -218,7 +214,7 @@ private struct SpendingContent: View {
     }
 }
 
-/// An icon and a line of text, with the icon in the quieter tertiary ink.
+/// A small icon and a line of text, both in the same quiet ink.
 private struct SpendingNoteLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {

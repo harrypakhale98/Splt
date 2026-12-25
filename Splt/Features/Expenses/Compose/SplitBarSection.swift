@@ -49,6 +49,8 @@ struct SplitBarSection: View {
                     .accessibilityInputLabels(showsList ? ["Bar", "Show as Bar"] : ["List", "Show as List"])
                 }
             }
+            // as tall as with a button in it, which an itemized split has none of until its items are assigned
+            .frame(minHeight: 44)
 
             SplitMethodSwitcher(selection: model.split.method) { method in
                 onInteract()
@@ -129,7 +131,7 @@ struct SplitBarSection: View {
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
         } else if data.canDrag, !hasDragged {
-            Text("Drag the dividers. Tap a person to fine tune.")
+            Text("Drag the dividers. Tap a person to fine-tune.")
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
                 .motionTransition(.opacity)
@@ -204,11 +206,12 @@ private struct AddPersonChip: View {
 
 extension View {
     /// A section header's action, at the header's size so it never outweighs the label beside it.
-    /// Use it for every text or icon button that sits in a section header.
-    func headerActionStyle() -> some View {
+    /// Use it for every text or icon button that sits in a section header. A narrow one keeps to the edge it
+    /// sits on, inside its 44 points, so the actions of every header end on the same line.
+    func headerActionStyle(alignment: Alignment = .trailing) -> some View {
         font(.footnote.weight(.medium))
             .foregroundStyle(Ink.text)
-            .frame(minWidth: 44, minHeight: 44)
+            .frame(minWidth: 44, minHeight: 44, alignment: alignment)
             .contentShape(.rect)
             .buttonStyle(.plain)
     }

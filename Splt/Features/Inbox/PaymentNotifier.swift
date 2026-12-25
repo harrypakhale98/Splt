@@ -103,17 +103,19 @@ enum PaymentNotifier {
         return content
     }
 
-    /// Hides what was bought once the Face ID lock is on: nudges on screen go, and the ones still waiting are
-    /// written again.
+    /// Hides what was bought once the Face ID lock is on: everything Splt has on screen goes, a friend's change and
+    /// a reminder included, and the nudges still waiting are written again. Without the app's store there is nothing
+    /// to write those from, but what is on screen still goes.
     static func rewritePendingNudges(
-        review: InboxReview, services: DataServices, store: UserDefaults = .standard,
+        review: InboxReview?, services: DataServices?, store: UserDefaults = .standard,
         center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
     ) async {
         if NotificationPrivacy.isHidingDetails(store: store) {
-            // ones already on screen can't be rewritten, so they go; the payments stay in To Split
-            let shown = await center.deliveredNotificationIdentifiers().filter { isNudge($0) || $0 == digestID }
+            // ones already on screen can't be rewritten, so they go; what they were about stays in Splt
+            let shown = await center.deliveredNotificationIdentifiers()
             if !shown.isEmpty { await center.removeDeliveredNotifications(withIdentifiers: shown) }
         }
+        guard let review, let services else { return }
         await refreshPendingNudges(review: review, services: services, store: store, center: center)
     }
 
@@ -159,6 +161,20 @@ enum PaymentNotifier {
         NotificationRemovals.shared.start(pending: ids, delivered: ids)
     }
 
+    /// Takes back the nudges, waiting or on screen, about payments To Split has forgotten, since they name the shop and
+    /// the amount. The evening summary on screen goes too once nothing waits: all it lists is split, yours or forgotten.
+    static func removeForgotten(
+        _ state: PaymentInboxState, center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
+    ) async {
+        let known = Set(state.payments.map { identifier(for: $0.id) })
+        let waiting = await center.pendingNotificationRequests().map(\.identifier).filter { isNudge($0) && !known.contains($0) }
+        if !waiting.isEmpty { await center.removePendingNotificationRequests(withIdentifiers: waiting) }
+        let shown = await center.deliveredNotificationIdentifiers().filter {
+            $0 == digestID ? state.pending.isEmpty : isNudge($0) && !known.contains($0)
+        }
+        if !shown.isEmpty { await center.removeDeliveredNotifications(withIdentifiers: shown) }
+    }
+
     /// One list at nine in the evening of what came in since nine the evening before, replaced whenever the
     /// inbox changes.
     static func refreshDigest(
@@ -170,16 +186,19 @@ enum PaymentNotifier {
         // by when it came in, not when it was paid, so one that comes in late is still in a summary, and only one
         let listed = review.toSplit.filter { day.contains($0.payment.arrivedAt) }
         guard !listed.isEmpty else { return }
+        // no sound, unlike Splt's other notifications: it comes every evening, about payments that can wait
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "To Split")
         if NotificationPrivacy.isHidingDetails(store: store) {
-            content.body = String(localized: "Payments are waiting in To Split.")
+            content.title = "Splt"
+            content.body = listed.count == 1
+                ? String(localized: "A payment is waiting in To Split.")
+                : String(localized: "Payments are waiting in To Split.")
         } else {
-            let named = listed.prefix(3).map { "\($0.payment.merchant) \(MoneyFormatting.magnitudeString($0.payment.amount))" }
-            let rest = listed.count - named.count
-            content.body = rest > 0
-                ? String(localized: "\(named.joined(separator: ", ")) and \(rest) more")
-                : named.joined(separator: ", ")
+            content.title = String(localized: "To Split")
+            var parts = listed.prefix(3).map { "\($0.payment.merchant) \(MoneyFormatting.magnitudeString($0.payment.amount))" }
+            let rest = listed.count - parts.count
+            if rest > 0 { parts.append(String(localized: "\(rest) more")) }
+            content.body = ListFormatter.localizedString(byJoining: parts)
         }
         content.userInfo = [SystemReminderCenter.linkKey: DeepLink.activity.url.absoluteString]
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: day.upperBound)
@@ -201,14 +220,16 @@ enum PaymentNotifier {
         if !stale.isEmpty { await center.removePendingNotificationRequests(withIdentifiers: stale) }
         for upcoming in wanted {
             let content = UNMutableNotificationContent()
-            if NotificationPrivacy.isHidingDetails() {
+            // it comes once for a trip, so it sounds as a reminder does
+            content.sound = .default
+            if NotificationPrivacy.isHidingDetails(store: store) {
                 content.title = "Splt"
                 content.body = String(localized: "A trip is ready to wrap up.")
             } else {
                 content.title = String(localized: "Wrap Up \(upcoming.trip.name)")
                 content.body = String(localized: "Split what you paid on the trip in one go.")
             }
-            content.userInfo = [SystemReminderCenter.linkKey: DeepLink.activity.url.absoluteString]
+            content.userInfo = [SystemReminderCenter.linkKey: DeepLink.wrapUp(upcoming.trip.id.rawValue).url.absoluteString]
             let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: upcoming.opens)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             let id = wrapUpPrefix + upcoming.trip.id.rawValue.uuidString
@@ -232,7 +253,10 @@ enum PaymentNotifier {
     private static func category(
         for group: SplitGroup?, services: DataServices, center: any PaymentNotificationCenter
     ) async -> String {
-        let choose = UNNotificationAction(identifier: Action.choose, title: String(localized: "Choose…"), options: [.foreground])
+        let choose = UNNotificationAction(
+            identifier: Action.choose, title: String(localized: "Choose"), options: [.foreground],
+            icon: UNNotificationActionIcon(systemImageName: "pencil")
+        )
         let notShared = UNNotificationAction(
             identifier: Action.notShared, title: String(localized: "Mine"), options: [],
             icon: UNNotificationActionIcon(systemImageName: "person")

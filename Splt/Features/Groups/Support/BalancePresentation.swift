@@ -51,12 +51,17 @@ struct DirectionAmount: View {
     let direction: BalanceDirection
 
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 0) {
+        // at accessibility sizes the amount goes under the name, and starts where the name does
+        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
             Text(MoneyFormatting.magnitudeString(money, locale: locale))
                 .font(Typeface.figure)
                 .foregroundStyle(Ink.direction(of: direction == .owed ? 1 : direction == .owes ? -1 : 0))
+                // an amount never breaks across lines, as in MoneyLabel: the name wraps first
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Text(direction.phrase)
                 .font(.caption)
                 .foregroundStyle(Ink.secondary)

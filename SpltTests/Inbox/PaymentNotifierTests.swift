@@ -167,22 +167,33 @@ struct PaymentNotifierTests {
         #expect(center.pending[goneID] == nil)
     }
 
-    @Test func turningTheLockOnClearsPaymentNotificationsAlreadyShown() async throws {
+    @Test func turningTheLockOnClearsEveryNotificationAlreadyShown() async throws {
         let fixture = try fixture()
         let store = isolatedDefaults()
         let center = FakePaymentCenter()
         let nudge = PaymentNotifier.identifier(for: UUID())
         let wrapUp = PaymentNotifier.wrapUpPrefix + UUID().uuidString
-        center.delivered = [nudge, PaymentNotifier.digestID, wrapUp, "splt.reminder.other"]
+        // a payment's, the summary, a trip's, a friend's change and a reminder set for a friend
+        let change = ChangeMessages.identifier(forRecordName: "A1"), reminder = ReminderScheduler.identifier(for: fixture.sam.id)
+        center.delivered = [nudge, PaymentNotifier.digestID, wrapUp, change, reminder]
         let review = InboxReview(state: PaymentInboxState(), services: fixture.services, now: Date(), defaults: store)
 
         // with the lock off, nothing on screen changes
         await PaymentNotifier.rewritePendingNudges(review: review, services: fixture.services, store: store, center: center)
-        #expect(center.delivered.count == 4)
+        #expect(center.delivered.count == 5)
 
         store.set(true, forKey: Preferences.Key.biometricLockEnabled)
         await PaymentNotifier.rewritePendingNudges(review: review, services: fixture.services, store: store, center: center)
-        #expect(center.delivered == [wrapUp, "splt.reminder.other"])
+        #expect(center.delivered.isEmpty)
+    }
+
+    @Test func turningTheLockOnClearsWhatIsShownEvenWithoutTheStore() async {
+        let store = isolatedDefaults()
+        let center = FakePaymentCenter()
+        center.delivered = [PaymentNotifier.identifier(for: UUID()), PaymentNotifier.digestID]
+        store.set(true, forKey: Preferences.Key.biometricLockEnabled)
+        await PaymentNotifier.rewritePendingNudges(review: nil, services: nil, store: store, center: center)
+        #expect(center.delivered.isEmpty)
     }
 
     /// A nudge for one payment waiting to fire, with Notifications on.
@@ -244,6 +255,41 @@ struct PaymentNotifierTests {
         let after = try #require(center.pending[PaymentNotifier.identifier(for: payment.id)])
         #expect(after.content.body.contains("Porto Trip"))
         #expect(!after.content.body.contains("Lisbon Trip"))
+    }
+
+    @Test func forgettingAPaymentTakesItsNotificationsBack() async throws {
+        let store = isolatedDefaults(), center = FakePaymentCenter(), fixture = try fixture()
+        var state = PaymentInboxState()
+        let now = Date(), usd = { Money(minorUnits: $0, currencyCode: "USD") }
+        // the newer one first, since a payment coming in forgets the old ones by itself
+        let kept = state.capture(merchant: "Uber", amount: usd(6_100), date: now, source: .wallet, now: now).payment
+        let long = now.addingTimeInterval(-91 * 86_400)
+        let old = state.capture(merchant: "Nobu", amount: usd(9_000), date: long, source: .wallet, now: long).payment
+        store.set(true, forKey: Preferences.Key.notificationsEnabled)
+        for payment in [old, kept] {
+            await PaymentNotifier.nudge(row(payment, target: fixture.flat), delay: PaymentNotifier.pause, services: fixture.services, store: store, center: center)
+        }
+        let ids = [old, kept].map { PaymentNotifier.identifier(for: $0.id) }
+        let others = [PaymentNotifier.digestID, PaymentNotifier.wrapUpPrefix + UUID().uuidString, "splt.reminder.rent"]
+        center.delivered = ids + others
+        #expect(center.pending.count == 2)
+
+        // both are still in To Split
+        await PaymentNotifier.removeForgotten(state, center: center)
+        #expect(Set(center.pending.keys) == Set(ids))
+        #expect(center.delivered == ids + others)
+
+        state.prune(now: now)
+        #expect(state.payments.map(\.id) == [kept.id])
+        await PaymentNotifier.removeForgotten(state, center: center)
+        #expect(Array(center.pending.keys) == [ids[1]])
+        #expect(center.delivered == [ids[1]] + others)
+
+        // with nothing left waiting, the evening summary has nothing to say either
+        state.prune(now: now.addingTimeInterval(91 * 86_400))
+        await PaymentNotifier.removeForgotten(state, center: center)
+        #expect(center.pending.isEmpty)
+        #expect(center.delivered == Array(others.dropFirst()))
     }
 
     @Test func aPaymentThatLooksAddedAlreadyGetsNoNudge() async throws {
@@ -486,11 +532,48 @@ struct PaymentNotifierTests {
         inbox.add("Bar", paid: at(6, 1, 22))
         await inbox.refresh(at: at(6, 1, 22))
         #expect(inbox.fires == [6, 2, 21, 0])
-        #expect(inbox.body == String(localized: "Payments are waiting in To Split."))
+        #expect(inbox.body == String(localized: "A payment is waiting in To Split."))
         let content = try #require(inbox.center.pending[PaymentNotifier.digestID]?.content)
+        // titled as every other notification is while the lock is on
+        #expect(content.title == "Splt")
         let said = [content.title, content.subtitle, content.body, "\(content.userInfo)"].joined(separator: " ")
         #expect(!said.contains("Bar"))
         #expect(!said.contains("90"))
+
+        inbox.add("Taxi", paid: at(6, 1, 22, 30))
+        await inbox.refresh(at: at(6, 1, 22, 30))
+        #expect(inbox.body == String(localized: "Payments are waiting in To Split."))
+    }
+
+    @Test func theSummaryListsPaymentsAsASentenceDoes() async throws {
+        let inbox = SummaryInbox(services: try fixture().services, calendar: newYork)
+        let amount = MoneyFormatting.magnitudeString(Money(minorUnits: 9_000, currencyCode: "USD"))
+        inbox.add("Taxi", paid: at(6, 1, 10))
+        await inbox.refresh(at: at(6, 1, 10))
+        #expect(inbox.body == "Taxi \(amount)")
+        #expect(inbox.center.pending[PaymentNotifier.digestID]?.content.title == "To Split")
+        // it comes every evening, so it stays silent
+        #expect(inbox.center.pending[PaymentNotifier.digestID]?.content.sound == nil)
+
+        inbox.add("Bar", paid: at(6, 1, 11))
+        await inbox.refresh(at: at(6, 1, 11))
+        #expect(inbox.body == "Bar \(amount) and Taxi \(amount)")
+
+        // the three newest by name, then how many are left
+        for (hour, merchant) in [(12, "Lunch"), (13, "Museum"), (14, "Ferry")] { inbox.add(merchant, paid: at(6, 1, hour)) }
+        await inbox.refresh(at: at(6, 1, 14))
+        #expect(inbox.body == "Ferry \(amount), Museum \(amount), Lunch \(amount), and 2 more")
+    }
+
+    @Test func everyButtonOnANudgeHasAnIcon() async throws {
+        let fixture = try fixture()
+        let center = FakePaymentCenter()
+        let content = await PaymentNotifier.content(
+            for: row(payment(), target: fixture.flat), services: fixture.services, store: isolatedDefaults(), center: center
+        )
+        let category = try #require(center.categories.first { $0.identifier == content.categoryIdentifier })
+        #expect(category.actions.count == 3)
+        #expect(category.actions.allSatisfy { $0.icon != nil })
     }
 
     @Test func theSummaryLeavesOutWhatWasSplitOrKeptAndFollowsTheSwitch() async throws {
@@ -563,6 +646,33 @@ struct PaymentNotifierTests {
         let later = InboxReview(state: state, services: fixture.services, now: at(5, 21), calendar: calendar)
         await PaymentNotifier.scheduleWrapUp(later, calendar: calendar, store: store, center: center)
         #expect(Set(center.pending.keys) == [PaymentNotifier.wrapUpPrefix + porto.id.rawValue.uuidString])
+    }
+
+    @Test func theWrapUpReminderHidesTheTripWithTheLockOn() async throws {
+        let fixture = try fixture()
+        var trip = SplitGroup(name: "Porto", currencyCode: "USD", kind: .trip, memberIDs: [fixture.me.id, fixture.sam.id])
+        trip.tripStart = at(6, 1, 12)
+        trip.tripEnd = at(6, 3, 12)
+        try fixture.services.groups.create(trip)
+        var state = PaymentInboxState()
+        _ = state.capture(merchant: "Taxi", amount: Money(minorUnits: 2_000, currencyCode: "USD"), date: at(6, 2, 10), source: .wallet, now: at(6, 2, 10))
+        let store = isolatedDefaults(), center = FakePaymentCenter()
+        store.set(true, forKey: Preferences.Key.notificationsEnabled)
+        let review = InboxReview(state: state, services: fixture.services, now: at(6, 2, 11), calendar: newYork, defaults: store)
+        let id = PaymentNotifier.wrapUpPrefix + trip.id.rawValue.uuidString
+
+        await PaymentNotifier.scheduleWrapUp(review, calendar: newYork, store: store, center: center)
+        #expect(center.pending[id]?.content.title == "Wrap Up Porto")
+        // it comes once for a trip, so it sounds, and a tap opens the trip's wrap-up
+        #expect(center.pending[id]?.content.sound != nil)
+        let link = center.pending[id]?.content.userInfo[SystemReminderCenter.linkKey] as? String
+        #expect(link == DeepLink.wrapUp(trip.id.rawValue).url.absoluteString)
+
+        // the lock is read from the store given, as the Notifications switch is
+        store.set(true, forKey: Preferences.Key.biometricLockEnabled)
+        await PaymentNotifier.scheduleWrapUp(review, calendar: newYork, store: store, center: center)
+        #expect(center.pending[id]?.content.title == "Splt")
+        #expect(center.pending[id]?.content.body == String(localized: "A trip is ready to wrap up."))
     }
 
     @Test func theWrapUpIsOfferedWhenItsReminderFires() throws {

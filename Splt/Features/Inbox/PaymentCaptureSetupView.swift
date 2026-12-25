@@ -19,10 +19,7 @@ struct PaymentCaptureSetupView: View {
                 Text("Splt can catch payments as you make them and keep them in To Split until you decide. They stay on this iPhone, and Splt never asks for your bank login.")
                     .font(.subheadline)
                     .foregroundStyle(Ink.secondary)
-                    // on the edge the headers and footers below keep
-                    .padding(.horizontal, Depth.pageMargin + 4)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
+                    .paperRow()
             }
             .paperSection()
 
@@ -35,6 +32,7 @@ struct PaymentCaptureSetupView: View {
                     if let url = URL(string: "shortcuts://") {
                         Link(destination: url) {
                             Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
+                                .labelStyle(.cardRow)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .accessibilityIdentifier("setup.openShortcuts")
@@ -42,9 +40,9 @@ struct PaymentCaptureSetupView: View {
                     status
                 }
             } header: {
-                SectionHeader("Apple Pay").plainListHeader()
+                SectionHeader("Apple Pay").paperHeader()
             } footer: {
-                footnote("Not every till tells Wallet about a payment, and Mac and iPad payments aren't sent, so add anything missed by hand.")
+                footnote("Not every card reader tells Wallet about a payment, and Mac and iPad payments aren't sent, so add anything missed by hand.")
             }
             .paperSection()
 
@@ -66,9 +64,9 @@ struct PaymentCaptureSetupView: View {
                         }
                     }
                 } header: {
-                    SectionHeader("Reminders").plainListHeader()
+                    SectionHeader("Notifications").paperHeader()
                 } footer: {
-                    footnote("Splt sends one list in the evening, and a nudge a while after a big or shared-looking payment. On a trip, the nudge comes right away.")
+                    footnote("Splt sends one list in the evening, and a notification a while after a big or shared-looking payment. On a trip, the notification comes right away.")
                 }
                 .paperSection()
             }
@@ -80,7 +78,7 @@ struct PaymentCaptureSetupView: View {
                     step(3, "Add Splt's Log Payment from Text action and give it the message.")
                 }
             } header: {
-                SectionHeader("Bank texts and emails").plainListHeader()
+                SectionHeader("Bank texts and emails").paperHeader()
             } footer: {
                 footnote("Splt skips one-time codes, offers and refunds, and never keeps the text, only the shop and the amount.")
             }
@@ -95,37 +93,39 @@ struct PaymentCaptureSetupView: View {
                     Label("Say “Split my last payment in Splt” to Siri.", systemImage: "mic")
                         .frame(minHeight: 44, alignment: .leading)
                 }
+                .labelStyle(.cardRow)
                 .font(.subheadline)
                 .foregroundStyle(Ink.text)
             } header: {
-                SectionHeader("Other ways").plainListHeader()
+                SectionHeader("Other ways").paperHeader()
             }
             .paperSection()
 
-            let muted = inbox.state.merchants.filter(\.value.isMuted).keys.sorted()
+            let muted = inbox.state.mutedShops
             if !muted.isEmpty {
                 Section {
                     RaisedRows {
-                        ForEach(muted, id: \.self) { key in
+                        ForEach(muted) { shop in
                             HStack {
-                                Text(key.capitalized)
+                                Text(shop.name)
                                     .foregroundStyle(Ink.text)
                                 Spacer()
                                 Button {
-                                    inbox.setMuted(false, merchantKey: key)
+                                    Motion.perform(Motion.smooth) { inbox.setMuted(false, merchantKey: shop.key) }
                                 } label: {
                                     // the label fills a 44 point tall target, so a tap finds the button and not just its word
                                     Text("Unmute").frame(minHeight: 44).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.borderless)
+                                .accessibilityLabel("Unmute \(shop.name)")
                             }
                             .frame(minHeight: 44)
                         }
                     }
                 } header: {
-                    SectionHeader("Muted").plainListHeader()
+                    SectionHeader("Muted").paperHeader()
                 } footer: {
-                    footnote("Payments from these places still arrive, under Everything Else, without a nudge.")
+                    footnote("Payments from these shops still arrive, under Everything Else, without a notification.")
                 }
                 .paperSection()
             }
@@ -152,11 +152,13 @@ struct PaymentCaptureSetupView: View {
     private var status: some View {
         if let last = inbox.state.lastWalletCaptureAt {
             Label("Working. Last payment caught \(last.formatted(.relative(presentation: .named))).", systemImage: "checkmark.circle.fill")
+                .labelStyle(.cardRow)
                 .font(.subheadline)
-                .foregroundStyle(Ink.owed)
+                .foregroundStyle(Ink.text)
                 .frame(minHeight: 44, alignment: .leading)
         } else {
             Label("Waiting for your first tap. Pay with Apple Pay anywhere to try it.", systemImage: "wave.3.right")
+                .labelStyle(.cardRow)
                 .font(.subheadline)
                 .foregroundStyle(Ink.secondary)
                 .frame(minHeight: 44, alignment: .leading)
@@ -177,11 +179,6 @@ struct PaymentCaptureSetupView: View {
     }
 
     private func footnote(_ text: LocalizedStringKey) -> some View {
-        Text(text)
-            .font(.footnote)
-            .sectionFooterStyle()
-            // a plain list gives a footer its own backing and line, which show on paper
-            .listRowBackground(Ink.paper)
-            .listRowSeparator(.hidden)
+        Text(text).paperFooter()
     }
 }

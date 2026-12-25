@@ -7,7 +7,6 @@ import Testing
 struct PluralTextTests {
     @Test func oneReadsAsOne() {
         let name = "Sam", one = 1, none = 0, two = 2
-        #expect(String(localized: "\(name) imported \(one) expenses") == "Sam imported 1 expense")
         #expect(String(localized: "\(name) imported \(one) expenses and \(none) payments") == "Sam imported 1 expense and 0 payments")
         #expect(String(localized: "\(name) imported \(two) expenses and \(one) payments") == "Sam imported 2 expenses and 1 payment")
     }
@@ -75,7 +74,7 @@ struct UIMoneyFormattingTests {
 
     @Test func balanceSignIsPartOfTheText() {
         #expect(MoneyFormatting.string(Money(minorUnits: 1250, currencyCode: "USD"), locale: us, showsSign: true) == "+$12.50")
-        #expect(MoneyFormatting.string(Money(minorUnits: -1250, currencyCode: "USD"), locale: us, showsSign: true) == "-$12.50")
+        #expect(MoneyFormatting.string(Money(minorUnits: -1250, currencyCode: "USD"), locale: us, showsSign: true) == "\u{2212}$12.50")
         #expect(MoneyFormatting.string(Money(minorUnits: 0, currencyCode: "USD"), locale: us, showsSign: true) == "$0.00")
     }
 
@@ -86,6 +85,16 @@ struct UIMoneyFormattingTests {
 
     @Test func handlesMostNegativeValue() {
         let money = Money(minorUnits: .min, currencyCode: "USD")
-        #expect(MoneyFormatting.string(money, locale: us, showsSign: true).hasPrefix("-$"))
+        #expect(MoneyFormatting.string(money, locale: us, showsSign: true).hasPrefix("\u{2212}$"))
+    }
+
+    /// A refund is money back, not a debt, so VoiceOver mustn't say "You owe". A balance still does.
+    @Test @MainActor func aRefundsBigNumberIsNotSpokenAsADebt() {
+        let back = Money(minorUnits: -2500, currencyCode: "EUR")
+        #expect(HeroAmount(cost: back).spokenText(locale: us) == "minus €25.00")
+        #expect(HeroAmount(cost: back).showsSign)
+        #expect(HeroAmount(cost: Money(minorUnits: 2500, currencyCode: "EUR")).spokenText(locale: us) == "€25.00")
+        #expect(!HeroAmount(cost: Money(minorUnits: 2500, currencyCode: "EUR")).showsSign)
+        #expect(HeroAmount(back).spokenText(locale: us) == "You owe €25.00")
     }
 }

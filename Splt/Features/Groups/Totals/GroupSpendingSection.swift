@@ -16,20 +16,21 @@ struct GroupSpendingSection: View {
             Section {
                 GroupPaperNote("Spending appears once the group has expenses.")
             }
+            .raisedSection()
         } else {
             let summary = model.spending(in: range)
             let buckets = summary.buckets
             let isMixed = buckets.count > 1
             Section {
                 hero(summary)
-                    .listRowInsets(EdgeInsets(top: 14, leading: 20, bottom: 8, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                    .paperRow()
             }
+            .raisedSection()
             if buckets.isEmpty {
                 Section {
                     GroupPaperNote("Nothing was spent in this period.")
                 }
+                .raisedSection()
             }
             ForEach(buckets) { bucket in
                 monthSection(bucket, months: summary.months, isMixed: isMixed)
@@ -78,7 +79,7 @@ struct GroupSpendingSection: View {
                     SectionHeader("By month · your share")
                 }
             }
-            .padding(.horizontal, Depth.pageMargin + 4)
+            .paperHeader()
         }
         .raisedSection()
     }
@@ -109,7 +110,7 @@ struct GroupSpendingSection: View {
                         SectionHeader("Paid by person · whole group")
                     }
                 }
-                .padding(.horizontal, Depth.pageMargin + 4)
+                .paperHeader()
             }
             .raisedSection()
         }
@@ -140,7 +141,7 @@ struct GroupSpendingSection: View {
                         SectionHeader("By category · your share")
                     }
                 }
-                .padding(.horizontal, Depth.pageMargin + 4)
+                .paperHeader()
             }
             .raisedSection()
         }
@@ -153,10 +154,7 @@ struct GroupSpendingSection: View {
                     Text("Watch the Recap")
                         .foregroundStyle(Ink.text)
                     Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Ink.tertiary)
-                        .accessibilityHidden(true)
+                    RowChevron()
                 }
                 .contentShape(Rectangle())
             }

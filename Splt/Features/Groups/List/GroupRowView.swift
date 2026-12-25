@@ -18,7 +18,7 @@ struct GroupRowView: View {
                     balance(lines)
                 }
             } else {
-                HStack(spacing: 14) {
+                HStack(spacing: 12) {
                     glyph
                     details
                     Spacer(minLength: 8)
@@ -33,10 +33,11 @@ struct GroupRowView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(summary.group.name)
-                .font(.headline)
+                .font(.body)
+                .foregroundStyle(Ink.text)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             Text("^[\(summary.memberCount) member](inflect: true)")
-                .font(.subheadline)
+                .font(.footnote)
                 .foregroundStyle(Ink.secondary)
         }
     }
