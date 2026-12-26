@@ -1,6 +1,6 @@
 # join.splt-app.com
 
-The address new invite links use: `https://join.splt-app.com/#<invite>`. It is a few static files and is not live yet.
+The address new invite links use: `https://join.splt-app.com/#<invite>`. It is a few static files.
 
 - With a version of Splt that claims this address, tapping an invite opens the app.
 - Without Splt, or with an older version, `index.html` forwards to `https://splt-app.com/b/#<invite>`, the invite page. The part after the `#` is never sent to a server.
