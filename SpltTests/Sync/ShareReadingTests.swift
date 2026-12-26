@@ -902,9 +902,11 @@ struct ShareReadingTests {
 
     @Test func aGroupOfYourOwnRecordsNothing() throws {
         let owner = try Owner()
+        // the people in the group are still waiting to be sent
+        let waiting = try owner.device.tracker.pendingChanges()
         try owner.coordinator.fetchEnded(scope: .privateDatabase)
         try owner.coordinator.fetchEnded(scope: .sharedDatabase)
-        #expect(try owner.device.tracker.pendingChanges().isEmpty)
+        #expect(try owner.device.tracker.pendingChanges() == waiting)
     }
 
     @Test func aRecordedJoinDoesNotMakeALaterLinkAskWhoTheyAre() throws {
