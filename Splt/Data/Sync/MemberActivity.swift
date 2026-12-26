@@ -47,6 +47,15 @@ struct MemberActivity {
         return active
     }
 
+    /// The date for a row that says `person` has the group, or nil when a row of their own already says so
+    /// for the share made at `created`. It is never earlier than that share or their last removal, so the
+    /// row counts even when this phone's clock is behind, and is not written again.
+    func dateToRecordJoin(of person: PersonID, in group: GroupID, shareCreatedAt created: Date?, now: Date) throws -> Date? {
+        guard try active(among: [person], in: group, after: Self.cutoff(forShareCreatedAt: created)).isEmpty else { return nil }
+        let removal = try latestRemovals(in: group)[person]?.addingTimeInterval(1)
+        return [now, created, removal].compactMap { $0 }.max()
+    }
+
     /// When the person's newest row in the group was written. Only its actor and date are read, so a
     /// row of a kind this version does not know counts too.
     private func latestRow(by person: PersonID, in group: GroupID) throws -> Date? {

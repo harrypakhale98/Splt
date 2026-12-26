@@ -28,6 +28,8 @@ struct GroupActivityText {
             // someone who adds themselves joined, as ChangeMessages says it too
             if id == entry.actorID { return String(localized: "\(actor) joined the group") }
             return String(localized: "\(actor) added \(member(id))")
+        case .memberJoined:
+            return String(localized: "\(actor) joined the group")
         case .memberRemoved(let id):
             if id == entry.actorID { return String(localized: "\(actor) left the group") }
             return String(localized: "\(actor) removed \(member(id))")

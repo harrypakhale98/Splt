@@ -41,6 +41,13 @@ struct PersonDeletionTests {
         #expect(record.pendingOperation == .delete)
     }
 
+    @Test func someoneWhoOnlyJoinedAGroupAndWasTakenOffCanBeDeleted() throws {
+        let (fixture, hana) = try scene { fixture, hana in
+            try fixture.services.environment.log(.memberJoined, groupID: fixture.group.id, actor: hana.id)
+        }
+        #expect(try fixture.services.people.canDelete(hana.id))
+    }
+
     @Test func someoneTakenOffAGroupAgainCanBeDeleted() throws {
         let (fixture, hana) = try scene()
         #expect(try fixture.services.people.canDelete(hana.id))

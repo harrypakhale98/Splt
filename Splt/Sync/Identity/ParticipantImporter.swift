@@ -94,6 +94,27 @@ struct ParticipantImporter {
         return true
     }
 
+    /// Leaves a row of this person's own in a group someone else shared, unless one is there already
+    /// (`ActivityEvent.memberJoined`). iCloud's share does not always list everyone who joined with its
+    /// link, and someone who was on the member list before they joined changes nothing there by joining.
+    /// Without this, the phone of whoever shared the group would say they haven't joined until they
+    /// change something. Only for someone the group lists, once a whole fetch has brought its activity.
+    /// Returns true when a row was written.
+    @discardableResult
+    func recordJoin(ofMe userRecordName: String, inZone zoneName: String, shareCreatedAt: Date?) throws -> Bool {
+        guard let groupID = UUID(uuidString: zoneName).map(GroupID.init(rawValue:)),
+              let group = try services.groups.group(id: groupID) else { return false }
+        let me = CloudIdentity.personID(forUserRecordName: userRecordName)
+        guard group.memberIDs.contains(me) else { return false }
+        let environment = services.environment
+        guard let date = try MemberActivity(context: environment.context).dateToRecordJoin(
+            of: me, in: groupID, shareCreatedAt: shareCreatedAt, now: environment.now()
+        ) else { return false }
+        try environment.log(.memberJoined, groupID: groupID, actor: me, at: date)
+        try environment.save()
+        return true
+    }
+
     /// How the group here came to list this person, as far as its activity says.
     enum Listing: Equatable {
         /// Not listed, or listed through their own join, on this device or another of theirs, or nothing

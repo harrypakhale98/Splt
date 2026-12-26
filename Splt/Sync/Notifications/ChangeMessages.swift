@@ -129,7 +129,7 @@ enum ChangeMessages {
     private static func sentence(for entry: ActivityEntry, actor: String, names: Names) -> String? {
         let place = entry.groupID.flatMap(names.group).flatMap { $0.isEmpty ? nil : $0 }
         switch entry.event {
-        case .groupCreated:
+        case .groupCreated, .memberJoined:
             return nil
         case .reminderSent(let recipient, _) where recipient != names.me || names.me == nil:
             // only the person it was for hears about it; the rest of the group syncs it silently

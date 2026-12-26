@@ -25,7 +25,7 @@ enum ActivityDestination {
             let other = entry.actorID == me ? recipient : entry.actorID
             if let other, other != me, group?.kind != .friend { return .friend(other.rawValue) }
             return groupRoute(entry, group, me: me)
-        case .groupCreated, .groupRenamed, .groupArchived, .groupRestored, .expensesImported:
+        case .groupCreated, .groupRenamed, .groupArchived, .groupRestored, .expensesImported, .memberJoined:
             return groupRoute(entry, group, me: me)
         }
     }
