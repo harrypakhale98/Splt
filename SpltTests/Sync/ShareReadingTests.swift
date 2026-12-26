@@ -1,6 +1,7 @@
 import CloudKit
 import Foundation
 import SpltCore
+import SwiftData
 import Testing
 @testable import Splt
 
@@ -769,6 +770,22 @@ struct ShareReadingTests {
             get throws { try #require(try device.services.groups.group(id: owner.group)).memberIDs }
         }
 
+        /// The rows on this phone that say Casey has the group.
+        var recordedJoins: [ActivityRecord] {
+            get throws {
+                try device.services.environment.context.fetch(FetchDescriptor<ActivityRecord>())
+                    .filter { $0.kindRaw == ActivityKind.memberJoined.rawValue && $0.actorID == casey.rawValue && $0.deletedAt == nil }
+            }
+        }
+
+        /// The group's share as this phone is handed it, made by iCloud at `createdAt`.
+        func fetchShare(createdAt: Date) throws {
+            coordinator.participants = { _ in [participant("_me", owner: true), participant(nil, current: true)] }
+            coordinator.shareCreatedAt = { _ in createdAt }
+            try coordinator.fetchedRecords(modifications: [CKShare(recordZoneID: zone)], deletions: [])
+            try coordinator.fetchEnded(scope: .sharedDatabase)
+        }
+
         /// The app around the coordinator, wired as `SyncRuntime` wires its engine, with what it opened.
         func runtime(arrivalWindow: Duration = .seconds(60)) -> (SyncRuntime, Recorder<GroupID>) {
             let services = device.services
@@ -812,6 +829,91 @@ struct ShareReadingTests {
         // later changes are ordinary ones
         try invited.fetch()
         #expect(invited.events.values == ["known", "member", "member"])
+    }
+
+    // MARK: Recording a join
+
+    /// The owner had already added Casey, so joining changes nothing in the group, and iCloud does not
+    /// list Casey as having accepted. The row Casey's phone leaves is all that says they have it.
+    @Test func joiningAGroupThatAlreadyListsYouTellsTheOwner() throws {
+        let invited = try Invited(listed: .byTheOwner)
+        let owner = invited.owner
+        let casey = try owner.person("_casey")
+        try owner.fetchShare(ownerAndSam)
+        #expect(owner.store.status(of: casey, in: owner.group) == .notJoinedYet)
+
+        try invited.coordinator.joined(zoneName: invited.zone.zoneName)
+        try invited.fetch()
+        let row = try #require(try invited.recordedJoins.first)
+        #expect(try invited.device.tracker.pendingChanges().contains { $0.recordName == row.recordName })
+        #expect(try invited.device.adapter.collectOutgoing().saves.contains(CKRecord.ID(recordName: row.recordName, zoneID: invited.zone)))
+
+        try owner.fetchRow(by: invited.casey, .memberJoined)
+        #expect(owner.store.status(of: casey, in: owner.group) == .unknown)
+        #expect(owner.store.waiting(among: [casey], in: owner.group).isEmpty)
+    }
+
+    @Test func aJoinIsRecordedOnce() throws {
+        let invited = try Invited(listed: .byTheOwner)
+        try invited.coordinator.joined(zoneName: invited.zone.zoneName)
+        try invited.fetch(ends: false) { $0 }
+        // a page may still bring a row of their own
+        #expect(try invited.recordedJoins.isEmpty)
+        try invited.fetch()
+        try invited.fetch()
+        try invited.coordinator.fetchEnded(scope: .sharedDatabase)
+        #expect(try invited.recordedJoins.count == 1)
+    }
+
+    /// Someone who joined with an earlier version is recorded by the first whole fetch, with no link opened.
+    @Test func aJoinFromBeforeThisVersionIsRecordedToo() throws {
+        let invited = try Invited(listed: .sinceTheGroupWasMade)
+        try invited.fetch()
+        #expect(try invited.recordedJoins.count == 1)
+    }
+
+    @Test func someoneWithAChangeOfTheirOwnNeedsNoRow() throws {
+        // their join put them on the member list, which is a row of their own
+        for listed in [Invited.Listed.no, .byTheirOtherDevice] {
+            let invited = try Invited(listed: listed)
+            try invited.coordinator.joined(zoneName: invited.zone.zoneName)
+            try invited.fetch()
+            #expect(try invited.members.contains(invited.casey))
+            #expect(try invited.recordedJoins.isEmpty)
+        }
+    }
+
+    /// What they did under the old share says nothing about the new one. The new share is dated ahead of
+    /// this phone's clock, and the row still counts, so it is not written with every fetch.
+    @Test func aGroupSharedAnewIsRecordedAgain() throws {
+        let invited = try Invited(listed: .byTheOwner)
+        try invited.fetch()
+        let first = try #require(try invited.recordedJoins.first)
+        try invited.fetchShare(createdAt: first.createdAt)
+        #expect(try invited.recordedJoins.count == 1)
+
+        let anew = first.createdAt.addingTimeInterval(100_000)
+        try invited.fetchShare(createdAt: anew)
+        try invited.coordinator.fetchEnded(scope: .sharedDatabase)
+        let dates = try invited.recordedJoins.map(\.createdAt)
+        #expect(dates.count == 2)
+        #expect(dates.contains { $0 >= anew })
+    }
+
+    @Test func aGroupOfYourOwnRecordsNothing() throws {
+        let owner = try Owner()
+        try owner.coordinator.fetchEnded(scope: .privateDatabase)
+        try owner.coordinator.fetchEnded(scope: .sharedDatabase)
+        #expect(try owner.device.tracker.pendingChanges().isEmpty)
+    }
+
+    @Test func aRecordedJoinDoesNotMakeALaterLinkAskWhoTheyAre() throws {
+        let invited = try Invited(listed: .sinceTheGroupWasMade)
+        try invited.fetch()
+        #expect(try invited.recordedJoins.count == 1)
+        try invited.coordinator.joined(zoneName: invited.zone.zoneName)
+        try invited.coordinator.fetchEnded(scope: .sharedDatabase)
+        #expect(invited.events.values.contains("known"))
     }
 
     @Test func someoneTheGroupDidNotListIsAddedAndMayStillBeAsked() throws {

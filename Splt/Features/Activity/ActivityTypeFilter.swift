@@ -36,7 +36,8 @@ enum ActivityTypeFilter: String, CaseIterable, Identifiable, Sendable {
         case .expenses: [.expenseAdded, .expenseEdited, .expenseDeleted, .expenseRestored, .expensesImported].contains(kind)
         case .payments: [.paymentRecorded, .paymentUndone, .reminderSent].contains(kind)
         case .comments: kind == .commentAdded
-        case .groups: [.groupCreated, .groupRenamed, .groupArchived, .groupRestored, .memberAdded, .memberRemoved].contains(kind)
+        case .groups:
+            [.groupCreated, .groupRenamed, .groupArchived, .groupRestored, .memberAdded, .memberRemoved, .memberJoined].contains(kind)
         }
     }
 }
@@ -45,7 +46,7 @@ extension ActivityKind {
     var symbol: String {
         switch self {
         case .groupCreated, .groupRenamed, .groupArchived, .groupRestored: "person.3"
-        case .memberAdded: "person.badge.plus"
+        case .memberAdded, .memberJoined: "person.badge.plus"
         case .memberRemoved: "person.badge.minus"
         case .expenseAdded: "plus.circle"
         case .expenseEdited: "pencil.circle"

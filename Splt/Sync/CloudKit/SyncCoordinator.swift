@@ -94,16 +94,35 @@ final class SyncCoordinator {
 
     /// Every page of a fetch in `scope` has been applied, so a removal that was on its way has arrived,
     /// and so has every row that says who added whom.
-    /// Shared groups waiting on it are settled now; each one leaves the list once it is.
+    /// Shared groups waiting on it are settled now; each one leaves the list once it is. Then every group
+    /// this person joined gets a row that says so, if it has none.
     func fetchEnded(scope: DatabaseScope) throws {
-        guard scope == .sharedDatabase, let user = userRecordName,
-              let zones = adapter.metadata.membershipAfterFetch, !zones.isEmpty else { return }
-        for zone in zones.sorted() {
+        guard scope == .sharedDatabase, let user = userRecordName else { return }
+        let waiting = adapter.metadata.membershipAfterFetch ?? []
+        for zone in waiting.sorted() {
             if adapter.metadata.isKnown(zoneName: zone) { try settleMembership(of: user, inZone: zone) }
             adapter.updateMetadata { $0.membershipAfterFetch?.remove(zone) }
         }
-        adapter.updateMetadata { if $0.membershipAfterFetch?.isEmpty == true { $0.membershipAfterFetch = nil } }
-        try reconcile()
+        if !waiting.isEmpty {
+            adapter.updateMetadata { if $0.membershipAfterFetch?.isEmpty == true { $0.membershipAfterFetch = nil } }
+        }
+        let recorded = recordJoins(of: user)
+        if recorded || !waiting.isEmpty { try reconcile() }
+    }
+
+    /// Records in each group someone else shared that this person has it (`ParticipantImporter.recordJoin`).
+    /// Runs after every whole fetch, so people who joined before this version are recorded too. One that
+    /// fails is tried again with the next fetch, so it never stops the sync. Returns true when any was.
+    private func recordJoins(of user: String) -> Bool {
+        let metadata = adapter.metadata
+        let importer = ParticipantImporter(services: services)
+        var recorded = false
+        for (zone, info) in metadata.zones.sorted(by: { $0.key < $1.key })
+        where info.scope == .sharedDatabase && !metadata.isDetached(zoneName: zone) && metadata.pendingLeaves?.contains(zone) != true {
+            let created = metadata.shareReadings?[zone]?.createdAt
+            if (try? importer.recordJoin(ofMe: user, inZone: zone, shareCreatedAt: created)) == true { recorded = true }
+        }
+        return recorded
     }
 
     private func settleMembership(of user: String, inZone zone: String, waitsForFetch: Bool = false) throws {

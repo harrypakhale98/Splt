@@ -119,6 +119,10 @@ struct ChangeMessagesTests {
         PaymentReference(id: PaymentID(), payer: payer, receiver: receiver, amount: Money(minorUnits: 2_000, currencyCode: "USD"))
     }
 
+    @Test func nobodyIsToldThatAPhoneRecordedItsJoin() {
+        #expect(ChangeMessages.contents(for: [activity(.memberJoined)], names: names, now: now).isEmpty)
+    }
+
     @Test func aMessageSaysWhatActivitySays() {
         var names = names
         // a friend's direct group is never named, so the whole line is Activity's

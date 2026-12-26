@@ -101,6 +101,16 @@ struct ActivityRepositoryTests {
         #expect(try fixture.services.activity.unreadCount() == 0)
     }
 
+    /// It only tells the phone of whoever shared the group that they have it.
+    @Test func aRowThatOnlySaysSomeoneHasTheGroupIsNeverShown() throws {
+        let fixture = try Fixture()
+        let shown = try fixture.services.activity.entries(limit: 10).count
+        try receive(.memberJoined, in: fixture)
+        try receive(.memberJoined, in: fixture, from: fixture.me.id)
+        #expect(try fixture.services.activity.entries(limit: 10).count == shown)
+        #expect(try fixture.services.activity.unreadCount() == 0)
+    }
+
     @Test func whatYouDidOnAnotherDeviceArrivesRead() throws {
         let fixture = try Fixture()
         try receive(.groupRenamed(from: "Flat", to: "Home"), in: fixture, from: fixture.me.id)

@@ -18,15 +18,15 @@ extension SwiftDataPersonRepository {
     }
 
     /// Whether naming someone in this record keeps them. A deleted expense and an undone payment do, since
-    /// both can be put back. In the activity, being added to a group or taken off it doesn't: that is all a
-    /// name added by mistake leaves behind. A reminder they were sent, or anything they did, does.
+    /// both can be put back. In the activity, being added to a group, joining it or being taken off it doesn't:
+    /// that is all a name added by mistake leaves behind. A reminder they were sent, or anything they did, does.
     private static func countsAsShared(_ record: any SyncTracked) -> Bool {
         switch record {
         case is ExpenseRecord, is PaymentRecord:
             return true
         case let entry as ActivityRecord:
             let kind = ActivityKind(rawValue: entry.kindRaw)
-            return entry.deletedAt == nil && kind != .memberAdded && kind != .memberRemoved
+            return entry.deletedAt == nil && kind != .memberAdded && kind != .memberJoined && kind != .memberRemoved
         default:
             return record.deletedAt == nil
         }

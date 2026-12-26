@@ -34,6 +34,7 @@ enum ActivityKind: String, Hashable, Sendable, Codable, CaseIterable {
     case commentAdded
     case expensesImported
     case reminderSent
+    case memberJoined
 }
 
 /// Something that happened in a group, with the details needed to describe it.
@@ -55,6 +56,11 @@ enum ActivityEvent: Hashable, Sendable, Codable {
     /// Someone asked `to` to pay them back what they owe in this group, one amount per currency.
     /// Version 1.0 can't read it and leaves the row out of its feed.
     case reminderSent(to: PersonID, amounts: [Money])
+    /// The person whose phone wrote this row has the group on it. Written for someone who was already on
+    /// the member list when they joined, since joining changes nothing else there. Nobody is shown it: it
+    /// only tells the phone of whoever shared the group that they have it (`MemberActivity`). Versions
+    /// that can't read it leave the row out of their feed.
+    case memberJoined
 
     var kind: ActivityKind {
         switch self {
@@ -73,6 +79,7 @@ enum ActivityEvent: Hashable, Sendable, Codable {
         case .commentAdded: .commentAdded
         case .expensesImported: .expensesImported
         case .reminderSent: .reminderSent
+        case .memberJoined: .memberJoined
         }
     }
 }

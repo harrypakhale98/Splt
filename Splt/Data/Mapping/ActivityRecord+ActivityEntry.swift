@@ -18,10 +18,14 @@ extension ActivityEntry {
 
 extension ActivityEntry {
     /// A reminder is between the person who sent it and the one it was for. It syncs to the whole
-    /// group, as every activity row does, but the others never see it.
+    /// group, as every activity row does, but the others never see it. A row that only says its writer
+    /// has the group is shown to nobody.
     func isShown(to me: PersonID?) -> Bool {
-        guard case .reminderSent(let recipient, _) = event else { return true }
-        return me != nil && (actorID == me || recipient == me)
+        switch event {
+        case .reminderSent(let recipient, _): me != nil && (actorID == me || recipient == me)
+        case .memberJoined: false
+        default: true
+        }
     }
 }
 
