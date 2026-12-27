@@ -159,6 +159,42 @@ struct InAppReminderTests {
         #expect(text.sentence(for: ActivityEntry(actorID: me, event: .reminderSent(to: sam, amounts: amount))) == "You reminded Sam about $12.00")
     }
 
+    /// Its amount is what is owed in one group, while a message or a reminder for yourself gives the total.
+    @Test func aReminderNamesTheGroupItsAmountIsFor() throws {
+        let (fixture, sam) = try samOwesMe()
+        let direct = SplitGroup(name: "Sam", currencyCode: "USD", kind: .friend, memberIDs: [fixture.me.id, sam.id])
+        try fixture.services.groups.create(direct)
+        let context = fixture.services.environment.context
+        func add(_ actor: Person, to recipient: Person, in group: SplitGroup) throws -> ActivityEntry {
+            let entry = ActivityEntry(
+                groupID: group.id, actorID: actor.id, event: .reminderSent(to: recipient.id, amounts: [usdAmount(1_500)])
+            )
+            context.insert(ActivityRecord(entry))
+            try fixture.services.environment.save()
+            return entry
+        }
+        let mine = try add(fixture.me, to: sam, in: fixture.group)
+        let theirs = try add(sam, to: fixture.me, in: fixture.group)
+        let between = try add(sam, to: fixture.me, in: direct)
+
+        let english = Locale(identifier: "en_US")
+        let all = ActivityModel(services: fixture.services, calendar: calendar, leftGroups: isolatedLeftGroups())
+        #expect(all.text(for: mine, locale: english) == "You reminded Sam about $15.00 in Flat")
+        #expect(all.text(for: theirs, locale: english) == "Sam reminded you: you owe $15.00 in Flat")
+        // a friend's one-to-one group is never named
+        #expect(all.text(for: between, locale: english) == "Sam reminded you: you owe $15.00")
+        // the line under the row doesn't say the group again, as it does for other rows
+        #expect(all.groupName(for: mine) == nil)
+        let expense = try #require(all.entries.first { $0.event.kind == .expenseAdded })
+        #expect(all.groupName(for: expense) == "Flat")
+
+        // on the group's own screen every row is about that group
+        let one = ActivityModel(
+            services: fixture.services, onlyGroup: fixture.group.id, calendar: calendar, leftGroups: isolatedLeftGroups()
+        )
+        #expect(one.text(for: theirs, locale: english) == "Sam reminded you: you owe $15.00")
+    }
+
     @Test func paymentsFilterShowsReminders() {
         #expect(ActivityTypeFilter.payments.includes(.reminderSent))
         #expect(!ActivityTypeFilter.expenses.includes(.reminderSent))

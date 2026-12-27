@@ -258,20 +258,8 @@ struct BalanceOrbitView: View {
                     .accessibilityHint("Opens settle up")
             }
             ForEach(board.nodes) { node in
-                Button(accessibleDescription(of: node)) { focus.toggle(node.id) }
+                Button(board.spoken(node, locale: locale)) { focus.toggle(node.id) }
             }
-        }
-    }
-
-    private func accessibleDescription(of node: OrbitNode) -> String {
-        let name = node.isMe ? String(localized: "You") : node.name
-        // the same figure the middle shows when the person is focused
-        let center = board.center(for: .person(node.id))
-        let amount = MoneyFormatting.magnitudeString(center.amount, locale: locale)
-        switch center.kind {
-        case .owed: return String(localized: "\(name), is owed \(amount)")
-        case .owes: return String(localized: "\(name), owes \(amount)")
-        case .settled, .toSettle: return String(localized: "\(name), settled up")
         }
     }
 }

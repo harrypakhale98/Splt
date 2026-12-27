@@ -169,6 +169,8 @@ private struct TransferRow: View {
         Button(action: onTap) {
             HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
                 AvatarView(name: avatarName, id: debt.debtor, members: members, size: 28)
+                    // the sentence beside it says who this is
+                    .accessibilityHidden(true)
                 if typeSize.isAccessibilitySize {
                     // the sentence and the amount each get the full width rather than squeezing side by side
                     VStack(alignment: .leading, spacing: 4) {

@@ -54,8 +54,22 @@ struct NaturalSearchParserTests {
         #expect(parser().parse("taxi last month").period == day(2026, 5, 1)..<day(2026, 6, 1))
         #expect(parser().parse("taxi this month").period == day(2026, 6, 1)..<day(2026, 7, 1))
         #expect(parser().parse("gifts last year").period == day(2025, 1, 1)..<day(2026, 1, 1))
-        #expect(parser().parse("spent last 10 days").period == day(2026, 6, 5)..<day(2026, 6, 16))
-        #expect(parser().parse("past 2 weeks").period == day(2026, 6, 1)..<day(2026, 6, 16))
+        #expect(parser().parse("spent last 10 days").period == day(2026, 6, 6)..<day(2026, 6, 16))
+        #expect(parser().parse("past 2 weeks").period == day(2026, 6, 2)..<day(2026, 6, 16))
+        #expect(parser().parse("past 1 day").period == day(2026, 6, 15)..<day(2026, 6, 16))
+        // months aren't counted in days: from the same date
+        #expect(parser().parse("last 3 months").period == day(2026, 3, 15)..<day(2026, 6, 16))
+    }
+
+    /// Today is one of the thirty in both places, so the same words never find different expenses.
+    @Test func last30DaysAreTheOnesAGroupFiltersBy() throws {
+        var filter = ExpenseFilter()
+        filter.period = .last30Days
+        let days = try #require(filter.dateRange(now: now, calendar: calendar))
+        #expect(days == day(2026, 5, 17)..<day(2026, 6, 16))
+        for words in ["last 30 days", "past 30 days", "previous 30 days"] {
+            #expect(parser().parse(words).period == days, "\(words)")
+        }
     }
 
     @Test func thisAndLastWeekFollowTheCalendar() throws {

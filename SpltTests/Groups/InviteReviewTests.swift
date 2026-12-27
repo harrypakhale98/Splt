@@ -64,7 +64,9 @@ struct DirectGroupTests {
                 expenses: [], balances: nil, includesExpenses: false, now: fixture.clock.start, replyToken: nil, share: .notShared
             )
         }
+        // the page shows "Shared expenses" for it, and knows it by the sender's name
         #expect(shared(direct).groupName == "Me")
+        #expect(shared(direct).members.map(\.name).contains("Me"))
         #expect(shared(fixture.group).groupName == "Flat")
         let words = ShareBalanceLinkView.words(for: direct)
         #expect(!words.subject.contains("Sam"))

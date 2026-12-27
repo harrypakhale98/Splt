@@ -539,8 +539,30 @@
     "%@ reminded %@ about %@" : {
 
     },
+    "%@ reminded %@ about %@ in %@" : {
+      "comment" : "Activity: who reminded whom about how much, and the group the amount is for.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ reminded %2$@ about %3$@ in %4$@"
+          }
+        }
+      }
+    },
     "%@ reminded you: you owe %@" : {
 
+    },
+    "%@ reminded you: you owe %@ in %@" : {
+      "comment" : "Activity: a friend's reminder, how much you owe them, and the group the amount is for.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ reminded you: you owe %2$@ in %3$@"
+          }
+        }
+      }
     },
     "%@ removed %@" : {
       "localizations" : {

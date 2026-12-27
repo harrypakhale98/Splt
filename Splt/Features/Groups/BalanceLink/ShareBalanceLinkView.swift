@@ -41,8 +41,8 @@ struct ShareBalanceLinkView: View {
         ))
     }
 
-    /// What the link holds. The page names a one-to-one group after you, as an invite does: it is read by
-    /// the friend the group is stored under.
+    /// What the link holds. A one-to-one group is named after you in it, as in an invite: it is read by the
+    /// friend the group is stored under. The page knows one by that name and calls it Shared expenses.
     static func snapshot(
         group: SplitGroup, me: PersonID?, people: [PersonID: Person], expenses: [Expense], balances: GroupBalances?,
         includesExpenses: Bool, now: Date, replyToken: String?, share: GroupShareState

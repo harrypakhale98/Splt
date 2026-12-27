@@ -108,6 +108,8 @@ struct ChangeMessagesTests {
             (.groupRestored, "Sam restored Lisbon"),
             (.groupRenamed(from: "A", to: "B"), "Sam renamed A to B"),
             (.expensesImported(expenses: 5, payments: 1), "Sam imported 5 expenses and 1 payment in Lisbon"),
+            // the amount is what you owe in that group, so it is named once, right after it
+            (.reminderSent(to: me, amounts: [Money(minorUnits: 1_200, currencyCode: "USD")]), "Sam reminded you: you owe $12.00 in Lisbon"),
         ]
         for (event, expected) in events {
             let contents = ChangeMessages.contents(for: [activity(event)], names: names, now: now)

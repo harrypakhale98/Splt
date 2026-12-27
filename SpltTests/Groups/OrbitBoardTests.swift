@@ -88,6 +88,19 @@ struct OrbitBoardTests {
         #expect(board.spoken(board.transfers[0], locale: english) == "Sam Lee owes you $10.00")
     }
 
+    /// The ring draws them like anyone else, so VoiceOver says it, in the words of the Net balances list.
+    @Test func someoneWhoLeftIsSaidToHaveLeft() {
+        let gone = Person(name: "Gus Hill")
+        let board = OrbitBoard(
+            members: [sam, priya, me], me: me.id,
+            nets: [me.id: usdAmount(500), gone.id: usdAmount(-500)],
+            debts: [debt(gone, me, 500)], currencyCode: "USD", extraPeople: [gone.id: gone]
+        )
+        #expect(board.nodes.map { board.spoken($0, locale: english) } == [
+            "You, is owed $5.00", "Sam Lee, settled up", "Priya Nair, settled up", "Gus Hill, left the group, owes $5.00"
+        ])
+    }
+
     @Test func theSummaryCountsPayments() {
         let board = board(debts: [debt(sam, me, 1000), debt(priya, me, 500)])
         #expect(board.summary(locale: english) == "2 payments would settle this group.")

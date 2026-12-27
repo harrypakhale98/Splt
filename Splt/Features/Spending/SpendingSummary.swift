@@ -73,8 +73,9 @@ struct SpendingSummary: Equatable, Sendable {
         lead: String? = nil
     ) -> SpendingSummary {
         let live = expenses.filter { !$0.isDeleted }
-        let months = range.months(now: now, earliest: live.map(\.date).min(), calendar: calendar)
-        guard let first = months.first, let end = calendar.dateInterval(of: .month, for: now)?.end else {
+        let dates = live.map(\.date)
+        let months = range.months(now: now, earliest: dates.min(), latest: dates.max(), calendar: calendar)
+        guard let first = months.first, let last = months.last, let end = calendar.dateInterval(of: .month, for: last)?.end else {
             return SpendingSummary(months: [], buckets: [])
         }
         let monthIndex = Dictionary(uniqueKeysWithValues: months.enumerated().map { ($0.element, $0.offset) })
@@ -82,13 +83,15 @@ struct SpendingSummary: Equatable, Sendable {
         var buckets: [String: Bucket] = [:]
         let target = target?.uppercased()
 
-        // All time lists at most `SpendingRange.mostMonths` months. An expense dated before the first of
-        // them still counts, in that first month, so the figures cover everything the range names.
-        let countsOlder = range == .allTime
-        for expense in live where expense.date < end && (countsOlder || expense.date >= first) {
+        // All time lists at most `SpendingRange.mostMonths` months. An expense dated before the first or after
+        // the last of them still counts, in that month, so the figures cover everything, as the balances do.
+        let countsAll = range == .allTime
+        for expense in live where countsAll || (expense.date >= first && expense.date < end) {
             let index: Int
             if expense.date < first {
                 index = 0
+            } else if expense.date >= end {
+                index = months.count - 1
             } else {
                 guard let month = calendar.dateInterval(of: .month, for: expense.date)?.start,
                       let found = monthIndex[month] else { continue }

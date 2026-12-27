@@ -68,6 +68,8 @@ final class JourneyUITests: XCTestCase {
         let alex = element(labelContaining: "Alex owes", in: app)
         reveal(alex, in: app)
         XCTAssertTrue(alex.label.contains("110.00"), "Alex should owe 110.00, got \(alex.label)")
+        // the avatar beside the sentence is not read out too
+        XCTAssertTrue(alex.label.hasPrefix("Alex owes"), "the row should say the name once, got \(alex.label)")
         let sam = element(labelContaining: "Sam owes", in: app)
         reveal(sam, in: app)
         XCTAssertTrue(sam.label.contains("110.00"), "Sam should owe 110.00, got \(sam.label)")

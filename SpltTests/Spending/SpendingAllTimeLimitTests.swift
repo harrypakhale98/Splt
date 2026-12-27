@@ -70,9 +70,7 @@ struct SpendingAllTimeLimitTests {
             expense(4_000, on: .distantPast, category: .lodging),
             expense(2_000, on: Self.day(1950, 6, 1)),
             expense(6_000, on: Self.day(2024, 3, 9)),
-            expense(10_000, on: Self.day(2026, 11, 2)),
-            // next month is not in any range
-            expense(8_000, on: Self.day(2026, 12, 1))
+            expense(10_000, on: Self.day(2026, 11, 2))
         ], range: .allTime)
         let bucket = try #require(summary.buckets.first)
 
@@ -115,6 +113,64 @@ struct SpendingAllTimeLimitTests {
             #expect(bucket.share == 5_000)
             #expect(bucket.expenseCount == 1)
         }
+    }
+
+    /// The balances, the recap and the PDF count an expense from the day it is added, whatever its date.
+    @Test func allTimeCountsExpensesDatedInLaterMonths() throws {
+        let expenses = [
+            expense(10_000, on: Self.day(2026, 11, 2)),
+            expense(8_000, on: Self.day(2026, 12, 1), category: .lodging),
+            expense(6_000, on: Self.day(2027, 2, 10))
+        ]
+        let summary = make(expenses, range: .allTime)
+        let bucket = try #require(summary.buckets.first)
+        // November to February, each month with its own
+        #expect(summary.months.first == Self.monthStart(2026, 11))
+        #expect(summary.months.last == Self.monthStart(2027, 2))
+        #expect(bucket.months == [5_000, 4_000, 0, 3_000])
+        #expect(bucket.share == 12_000)
+        #expect(bucket.total == 24_000)
+        #expect(bucket.expenseCount == 3)
+        #expect(bucket.categories[.lodging] == 4_000)
+        #expect(bucket.total == GroupTotals.make(expenses: expenses, names: [:]).first?.total.minorUnits)
+
+        // the other periods end with this month
+        for range in [SpendingRange.last12Months, .thisYear, .thisMonth] {
+            let other = make(expenses, range: range)
+            #expect(other.months.last == Self.monthStart(2026, 11))
+            #expect(other.buckets.first?.share == 5_000)
+        }
+    }
+
+    /// The chart opens on this month, not on one still to come.
+    @Test func theChartStartsOnThisMonth() {
+        let months = SpendingRange.allTime.months(
+            now: now, earliest: Self.day(2026, 9, 9), latest: Self.day(2027, 2, 10), calendar: Self.calendar
+        )
+        #expect(months.count == 6)
+        #expect(MonthBars.startingIndex(in: months, now: now) == 2)
+        #expect(MonthBars.startingIndex(in: Array(months.prefix(3)), now: now) == 2)
+        #expect(MonthBars.startingIndex(in: [], now: now) == 0)
+    }
+
+    @Test func anExpenseDatedFarAheadStillCountsInAllTime() throws {
+        for date in [Self.day(9999, 1, 1), .distantFuture, Date(timeIntervalSince1970: TimeInterval(Int64.max))] {
+            let summary = make([
+                expense(6_000, on: Self.day(2026, 9, 9)), expense(10_000, on: Self.day(2026, 11, 2)), expense(4_000, on: date)
+            ], range: .allTime)
+            let bucket = try #require(summary.buckets.first)
+            #expect(summary.months.count == SpendingRange.mostMonths)
+            #expect(summary.months.first == Self.monthStart(2026, 9))
+            #expect(bucket.share == 10_000)
+            #expect(bucket.months.prefix(3) == [3_000, 0, 5_000])
+            // later than the last month listed, so counted in it
+            #expect(bucket.months.last == 2_000)
+        }
+        // with one as far back too, the months still end no earlier than this one
+        let both = make([expense(6_000, on: .distantPast), expense(4_000, on: .distantFuture)], range: .allTime)
+        #expect(both.months.count == SpendingRange.mostMonths)
+        #expect(both.months.last == Self.monthStart(2026, 11))
+        #expect(both.buckets.first?.share == 5_000)
     }
 
     /// The whole screen's model, over a store that holds such an expense.

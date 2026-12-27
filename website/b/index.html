@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MnYrIubblVMTGNHRgk+0+2iEcK+f6mDiNfur10secOY='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-chEocU1WsdsTQEuoVxNbDqffNuT6FhhYPCDA0abmux8='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -260,18 +260,21 @@ function validate(raw) {
     if (!isReplyToken(raw.r)) fail();
     reply = raw.r;
   }
-  const direct = Boolean(join || groupJoin) && isDirect(name, members, sharedBy);
+  const direct = isDirect(name, members, sharedBy);
   // "You" would read as whoever opens the link, so a sender who never chose a name is the sender
   if (sharedBy >= 0 && members[sharedBy].name === NO_NAME) Object.assign(members[sharedBy], { name: "Sender", unnamed: true });
   return { name, trip, currencies, members, transfers, expenses, sharedBy, createdAt, join, groupJoin, reply, direct };
 }
 
-// Whether an invite is for one-to-one expenses, not a group. Those have no name of their own: the app
-// titles the invite with the sender's name, or "Splt" when they never chose one.
+// Whether a link is for one-to-one expenses, not a group. Those have no name of their own: the app
+// titles the link with the sender's name, or "Splt" when they never chose one, and older versions with
+// the friend's. That is how one is told from a group for two.
 function isDirect(title, members, sharedBy) {
-  const named = (member) => title === member.name
-    // the app clips a member's name sooner than a title
-    || (member.name.length > 1 && member.name.endsWith("…") && title.startsWith(member.name.slice(0, -1)));
+  const named = (member) => {
+    // the app takes doubled spaces out of the title only, and clips a member's name sooner than a title
+    const name = member.name.replace(/\s+/g, " ");
+    return title === name || (name.length > 1 && name.endsWith("…") && title.startsWith(name.slice(0, -1)));
+  };
   // a group of three or more is never one-to-one, even one named after somebody in it
   if (members.filter((member) => !member.left).length > 2) return false;
   const sharer = members[sharedBy];
@@ -481,7 +484,7 @@ function buildReply(snapshot, me, input, now) {
     const picked = input.items.map((place) => expense.items[place]);
     // n and l only label the reply in a browser; the app goes by the numbers
     return {
-      v: REPLY_VERSION, r: snapshot.reply, g: snapshot.name, a: me, t: Math.floor(now / 1000),
+      v: REPLY_VERSION, r: snapshot.reply, g: groupTitle(snapshot), a: me, t: Math.floor(now / 1000),
       u: [[me, snapshot.members[me].name]], c: [currency.code, currency.digits],
       m: picked.reduce((sum, item) => sum + item.amount, 0),
       k: "i", x: input.expense, i: input.items, n: expense.title, l: picked.map((item) => item.name)
@@ -493,7 +496,7 @@ function buildReply(snapshot, me, input, now) {
   const label = (member) => (member.unnamed ? "Someone" : member.name);
   const names = Array.from(new Set(mentioned)).sort((a, b) => a - b).map((index) => [index, label(snapshot.members[index])]);
   const reply = {
-    v: REPLY_VERSION, r: snapshot.reply, g: snapshot.name, a: me, t: Math.floor(now / 1000), u: names,
+    v: REPLY_VERSION, r: snapshot.reply, g: groupTitle(snapshot), a: me, t: Math.floor(now / 1000), u: names,
     c: [currency.code, currency.digits], m: input.amount
   };
   if (input.kind === "e") {

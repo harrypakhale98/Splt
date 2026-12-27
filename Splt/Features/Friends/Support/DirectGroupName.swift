@@ -20,7 +20,8 @@ enum DirectGroupName {
 }
 
 extension BalanceSnapshot {
-    /// Names a one-to-one group's page after who sends the link, not after the friend who reads it.
+    /// Names a one-to-one group in a link after who sends it, not after the friend who reads it. The page calls
+    /// every link named after someone in it "Shared expenses" (`isDirect` in `website/b/`), so keep it a name.
     mutating func nameAfterSender(_ me: Person?) {
         groupName = Self.clipped(DirectGroupName.sent(by: me), limit: Self.titleLimit, fallback: "Splt")
     }

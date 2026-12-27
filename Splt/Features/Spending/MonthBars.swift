@@ -88,10 +88,15 @@ struct MonthBars: View {
         .frame(height: Self.chartHeight + 20)
     }
 
-    /// The chosen month, or the latest one.
+    /// The chosen month, or this one.
     private var chosenIndex: Int {
         if let chosen, let offset = months.firstIndex(of: chosen) { return offset }
-        return max(months.count - 1, 0)
+        return Self.startingIndex(in: months, now: Date())
+    }
+
+    /// The latest month that has begun. All time can go on past this month, to expenses dated later.
+    static func startingIndex(in months: [Date], now: Date) -> Int {
+        months.lastIndex { $0 <= now } ?? max(months.count - 1, 0)
     }
 
     private func key(_ month: Date) -> String {

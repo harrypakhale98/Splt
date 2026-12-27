@@ -5,6 +5,9 @@ struct OrbitNode: Identifiable, Equatable {
     var id: PersonID
     var name: String
     var isMe: Bool
+    /// Someone who left the group but is still in a payment. Only VoiceOver says so here; the list beside the
+    /// ring shows it.
+    var hasLeft = false
 
     /// "Maya Chen" becomes "Maya".
     var firstName: String {
@@ -57,11 +60,12 @@ struct OrbitBoard: Equatable {
             ordered.insert(ordered.remove(at: index), at: 0)
         }
         let transfers = debts.filter { $0.amount.currencyCode == currencyCode }.map(OrbitTransfer.init)
-        var known = Set(ordered.map(\.id))
+        let current = Set(ordered.map(\.id))
+        var known = current
         for id in transfers.flatMap({ [$0.debtor, $0.creditor] }) where known.insert(id).inserted {
             ordered.append(extraPeople[id] ?? Person(id: id, name: String(localized: "Someone")))
         }
-        nodes = ordered.map { OrbitNode(id: $0.id, name: $0.name, isMe: $0.id == me) }
+        nodes = ordered.map { OrbitNode(id: $0.id, name: $0.name, isMe: $0.id == me, hasLeft: !current.contains($0.id)) }
         self.transfers = transfers
         self.currencyCode = currencyCode.uppercased()
         self.nets = nets
@@ -135,6 +139,21 @@ struct OrbitBoard: Equatable {
     func spoken(_ transfer: OrbitTransfer, locale: Locale = .current) -> String {
         let amount = MoneyFormatting.magnitudeString(transfer.amount, locale: locale)
         return "\(sentence(for: transfer)) \(amount)"
+    }
+
+    /// A person on the ring and their balance, for VoiceOver. Someone who left is said to have, in the words of
+    /// the Net balances list.
+    func spoken(_ node: OrbitNode, locale: Locale = .current) -> String {
+        let person = node.isMe ? String(localized: "You") : node.name
+        let name = node.hasLeft ? String(localized: "\(person), left the group") : person
+        // the same figure the middle shows when the person is focused
+        let center = center(for: .person(node.id))
+        let amount = MoneyFormatting.magnitudeString(center.amount, locale: locale)
+        switch center.kind {
+        case .owed: return String(localized: "\(name), is owed \(amount)")
+        case .owes: return String(localized: "\(name), owes \(amount)")
+        case .settled, .toSettle: return String(localized: "\(name), settled up")
+        }
     }
 
     /// One description of the whole ring for VoiceOver.

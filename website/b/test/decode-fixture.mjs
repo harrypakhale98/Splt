@@ -1206,7 +1206,7 @@ await check("a sender who never chose a name is never called You", async () => {
   assert.equal((await page$.decodeFragment(pack({ ...unnamed, s: 1 }))).members[0].name, "You");
 });
 
-await check("a one-to-one invite isn't called by anyone's name", async () => {
+await check("a one-to-one invite or balance link isn't called by anyone's name", async () => {
   const pair = { ...replyable, m: [["Maya", 0, 0], ["Leo", 5, 0]], j: [inviteShare, 1, joinID] };
   const titles = (opened) => nodesIn(opened.root).filter((node) => node.tagName === "H1").map((node) => node.textContent);
   // named after the sender, after the friend, after nobody, and with a name the app clipped
@@ -1232,10 +1232,49 @@ await check("a one-to-one invite isn't called by anyone's name", async () => {
   assert.equal((await page$.decodeFragment(pack(three))).direct, false);
   // with someone who left, the two still there are one-to-one
   assert.equal((await page$.decodeFragment(pack({ ...three, m: [["Maya", 0, 0], ["Leo", 5, 0], ["Priya", 10, 0, 1]] }))).direct, true);
-  // a real group, and a balance link, keep their names
+  // a balance link is one too, from any version of the app: named after the sender, the friend or nobody
+  for (const raw of [
+    { ...pair, n: "Maya" }, { ...pair, n: "Leo" }, { ...pair, n: "Splt", m: [["You", 0, 0], ["Leo", 5, 0]] },
+    // typed with two spaces, which the app takes out of the title only
+    { ...pair, n: "Maya Chen", m: [["Maya  Chen", 0, 0], ["Leo", 5, 0]] }
+  ]) {
+    const opened = await openPage("Android", { ...raw, j: undefined });
+    assert.deepEqual(titles(opened), ["Shared expenses"], raw.n);
+    await opened.tap("LLeo");
+    await opened.tap("Add Expense");
+    assert.ok(!opened.text().includes("For " + raw.n + "."), raw.n);
+  }
+  // a real group keeps its name, in an invite and in a balance link
   assert.deepEqual(titles(await openPage("iPhone", inviteOne)), ["Lisbon trip"]);
-  assert.equal((await page$.decodeFragment(pack({ ...pair, n: "Flat" }))).direct, false);
-  assert.equal((await page$.decodeFragment(pack({ ...pair, n: "Leo", j: undefined }))).direct, false);
+  for (const raw of [{ ...pair, n: "Flat" }, { ...pair, n: "Flat", j: undefined }, { ...three, j: undefined }]) {
+    assert.equal((await page$.decodeFragment(pack(raw))).direct, false, raw.n);
+  }
+});
+
+await check("a reply to a one-to-one link isn't called by anyone's name", async () => {
+  const pair = { ...replyable, n: "Maya", m: [["Maya", 0, 0], ["Leo", 5, 0]] };
+  const inputs = [
+    { kind: "p", amount: 500, currency: 0, to: 0 },
+    { kind: "e", title: "Taxi", amount: 500, currency: 0, day: "2026-11-01", payer: 1, participants: [0, 1] }
+  ];
+  const titles = (opened) => nodesIn(opened.root).filter((node) => node.tagName === "H1").map((node) => node.textContent);
+  for (const raw of [pair, { ...pair, j: [inviteShare, 1, joinID] }]) {
+    const snapshot = await page$.decodeFragment(pack(raw));
+    for (const input of inputs) {
+      const reply = page$.buildReply(snapshot, 1, input, Date.UTC(2026, 10, 11));
+      assert.equal(reply.g, "Shared expenses");
+      assert.deepEqual(titles(await openPage("iPhone", "r." + pack(reply))), ["Shared expenses"]);
+    }
+  }
+  const items = { ...pair, e: [["Dinner", "2026-11-08", 0, 5000, [[0, 5000]], [[0, 2000], [1, 3000]]]], i: [[0, [["Soup", 2000, [0]], ["Fish", 3000, [1]]]]] };
+  const picks = page$.buildReply(await page$.decodeFragment(pack(items)), 1, { kind: "i", expense: 0, items: [1] }, Date.UTC(2026, 10, 11));
+  assert.equal(picks.g, "Shared expenses");
+  // one sent before this still opens, called what it was then
+  const old = { ...page$.buildReply(await page$.decodeFragment(pack(pair)), 1, inputs[0], Date.UTC(2026, 10, 11)), g: "Maya" };
+  assert.deepEqual(titles(await openPage("iPhone", "r." + pack(old))), ["Maya"]);
+  // and a group's reply says the group
+  const group = page$.buildReply(await page$.decodeFragment(pack(replyable)), 1, inputs[0], Date.UTC(2026, 10, 11));
+  assert.equal(group.g, "Lisbon trip");
 });
 
 // MARK: Who paid, and who is settled up

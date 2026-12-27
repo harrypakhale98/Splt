@@ -8,6 +8,9 @@ struct GroupActivityText {
     /// The two people of each friend's one-to-one group. Nobody named or created it: it was made for the
     /// first expense with that friend.
     var pairs: [GroupID: [PersonID]] = [:]
+    /// The groups a reminder can name. Its amount is what is owed in that one group, while a message you send
+    /// and a reminder for yourself give the total. A group is left out where something else already says it.
+    var groupNames: [GroupID: String] = [:]
     var locale: Locale = .current
 
     func sentence(for entry: ActivityEntry) -> String {
@@ -56,6 +59,10 @@ struct GroupActivityText {
             return String(localized: "\(actor) imported \(expenses) expenses and \(payments) payments")
         case .reminderSent(let recipient, let amounts):
             let owed = ListFormatter.localizedString(byJoining: amounts.map { MoneyFormatting.magnitudeString($0, locale: locale) })
+            if let place = entry.groupID.flatMap({ groupNames[$0] }), !place.isEmpty {
+                if recipient == currentPerson { return String(localized: "\(actor) reminded you: you owe \(owed) in \(place)") }
+                return String(localized: "\(actor) reminded \(member(recipient)) about \(owed) in \(place)")
+            }
             if recipient == currentPerson { return String(localized: "\(actor) reminded you: you owe \(owed)") }
             return String(localized: "\(actor) reminded \(member(recipient)) about \(owed)")
         }

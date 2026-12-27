@@ -200,14 +200,19 @@ final class ActivityModel {
         }
         if let sentence = sentences[entry.id] { return sentence }
         let pairs = groups.filter { $0.value.kind == .friend }.mapValues(\.memberIDs)
-        let sentence = GroupActivityText(currentPerson: me?.id, names: names, pairs: pairs, locale: locale).sentence(for: entry).drawable
+        // on a group's own screen every row is about that group
+        let groupNames = onlyGroup == nil ? groups.filter { $0.value.kind != .friend }.mapValues(\.name) : [:]
+        let sentence = GroupActivityText(
+            currentPerson: me?.id, names: names, pairs: pairs, groupNames: groupNames, locale: locale
+        ).sentence(for: entry).drawable
         sentences[entry.id] = sentence
         return sentence
     }
 
-    /// The group name to show under a row. Nil for the hidden group behind a friend.
+    /// The group name to show under a row. Nil for the hidden group behind a friend, and for a reminder, whose
+    /// sentence says the group next to its amount.
     func groupName(for entry: ActivityEntry) -> String? {
-        guard let id = entry.groupID, let group = groups[id], group.kind != .friend else { return nil }
+        guard entry.event.kind != .reminderSent, let id = entry.groupID, let group = groups[id], group.kind != .friend else { return nil }
         return group.name
     }
 

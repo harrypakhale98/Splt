@@ -121,20 +121,21 @@ struct NaturalSearchParser {
         return value.start..<value.end
     }
 
-    /// "last 10 days", "past 2 weeks", "past 3 months".
+    /// "last 10 days", "past 2 weeks", "past 3 months". Today is one of the days, and a week is seven of them,
+    /// as in a group's Last 30 Days filter. Months start on today's date that many months back.
     private func readRecent(_ tokens: inout [Token], into filter: inout SearchFilter, startOfToday: Date, tomorrow: Date) -> Bool {
         let all = words(tokens)
         guard all.count >= 3 else { return false }
         for index in 0...(all.count - 3) where ["last", "past", "previous"].contains(all[index]) {
             guard let count = Int(all[index + 1]), count > 0, count <= 3650 else { continue }
-            let unit: Calendar.Component
+            let back: (unit: Calendar.Component, value: Int)
             switch all[index + 2] {
-            case "day", "days": unit = .day
-            case "week", "weeks": unit = .weekOfYear
-            case "month", "months": unit = .month
+            case "day", "days": back = (.day, 1 - count)
+            case "week", "weeks": back = (.day, 1 - count * 7)
+            case "month", "months": back = (.month, -count)
             default: continue
             }
-            guard let start = calendar.date(byAdding: unit, value: -count, to: startOfToday) else { continue }
+            guard let start = calendar.date(byAdding: back.unit, value: back.value, to: startOfToday) else { continue }
             use(&tokens, index..<index + 3)
             filter.period = start..<tomorrow
             return true
