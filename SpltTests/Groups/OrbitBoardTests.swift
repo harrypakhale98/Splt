@@ -97,7 +97,7 @@ struct OrbitBoardTests {
             debts: [debt(gone, me, 500)], currencyCode: "USD", extraPeople: [gone.id: gone]
         )
         #expect(board.nodes.map { board.spoken($0, locale: english) } == [
-            "You, is owed $5.00", "Sam Lee, settled up", "Priya Nair, settled up", "Gus Hill, left the group, owes $5.00"
+            "You're owed $5.00", "Sam Lee, settled up", "Priya Nair, settled up", "Gus Hill, left the group, owes $5.00"
         ])
     }
 

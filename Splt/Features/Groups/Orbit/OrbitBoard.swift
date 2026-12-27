@@ -151,6 +151,11 @@ struct OrbitBoard: Equatable {
         // the same figure the middle shows when the person is focused
         let center = center(for: .person(node.id))
         let amount = MoneyFormatting.magnitudeString(center.amount, locale: locale)
+        // "You" takes its own verb: "You, is owed" is not a sentence
+        if node.isMe, !node.hasLeft {
+            if center.kind == .owed { return String(localized: "You're owed \(amount)") }
+            if center.kind == .owes { return String(localized: "You owe \(amount)") }
+        }
         switch center.kind {
         case .owed: return String(localized: "\(name), is owed \(amount)")
         case .owes: return String(localized: "\(name), owes \(amount)")
