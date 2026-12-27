@@ -28,6 +28,21 @@ struct ExpenseFormCurrencyMemoryTests {
         #expect(!next.isDirty)
     }
 
+    @Test func aFriendsDirectGroupKeepsItsCurrencyButIsNotTheGroupUsedLast() throws {
+        let harness = try ExpenseFormHarness()
+        let direct = SplitGroup(name: "Sam", currencyCode: "USD", kind: .friend, memberIDs: [harness.me, harness.sam])
+        try harness.fixture.services.groups.create(direct)
+        try harness.filledDinner().save()
+        let coffee = harness.newExpense(in: direct.id)
+        coffee.amountText = "8"
+        coffee.title = "Coffee"
+        coffee.changeCurrency(to: "EUR")
+        try coffee.save()
+
+        #expect(harness.newExpense(in: direct.id).currencyCode == "EUR")
+        #expect(harness.defaults.string(forKey: ExpenseFormModel.lastGroupKey) == harness.fixture.group.id.description)
+    }
+
     @Test func anotherGroupKeepsItsOwnCurrency() throws {
         let harness = try ExpenseFormHarness()
         let trip = SplitGroup(name: "Trip", currencyCode: "GBP", memberIDs: [harness.me, harness.priya])

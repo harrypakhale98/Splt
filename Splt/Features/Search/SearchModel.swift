@@ -28,6 +28,7 @@ final class SearchModel {
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let locale: Locale
+    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var observer: ContainerChangeObserver?
     @ObservationIgnored private var refreshScheduled = false
     /// How the model read the current question, kept so a refresh does not have to ask it again.
@@ -60,7 +61,8 @@ final class SearchModel {
         reader: any SearchIntentReader = FoundationModelsSearchReader(),
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .autoupdatingCurrent,
-        locale: Locale = .current
+        locale: Locale = .current,
+        defaults: UserDefaults = .standard
     ) {
         self.services = services
         self.recentStore = recentStore
@@ -70,6 +72,7 @@ final class SearchModel {
         self.now = now
         self.calendar = calendar
         self.locale = locale
+        self.defaults = defaults
         recents = recentStore.queries
         observer = ContainerChangeObserver(container: services.container) { [weak self] in self?.scheduleRefresh() }
     }
@@ -143,7 +146,9 @@ final class SearchModel {
             people = base.people.prefix(limit).filter { !$0.isMe && !blocked.contains($0.id) }
             groups = base.groups.prefix(limit).filter { $0.kind != .friend }
             textMatches = base.expenses
-            let filter = NaturalSearchParser(people: known, now: now(), calendar: calendar, locale: locale).parse(text)
+            let filter = NaturalSearchParser(
+                people: known, now: now(), calendar: calendar, locale: locale, ownCurrency: chosenCurrency
+            ).parse(text)
             if filter.isStructured {
                 apply(filter)
                 if expenses.isEmpty, !textMatches.isEmpty { show(textMatches) }
@@ -174,7 +179,9 @@ final class SearchModel {
         guard text.split(whereSeparator: \.isWhitespace).count >= 3, reader.isAvailable else { return }
         let names = known.filter { !$0.isMe }.map(\.name)
         guard let reading = try? await reader.read(text, names: names), trimmedQuery == text else { return }
-        let filter = SearchIntentValidator(people: known, now: now(), calendar: calendar).filter(from: reading, query: text)
+        let filter = SearchIntentValidator(
+            people: known, now: now(), calendar: calendar, locale: locale, ownCurrency: chosenCurrency
+        ).filter(from: reading, query: text)
         guard filter.isStructured else { return }
         modelReading = (text, filter)
         apply(filter, keeping: textMatches)
@@ -198,7 +205,22 @@ final class SearchModel {
         }
         let matched = Set(found.map(\.id))
         found += kept.filter { !matched.contains($0.id) }
-        show(found.sorted { ($0.date, $0.id) > ($1.date, $1.id) })
+        show(newestFirst(found))
+    }
+
+    /// Newest first, and of expenses with the same date the one added last first, as in every other list. When one
+    /// was added is only looked up for the dates that repeat among those shown.
+    private func newestFirst(_ found: [Expense]) -> [Expense] {
+        let byDate = found.sorted { $0.date > $1.date }
+        guard let last = byDate.prefix(limit).last else { return [] }
+        let repeated = Dictionary(grouping: byDate.prefix { $0.date >= last.date }, by: \.date).values.filter { $0.count > 1 }
+        let added = (try? services.expenses.dateAdded(ids: Set(repeated.joined().map(\.id)))) ?? [:]
+        return byDate.enumerated().sorted { lhs, rhs in
+            let left = lhs.element, right = rhs.element
+            if left.date != right.date { return left.date > right.date }
+            let leftAdded = added[left.id] ?? .distantPast, rightAdded = added[right.id] ?? .distantPast
+            return leftAdded != rightAdded ? leftAdded > rightAdded : lhs.offset < rhs.offset
+        }.map(\.element)
     }
 
     /// Shows as many of the expenses found as the limit allows, newest first.
@@ -216,9 +238,15 @@ final class SearchModel {
         expense.groupID.flatMap { membersByGroup[$0] } ?? []
     }
 
-    /// The currency "over 50" means when the question names none: your own, when a group of yours uses it,
-    /// else the one most of your groups use.
+    /// The Default Currency picked in Settings.
+    private var chosenCurrency: String? {
+        defaults.string(forKey: Preferences.Key.defaultCurrency)?.uppercased()
+    }
+
+    /// The currency "over 50" means when the question names none: the one picked in Settings, else your region's when
+    /// a group of yours uses it, else the one most of your groups use.
     private func amountCurrency(among groups: [SplitGroup]) -> String {
+        if let chosenCurrency { return chosenCurrency }
         let own = locale.currency?.identifier
         let counts = Dictionary(groups.map { ($0.currencyCode.uppercased(), 1) }, uniquingKeysWith: +)
         if let own, counts[own] != nil { return own }

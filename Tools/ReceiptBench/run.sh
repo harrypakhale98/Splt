@@ -16,6 +16,7 @@ xcrun swiftc -swift-version 6 -O -module-name ReceiptBench -I "$out" -L "$out" -
   Splt/Intelligence/Receipts/ReceiptRowParser.swift \
   Splt/Intelligence/Receipts/ReceiptNameRepairer.swift \
   Splt/Intelligence/Support/CurrencyDetector.swift \
+  Shared/Inbox/CurrencySign.swift \
   Splt/Intelligence/Support/MinorUnitParser.swift \
   Splt/Intelligence/Support/TextMatching.swift \
   Splt/Intelligence/Support/OnDeviceModel.swift \

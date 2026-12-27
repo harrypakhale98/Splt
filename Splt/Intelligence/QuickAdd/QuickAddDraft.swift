@@ -34,6 +34,8 @@ enum QuickAddDoubt: Equatable, Sendable {
     case repayment
     /// A percentage or a price per item that could not be worked out into a total.
     case amount
+    /// A price whose currency or decimals can't be told, such as "₿45".
+    case unclearAmount
 
     /// The line the form shows under the title.
     var notice: String {
@@ -42,6 +44,7 @@ enum QuickAddDoubt: Equatable, Sendable {
         case .payer: String(localized: "Check who paid. The note says someone paid, but not clearly who.")
         case .repayment: String(localized: "This looks like money paid back. Record it with Settle Up.")
         case .amount: String(localized: "Check the amount. The note gives a price per item or a percentage.")
+        case .unclearAmount: String(localized: "Check the amount. The note gives a price, but not clearly how much or in which currency.")
         }
     }
 }

@@ -40,7 +40,9 @@ struct KeywordCategoryTable: Sendable {
         var firstSeen: [ExpenseCategoryHint: Int] = [:]
         var position = 0
         for text in texts.compactMap({ $0 }) {
-            var folded = text.foldedWords
+            // the table has "mcdonalds" and "trader joes", however the shop writes its apostrophe
+            var folded = text.replacingOccurrences(of: #"['’](?=s\b)"#, with: "", options: [.regularExpression, .caseInsensitive])
+                .foldedWords
             let joined = " " + folded.joined(separator: " ") + " "
             for (phrase, category) in phrases where joined.contains(" \(phrase) ") {
                 scores[category, default: 0] += 5
@@ -77,7 +79,7 @@ struct KeywordCategoryTable: Sendable {
             "burger", "sushi", "taco", "ramen", "noodle", "curry", "kebab", "sandwich", "snack", "dessert",
             "bbq", "buffet", "diner", "bistro", "cafe", "bakery", "delivery", "food", "eat", "feast",
             "mcdonalds", "kfc", "subway", "chipotle", "dominos", "doordash", "ubereats", "deliveroo",
-            "zomato", "swiggy", "grubhub", "just eat", "pizza hut", "burger king", "taco bell", "wendys",
+            "zomato", "swiggy", "grubhub", "just eat", "uber eats", "pizza hut", "burger king", "taco bell", "wendys",
             "popeyes", "nandos", "ice cream", "biryani", "dosa", "thali", "pasta", "steak", "tapas"
         ]),
         (.groceries, [

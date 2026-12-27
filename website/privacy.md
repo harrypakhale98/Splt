@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
-description: Splt doesn't collect your data. There is no Splt server, no account and no analytics. Your groups stay on your device and in your own iCloud.
-updated: 2026-12-25
+description: Splt doesn't collect your data. There is no Splt server, no account and no analytics. Groups stay on your iPhone and in the iCloud of whoever made them.
+updated: 2026-12-26
 permalink: /privacy
 ---
 # Privacy Policy
@@ -20,7 +20,7 @@ Splt doesn't collect your data. There is no Splt server, no account and no analy
 
 | What | Where it's kept | Who can see it |
 | --- | --- | --- |
-| Groups, expenses, payments and comments | Your iPhone and your own iCloud | You and the people in that group |
+| Groups, expenses, payments and comments | Your iPhone, and the iCloud of whoever made the group | You and the people in that group |
 | Receipt and group photos | The same, with their expense or group | The same |
 | Card payments you catch | One file on your iPhone. They never sync | Only you |
 | Balance links | Inside the link itself | Whoever you send it to |
@@ -34,7 +34,8 @@ Splt doesn't collect your data. There is no Splt server, no account and no analy
 ## Where your data lives
 
 - On your iPhone, in the app's own storage, and in that iPhone's backup if you back it up.
-- In your own iCloud, if you are signed in to iCloud. Splt uses Apple's CloudKit to keep your devices in step and to share a group with the people you invite. This data belongs to your Apple Account and counts against your iCloud storage. We can't see it.
+- In your own iCloud, if you are signed in to iCloud. Splt uses Apple's CloudKit to keep your devices in step and to share a group with the people you invite. A group you made is kept in your iCloud and counts against your storage, including what others add to it. We can't see it.
+- In someone else's iCloud, if they shared the group with you. The whole group is kept there, with what you add to it, and counts against their storage, not yours. It stays there after you leave.
 
 If you turn iCloud off, Splt keeps working and keeps everything on the device.
 
@@ -66,7 +67,7 @@ Version 1.7 and earlier have two more ways to invite. Invite with iCloud sends a
 
 ## Exchange rates
 
-Splt looks up exchange rates from Frankfurter (api.frankfurter.dev), a free service that publishes European Central Bank reference rates. So rates are ready when an expense is in another currency, it fetches the latest rates for your groups' currencies about twice a day while you use it, and a past day's rates when you date an expense in the past. Spending also fetches the rates on the days you shared costs in other currencies, so it can show them in your currency. The request holds a currency code and sometimes a date. It holds no account, no identifier and nothing about your groups. Like any web request, it shows your IP address to that service. Rates are cached on the device. A rate you pin for a group is used for that pair instead of the looked-up one.
+Splt looks up exchange rates from Frankfurter (api.frankfurter.dev), a free service that publishes European Central Bank reference rates. So rates are ready when an expense is in another currency, it fetches the latest rates for your groups' currencies about twice a day. It can do that when you use Splt, and when something wakes Splt in the background, such as a payment it catches or a change from iCloud. It also fetches a past day's rates when you date an expense in the past. Spending also fetches the rates on the days you shared costs in other currencies, so it can show them in your currency. The request holds a currency code and sometimes a date. It holds no account, no identifier and nothing about your groups. Like any web request, it shows your IP address to that service. Rates are cached on the device. A rate you pin for a group is used for that pair instead of the looked-up one.
 
 ## Features that use the device
 
@@ -78,18 +79,18 @@ Splt looks up exchange rates from Frankfurter (api.frankfurter.dev), a free serv
 - **Translation.** Comments are translated with Apple's system translation.
 - **Notifications.** A reminder you set for yourself is a local notification that Splt schedules on your device. A reminder you send a friend with Remind in Splt is saved, with the amounts they owe you, in the groups you share where they owe you, and syncs through iCloud to everyone in those groups, but Splt shows it only to you and that friend. A notice about a friend's change is built on your device after iCloud wakes the app. Splt has no push server.
 - **Your Balance widget.** So the widget can show them whenever you add it, Splt keeps your overall balance and the names and balances of the three friends you have the most money with in storage on your iPhone shared only with Splt's own widgets, and updates it as your balances change. It never leaves the device. iOS hides the amounts and names while the iPhone is locked. While the Face ID lock is on, Splt saves none of it and the widget asks you to open Splt.
-- **Spotlight and Siri.** Group and friend names, and who is in each group, go into the search index on your device so Spotlight and Siri can find them. While the Face ID lock is on, they're left out of that index, and in versions after 1.7, Splt doesn't offer those names to Siri or Shortcuts either. Adding an expense or hearing a balance through Siri needs an unlocked iPhone, and Face ID too while the lock is on. The answer then says the group or friend.
+- **Spotlight and Siri.** Group and friend names, each group's cover photo, and who is in each group go into the search index on your device so Spotlight and Siri can find them. While the Face ID lock is on, they're left out of that index, and in versions after 1.7, Splt doesn't offer those names to Siri or Shortcuts either. Adding an expense or hearing a balance through Siri needs an unlocked iPhone, and Face ID too while the lock is on. The answer then says the group or friend.
 - **Pay with.** When you tap a payment app in Settle Up, Splt opens that app or its website, with the amount, a short note and, if Splt has it, the friend's number or address, where that app accepts them. That is one you picked from Contacts, one you typed in Edit Friend in versions after 1.7, or the one they were invited with in Manage Access, called Invite with iCloud in version 1.7 and earlier. Splt never handles the payment, and what the other app does with it is up to that app.
 
 ## Catch Payments
 
 If you set up a Shortcuts automation, Wallet hands Splt a shop name, an amount and a date. A bank text or an email hands Splt its text. That text, or a screenshot you share to Splt, is read on the device for the same three things.
 
-They wait in To Split in one file on this iPhone, shared only with Splt's own widgets and share extension. They never sync, and Splt never keeps the text or the screenshot. Only an expense you choose to make from one syncs like any other expense. Payments you split or mark Mine are forgotten after 30 days, and waiting ones after 90, the next time Splt catches, splits or marks a payment, and in versions after 1.7, the next time you open it. If that file can't be read, Splt sets a copy of it aside on this iPhone, and in versions after 1.7 deletes the copy 90 days later. Splt never asks for a bank login.
+They wait in To Split in one file on this iPhone, shared only with Splt's own widgets and share extension. They never sync, and Splt never keeps the text or the screenshot. The share extension also reads your Default Currency from storage shared only with Splt, so an amount you type in the share sheet starts in it. Only an expense you choose to make from one syncs like any other expense. Payments you split or mark Mine are forgotten after 30 days, and waiting ones after 90, the next time Splt catches, splits or marks a payment, and in versions after 1.7, the next time you open it. If that file can't be read, Splt sets a copy of it aside on this iPhone, and in versions after 1.7 deletes the copy 90 days later. Splt never asks for a bank login.
 
 Splt also remembers, in the same file, each shop you've split or marked Mine: a simplified form of its name, how often you split it or marked it Mine, the group and category you last used, and whether it's muted. It keeps this after the payments are forgotten. In versions after 1.7, while a shop is muted, Splt also keeps its name as written. That goes when you unmute the shop or split a payment from it.
 
-On the Lock Screen, the To Split widget shows only how many payments are waiting, and the controls show nothing. The Home Screen To Split widget also lists the newest payments with their shop, amount and the group Splt suggests, which iOS hides while the iPhone is locked. While the Face ID lock is on, it shows only the count. All of it is worked out on your device.
+On the Lock Screen, the To Split widget shows only how many payments are waiting, and the controls show nothing. The Home Screen To Split widget also lists the newest payments with their shop, amount and the group or friend Splt suggests. When a trip has payments to wrap up, it shows the trip's name too. iOS hides those details while the iPhone is locked. Splt keeps the names of those groups, friends and trips in storage on your iPhone shared only with its own widgets and share extension. While the Face ID lock is on, the widget shows only the count, and in versions after 1.7, Splt saves none of those names there. All of it is worked out on your device.
 
 ## Exports
 
@@ -97,7 +98,7 @@ Exporting a group as CSV, PDF or JSON creates a file on your device. It goes whe
 
 ## Backups
 
-Back Up Everything, in Account, makes one file with your groups, people, expenses, payments, comments and activity, and your receipt and group photos unless you turn Include Photos off. It also holds the email addresses and phone numbers Splt has for people. It holds no iCloud account details. The file is made on your device and goes only where you save or send it from the share sheet. Splt never uploads it anywhere, so keep it somewhere safe and treat it like any file with your finances in it. Restoring a backup reads the file on your device and adds what it holds to your own groups.
+Back Up Everything, in Account, makes one file with your groups, people, expenses, payments, comments and activity, and your receipt and group photos unless you turn Include Photos off. Deleted expenses and undone payments are in it too, while their group is still in Splt. It also holds the email addresses and phone numbers Splt has for people. It holds no iCloud account details. The file is made on your device and goes only where you save or send it from the share sheet. Splt never uploads it anywhere, so keep it somewhere safe and treat it like any file with your finances in it. Restoring a backup reads the file on your device and adds what it holds to your own groups.
 
 ## Balance links
 
@@ -122,6 +123,10 @@ On an iPhone or iPad, tapping "Get Splt, free" on an invite, or Get Splt under i
 ## Deleting your data
 
 Deleting a group in the app removes it from your devices and your iCloud. Its receipt photos are removed from a device the next time Splt opens there. If you own a shared group, it is removed for everyone in it. To clear everything Splt has stored in iCloud, open Settings, then your name, then iCloud, then Manage Account Storage, choose Splt and delete its data. Your groups then stay on your devices as local copies. Versions after 1.0.0 don't upload them again. Deleting the app removes what it stored on the device.
+
+A group someone else shared with you is in their iCloud, not yours. Leaving it takes it off your devices. The group, and what you added to it, stays with the others and in that person's iCloud. Clearing your own iCloud data or deleting the app doesn't remove it there either. Only the person who shared it can delete it for everyone.
+
+When you delete an expense or undo a payment, it stops counting, but Splt keeps it so it can be restored. It stays on the phones of everyone in the group and in iCloud, with its receipt photo if it has one, until the group is deleted.
 
 In versions after 1.7, you can delete a friend you share nothing with, such as a group, an expense or a payment. Open the friend, then the menu at the top, and tap Delete Friend. That takes them off your friends list.
 

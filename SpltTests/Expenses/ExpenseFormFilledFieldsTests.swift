@@ -218,7 +218,7 @@ struct ExpenseFormFilledFieldsTests {
 
         // the note's day, currency and payer are back, and all three came from the note
         model.undoFill()
-        #expect(model.date == noted)
+        #expect(Calendar.current.isDate(model.date, inSameDayAs: noted))
         #expect(model.currencyCode == "EUR")
         #expect(model.filledFields == [.date, .currency, .payer])
     }

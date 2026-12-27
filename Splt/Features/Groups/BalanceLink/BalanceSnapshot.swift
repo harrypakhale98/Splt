@@ -18,7 +18,8 @@ import SpltCore
 /// The JSON keys, all short to keep links short:
 /// - `v` version, `n` group name, `d` trip days `[start, end]` as `yyyy-MM-dd` (optional)
 /// - `c` currencies `[[code, minor unit digits]]`, the group's own first
-/// - `m` members `[name, color index, paid in the group's currency, 1 if they left]`
+/// - `m` members `[name, color index, paid, 1 if they left]`. What they paid is in the currency the group
+///   screen leads with and never below zero, and only sizes the strip.
 /// - `x` who pays whom `[from, to, minor units, currency index]`
 /// - `e` recent expenses, newest first (optional): `[title, yyyy-MM-dd, currency index, total,
 ///   [[payer, paid]], [[person, share]]]`
@@ -45,6 +46,9 @@ struct BalanceSnapshot: Equatable, Sendable {
     static let itemLimit = 100
     static let nameLimit = 40
     static let titleLimit = 60
+    /// The most UTF-16 units a text may have for each character it may have, here and in a reply. One character
+    /// can carry thousands of combining marks.
+    static let unitsPerCharacter = 20
 
     struct Currency: Equatable, Sendable {
         var code: String
@@ -55,7 +59,8 @@ struct BalanceSnapshot: Equatable, Sendable {
         var name: String
         /// A hue from `PersonPalette`.
         var colorIndex: Int
-        /// What they paid in the group's own currency, which sizes the strip.
+        /// What they paid less what they got back, which sizes the strip and is shown nowhere: in the group's
+        /// own currency, or its biggest one when that has no spending, as on the group's screen. Never below zero.
         var paid: Int64
         /// Someone who left the group but still has money in it.
         var hasLeft = false
@@ -215,12 +220,9 @@ extension BalanceSnapshot {
         let hues = PersonPalette.indices(for: group.memberIDs)
         let groupCode = group.currencyCode
 
-        var paid: [PersonID: Int64] = [:]
-        for expense in live where expense.total.currencyCode == groupCode {
-            for (person, amount) in expense.payers where amount.minorUnits > 0 {
-                paid[person, default: 0] &+= amount.minorUnits
-            }
-        }
+        let spent = GroupTotals.make(expenses: live, names: [:], leadCurrency: groupCode).first?.byPerson ?? []
+        // the page refuses the whole link for an amount below zero or past what its numbers hold
+        let paid = Dictionary(spent.map { ($0.personID, min(max($0.paid.minorUnits, 0), Self.largestPageNumber)) }, uniquingKeysWith: +)
 
         var codes = [groupCode]
         func currency(_ code: String) -> Int {
@@ -237,8 +239,9 @@ extension BalanceSnapshot {
                 hasLeft: !current.contains(id),
                 // Only a link that takes replies needs it, to send people to the app to pick. Being on Splt is
                 // not enough: someone this phone knows has not joined the group cannot open it there, so they
-                // pick on the page. It is the same rule the review uses, so the page never offers picks the
-                // review would refuse (`MemberStatus.picksOnlyInApp`).
+                // pick on the page. The review goes by the same rule (`MemberStatus.picksOnlyInApp`). It still
+                // refuses one kind of pick the page offers: theirs on a receipt another member added, which
+                // only that member's phone could put into the split (`PickSaving`). Links stay that way by choice.
                 usesSplt: replyToken != nil && (id == me || people[id].map { share.status(of: $0).picksOnlyInApp($0) } == true)
             )
         }
@@ -363,15 +366,22 @@ extension BalanceSnapshot {
         return order
     }
 
-    /// Trimmed, on one line and no longer than `limit` characters. Read the way the page reads it, which
-    /// turns control characters into spaces and trims U+FEFF too, so nothing kept here is empty there.
+    /// Trimmed, on one line and no longer than `limit` characters, nor longer in UTF-16 units than a reply takes.
+    /// Read the way the page reads it, which turns control characters into spaces and trims U+FEFF too, so
+    /// nothing kept here is empty there. Nor is it empty in a reply, where marks that can't be seen are taken
+    /// out of a name (`onOneLine`).
     static func clipped(_ text: String?, limit: Int, fallback: String) -> String {
         let flat = (text ?? "").components(separatedBy: .newlines.union(controls)).joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
-        guard !flat.isEmpty else { return fallback }
-        guard flat.count > limit else { return flat }
-        return String(flat.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
+        guard !flat.onOneLine.isEmpty else { return fallback }
+        let units = limit * unitsPerCharacter
+        guard flat.count > limit || flat.utf16.count > units else { return flat }
+        let start = String(flat.prefix(limit - 1)).cut(toUnits: units - 1).trimmingCharacters(in: .whitespaces)
+        return start.onOneLine.isEmpty ? fallback : start + "…"
     }
+
+    /// `Number.MAX_SAFE_INTEGER`, the largest whole number the page takes.
+    private static let largestPageNumber: Int64 = 9_007_199_254_740_991
 
     private static let controls = CharacterSet(charactersIn: Unicode.Scalar(0x00)!...Unicode.Scalar(0x1F)!)
         .union(CharacterSet(charactersIn: "\u{7F}"))

@@ -80,8 +80,27 @@ struct RecapStatsTests {
         let biggest = try #require(result.biggest)
         #expect(biggest.title == "Airbnb")
         #expect(biggest.amount == usdAmount(6000))
-        #expect(biggest.payerName == "Ben")
+        #expect(biggest.payers == [.init(id: ben, name: "Ben")])
         #expect(biggest.category == .lodging)
+        #expect(recapPaidLine(biggest, locale: GroupsTestCalendar.english) == "Paid by Ben on Fri, May 8")
+    }
+
+    /// Everyone who paid is named, or counted, as on the expense's row, in the same order every time.
+    @Test func theBiggestExpenseNamesEveryoneWhoPaid() throws {
+        let cy = PersonID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000C3")!)
+        func line(_ payers: [PersonID: Int64]) throws -> String {
+            let expense = Expense(
+                title: "Airbnb", total: usdAmount(payers.values.reduce(0, +)), date: utcDate(2026, 5, 8),
+                payers: payers.mapValues(usdAmount), split: .equal(participants: [ana, ben])
+            )
+            let result = try #require(stats(trip(), [expense]))
+            let biggest = try #require(result.biggest)
+            return recapPaidLine(biggest, locale: GroupsTestCalendar.english)
+        }
+        #expect(try line([ana: 3000, ben: 3000]) == "Paid by Ana and Ben on Fri, May 8")
+        #expect(try line([ana: 1000, ben: 5000]) == "Paid by Ana and Ben on Fri, May 8")
+        #expect(try line([ana: 2000, ben: 2000, cy: 2000]) == "Paid by 3 people on Fri, May 8")
+        #expect(try line([cy: 6000]) == "Paid by Someone on Fri, May 8")
     }
 
     @Test func theTopPayerHasAWholePercent() throws {

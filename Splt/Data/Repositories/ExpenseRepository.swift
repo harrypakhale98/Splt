@@ -19,6 +19,8 @@ protocol ExpenseRepository {
     /// are left out.
     func deletedExpenses(ids: Set<ExpenseID>) throws -> [Expense]
     func details(id: ExpenseID) throws -> ExpenseDetails?
+    /// When each of these expenses was added, in one query. Ids of no expense are left out.
+    func dateAdded(ids: Set<ExpenseID>) throws -> [ExpenseID: Date]
 
     /// Validates the expense, stores it and writes an activity entry.
     func add(_ expense: Expense, extras: ExpenseExtras) throws

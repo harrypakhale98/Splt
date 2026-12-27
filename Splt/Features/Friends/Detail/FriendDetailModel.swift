@@ -38,7 +38,8 @@ final class FriendDetailModel {
     private(set) var timelineGrouping: ExpenseGrouping = .month
     /// The shared expenses by day or month, newest first.
     private(set) var timeline: [ExpenseSection] = []
-    /// Payments between the two of you, newest first. Undone ones stay in the list.
+    /// Payments between the two of you, newest first, and the one added last first on the same date, as expenses
+    /// are. Undone ones stay in the list.
     private(set) var payments: [Payment] = []
     /// Payments where a change made on this device lost to another device's version, or undid an undo.
     private(set) var paymentNotes: [PaymentID: SyncConflictNotes.Note] = [:]
@@ -121,15 +122,10 @@ final class FriendDetailModel {
 
     private func loadPayments(in groups: [SplitGroup]) throws -> [Payment] {
         guard let me else { return [] }
-        let pair: Set<PersonID> = [me.id, friendID]
-        var found: [Payment] = []
         // every group, not only ones you are both still in: someone who left keeps their payments,
         // and the balance on this screen still counts that group
-        for group in groups {
-            found += try services.payments.payments(in: group.id, includeDeleted: true)
-                .filter { Set([$0.payer, $0.receiver]) == pair }
-        }
-        return found.sorted { ($0.date, $0.id) > ($1.date, $1.id) }
+        let known = Set(groups.map(\.id))
+        return try services.payments.payments(between: me.id, and: friendID).filter { $0.groupID.map(known.contains) ?? false }
     }
 
     // MARK: Balance

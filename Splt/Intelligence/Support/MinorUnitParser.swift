@@ -35,6 +35,45 @@ enum MinorUnitParser {
         return compose(integerDigits: integerDigits, fractionPart: fractionPart ?? "", fractionDigits: fractionDigits)
     }
 
+    /// Where an amount is written, which says how far its marks can be trusted.
+    enum Source {
+        /// Typed on this phone, so with its own marks.
+        case typed
+        /// Printed on a receipt, maybe one from another country. Its prices always print their decimals.
+        case printed
+    }
+
+    /// Reads an amount with the marks this phone's region uses, as the amount field does. They only matter for one mark
+    /// before exactly three digits: "12,500" Tunisian dinars is twelve and a half where the comma is the decimal
+    /// mark, and thousands where it groups them. Nil when the two can't be told apart.
+    static func minorUnits(from text: String, fractionDigits: Int, locale: Locale, source: Source = .typed) -> Int64? {
+        let plain = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let marks = plain.filter { $0 == "." || $0 == "," }
+        guard marks.count == 1, let mark = marks.first, let index = plain.firstIndex(of: mark),
+              plain[plain.index(after: index)...].filter(\.isNumber).count == 3 else {
+            return minorUnits(from: text, fractionDigits: fractionDigits)
+        }
+        let whole = plain[..<index].filter(\.isNumber)
+        // four digits before the mark are not grouped, so what follows is a fraction
+        guard fractionDigits == 3 else {
+            return whole.count > 3 ? nil : minorUnits(from: text, fractionDigits: fractionDigits)
+        }
+        let decimal = minorUnits(from: plain.replacingOccurrences(of: ",", with: "."), fractionDigits: 3)
+        if whole.count > 3 || whole.first == "0" || String(mark) == Self.mark(locale.decimalSeparator) { return decimal }
+        let groups = String(mark) == Self.mark(locale.groupingSeparator)
+        if mark == "." { return groups && source == .typed ? nil : decimal }
+        return groups && source == .typed ? minorUnits(from: text, fractionDigits: 3) : nil
+    }
+
+    /// A region's mark as it is typed on a plain keyboard: Arabic marks stand for the point and the comma.
+    private static func mark(_ separator: String?) -> String? {
+        switch separator {
+        case "\u{066B}": "."
+        case "\u{066C}": ","
+        case let other: other
+        }
+    }
+
     private static func split(_ text: String, fractionDigits: Int) -> (String, String?)? {
         let separators = text.enumerated().filter { $0.element == "." || $0.element == "," }
         guard let last = separators.last else { return (text, nil) }

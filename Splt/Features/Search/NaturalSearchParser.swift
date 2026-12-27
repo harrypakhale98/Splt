@@ -9,6 +9,8 @@ struct NaturalSearchParser {
     var calendar: Calendar = .current
     /// How the person writes numbers, so "unter 12,50" reads as twelve and a half in German.
     var locale: Locale = .current
+    /// The person's own currency, which "$" and "Rs" mean when it is written that way. The region's when nil.
+    var ownCurrency: String?
 
     private struct Token {
         var text: String
@@ -30,9 +32,13 @@ struct NaturalSearchParser {
 
     // MARK: Tokens
 
+    private static let decimalPoint = TextPattern(#"^[("]*([.,])\d{1,2}(?!\d)"#)
+
     private static func tokens(in query: String) -> [Token] {
         query.split(whereSeparator: \.isWhitespace).compactMap { piece in
             var text = String(piece).trimmingCharacters(in: CharacterSet(charactersIn: ",.;:!?\"()"))
+            // "under .50" is half of one, not 50
+            if let point = decimalPoint.firstMatch(in: String(piece))?.group(1, in: String(piece)) { text = point + text }
             if text.hasSuffix("'s") || text.hasSuffix("\u{2019}s") { text = String(text.dropLast(2)) }
             guard !text.isEmpty else { return nil }
             // "über 50" is German for over 50, not Uber
@@ -192,31 +198,114 @@ struct NaturalSearchParser {
             ["less", "than"], ["at", "most"], ["under"], ["below"],
             ["unter"], ["weniger", "als"], ["moins", "de"], ["menos", "de"]
         ]
-        // "between 10 and 20"
+        // "between 10 and 20", "between $10 and $20", "between 10 and 20 EUR"
         let all = words(tokens)
-        if let start = all.firstIndex(of: "between"), start + 3 < tokens.count, ["and", "und", "et", "y"].contains(all[start + 2]),
-           let low = amount(tokens[start + 1].text), let high = amount(tokens[start + 3].text), low < high {
-            use(&tokens, start..<start + 4)
-            filter.minAmount = low
-            filter.maxAmount = high
+        if let start = all.firstIndex(of: "between"), let low = writtenAmount(at: start + 1, in: tokens), let from = low.value {
+            let and = start + 1 + low.length
+            if and < all.count, ["and", "und", "et", "y"].contains(all[and]), let high = writtenAmount(at: and + 1, in: tokens),
+               let to = high.value, from < to, low.currency == nil || high.currency == nil || low.currency == high.currency {
+                use(&tokens, start..<and + 1 + high.length)
+                filter.minAmount = from
+                filter.maxAmount = to
+                filter.amountCurrency = low.currency ?? high.currency
+            }
         }
         for (phrases, isMinimum) in [(minimum, true), (maximum, false)] {
             for phrase in phrases {
-                guard let found = find(phrase, in: tokens), found.upperBound < tokens.count,
-                      let value = amount(tokens[found.upperBound].text) else { continue }
-                var range = found.lowerBound..<found.upperBound + 1
-                if let code = currency(in: tokens[found.upperBound].text) {
-                    filter.amountCurrency = code
-                } else if range.upperBound < tokens.count, !tokens[range.upperBound].used,
-                          let code = currencyWord(tokens[range.upperBound].text) {
-                    // "over 50 EUR"
-                    filter.amountCurrency = code
-                    range = range.lowerBound..<range.upperBound + 1
-                }
-                use(&tokens, range)
+                guard let found = find(phrase, in: tokens), let written = writtenAmount(at: found.upperBound, in: tokens),
+                      let value = written.value else { continue }
+                if let code = written.currency { filter.amountCurrency = code }
+                use(&tokens, found.lowerBound..<found.upperBound + written.length)
                 if isMinimum { filter.minAmount = value } else { filter.maxAmount = value }
             }
         }
+    }
+
+    /// An amount written in the question.
+    struct WrittenAmount: Equatable {
+        /// Nil when what it is worth can't be told: a sign that is not known stands beside the number, or two that disagree.
+        var value: Decimal?
+        /// The number then.
+        var unclearValue: Decimal?
+        /// The currency written with it, or nil for a bare number.
+        var currency: String?
+        /// How many words it takes, two for "Rs 500".
+        var length = 1
+    }
+
+    /// Every amount written in the question, in order.
+    func writtenAmounts(in query: String) -> [WrittenAmount] {
+        let tokens = Self.tokens(in: joiningThousands(in: query))
+        var found: [WrittenAmount] = []
+        var index = 0
+        while index < tokens.count {
+            let written = writtenAmount(at: index, in: tokens)
+            if let written { found.append(written) }
+            index += written?.length ?? 1
+        }
+        return found
+    }
+
+    /// The currency that "$", "Rs" and a bare number are in for this person.
+    private var own: String {
+        ownCurrency ?? locale.currency?.identifier ?? "USD"
+    }
+
+    private static let gluedAmount = TextPattern(
+        #"^\+?(?<before>"# + CurrencyDetector.signPattern + #"|\p{L}{1,3}\.?)?(?<number>[.,]?\d(?:.*\d)?)(?<after>"#
+            + CurrencyDetector.signPattern + #"|\p{L}+)?(?:\+|[.,][-–]?)?$"#
+    )
+
+    private static let thousandsGroup = TextPattern(#"^\d{3}(?:[.,]\d{1,2})?$"#)
+
+    /// The amount at `index` with the sign, the word or the code beside it: "HK$50", "50eur", "Rs 500", "50 EUR".
+    private func writtenAmount(at index: Int, in tokens: [Token]) -> WrittenAmount? {
+        guard index < tokens.count, !tokens[index].used else { return nil }
+        let marker = currencyMarker(tokens[index].text)
+        let place = marker == nil ? index : index + 1
+        guard place < tokens.count, !tokens[place].used, let match = Self.gluedAmount.firstMatch(in: tokens[place].text),
+              var number = match.group(named: "number", in: tokens[place].text) else { return nil }
+        let text = tokens[place].text
+        let glued = [match.group(named: "before", in: text), match.group(named: "after", in: text)].compactMap { $0 }
+        let signs = glued.compactMap { currencyMarker($0, isGlued: true) }
+        // letters that name no currency belong to the number: "50k", "B12"
+        if signs.count != glued.count { number = text }
+        var end = place + 1
+        // "over Rs 2 500": with its currency in front, the spaces are between the thousands
+        let hasSignInFront = marker != nil || !signs.isEmpty && match.group(named: "before", in: text) != nil
+        while hasSignInFront, match.group(named: "after", in: text) == nil, number.count <= 3 || end > place + 1,
+              number.allSatisfy(\.isNumber), end < tokens.count, !tokens[end].used,
+              Self.thousandsGroup.isMatch(in: tokens[end].text) {
+            number += tokens[end].text
+            end += 1
+        }
+        guard let value = amount(number) else { return nil }
+        var markers = signs + [marker].compactMap { $0 }
+        // "over $50 CAD", "over 50 EUR"
+        if end < tokens.count, !tokens[end].used, let next = currencyMarker(tokens[end].text) {
+            markers.append(next)
+            end += 1
+        }
+        var written = WrittenAmount(value: value, length: end - index)
+        guard !markers.isEmpty else { return written }
+        written.currency = CurrencyDetector.code(forTokens: markers, defaultCode: own, own: own)
+        let codes = markers.map { CurrencyDetector.code(forToken: $0, defaultCode: written.currency ?? own) }
+        // an unknown sign, or two that disagree, as in "over €50 USD"
+        if written.currency == nil || codes.contains(where: { $0 != written.currency }) {
+            (written.value, written.unclearValue) = (nil, value)
+        }
+        return written
+    }
+
+    /// The text when it is a currency's sign, word or code, known or not. Lower case codes only for the common ones,
+    /// since codes such as ALL and TOP are also English words, unless they are glued to the number, as in "50sek".
+    private func currencyMarker(_ text: String, isGlued: Bool = false) -> String? {
+        guard !text.contains(where: \.isNumber) else { return nil }
+        if isGlued, text.hasPrefix("円") { return "円" }
+        if text.contains(where: CurrencySign.isSign) || CurrencyDetector.isWord(text) || text.lowercased() == "rs." { return text }
+        let code = text.uppercased()
+        guard code.count == 3, Locale.commonISOCurrencyCodes.contains(code) else { return nil }
+        return text == code || isGlued || Self.commonCodes.contains(code) || code == own ? code : nil
     }
 
     /// A number as the locale writes it, so "1.000" is a thousand in German and "12,50" twelve and a half.
@@ -226,37 +315,6 @@ struct NaturalSearchParser {
         return (try? MoneyParser.parse(text, currencyCode: "KWD", locale: locale, allowNegative: false))?.decimalValue
     }
 
-    /// The currency written into an amount itself, as in "€50", "50eur" or "$50".
-    private func currency(in text: String) -> String? {
-        let letters = String(text.filter(\.isLetter)).uppercased()
-        if letters.count == 3, Locale.commonISOCurrencyCodes.contains(letters) { return letters }
-        let symbol = String(text.filter { !$0.isLetter && !$0.isNumber && !$0.isWhitespace && $0 != "." && $0 != "," })
-        guard !symbol.isEmpty else { return nil }
-        // a dollar or yen sign means the person's own when their currency writes it that way
-        if symbol == locale.currencySymbol, let own = locale.currency?.identifier { return own }
-        return Self.symbols[symbol]
-    }
-
-    /// A currency code written after the amount. Lower case only for the common ones, since codes
-    /// such as ALL and TOP are also English words.
-    private func currencyWord(_ text: String) -> String? {
-        if let code = Self.currencyNames[text.lowercased()] {
-            // "bucks" and "dollars" are the person's own dollar when they use one, else the US dollar
-            guard code == "USD", let own = locale.currency?.identifier, locale.currencySymbol?.contains("$") == true else { return code }
-            return own
-        }
-        let code = text.uppercased()
-        guard code.count == 3, Locale.commonISOCurrencyCodes.contains(code) else { return nil }
-        return text == code || Self.commonCodes.contains(code) || code == locale.currency?.identifier ? code : nil
-    }
-
-    private static let symbols = [
-        "$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY", "₹": "INR", "₩": "KRW", "₺": "TRY", "₽": "RUB", "₪": "ILS", "฿": "THB", "₫": "VND"
-    ]
-    private static let currencyNames = [
-        "euro": "EUR", "euros": "EUR", "pound": "GBP", "pounds": "GBP", "quid": "GBP", "rupee": "INR", "rupees": "INR",
-        "yen": "JPY", "dollar": "USD", "dollars": "USD", "buck": "USD", "bucks": "USD"
-    ]
     private static let commonCodes: Set<String> = ["EUR", "USD", "GBP", "JPY", "INR", "CAD", "AUD", "CHF", "CNY", "MXN"]
 
     // MARK: People
@@ -306,18 +364,20 @@ struct NaturalSearchParser {
     private func match(at index: Int, in tokens: [Token]) -> (Person, Int)? {
         if index + 1 < tokens.count, !tokens[index + 1].used {
             let pair = [tokens[index].folded, tokens[index + 1].folded]
-            let full = people.filter { !$0.isMe && Self.foldedWords($0.name) == pair }
-            if full.count == 1, let person = full.first { return (person, 2) }
+            if let person = person(where: { $0 == pair }) { return (person, 2) }
         }
         let word = tokens[index].folded
         guard word.count >= 2, !SearchVocabulary.stopWords.contains(word),
               SearchVocabulary.categoryWords[word] == nil else { return nil }
-        let matches = people.filter { person in
-            guard !person.isMe else { return false }
-            let parts = Self.foldedWords(person.name)
-            return parts.first == word
-        }
-        return matches.count == 1 ? matches.first.map { ($0, 1) } : nil
+        return person { $0.first == word }.map { ($0, 1) }
+    }
+
+    /// The one person whose name's words fit, also when "Jürgen" is typed "juergen".
+    private func person(where fits: ([String]) -> Bool) -> Person? {
+        let others = people.filter { !$0.isMe }
+        var matches = others.filter { fits(Self.foldedWords($0.name)) }
+        if matches.isEmpty { matches = others.filter { fits(NameResolver.umlautsSpelledOut($0.name)) } }
+        return matches.count == 1 ? matches.first : nil
     }
 
     private static func foldedWords(_ name: String) -> [String] {

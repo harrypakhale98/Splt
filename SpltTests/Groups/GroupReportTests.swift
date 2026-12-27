@@ -127,6 +127,47 @@ struct GroupReportTests {
         #expect(!text.contains("Payments"))
     }
 
+    /// Sam owes me 10 and I owe Priya 10: my net is even, but the group settles pair by pair.
+    @Test func anEvenNetWithDebtsLeftIsNotSettledUp() {
+        let expenses = [
+            expense("Cab", 1000, day: 1, paidBy: me, among: [sam]),
+            expense("Lunch", 1000, day: 2, paidBy: priya, among: [me])
+        ]
+        func rows(simplifies: Bool) -> [ReportRow] {
+            GroupReport(
+                group: group, people: people, expenses: expenses, payments: [],
+                balances: GroupBalances(groupID: group.id, ledger: Ledger(expenses: expenses), simplifiesDebts: simplifies),
+                exportedAt: utcDate(2026, 5, 20)
+            ).rows(locale: english)
+        }
+        #expect(rows(simplifies: false).contains(ReportRow(.body, "Me", trailing: "Not settled up")))
+        #expect(!rows(simplifies: false).contains(ReportRow(.body, "Me", trailing: "Settled up")))
+        #expect(rows(simplifies: true).contains(ReportRow(.body, "Me", trailing: "Settled up")))
+    }
+
+    /// The group's own currency leads and the most used one follows, as on the group's Spending, however big the
+    /// others are.
+    @Test func currenciesComeInTheAppsOrder() {
+        func spend(_ minor: Int64, _ code: String) -> Expense {
+            Expense(
+                title: code, total: Money(minorUnits: minor, currencyCode: code), date: utcDate(2026, 5, 3),
+                paidBy: me.id, split: .equal(participants: [me.id, sam.id])
+            )
+        }
+        let expenses = [spend(90_000, "JPY"), spend(100, "EUR"), spend(100, "EUR"), spend(500, "USD")]
+        let payments = [Payment(payer: sam.id, receiver: me.id, amount: Money(minorUnits: 900_000, currencyCode: "CHF"), date: utcDate(2026, 5, 4))]
+        let ledger = Ledger(expenses: expenses, payments: payments)
+        let report = GroupReport(
+            group: group, people: people, expenses: expenses, payments: payments,
+            balances: GroupBalances(groupID: group.id, ledger: ledger, simplifiesDebts: true), exportedAt: utcDate(2026, 5, 20)
+        )
+        let app = GroupTotals.make(expenses: expenses, names: [:], leadCurrency: "USD").map(\.currencyCode)
+        #expect(app == ["USD", "EUR", "JPY"])
+        #expect(report.totals.map(\.currencyCode) == app)
+        // one with payments only comes last
+        #expect(report.people.map(\.currencyCode) == app + ["CHF"])
+    }
+
     // MARK: PDF
 
     private func document(_ report: GroupReport) throws -> PDFDocument {

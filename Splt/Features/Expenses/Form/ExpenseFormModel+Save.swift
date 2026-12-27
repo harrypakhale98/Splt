@@ -35,8 +35,11 @@ extension ExpenseFormModel {
         switch mode {
         case .add:
             try saveNew(&expense)
-            dependencies.defaults.set(expense.groupID?.description, forKey: Self.lastGroupKey)
-            if let group { rememberCurrency(expense.total.currencyCode, for: group) }
+            if let group {
+                let lastUsed = LastUsedStore(defaults: dependencies.defaults)
+                lastUsed.rememberGroup(group)
+                lastUsed.rememberCurrency(expense.total.currencyCode, in: group)
+            }
             // typed from scratch, so To Split can offer to catch the next one
             if case .add(_, nil) = mode {
                 let added = dependencies.defaults.integer(forKey: PaymentInbox.manualAddsKey)

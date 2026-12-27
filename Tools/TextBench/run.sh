@@ -13,6 +13,7 @@ if ! xcrun swiftc -swift-version 6 -O -parse-as-library -module-name TextBench -
   -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-upcoming-feature InferIsolatedConformances \
   Splt/Intelligence/QuickAdd/*.swift \
   Splt/Intelligence/Support/*.swift \
+  Shared/Inbox/CurrencySign.swift \
   Splt/Intelligence/Category/*.swift \
   Splt/Features/Search/NaturalSearchParser.swift \
   Splt/Features/Search/SearchFilter.swift \

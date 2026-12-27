@@ -7,11 +7,12 @@ import Testing
 @Suite("Group settings")
 struct GroupSettingsViewModelTests {
     private func makeModel(
-        _ fixture: Fixture, groupID: GroupID? = nil, leftGroups: LeftGroupsStore = isolatedLeftGroups()
+        _ fixture: Fixture, groupID: GroupID? = nil, leftGroups: LeftGroupsStore = isolatedLeftGroups(),
+        visibility: FriendVisibilityStore = FriendVisibilityStore(defaults: isolatedDefaults())
     ) -> GroupSettingsViewModel {
         let model = GroupSettingsViewModel(
             groupID: groupID ?? fixture.group.id, services: fixture.services, leftGroups: leftGroups,
-            now: { utcDate(2026, 5, 20) }, calendar: GroupsTestCalendar.utc
+            now: { utcDate(2026, 5, 20) }, calendar: GroupsTestCalendar.utc, visibility: visibility
         )
         model.locale = GroupsTestCalendar.english
         return model
@@ -61,6 +62,19 @@ struct GroupSettingsViewModelTests {
         )
         try fixture.services.groups.create(trip)
         return (fixture, trip)
+    }
+
+    @Test func aRateStartsWithTheDefaultCurrencySetting() throws {
+        let (fixture, trip) = try tripFixture()
+        func suggested(_ setting: String) -> String {
+            GroupSettingsViewModel(
+                groupID: trip.id, services: fixture.services, leftGroups: isolatedLeftGroups(), defaultCurrencyCode: setting
+            ).rateCurrencyCode
+        }
+        #expect(suggested("CHF") == "CHF")
+        #expect(suggested("JPY") == "JPY")
+        // the trip's own currency needs no rate
+        #expect(suggested("EUR") == "USD")
     }
 
     @Test func tripDatesAndAPinnedRateAreSaved() throws {
@@ -446,6 +460,53 @@ struct GroupSettingsViewModelTests {
         #expect(!model.addMember(named: "Sam", contactHint: "555-0100"))
         #expect(model.errorMessage == "Sam is already in this group.")
         #expect(try people.person(id: fixture.sam.id)?.contactHint != "555-0100")
+    }
+
+    /// Typed with a second space, as Add Friend reads it.
+    @Test func extraSpacesInANameAreTheSamePerson() throws {
+        let fixture = try Fixture()
+        let hana = Person(name: "Hana Mori"), old = Person(name: "Ken  Abe")
+        try fixture.services.people.add(hana)
+        try fixture.services.people.add(old)
+        let model = makeModel(fixture)
+        #expect(!model.offersNewPerson(for: "Hana  Mori"))
+        #expect(model.addTypedMember(" Hana  Mori "))
+        // and one saved with two spaces, before they were taken out
+        #expect(model.addMember(named: "Ken Abe"))
+        #expect(model.memberRows.suffix(2).map(\.id) == [hana.id, old.id])
+        #expect(!model.addMember(named: "Hana   Mori"))
+        #expect(model.addLeftoverMember("Hana  Mori"))
+        #expect(model.memberRows.count == 5)
+        #expect(model.addMember(named: "Lea  Roth"))
+        #expect(model.memberRows.last?.person.name == "Lea Roth")
+    }
+
+    /// Three people with one name: the one in the Friends list is meant, then the hidden one, then the blocked one,
+    /// as in Add Friend, whichever comes first in the store and however the name is typed in.
+    @Test func aNameSeveralPeopleHaveIsTheOneAddFriendWouldTake() throws {
+        for start in 0..<3 {
+            let fixture = try Fixture()
+            for name in ["Alex", "alex", "ALEX"] { try fixture.services.people.add(Person(name: name)) }
+            let alexes = try fixture.services.people.friends().filter { $0.name.lowercased() == "alex" }.map(\.id)
+            let blocked = alexes[start], hidden = alexes[(start + 1) % 3], visible = alexes[(start + 2) % 3]
+            let visibility = FriendVisibilityStore(defaults: isolatedDefaults())
+            visibility.set(.blocked, for: blocked)
+            visibility.set(.hidden, for: hidden)
+            func added(_ add: (GroupSettingsViewModel) -> Bool) throws -> PersonID? {
+                let model = makeModel(fixture, visibility: visibility)
+                #expect(add(model))
+                #expect(model.memberRows.count == 4)
+                let new = try #require(model.memberRows.last?.id)
+                try fixture.services.groups.removeMember(new, from: fixture.group.id)
+                return new
+            }
+            #expect(try added { $0.addMember(named: "Alex") } == visible)
+            #expect(try added { $0.addTypedMember("Alex") } == visible)
+            #expect(try added { $0.addTypedMember("al") } == visible)
+            #expect(try added { $0.addLeftoverMember("Alex") } == visible)
+            visibility.set(.blocked, for: visible)
+            #expect(try added { $0.addMember(named: "Alex") } == hidden)
+        }
     }
 
     @Test func youCanLeaveWhenSettled() async throws {

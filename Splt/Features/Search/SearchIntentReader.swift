@@ -78,6 +78,9 @@ struct SearchIntentValidator {
     var people: [Person]
     var now: Date = Date()
     var calendar: Calendar = .current
+    /// How the person writes numbers, and their own currency, as `NaturalSearchParser` takes them.
+    var locale: Locale = .current
+    var ownCurrency: String?
 
     func filter(from reading: SearchIntentReading, query: String) -> SearchFilter {
         var filter = SearchFilter()
@@ -95,24 +98,56 @@ struct SearchIntentValidator {
         let month = Self.monthIsWritten(reading.month, in: written, query: query) ? reading.month : 0
         let year = numbers.contains(reading.year) ? reading.year : 0
         filter.period = period(month: month, year: year)
-        // an amount has to be a number in the question, so "plus de 50" never becomes over 51
-        if reading.minimumAmount > 0, numbers.contains(reading.minimumAmount), reading.minimumAmount != year {
-            filter.minAmount = Decimal(reading.minimumAmount)
-        }
-        if reading.maximumAmount > 0, numbers.contains(reading.maximumAmount), reading.maximumAmount != year {
-            filter.maxAmount = Decimal(reading.maximumAmount)
-        }
-        if let low = filter.minAmount, let high = filter.maxAmount, low >= high {
-            filter.minAmount = nil
-            filter.maxAmount = nil
-        }
+        // An amount has to be written in the question, so "plus de 50" never becomes over 51. The model gives whole
+        // numbers only, so the cents and the currency come from what is written.
+        let low = reading.minimumAmount == year ? nil : amount(for: reading.minimumAmount, in: query)
+        let high = reading.maximumAmount == year ? nil : amount(for: reading.maximumAmount, in: query)
+        if let from = low?.value, let to = high?.value, from >= to { return filter }
+        if let one = low?.currency, let other = high?.currency, one != other { return filter }
+        filter.minAmount = low?.value
+        filter.maxAmount = high?.value
+        filter.amountCurrency = low?.currency ?? high?.currency
         return filter
     }
 
+    /// The amount in the question that the model's whole number stands for, or nil when none is. A number beside a
+    /// sign that is not known has no value.
+    private func amount(for number: Int, in query: String) -> NaturalSearchParser.WrittenAmount? {
+        guard number > 0 else { return nil }
+        let parser = NaturalSearchParser(people: [], now: now, calendar: calendar, locale: locale, ownCurrency: ownCurrency)
+        func value(_ rounding: NSDecimalNumber.RoundingMode, of amount: NaturalSearchParser.WrittenAmount) -> Decimal? {
+            guard var exact = amount.value ?? amount.unclearValue else { return nil }
+            var rounded = Decimal()
+            NSDecimalRound(&rounded, &exact, 0, rounding)
+            return rounded
+        }
+        let amounts = parser.writtenAmounts(in: query)
+        let wanted = Decimal(number)
+        if let match = amounts.first(where: { ($0.value ?? $0.unclearValue) == wanted })
+            ?? amounts.first(where: { value(.down, of: $0) == wanted })
+            ?? amounts.first(where: { value(.up, of: $0) == wanted }) { return match.value == nil ? nil : match }
+        // "5000以上" and "1 000" are not one written word each, but their digits are there
+        return Self.looseNumbers(in: query, parser: parser).contains(number) ? .init(value: wanted) : nil
+    }
+
+    /// The numbers in the question that are not words of their own, such as those inside Japanese text or with
+    /// their thousands apart.
+    private static func looseNumbers(in query: String, parser: NaturalSearchParser) -> Set<Int> {
+        Set(numberPattern.matches(in: query).compactMap { match -> Int? in
+            guard let range = Range(match.range, in: query) else { return nil }
+            let start = query[..<range.lowerBound].lastIndex(where: \.isWhitespace).map(query.index(after:)) ?? query.startIndex
+            let end = query[range.upperBound...].firstIndex(where: \.isWhitespace) ?? query.endIndex
+            let isApart = query[range].contains(where: \.isWhitespace)
+            guard isApart || parser.writtenAmounts(in: String(query[start..<end])).isEmpty else { return nil }
+            return Int(query[range].filter(\.isNumber))
+        })
+    }
+
+    private static let numberPattern = TextPattern(#"(?<![\d])\d{1,3}(?:[,.'\x{00A0}\x{202F} ]\d{3})+(?!\d)|\d+"#)
+
     /// Whole numbers written in the question. Thousands may be grouped with a comma, a dot or a space.
     private static func writtenNumbers(in query: String) -> Set<Int> {
-        let pattern = TextPattern(#"(?<![\d])\d{1,3}(?:[,.'\x{00A0}\x{202F} ]\d{3})+(?!\d)|\d+"#)
-        return Set(pattern.matches(in: query).compactMap { match in
+        Set(numberPattern.matches(in: query).compactMap { match in
             match.group(0, in: query).flatMap { Int($0.filter(\.isNumber)) }
         })
     }
@@ -138,11 +173,13 @@ struct SearchIntentValidator {
     private func resolve(_ name: String, written: Set<String>) -> PersonID? {
         let words = name.foldedWords
         guard !words.isEmpty, words.allSatisfy(written.contains) else { return nil }
-        let matches = people.filter { person in
-            guard !person.isMe else { return false }
-            let parts = person.name.foldedWords
-            return parts == words || (words.count == 1 && parts.first == words.first)
+        func fits(_ parts: [String]) -> Bool {
+            parts == words || (words.count == 1 && parts.first == words.first)
         }
+        let others = people.filter { !$0.isMe }
+        var matches = others.filter { fits($0.name.foldedWords) }
+        // "juergen" is how Jürgen is typed without an umlaut
+        if matches.isEmpty { matches = others.filter { fits(NameResolver.umlautsSpelledOut($0.name)) } }
         return matches.count == 1 ? matches.first?.id : nil
     }
 

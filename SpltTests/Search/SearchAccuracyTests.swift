@@ -80,4 +80,90 @@ struct SearchAccuracyTests {
         #expect(validator.filter(from: march, query: "Essen im März").period != nil)
         #expect(validator.filter(from: march, query: "ラーメン 3月").period != nil)
     }
+
+    // MARK: Amounts with a currency
+
+    @Test func currencyWordsAreTheOnesQuickAddKnows() {
+        for (query, code) in [("over 50 kr", "SEK"), ("over 50 zł", "PLN"), ("over 500 rs", "INR"), ("over Rs 500", "INR"),
+                              ("over 500 rmb", "CNY"), ("over 50 ₱", "PHP")] {
+            let filter = parse(query)
+            #expect(filter.minAmount != nil, "\(query)")
+            #expect(filter.amountCurrency == code, "\(query)")
+            #expect(filter.terms.isEmpty, "\(query)")
+        }
+        #expect(parse("over 50 kr", locale: "nb_NO").amountCurrency == "NOK")
+        #expect(parse("over Rs 500 PKR").amountCurrency == "PKR")
+        // the spaces are between the thousands
+        #expect(parse("over Rs 2 500").minAmount == 2500 && parse("over Rs 2 500").terms.isEmpty)
+        #expect(parse("over USD 1 250,50", locale: "de_DE").minAmount == Decimal(string: "1250.5"))
+        // two currencies on one number
+        #expect(parse("over €50 USD").minAmount == nil && parse("over CAD 50 USD").minAmount == nil)
+        let between = parse("taxi between $10 and $20")
+        #expect(between.minAmount == 10 && between.maxAmount == 20 && between.amountCurrency == "USD")
+        // still a word to look for
+        #expect(parse("over 50 top").terms == ["top"])
+        #expect(parse("over 50 top").amountCurrency == nil)
+    }
+
+    @Test func anAmountMayStartOrEndWithAMark() {
+        for query in ["over $.50", "over .50", "over €.50", "over $ .50", "over (.50)"] {
+            #expect(parse(query).minAmount == Decimal(string: "0.5"), "\(query)")
+        }
+        #expect(parse("under $.50").maxAmount == Decimal(string: "0.5") && parse("under $.50").amountCurrency == "USD")
+        let between = parse("between $.50 and $5")
+        #expect(between.minAmount == Decimal(string: "0.5") && between.maxAmount == 5)
+        for query in ["over 50+", "over +50", "over $50,-", "over 50.-", "over Rs.50"] {
+            #expect(parse(query).minAmount == 50 && parse(query).terms.isEmpty, "\(query)")
+        }
+        // letters after the number are no mark
+        #expect(parse("over 50k").minAmount != 50)
+    }
+
+    @Test func theSettingsCurrencyIsWhatADollarSignMeans() {
+        func own(_ code: String, _ query: String) -> String? {
+            NaturalSearchParser(
+                people: [], now: now, calendar: calendar, locale: Locale(identifier: "en_US"), ownCurrency: code
+            ).parse(query).amountCurrency
+        }
+        #expect(own("CAD", "over $50") == "CAD")
+        #expect(own("CAD", "over 50 bucks") == "CAD")
+        #expect(own("EUR", "over $50") == "USD")
+        #expect(own("CAD", "over US$50") == "USD")
+        #expect(own("CAD", "over 50") == nil)
+    }
+
+    @Test func theModelsAmountTakesItsCentsAndCurrencyFromTheQuestion() {
+        func filter(_ query: String, min: Int = 0, max: Int = 0, locale: String = "en_US") -> SearchFilter {
+            var reading = SearchIntentReading()
+            reading.minimumAmount = min
+            reading.maximumAmount = max
+            return SearchIntentValidator(people: [me, sam], now: now, calendar: calendar, locale: Locale(identifier: locale))
+                .filter(from: reading, query: query)
+        }
+        let euros = filter("anything pricier than €50", min: 50)
+        #expect(euros.minAmount == 50 && euros.amountCurrency == "EUR")
+        let cents = filter("all that cost less than 12,50 €", max: 12, locale: "de_DE")
+        #expect(cents.maxAmount == Decimal(string: "12.5") && cents.amountCurrency == "EUR")
+        #expect(filter("what cost up to 12.50", max: 13).maxAmount == Decimal(string: "12.5"))
+        let both = filter("things from HK$20 up to HK$80", min: 20, max: 80)
+        #expect(both.minAmount == 20 && both.maxAmount == 80 && both.amountCurrency == "HKD")
+        // what 50 of an unknown currency is worth, or which of two is meant, can't be told
+        #expect(!filter("anything pricier than ₿50", min: 50).isStructured)
+        #expect(!filter("things from €20 up to $80", min: 20, max: 80).isStructured)
+        // digits inside other text, and thousands apart
+        #expect(filter("5000以上のランチ", min: 5000).minAmount == 5000)
+        #expect(filter("plus que 1 000 pour le loyer", min: 1000).minAmount == 1000)
+    }
+
+    @Test func aNameTypedWithoutItsUmlautIsFound() {
+        let juergen = Person(name: "Jürgen Müller")
+        let parser = NaturalSearchParser(people: [me, sam, juergen], now: now, calendar: calendar, locale: Locale(identifier: "de_DE"))
+        #expect(parser.parse("dinner with juergen").participant == juergen.id)
+        #expect(parser.parse("juergen mueller paid").payer == juergen.id)
+        #expect(parser.parse("dinner with jurgen").participant == juergen.id)
+        var reading = SearchIntentReading()
+        reading.withPerson = "Juergen"
+        let validator = SearchIntentValidator(people: [me, sam, juergen], now: now, calendar: calendar)
+        #expect(validator.filter(from: reading, query: "essen mit juergen").participant == juergen.id)
+    }
 }

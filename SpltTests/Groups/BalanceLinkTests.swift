@@ -79,6 +79,84 @@ struct BalanceLinkTests {
         #expect(BalanceSnapshot.clipped("\u{FEFF}Sam", limit: 40, fallback: "Someone") == "Sam")
     }
 
+    /// A reply takes such marks out of a name and refuses an empty one, so nobody could send one back.
+    @Test func aNameAReplyWouldReadAsEmptyFallsBack() throws {
+        for invisible in ["\u{200E}", "\u{200E} \u{200F}", "\u{2060}", " \u{202E}\u{202C}"] {
+            var odd = group
+            odd.name = invisible
+            var named = people
+            named[leo.id]?.name = invisible
+            let built = BalanceSnapshot(
+                group: odd, me: maya.id, people: named, expenses: expenses, balances: nil, includesExpenses: true,
+                now: utcDate(2026, 11, 13), replyToken: BalanceReplyFormatTests.token
+            )
+            #expect(built.groupName == "Group")
+            #expect(built.members[1].name == "Someone")
+            // what the page sends back carries the names it was given
+            let reply = BalanceReply(
+                token: BalanceReplyFormatTests.token, groupName: built.groupName, author: 1,
+                names: [0: built.members[0].name, 1: built.members[1].name], currencyCode: "EUR", digits: 2, amount: 1000,
+                kind: .payment(from: 1, to: 0), createdAt: Date(timeIntervalSince1970: 1_794_427_200)
+            )
+            #expect(try BalanceReply(fragment: try reply.fragment()) == reply)
+        }
+        // marks beside something to read stay as they are
+        #expect(BalanceSnapshot.clipped("\u{200E}Sam", limit: 40, fallback: "Someone") == "\u{200E}Sam")
+    }
+
+    /// One character can carry thousands of accents. A reply refuses a name that long, and the page the whole link.
+    @Test func aNameWithThousandsOfAccentsIsCutToWhatAReplyTakes() throws {
+        for count in [2_500, 5_000] {
+            let accents = String(repeating: "\u{301}", count: count)
+            var odd = group
+            odd.name = "Trip\(accents)"
+            var named = people
+            named[maya.id]?.name = "Maya\(accents)"
+            named[leo.id]?.name = "L\(accents)"
+            var listed = expenses
+            for index in listed.indices { listed[index].title = "Dinner\(accents)" }
+            let built = BalanceSnapshot(
+                group: odd, me: maya.id, people: named, expenses: listed, balances: nil, includesExpenses: true,
+                now: utcDate(2026, 11, 13), replyToken: BalanceReplyFormatTests.token
+            )
+            #expect(built.groupName == "Tri…")
+            #expect(built.members[0].name == "May…")
+            // nothing is left of a name that is one such character
+            #expect(built.members[1].name == "Someone")
+            let title = try #require(built.expenses?.first?.title)
+            #expect(title == "Dinne…")
+
+            let names = [0: built.members[0].name, 1: built.members[1].name]
+            for kind in [
+                BalanceReply.Kind.payment(from: 1, to: 0),
+                .expense(title: title, day: "2026-11-12", payer: 1, participants: [0, 1])
+            ] {
+                let reply = BalanceReply(
+                    token: BalanceReplyFormatTests.token, groupName: built.groupName, author: 1,
+                    names: names, currencyCode: "EUR", digits: 2, amount: 1000,
+                    kind: kind, createdAt: Date(timeIntervalSince1970: 1_794_427_200)
+                )
+                #expect(try BalanceReply(fragment: try reply.fragment()) == reply)
+            }
+        }
+    }
+
+    /// Twenty UTF-16 units for each character allowed, the length a reply takes.
+    @Test func aNameIsCutByLengthOnlyPastTheLimit() {
+        func accented(_ text: String, units: Int) -> String {
+            text + String(repeating: "\u{301}", count: units - text.utf16.count)
+        }
+        let atLimit = accented("Leo", units: 800)
+        #expect(BalanceSnapshot.clipped(atLimit, limit: 40, fallback: "Someone") == atLimit)
+        #expect(BalanceSnapshot.clipped(accented("Leo", units: 801), limit: 40, fallback: "Someone") == "Le…")
+        // forty families are forty characters and 440 units, so they stay whole
+        let families = String(repeating: "👨‍👩‍👧‍👦", count: 40)
+        #expect(BalanceSnapshot.clipped(families, limit: 40, fallback: "Someone") == families)
+        let long = BalanceSnapshot.clipped(String(repeating: accented("e", units: 25), count: 60), limit: 40, fallback: "Someone")
+        #expect(long.hasSuffix("…"))
+        #expect(long.utf16.count <= 800)
+    }
+
     @Test func carriesAVersion() throws {
         let text = try json(snapshot())
         #expect(text.contains("\"v\":1"))
@@ -127,6 +205,36 @@ struct BalanceLinkTests {
         #expect(built.sharedBy == 0)
         #expect(built.tripDays == ["2026-11-07", "2026-11-14"])
         #expect(built.currencies == [.init(code: "EUR", digits: 2)])
+    }
+
+    /// The strip on the page has the widths of the one on the group's screen: refunds come off, and a group with
+    /// no spending in its own currency goes by its biggest one. The page refuses an amount below zero.
+    @Test func whatEachPersonPaidIsAsOnTheGroupsScreen() throws {
+        func paid(_ expenses: [Expense]) -> [Int64] {
+            let built = BalanceSnapshot(
+                group: group, me: maya.id, people: people, expenses: expenses, balances: nil, includesExpenses: false,
+                now: utcDate(2026, 11, 13)
+            )
+            return built.members.map(\.paid)
+        }
+        let everyone = [maya, leo, priya, sam]
+        let hotel = expense("Hotel", 10_000, day: 1, paidBy: maya, among: everyone)
+        let refund = expense("Refund", -4000, day: 2, paidBy: maya, among: everyone)
+        let dinner = expense("Dinner", 3000, day: 2, paidBy: leo, among: everyone)
+        #expect(paid([hotel, refund, dinner]) == [6000, 3000, 0, 0])
+        let totals = GroupTotals.make(expenses: [hotel, refund, dinner], names: [:], leadCurrency: "EUR")
+        #expect(PaidStrip(members: group.memberIDs, paid: totals[0].byPerson).weights?.prefix(2) == [6000, 3000])
+        #expect(paid([refund, dinner]) == [0, 3000, 0, 0])
+        let yen = Expense(
+            title: "Ramen", total: Money(minorUnits: 5000, currencyCode: "JPY"), date: utcDate(2026, 11, 3),
+            paidBy: priya.id, split: .equal(participants: Set(everyone.map(\.id)))
+        )
+        #expect(paid([yen]) == [0, 0, 5000, 0])
+        // the group's own currency still leads when it has any
+        #expect(paid([yen, dinner]) == [0, 3000, 0, 0])
+        // past what a number holds in a browser, it stops there
+        let huge = (1...10).map { expense("Huge", 1_000_000_000_000_000, day: $0, paidBy: maya, among: everyone) }
+        #expect(paid(huge)[0] == 9_007_199_254_740_991)
     }
 
     @Test func keepsTheLatestExpensesWhenAsked() throws {

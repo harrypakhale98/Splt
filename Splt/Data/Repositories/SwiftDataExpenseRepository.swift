@@ -83,6 +83,13 @@ final class SwiftDataExpenseRepository: ExpenseRepository {
         try env.expenseRecord(id)?.details
     }
 
+    func dateAdded(ids: Set<ExpenseID>) throws -> [ExpenseID: Date] {
+        guard !ids.isEmpty else { return [:] }
+        let raw = ids.map(\.rawValue)
+        let records = try env.context.fetch(FetchDescriptor<ExpenseRecord>(predicate: #Predicate { raw.contains($0.id) }))
+        return Dictionary(records.map { (ExpenseID(rawValue: $0.id), $0.createdAt) }, uniquingKeysWith: { first, _ in first })
+    }
+
     func add(_ expense: Expense, extras: ExpenseExtras) throws {
         try insert(expense, extras: extras, logsActivity: true)
         try env.save()

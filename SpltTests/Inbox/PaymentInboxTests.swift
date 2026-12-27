@@ -902,7 +902,7 @@ struct PaymentSplitterTests {
         let payment = PendingPayment(
             id: UUID(), merchant: "Trader Joe's", amount: Money(minorUnits: 6_000, currencyCode: "USD"), date: Date(), source: .wallet
         )
-        let expense = try PaymentSplitter(services: services).split(payment, into: group, category: nil)
+        let expense = try PaymentSplitter(services: services, defaults: isolatedDefaults()).split(payment, into: group, category: nil)
         #expect(expense.payers == [me.id: payment.amount])
         #expect(expense.split == .equal(participants: [me.id, leo.id]))
         #expect(try services.expenses.expenses(in: group.id).count == 1)
@@ -942,6 +942,7 @@ struct PaymentSplitterTests {
         })
         let inbox = PaymentInbox(file: file)
         inbox.runsEffects = false
+        inbox.defaults = isolatedDefaults()
         let wrapUp = InboxReview.WrapUp(trip: trip, payments: [taxi, dinner], offeredUntil: now.addingTimeInterval(14 * 86_400))
         return (services, inbox, wrapUp)
     }

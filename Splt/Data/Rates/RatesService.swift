@@ -22,6 +22,7 @@ final class RatesService: Sendable {
         self.provider = provider
         self.cache = cache
         self.now = now
+        snapshot.start(with: cache.savedLatest())
     }
 
     /// Frankfurter rates cached in Application Support.

@@ -5,11 +5,11 @@ import SpltCore
 @MainActor
 struct PaymentSplitter {
     let services: DataServices
+    /// Where the group you used last is remembered.
+    var defaults: UserDefaults = .standard
 
     func split(_ payment: PendingPayment, into group: SplitGroup, category: ExpenseCategory?) throws -> Expense {
         let me = try services.people.me() ?? services.people.ensureMe(name: String(localized: "You"))
-        var members = group.memberIDs
-        if !members.contains(me.id) { members.append(me.id) }
         let expense = Expense(
             groupID: group.id,
             title: payment.merchant,
@@ -17,16 +17,19 @@ struct PaymentSplitter {
             date: payment.date,
             category: category ?? PaymentScorer.kind(of: payment) ?? .general,
             payers: [me.id: payment.amount],
-            split: Self.definition(for: group, members: members)
+            split: Self.definition(for: group)
         )
         try services.expenses.add(expense)
+        // not the payment's currency, which nobody was shown as the one to go on in
+        LastUsedStore(defaults: defaults).rememberGroup(group)
         return expense
     }
 
-    /// The group's default split for these members, or an equal split when it has none that still works.
-    static func definition(for group: SplitGroup, members: [PersonID]) -> SplitDefinition {
-        guard let resolved = group.defaultSplit?.resolved(for: members) else {
-            return .equal(participants: Set(members))
+    /// The group's default split for its members today, or an equal split when it has none that still works. Only
+    /// members share the cost, as in the form: you can pay for a group you are no longer in and owe nothing.
+    static func definition(for group: SplitGroup) -> SplitDefinition {
+        guard let resolved = group.defaultSplit?.resolved(for: group.memberIDs) else {
+            return .equal(participants: Set(group.memberIDs))
         }
         switch resolved.method {
         case .equal: return .equal(participants: Set(resolved.participants))

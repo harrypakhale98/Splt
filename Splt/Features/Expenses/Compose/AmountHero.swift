@@ -153,7 +153,7 @@ struct AmountHero: View {
                 Text("Getting the exchange rate…").font(.footnote).foregroundStyle(Ink.secondary)
             }
         } else if model.lacksRate {
-            Text("No exchange rate for \(model.currencyCode) yet. The amount stays in \(model.currencyCode).")
+            Text("No exchange rate for \(model.currencyCode) yet. You can save the expense without one.")
                 .font(.footnote)
                 .foregroundStyle(Ink.secondary)
                 .multilineTextAlignment(.center)

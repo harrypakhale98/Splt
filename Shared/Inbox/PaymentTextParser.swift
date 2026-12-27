@@ -232,11 +232,7 @@ enum PaymentTextParser {
         var isPlus: Bool
     }
 
-    private static let symbols: [String: String] = [
-        "rs": "INR", "rs.": "INR", "₹": "INR", "us$": "USD", "a$": "AUD", "au$": "AUD", "s$": "SGD", "hk$": "HKD",
-        "c$": "CAD", "ca$": "CAD", "nz$": "NZD", "nt$": "TWD", "r$": "BRL", "mex$": "MXN", "mx$": "MXN", "£": "GBP", "€": "EUR",
-        "₩": "KRW", "rmb": "CNY", "円": "JPY"
-    ]
+    /// The codes and signs read here. What a sign means is in `CurrencySign`, which every reader shares.
     private static let codes = "inr|usd|gbp|eur|aed|sgd|cad|aud|jpy|chf|nzd|hkd|cny|krw|brl|mxn|sek|nok|dkk|kwd|sar|qar|thb|myr|zar|pln|czk|huf|twd"
     private static let currencyBefore = "mex\\$|mx\\$|nt\\$|us\\$|au\\$|a\\$|s\\$|hk\\$|ca\\$|c\\$|nz\\$|r\\$|rs\\.?|rmb|kr\\.?|\(codes)|₹|\\$|£|€|¥|￥|₩"
     /// Digits grouped by space, no-break space, narrow no-break space or apostrophe, as MinorUnitParser takes them,
@@ -317,7 +313,7 @@ enum PaymentTextParser {
                         }
                         // "15.50 HKD $45": the code may be the last amount's, so this "$" could be either
                         let endsAnAmount = before[..<found.lowerBound].firstMatch("[0-9]\\s?$") != nil
-                        if isCode, endsAnAmount || !dollarCountries.union(pesoCountries).contains(named) {
+                        if isCode, endsAnAmount || !CurrencySign.couldMean("$", named) {
                             unclear()
                             continue
                         }
@@ -330,7 +326,7 @@ enum PaymentTextParser {
                         let bracketed = after[found].contains("(")
                         let listed = code.firstMatch("^(?:\(codes))$", caseInsensitive: true) != nil
                         if isoCodes.contains(code), bracketed || !listed {
-                            guard dollarCountries.union(pesoCountries).contains(code) else {
+                            guard CurrencySign.couldMean("$", code) else {
                                 unclear()
                                 continue
                             }
@@ -555,11 +551,7 @@ enum PaymentTextParser {
 
     /// Whether a "$", "¥" or "kr" could be this currency.
     private static func couldBe(_ guess: Reading, _ code: String, in text: String) -> Bool {
-        switch text[guess.symbol].lowercased() {
-        case "$": dollarCountries.union(pesoCountries).contains(code)
-        case "¥", "￥": code == "JPY" || code == "CNY"
-        default: kronaCountries.contains(code)
-        }
+        CurrencySign.couldMean(String(text[guess.symbol]), code)
     }
 
     /// "14:32", "12/03", "05-12-2025", "05-Dec-2025" or "Dec-2025": a day, month, hour or minute of one, or its
@@ -629,32 +621,15 @@ enum PaymentTextParser {
         return digits > 0 && text[reading.number].firstMatch("[.,](?:[0-9]{\(digits)}|[-–])$") != nil
     }
 
-    private static let dollarCountries: Set<String> = ["USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN"]
-    /// Countries that write "$" for their own peso or dollar, often with "." between thousands.
-    private static let pesoCountries: Set<String> = [
-        "CLP", "COP", "ARS", "UYU", "DOP", "CUP", "TWD", "JMD", "TTD", "BBD", "BSD", "BZD", "BMD", "KYD", "XCD", "FJD",
-        "NAD", "LRD", "SRD", "GYD", "SBD", "BND", "MOP"
-    ]
     private static let isoCodes = Set(Locale.commonISOCurrencyCodes)
-    /// Countries that write "Rs" for their own rupee.
-    private static let rupeeCountries: Set<String> = ["PKR", "LKR", "NPR", "MUR", "SCR"]
     /// Currencies written with "," between thousands, where "$3.499" is a price with three decimals.
     private static let dotIsDecimal: Set<String> = [
         "USD", "GBP", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN", "INR", "JPY", "CNY", "KRW", "TWD", "THB", "MYR", "PHP"
     ]
-    private static let kronaCountries: Set<String> = ["SEK", "NOK", "DKK", "ISK"]
 
     private static func currency(for symbol: String, localCurrency: String) -> String? {
-        switch symbol {
-        case "$": dollarCountries.union(pesoCountries).contains(localCurrency) ? localCurrency : "USD"
-        case "¥": localCurrency == "CNY" ? "CNY" : "JPY"
-        case "rs", "rs.": rupeeCountries.contains(localCurrency) ? localCurrency : "INR"
-        // the córdoba is written "C$" too
-        case "c$": localCurrency == "NIO" ? "NIO" : "CAD"
-        // "kr" is the krona or the krone: only this iPhone's own
-        case "kr", "kr.": kronaCountries.contains(localCurrency) ? localCurrency : nil
-        default: symbols[symbol] ?? (symbol.count == 3 && symbol.allSatisfy(\.isLetter) ? symbol.uppercased() : nil)
-        }
+        CurrencySign.code(for: symbol, own: localCurrency)
+            ?? (symbol.count == 3 && symbol.allSatisfy(\.isLetter) ? symbol.uppercased() : nil)
     }
 
     /// A line that names a currency, whose amounts `located` has already read or left out on purpose.

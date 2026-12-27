@@ -715,6 +715,9 @@
         }
       }
     },
+    "%@, left the group" : {
+      "comment" : "VoiceOver: a row for someone who left the group but still has money in it. What they owe follows."
+    },
     "%@, owes %@" : {
       "localizations" : {
         "en" : {
@@ -933,7 +936,7 @@
     "@username" : {
 
     },
-    "^[%lld group](inflect: true) will be added as your own, in your iCloud. People in them who aren't you are added as new people, and pick their name when they join." : {
+    "^[%lld group](inflect: true) will be added as your own, in your iCloud. People already on this iPhone stay the same. Anyone else is added by name, and picks their name when they join." : {
 
     },
     "A backup is a file you keep. Splt never uploads it anywhere." : {
@@ -1462,6 +1465,9 @@
     },
     "Check the amount. The note gives a price per item or a percentage." : {
       "comment" : "Quick add notice: the amount was left blank on purpose."
+    },
+    "Check the amount. The note gives a price, but not clearly how much or in which currency." : {
+      "comment" : "Quick add notice: the amount was left blank, because its currency isn't known or its digits, as in 2 500, can be read in more than one way."
     },
     "Check the spelling or try a different search." : {
 
@@ -2009,7 +2015,7 @@
         }
       }
     },
-    "Expenses in the other currency use this rate instead of the daily one." : {
+    "Expenses in the other currency show what they come to at this rate, not the daily one. Balances stay in each currency." : {
 
     },
     "Expenses it already made stay in the group." : {
@@ -2116,7 +2122,7 @@
         }
       }
     },
-    "Friends see this name in groups and when you invite them. It stays on your devices." : {
+    "Friends see this name in your groups and in links made from them. It syncs through iCloud." : {
 
     },
     "Friends, groups, expenses" : {
@@ -2788,15 +2794,8 @@
     "No Results for “%@”" : {
 
     },
-    "No exchange rate for %@ yet. The amount stays in %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No exchange rate for %1$@ yet. The amount stays in %2$@."
-          }
-        }
-      }
+    "No exchange rate for %@ yet. You can save the expense without one." : {
+
     },
     "No expenses" : {
 
@@ -3081,6 +3080,16 @@
     },
     "Paid by %lld people" : {
 
+    },
+    "Paid by %lld people on %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Paid by %1$lld people on %2$@"
+          }
+        }
+      }
     },
     "Paid by person in %@ · whole group" : {
 
@@ -4149,10 +4158,10 @@
     "The app only sees the contacts you pick." : {
 
     },
-    "The backup holds every group, expense, payment and comment you can see, and with Include Photos on, the receipt and group photos on this iPhone." : {
+    "The backup holds every group, expense, payment and comment you can see, plus deleted expenses and payments. With Include Photos on, it also holds the receipt and group photos on this iPhone." : {
 
     },
-    "The backup holds every group, expense, payment and comment you can see. There are no receipt or group photos to include." : {
+    "The backup holds every group, expense, payment and comment you can see, plus deleted expenses and payments. There are no receipt or group photos to include." : {
 
     },
     "The balance changed while you were here. Open Settle Up again to see what's owed now." : {
@@ -5151,6 +5160,9 @@
     },
     "people" : {
 
+    },
+    "people who left %lld%%" : {
+      "comment" : "VoiceOver: the last part of \"Paid: Ana 50%, Ben 25%, people who left 25%\"."
     },
     "receipt" : {
 

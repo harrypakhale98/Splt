@@ -164,7 +164,41 @@ struct AddFriendModelTests {
         #expect(try services.people.friends().count == 1)
     }
 
+    /// A name that came with two spaces, as from an imported file, is still that friend's name.
+    @Test(arguments: ["Ken  Abe", "Ken\u{A0}Abe", " Ken Abe"])
+    func aFriendStoredWithExtraSpacesIsNotAddedAgain(stored: String) throws {
+        let services = try DataServices.inMemory()
+        let ken = Person(name: stored)
+        try services.people.add(ken)
+        let model = model(services)
+        #expect(model.add(contacts: [MemberDraft(name: "Ken Abe", contactHint: "555-0100")]).map(\.person.id) == [ken.id])
+        #expect(model.accept(FriendInvite(name: "ken abe", personID: nil))?.person.id == ken.id)
+        model.name = "Ken Abe"
+        #expect(model.addByName()?.person.id == ken.id)
+        #expect(try services.people.friends().map(\.id) == [ken.id])
+    }
+
     // MARK: Hidden and blocked
+
+    /// Two people with one name, one of them hidden: Return means the one in the Friends list, whichever comes first
+    /// in the store, and the hidden one stays hidden.
+    @Test func returnTakesTheVisibleFriendOfTwoWithTheSameName() throws {
+        let services = try DataServices.inMemory()
+        for name in ["Alex", "alex"] { try services.people.add(Person(name: name)) }
+        let alexes = try services.people.friends()
+        for (visible, hidden) in [(alexes[0], alexes[1]), (alexes[1], alexes[0])] {
+            for typed in ["Alex", "al"] {
+                let defaults = isolatedDefaults()
+                let visibility = FriendVisibilityStore(defaults: defaults)
+                visibility.set(.hidden, for: hidden.id)
+                let model = AddFriendModel(services: services, defaults: defaults)
+                model.name = typed
+                #expect(model.suggestions.map(\.id) == [visible.id, hidden.id])
+                #expect(model.addTyped() == .existing(visible))
+                #expect(visibility.state(of: hidden.id) == .hidden)
+            }
+        }
+    }
 
     @Test func addingAHiddenFriendAgainShowsThem() throws {
         let services = try DataServices.inMemory()

@@ -172,7 +172,7 @@ Open Account and turn on Require Face ID, or Require Touch ID on an iPhone with 
 
 ### Where is my data?
 
-On your device and in your own iCloud. There is no Splt server, and the developer can't see your groups. Read the [privacy page](/privacy) for the details.
+On your device, and in iCloud. Each group is kept in the iCloud of whoever made it. There is no Splt server, and the developer can't see your groups. Read the [privacy page](/privacy) for the details.
 
 ### Can I move my data out?
 
@@ -189,7 +189,7 @@ Open Account, then Restore from Backup, and pick the file, or tap the file in th
 - Restoring never deletes or changes anything already in Splt. It only adds what is missing.
 - A group that is already here is skipped, and Splt tells you how many were.
 - A group you deleted here comes back as a new copy.
-- Every group that comes back is your own new group and syncs to your iCloud. If it was shared, invite the others again. You stay you, and everyone else comes back as a person you added by name, whom you can claim once they join.
+- Every group that comes back is your own new group and syncs to your iCloud. If it was shared, invite the others again. You stay you, and anyone still in Splt on this iPhone stays the same person. Everyone else is added by name, and picks their name when they join.
 - Restoring the same backup again adds nothing, unless you have deleted one of its groups since.
 - A damaged file, or one from a newer version of Splt, is refused and nothing changes. Update Splt and try again.
 

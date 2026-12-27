@@ -138,6 +138,10 @@ struct MoneyParserTests {
     @Test func nonAsciiDigits() throws {
         #expect(try parse("\u{0661}\u{0662}.\u{0665}") == 1250)
         #expect(try parse("\u{FF11}\u{FF12}") == 1200)
+        // any script's decimal digits read, as on the website: Myanmar, Gujarati, mathematical bold
+        #expect(try parse("\u{1041}\u{1042}") == 1200)
+        #expect(try parse("\u{0AE7}\u{0AE8}.\u{0AEB}\u{0AE6}") == 1250)
+        #expect(try parse("\u{1D7CF}\u{1D7D0}") == 1200)
     }
 
     @Test func emptyInput() {
@@ -217,6 +221,60 @@ struct MoneyParserTests {
         #expect(try parse("\u{0661}\u{066C}\u{0662}\u{0663}\u{0664}", "KWD", arabic) == 1_234_000)
         #expect(try parse("\u{0661}\u{066C}\u{0662}\u{0663}\u{0664}", "USD", arabic) == 123_400)
         #expect(try parse("\u{0661}\u{066B}\u{0662}\u{0663}\u{0664}", "KWD", arabic) == 1_234)
+    }
+
+    /// U+066B is the Arabic decimal mark. It is the decimal point whatever the locale groups with.
+    @Test func anArabicDecimalMarkNeverGroupsThousands() throws {
+        #expect(try parse("1\u{066B}500", "EUR", germany) == 150)
+        #expect(try parse("\u{0661}\u{066B}\u{0665}\u{0660}\u{0660}", "EUR", germany) == 150)
+        #expect(try parse("1\u{066B}234", "KWD", germany) == 1_234)
+        #expect(try parse("\u{20AC}1\u{066B}500", "EUR", germany) == 150)
+        #expect(try parse("1\u{066B}000", "JPY") == 1)
+        #expect(throws: MoneyParseError.tooManyFractionDigits) { try parse("1\u{066B}500", "JPY") }
+        #expect(throws: MoneyParseError.tooManyFractionDigits) { try parse("1\u{066B}234", "EUR", germany) }
+        // the point and the Arabic thousands mark still group where they did
+        #expect(try parse("1.500", "EUR", germany) == 150_000)
+        #expect(try parse("1.500", "JPY") == 1_500)
+        #expect(try parse("1\u{066C}500", "EUR", Locale(identifier: "ar_SA")) == 150_000)
+        #expect(try parse("1\u{066C}234\u{066B}50", "EUR", germany) == 123_450)
+    }
+
+    @Test func anArabicDecimalMarkReadsTheSameInEveryLocale() throws {
+        // text, then what it reads as in USD, KWD and JPY; nil is refused
+        let cases: [(String, [Int64?])] = [
+            ("1\u{066B}500", [150, 1_500, nil]),
+            ("1\u{066B}000", [100, 1_000, 1]),
+            ("12\u{066B}345", [nil, 12_345, nil]),
+            ("123\u{066B}000", [12_300, 123_000, 123]),
+            ("999\u{066B}999", [nil, 999_999, nil]),
+            ("1\u{066B}5", [150, 1_500, nil]),
+            ("\u{0661}\u{066B}\u{0665}\u{0660}\u{0660}", [150, 1_500, nil]),
+            ("\u{06F1}\u{06F2}\u{06F3}\u{066B}\u{06F0}\u{06F0}\u{06F0}", [12_300, 123_000, 123])
+        ]
+        for identifier in Locale.availableIdentifiers {
+            let locale = Locale(identifier: identifier)
+            for (text, expected) in cases {
+                for (code, minorUnits) in zip(["USD", "KWD", "JPY"], expected) {
+                    let parsed = try? MoneyParser.parse(text, currencyCode: code, locale: locale).minorUnits
+                    #expect(parsed == minorUnits, "\(identifier) \(code) \(text)")
+                }
+            }
+        }
+    }
+
+    /// ".0" has no digits left once a currency without minor units drops the zeros. It is zero, as ".00" is in dollars.
+    @Test func aSeparatorAndZerosIsZeroWithoutMinorUnits() throws {
+        #expect(try parse(".0", "JPY") == 0)
+        #expect(try parse(",0", "JPY") == 0)
+        #expect(try parse(".00", "KRW") == 0)
+        #expect(try parse(",000", "JPY", germany) == 0)
+        #expect(try parse("\u{00A5}.0", "JPY") == 0)
+        #expect(try parse("-.0", "JPY") == 0)
+        #expect(try parse(".00") == 0)
+        #expect(try parse("0.0", "JPY") == 0)
+        #expect(throws: MoneyParseError.tooManyFractionDigits) { try parse(".5", "JPY") }
+        #expect(throws: MoneyParseError.tooManyFractionDigits) { try parse(".05", "JPY") }
+        #expect(throws: MoneyParseError.invalidFormat) { try parse(".", "JPY") }
     }
 
     @Test func theLastThousandsGroupHasThreeDigits() {

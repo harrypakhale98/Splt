@@ -1,5 +1,7 @@
 import Foundation
+import Observation
 import SpltCore
+import Synchronization
 import Testing
 @testable import Splt
 
@@ -289,6 +291,48 @@ struct RatesServiceTests {
         let restarted = RatesService(provider: offline, cache: RatesCache(directory: folder, now: clock.reading), now: clock.reading)
         #expect(await restarted.latestTable(base: "USD")?.rates["EUR"] == 0.9)
         #expect(offline.latestCalls == 0)
+    }
+
+    /// So ¥5,000 never leads over $40 while the app opens, or when Siri asks before anything has loaded.
+    @Test func theRatesSavedLastTimeAnswerUntilNewOnesLoad() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("rates-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let saving = RatesCache(directory: folder, now: clock.reading)
+        await saving.storeLatest(table("AUD", day: "2024-01-02", fetchedAt: clock.start.addingTimeInterval(-600 * 86_400), rates: ["USD": 5]))
+        await saving.storeLatest(latestTable(0.5))
+        clock.advance(by: 30 * 86_400)
+
+        let restarted = service(cache: RatesCache(directory: folder, now: clock.reading))
+        // the newest saved table, not one from a group long gone
+        #expect(restarted.snapshot.unitValues() == ["USD": 1, "EUR": 2])
+        let group = group()
+        #expect(restarted.snapshot.exchangeRates(for: group)?.rate(from: "USD", to: "EUR") == 0.5)
+
+        provider.setLatest(table("USD", day: "2026-04-01", fetchedAt: clock.reading(), rates: ["EUR": 0.25]), base: "USD")
+        _ = await restarted.latestTable(base: "USD")
+        #expect(restarted.snapshot.unitValues() == ["USD": 1, "EUR": 4])
+        // with nothing saved there is nothing to go by yet
+        #expect(service().snapshot.unitValues().isEmpty)
+    }
+
+    /// The Friends and Groups heroes read the rates as they draw, so this is what draws them again.
+    @Test func aScreenThatReadTheRatesHearsOfNewOnes() {
+        final class Heard: Sendable {
+            let count = Mutex(0)
+        }
+        let snapshot = RatesSnapshot(), heard = Heard()
+        func watch() {
+            withObservationTracking { _ = snapshot.unitValues() } onChange: { heard.count.withLock { $0 += 1 } }
+        }
+        watch()
+        snapshot.store(latestTable(0.9))
+        #expect(heard.count.withLock { $0 } == 1)
+        // the same table again is no news
+        watch()
+        snapshot.store(latestTable(0.9))
+        #expect(heard.count.withLock { $0 } == 1)
+        snapshot.store(latestTable(0.8))
+        #expect(heard.count.withLock { $0 } == 2)
     }
 
     @Test func historicalTablesAreCachedForever() async {

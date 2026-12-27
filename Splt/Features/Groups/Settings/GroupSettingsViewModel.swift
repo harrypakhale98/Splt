@@ -88,6 +88,8 @@ final class GroupSettingsViewModel {
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let leftGroups: LeftGroupsStore
     @ObservationIgnored private let visibility: FriendVisibilityStore
+    /// The Default Currency setting, which a trip's rate starts with.
+    @ObservationIgnored private let defaultCurrencyCode: String
     /// Who has the group, as far as this phone can tell. Read live, so a share iCloud reads while the
     /// sheet is open updates the rows.
     @ObservationIgnored private let memberStatus: MemberStatusStore
@@ -102,9 +104,11 @@ final class GroupSettingsViewModel {
         leftGroups: LeftGroupsStore = LeftGroupsStore(),
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .autoupdatingCurrent,
-        visibility: FriendVisibilityStore = FriendVisibilityStore()
+        visibility: FriendVisibilityStore = FriendVisibilityStore(),
+        defaultCurrencyCode: String = DirectGroupResolver.defaultCurrencyCode()
     ) {
         self.groupID = groupID
+        self.defaultCurrencyCode = defaultCurrencyCode
         self.leftGroups = leftGroups
         self.visibility = visibility
         self.calendar = calendar
@@ -138,7 +142,7 @@ final class GroupSettingsViewModel {
                 rateCurrencyCode = pinned.from == loaded.currencyCode ? pinned.to : pinned.from
                 rateText = RateInput.string(pinned.rate, locale: locale)
             } else {
-                rateCurrencyCode = Self.suggestedRateCurrency(excluding: loaded.currencyCode)
+                rateCurrencyCode = suggestedRateCurrency(excluding: loaded.currencyCode)
             }
             splitDraft = DefaultSplitDraft(split: loaded.defaultSplit, members: loaded.memberIDs, locale: locale)
             savedSplitDraft = splitDraft
@@ -172,9 +176,9 @@ final class GroupSettingsViewModel {
         friendsToAdd = friends.filter { !members.contains($0.id) }
     }
 
-    private static func suggestedRateCurrency(excluding code: String) -> String {
-        let candidate = Preferences.systemCurrencyCode
-        return candidate == code ? (code == "USD" ? "EUR" : "USD") : candidate
+    private func suggestedRateCurrency(excluding code: String) -> String {
+        guard defaultCurrencyCode == code else { return defaultCurrencyCode }
+        return code == "USD" ? "EUR" : "USD"
     }
 
     // MARK: Fields
@@ -394,21 +398,20 @@ final class GroupSettingsViewModel {
     /// the same name can be someone else, and the number decides who gets paid.
     @discardableResult
     func addMember(named rawName: String, contactHint: String? = nil) -> Bool {
-        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !isDirect else { return false }
-        let same = { (person: Person) in
-            person.name.compare(trimmed, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
-        }
+        let tidy = rawName.tidied
+        guard !tidy.isEmpty, !isDirect else { return false }
+        let same = { (person: Person) in FriendMatcher.isWholeName(tidy, of: person) }
         if let member = memberRows.first(where: { same($0.person) }) {
             errorMessage = String(localized: "\(member.person.name) is already in this group.")
             return false
         }
-        // the same name as a friend is that friend, as everywhere else people are added
-        if let friend = friendsToAdd.first(where: same) ?? blockedPerson(named: trimmed) {
+        // the same name as a friend is that friend, as everywhere else people are added, and of several the one
+        // Add Friend would take
+        if let friend = visibility.preferred(among: friendsToAdd.filter(same)) ?? blockedPerson(named: tidy) {
             return addMember(friend)
         }
         return perform {
-            let person = Person(name: trimmed, contactHint: contactHint, kind: .placeholder)
+            let person = Person(name: tidy, contactHint: contactHint, kind: .placeholder)
             try people.add(person)
             try groups.addMember(person.id, to: groupID)
         }
@@ -417,7 +420,7 @@ final class GroupSettingsViewModel {
     /// Friends a half-typed name could mean, for the rows under the name field. Someone already in
     /// the group stays in, ticked, so "ruc" never looks like nobody.
     func friendSuggestions(for query: String) -> [Person] {
-        FriendMatcher.matches(for: query, in: friends)
+        FriendMatcher.matches(for: query, in: visibility.preferredFirst(friends))
     }
 
     /// Return in the name field. A name friends match adds the first of them not yet in the group,

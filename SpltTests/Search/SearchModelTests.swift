@@ -25,16 +25,20 @@ struct SearchModelTests {
 
     private func model(
         _ fixture: Fixture, reader: FakeReader = FakeReader(isAvailable: false),
-        leftGroups: LeftGroupsStore = isolatedLeftGroups()
+        leftGroups: LeftGroupsStore = isolatedLeftGroups(), locale: Locale = .current, defaultCurrency: String? = nil
     ) -> SearchModel {
-        SearchModel(
+        let defaults = isolatedDefaults()
+        if let defaultCurrency { defaults.set(defaultCurrency, forKey: Preferences.Key.defaultCurrency) }
+        return SearchModel(
             services: fixture.services,
             recentStore: RecentSearchesStore(defaults: isolatedDefaults()),
             visibility: FriendVisibilityStore(defaults: isolatedDefaults()),
             leftGroups: leftGroups,
             reader: reader,
             now: { Date(timeIntervalSince1970: 1_781_524_800) },
-            calendar: calendar
+            calendar: calendar,
+            locale: locale,
+            defaults: defaults
         )
     }
 
@@ -145,6 +149,24 @@ struct SearchModelTests {
         #expect(!model.hasMore)
         model.showMore()
         #expect(model.expenses.count == 40)
+    }
+
+    /// Plain words and a question list expenses with the same date alike, the one added last first, also across groups.
+    @Test(arguments: ["zipline", "zipline over 50"])
+    func theSameDateListsTheLastAddedFirst(query: String) async throws {
+        let fixture = try Fixture()
+        let trip = SplitGroup(name: "Lisbon", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        for index in 1...10 {
+            try fixture.services.expenses.add(Expense(
+                groupID: index.isMultiple(of: 2) ? trip.id : fixture.group.id, title: "Zipline \(index)", total: usdAmount(6000),
+                date: date(3, 1), paidBy: fixture.me.id, split: .equal(participants: [fixture.me.id, fixture.sam.id])
+            ))
+        }
+        let model = model(fixture)
+        model.query = query
+        await model.search()
+        #expect(model.expenses.map(\.title) == (1...10).reversed().map { "Zipline \($0)" })
     }
 
     @Test func onlyANewQueryGoesBackToTheFirstForty() async throws {
@@ -282,6 +304,24 @@ struct SearchModelTests {
         model.query = "pizza from märz"
         await model.search()
         #expect(Set(model.expenses.map(\.title)) == ["Dinner at Joe's", "Dinner downtown", "Taxi home"])
+    }
+
+    /// There are no rates here, so only expenses in the same currency can be over an amount.
+    @Test func theDefaultCurrencySettingIsWhatAnAmountIsIn() async throws {
+        let fixture = try scene()
+        let us = Locale(identifier: "en_US")
+        func titles(_ query: String, setting: String?) async -> [String] {
+            let model = model(fixture, locale: us, defaultCurrency: setting)
+            model.query = query
+            await model.search()
+            return model.expenses.map(\.title)
+        }
+        #expect(await titles("over 50", setting: nil) == ["Dinner again", "Dinner at Joe's"])
+        #expect(await titles("over 50", setting: "USD") == ["Dinner again", "Dinner at Joe's"])
+        #expect(await titles("over 50", setting: "EUR").isEmpty)
+        #expect(await titles("over $50", setting: "EUR") == ["Dinner again", "Dinner at Joe's"])
+        #expect(await titles("over $50", setting: "CAD").isEmpty)
+        #expect(await titles("over US$50", setting: "CAD") == ["Dinner again", "Dinner at Joe's"])
     }
 
     @Test func aFailingModelFallsBackToPlainResults() async throws {

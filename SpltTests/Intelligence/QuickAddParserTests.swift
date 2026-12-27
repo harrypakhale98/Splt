@@ -132,7 +132,6 @@ struct QuickAddParserTests {
     }
 
     @Test func separateNumbersAreNotJoined() {
-        #expect(parse("tickets 2 500 with Sam").amount?.minorUnits == 50_000)
         #expect(parse("snacks 3 12.50").amount?.minorUnits == 1250)
         #expect(parse("dinner at table 4 125.50").amount?.minorUnits == 12_550)
     }

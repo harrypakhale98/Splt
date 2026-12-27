@@ -1,4 +1,5 @@
 import Foundation
+import SpltCore
 import SwiftData
 
 /// Gathers everything you can see into a `BackupDocument`.
@@ -7,11 +8,17 @@ import SwiftData
 /// (deleted ones included, as they stay in history), comments, activity, recurring expenses and
 /// item claims, and every person. What sync keeps for itself stays out: system fields, dirty
 /// flags, zone names, and the iCloud user a placeholder was claimed by.
+///
+/// A group you left stays out with everything in it, photos too. While its last changes wait to be
+/// sent, such a group is still in the store and only hidden, and the screens no longer show it.
+/// Its people stay in, as they stay on the phone once the group has gone.
 @MainActor
 struct BackupWriter {
     let context: ModelContext
     var receipts: PhotoStore = .receipts
     var covers: PhotoStore = .covers
+    /// The groups this phone left, as the screens know them.
+    var leftGroups = LeftGroupsStore()
 
     /// A photo the backup can include, by the name its record gives it.
     struct PhotoFile: Sendable {
@@ -35,7 +42,7 @@ struct BackupWriter {
         ))
         var backupGroups: [BackupGroup] = []
         var photos: [PhotoFile] = []
-        for group in groups {
+        for group in groups where !leftGroups.contains(GroupID(rawValue: group.id)) {
             let gid: UUID? = group.id
             let expenses = try context.fetch(FetchDescriptor<ExpenseRecord>(
                 predicate: #Predicate { $0.groupID == gid }, sortBy: [SortDescriptor(\.createdAt)]

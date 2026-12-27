@@ -352,14 +352,20 @@ final class GroupDetailViewModel {
         return transfers.filter { $0.involves(me.id) }
     }
 
-    /// Everyone's net position, largest owed first. Positive means the person is owed.
+    /// Everyone's net position, largest owed first, with anyone who left but still has money in the group, so the
+    /// amounts add up to zero. Positive means the person is owed.
     var netRows: [NetBalanceRow] {
         guard let balances else { return [] }
-        let rows = members.map {
+        func row(_ person: Person, hasLeft: Bool) -> NetBalanceRow {
             NetBalanceRow(
-                person: $0, amounts: BalanceLine.lines(for: balances.net(for: $0.id)).map(\.money), isSquare: balances.isSquare($0.id)
+                person: person, amounts: BalanceLine.lines(for: balances.net(for: person.id)).map(\.money),
+                isSquare: balances.isSquare(person.id), hasLeft: hasLeft
             )
         }
+        let former = balances.formerMembers(besides: group?.memberIDs ?? []).map { id in
+            peopleByID[id] ?? Person(id: id, name: String(localized: "Someone"))
+        }
+        let rows = members.map { row($0, hasLeft: false) } + former.map { row($0, hasLeft: true) }
         return rows.sorted { lhs, rhs in
             let left = lhs.amounts.first?.minorUnits ?? 0, right = rhs.amounts.first?.minorUnits ?? 0
             return left != right ? left > right : lhs.person.name.localizedStandardCompare(rhs.person.name) == .orderedAscending
@@ -479,6 +485,8 @@ struct NetBalanceRow: Identifiable, Equatable {
     var amounts: [Money]
     /// False while a group that settles pair by pair still has a debt of theirs, even when their net is even.
     var isSquare = true
+    /// Someone who left the group but still has money in it.
+    var hasLeft = false
 
     var id: PersonID { person.id }
     var isSettled: Bool { amounts.isEmpty && isSquare }

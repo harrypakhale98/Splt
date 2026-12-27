@@ -10,14 +10,14 @@ struct PaidByMenu: View {
         let isAutomatic = model.filledFields.contains(.payer)
         Menu {
             Section("Paid by") {
-                ForEach(model.members) { person in
+                ForEach(model.payerChoices) { person in
                     choice(person, isOn: !model.payer.isMultiple && model.isPayer(person.id)) {
                         model.makeSolePayer(person.id)
                     }
                 }
             }
             Section("Also paid") {
-                ForEach(model.members) { person in
+                ForEach(model.payerChoices) { person in
                     choice(person, isOn: model.payer.isMultiple && model.isPayer(person.id)) {
                         model.toggleAlsoPaid(person.id)
                     }

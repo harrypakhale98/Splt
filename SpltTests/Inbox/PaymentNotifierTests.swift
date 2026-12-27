@@ -6,7 +6,7 @@ import UserNotifications
 
 /// Holds what would be waiting to fire and the buttons set, as the system would.
 @MainActor
-private final class FakePaymentCenter: PaymentNotificationCenter {
+final class FakePaymentCenter: PaymentNotificationCenter {
     var pending: [String: UNNotificationRequest] = [:]
     var delivered: [String] = []
     var categories: Set<UNNotificationCategory> = []
@@ -30,6 +30,11 @@ private final class FakePaymentCenter: PaymentNotificationCenter {
     var deliveredCategories: [String] = []
     func deliveredNotificationCategories() async -> [String] {
         deliveredCategories
+    }
+
+    var deliveredGroups: [String: String] = [:]
+    func deliveredNotificationGroups() async -> [String: String] {
+        deliveredGroups.filter { delivered.contains($0.key) }
     }
 
     func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
@@ -82,6 +87,7 @@ struct PaymentNotifierTests {
         })
         let inbox = PaymentInbox(file: file)
         inbox.runsEffects = false
+        inbox.defaults = isolatedDefaults()
         inbox.services = services
         return (inbox, payment)
     }

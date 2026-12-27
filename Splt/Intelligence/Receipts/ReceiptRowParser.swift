@@ -22,15 +22,18 @@ enum ReceiptRowParser {
     static func parse(pages: [[ReceiptTextLine]], options: ReceiptParsingOptions = ReceiptParsingOptions()) -> ParsedReceipt {
         let rows = pages.flatMap { ReceiptRowBuilder.rows(from: $0) }
         let allText = rows.map(\.text).joined(separator: "\n")
-        let currency = CurrencyDetector.printedCodes(in: allText, defaultCode: options.defaultCurrencyCode).first
-            ?? options.defaultCurrencyCode.uppercased()
+        let printed = CurrencyDetector.printed(in: allText, defaultCode: options.defaultCurrencyCode)
+        let currency = printed.codes.first ?? options.defaultCurrencyCode.uppercased()
         let digits = MinorUnitParser.fractionDigits(for: currency)
 
-        var reader = BodyReader(currencyCode: currency, fractionDigits: digits)
-        for row in rows { reader.consume(row.text) }
+        var reader = BodyReader(currencyCode: currency, fractionDigits: digits, locale: options.locale)
+        // with an unknown sign beside its prices and no other currency, they could be in any: none is read
+        if !printed.codes.isEmpty || !printed.isUnclear {
+            for row in rows { reader.consume(row.text) }
+        }
 
         var receipt = reader.receipt()
-        receipt.merchant = MerchantReader.merchant(in: rows, fractionDigits: digits)
+        receipt.merchant = MerchantReader.merchant(in: rows, fractionDigits: digits, locale: options.locale)
         receipt.date = ReceiptDateReader.date(in: rows.map(\.text), options: options)
         return receipt
     }
@@ -44,16 +47,27 @@ enum ReceiptPrice {
         var minorUnits: Int64
     }
 
-    private static let currencySymbols = CharacterSet(charactersIn: "$€£¥₹₩₺₱฿₫")
+    /// A sign that may stand before or after a price, such as "$" or "HK$".
+    static let sign = CurrencyDetector.signPattern + "?"
+    private static let signsAtEdges = TextPattern("^(?:\(CurrencyDetector.signPattern))+|(?:\(CurrencyDetector.signPattern))+$")
+    private static let onlySigns = TextPattern("^(?:\(CurrencyDetector.signPattern))+$")
     /// Longer digit runs are misreads, and refusing them keeps the receipt's sums far from overflow.
     static let largestPrice: Int64 = 999_999_999_999
 
+    private static func withoutSigns(_ token: String) -> String {
+        guard token.contains(where: CurrencySign.isSign) else { return token }
+        return signsAtEdges.matches(in: token).reversed().reduce(token) { result, match in
+            Range(match.range, in: result).map { result.replacingCharacters(in: $0, with: "") } ?? result
+        }
+    }
+
     /// Splits "Burger  12.99 T" into the name and a signed price. Nil when the row ends in no price.
-    static func split(_ text: String, fractionDigits: Int) -> Split? {
+    static func split(_ text: String, fractionDigits: Int, locale: Locale = .current) -> Split? {
         var tokens = text.tidied.split(separator: " ").map(String.init)
         guard tokens.count >= 1 else { return nil }
 
-        if tokens.count >= 2, isFlag(tokens[tokens.count - 1]), minorUnits(of: tokens[tokens.count - 2], fractionDigits: fractionDigits) != nil {
+        if tokens.count >= 2, isFlag(tokens[tokens.count - 1]),
+           minorUnits(of: tokens[tokens.count - 2], fractionDigits: fractionDigits, locale: locale) != nil {
             tokens.removeLast()
         }
         var signAfter = false
@@ -66,7 +80,9 @@ enum ReceiptPrice {
         // "¥ 98" and "98 JPY" print the currency apart from the price, and it still marks the number as money
         let signBefore = tokens.count >= 2 && isCurrencySign(tokens[tokens.count - 2])
         guard let last = tokens.last,
-              let value = minorUnits(of: last, fractionDigits: fractionDigits, signBeside: signBefore || signAfter) else { return nil }
+              let value = minorUnits(
+                  of: last, fractionDigits: fractionDigits, signBeside: signBefore || signAfter, locale: locale
+              ) else { return nil }
         tokens.removeLast()
         while let trailing = tokens.last, isSymbolOnly(trailing) { tokens.removeLast() }
         return Split(name: tokens.joined(separator: " "), minorUnits: value)
@@ -76,8 +92,10 @@ enum ReceiptPrice {
     private static func joiningSplitDecimals(_ tokens: [String], fractionDigits: Int) -> [String] {
         guard fractionDigits > 0, tokens.count >= 2 else { return tokens }
         let before = tokens[tokens.count - 2], last = tokens[tokens.count - 1]
-        let pointLast = TextPattern(#"^[$€£¥₹]?\d+[.,]$"#).isMatch(in: before) && TextPattern(#"^\d{\#(fractionDigits)}$"#).isMatch(in: last)
-        let pointFirst = TextPattern(#"^[$€£¥₹]?\d+$"#).isMatch(in: before) && TextPattern(#"^[.,]\d{\#(fractionDigits)}$"#).isMatch(in: last)
+        let pointLast = TextPattern("^" + sign + #"\d+[.,]$"#).isMatch(in: before)
+            && TextPattern(#"^\d{\#(fractionDigits)}$"#).isMatch(in: last)
+        let pointFirst = TextPattern("^" + sign + #"\d+$"#).isMatch(in: before)
+            && TextPattern(#"^[.,]\d{\#(fractionDigits)}$"#).isMatch(in: last)
         guard pointLast || pointFirst else { return tokens }
         return tokens.dropLast(2) + [before + last]
     }
@@ -87,10 +105,10 @@ enum ReceiptPrice {
     /// because without decimals a small number before the price is more likely a count.
     private static func joiningSpacedThousands(_ tokens: [String], fractionDigits: Int) -> [String] {
         guard fractionDigits > 0, let last = tokens.last,
-              TextPattern(#"^\d{3}[.,]\d{\#(fractionDigits)}[$€£¥₹]?$"#).isMatch(in: last) else { return tokens }
+              TextPattern(#"^\d{3}[.,]\d{\#(fractionDigits)}"# + sign + "$").isMatch(in: last) else { return tokens }
         var start = tokens.count - 1
         while start > 0, TextPattern(#"^\d{3}$"#).isMatch(in: tokens[start - 1]) { start -= 1 }
-        if start > 0, TextPattern(#"^[$€£¥₹]?[1-9]\d{0,2}$"#).isMatch(in: tokens[start - 1]) {
+        if start > 0, TextPattern("^" + sign + #"[1-9]\d{0,2}$"#).isMatch(in: tokens[start - 1]) {
             start -= 1
         } else {
             // the run has to open with a group that can lead a number
@@ -101,7 +119,8 @@ enum ReceiptPrice {
     }
 
     private static func isCurrencyCode(_ token: String) -> Bool {
-        (token.count == 3 || token.lowercased() == "zł") && CurrencyDetector.code(forToken: token, defaultCode: "USD") != nil
+        let code = token.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
+        return (code.count == 3 || code.lowercased() == "zł") && CurrencyDetector.code(forToken: code, defaultCode: "USD") != nil
     }
 
     /// A single letter or two printed after a price to mark taxed items, such as T or FN.
@@ -110,17 +129,19 @@ enum ReceiptPrice {
     }
 
     private static func isCurrencySign(_ token: String) -> Bool {
-        token == "R$" || (!token.isEmpty && token.unicodeScalars.allSatisfy { currencySymbols.contains($0) })
+        token.contains(where: CurrencySign.isSign) && onlySigns.isMatch(in: token)
     }
 
     private static func isSymbolOnly(_ token: String) -> Bool {
-        token == "R$" || token.unicodeScalars.allSatisfy { currencySymbols.contains($0) || CharacterSet.punctuationCharacters.contains($0) }
+        token.allSatisfy { $0.isPunctuation || CurrencySign.isSign($0) } || isCurrencySign(token)
     }
 
     /// Reads one token as a price. Requires the printed decimals so that "12" or "2x" are not prices.
     /// A currency without decimals needs three digits, or two with its sign beside them: "¥98" is a
     /// price, a bare "98" is more often a count or a code.
-    static func minorUnits(of token: String, fractionDigits: Int, signBeside: Bool = false) -> Int64? {
+    static func minorUnits(
+        of token: String, fractionDigits: Int, signBeside: Bool = false, locale: Locale = .current
+    ) -> Int64? {
         var body = token
         var negative = false
         if body.hasPrefix("(") && body.hasSuffix(")") {
@@ -135,8 +156,7 @@ enum ReceiptPrice {
             negative = true
             body = String(body.dropLast(sign.count))
         }
-        if body.hasPrefix("R$") { body.removeFirst() }
-        let unsigned = body.trimmingCharacters(in: currencySymbols)
+        let unsigned = withoutSigns(body)
         let hasSign = signBeside || unsigned != body
         body = unsigned
         for sign in ["-", "\u{2212}", "\u{2013}"] where body.hasPrefix(sign) {
@@ -149,7 +169,7 @@ enum ReceiptPrice {
             ? #"^\d{1,3}(?:[,.']\d{3})*[.,]\d{\#(fractionDigits)}$|^\d{1,2}(?:,\d{2})+,\d{3}\.\d{\#(fractionDigits)}$|^\d+[.,]\d{\#(fractionDigits)}$"#
             : hasSign ? #"^\d{1,3}(?:[,.']\d{3})+$|^\d{2,}$"# : #"^\d{1,3}(?:[,.']\d{3})+$|^\d{3,}$"#
         guard TextPattern(shape).isMatch(in: body),
-              let magnitude = MinorUnitParser.minorUnits(from: body, fractionDigits: fractionDigits),
+              let magnitude = MinorUnitParser.minorUnits(from: body, fractionDigits: fractionDigits, locale: locale, source: .printed),
               magnitude <= largestPrice else { return nil }
         return negative ? -magnitude : magnitude
     }
@@ -214,6 +234,7 @@ private func classify(_ name: String) -> RowKind {
 private struct BodyReader {
     let currencyCode: String
     let fractionDigits: Int
+    let locale: Locale
 
     var items: [ReceiptLineItem] = []
     var subtotal: Int64?
@@ -229,9 +250,10 @@ private struct BodyReader {
     var closed = false
     var pendingName: String?
 
-    init(currencyCode: String, fractionDigits: Int) {
+    init(currencyCode: String, fractionDigits: Int, locale: Locale) {
         self.currencyCode = currencyCode
         self.fractionDigits = fractionDigits
+        self.locale = locale
     }
 
     private func money(_ minor: Int64) -> Money {
@@ -241,11 +263,11 @@ private struct BodyReader {
     mutating func consume(_ text: String) {
         guard !closed else { return }
 
-        if let detail = QuantityDetail(text, fractionDigits: fractionDigits) {
+        if let detail = QuantityDetail(text, fractionDigits: fractionDigits, locale: locale) {
             apply(detail)
             return
         }
-        guard let split = ReceiptPrice.split(text, fractionDigits: fractionDigits) else {
+        guard let split = ReceiptPrice.split(text, fractionDigits: fractionDigits, locale: locale) else {
             notePendingName(text)
             return
         }
@@ -315,7 +337,7 @@ private struct BodyReader {
                 other = (other ?? 0) + minorUnits
                 return
             }
-            let parts = Self.quantity(in: rawName, fractionDigits: fractionDigits)
+            let parts = Self.quantity(in: rawName, fractionDigits: fractionDigits, locale: locale)
             let name = Self.cleaned(parts.name)
             guard name.filter(\.isLetter).count >= 2 else { return }
             var unit = parts.unit
@@ -376,12 +398,13 @@ private struct BodyReader {
     }
 
     /// Reads "2 x Burger", "Burger x2" or "Burger 2 @ 4.50" into a name, quantity and unit price.
-    static func quantity(in text: String, fractionDigits: Int) -> NameParts {
-        let price = #"[$€£¥₹]?(\d+[.,]\d{\#(fractionDigits)})"#
+    static func quantity(in text: String, fractionDigits: Int, locale: Locale) -> NameParts {
+        let price = ReceiptPrice.sign + #"(\d+[.,]\d{\#(fractionDigits)})"#
         if let match = TextPattern(#"^(.+?)\s+(\d{1,2})\s*[@xX×]\s*"# + price + "$").firstMatch(in: text),
            let name = match.group(1, in: text), let count = match.group(2, in: text).flatMap(Int.init),
            let unitText = match.group(3, in: text) {
-            return NameParts(name: name, quantity: max(count, 1), unit: MinorUnitParser.minorUnits(from: unitText, fractionDigits: fractionDigits))
+            let unit = MinorUnitParser.minorUnits(from: unitText, fractionDigits: fractionDigits, locale: locale, source: .printed)
+            return NameParts(name: name, quantity: max(count, 1), unit: unit)
         }
         if let match = TextPattern(#"^(\d{1,2})\s*[xX×]\s*(\p{L}.*)$"#).firstMatch(in: text),
            let count = match.group(1, in: text).flatMap(Int.init), let name = match.group(2, in: text) {
@@ -414,18 +437,21 @@ private struct QuantityDetail {
     var unit: Int64
     var total: Int64?
 
-    init?(_ text: String, fractionDigits: Int) {
+    init?(_ text: String, fractionDigits: Int, locale: Locale) {
         guard fractionDigits > 0 else { return nil }
-        let price = #"[$€£¥₹]?(\d+[.,]\d{\#(fractionDigits)})"#
-        let pattern = TextPattern(#"^(\d{1,2})\s*[@xX×]\s*"# + price + #"(?:\s+[$€£¥₹]?(\d+[.,]\d{\#(fractionDigits)}))?(?:\s+[A-Za-z])?$"#)
+        let price = ReceiptPrice.sign + #"(\d+[.,]\d{\#(fractionDigits)})"#
+        let pattern = TextPattern(#"^(\d{1,2})\s*[@xX×]\s*"# + price + #"(?:\s+"# + price + #")?(?:\s+[A-Za-z])?$"#)
+        func minorUnits(_ text: String) -> Int64? {
+            MinorUnitParser.minorUnits(from: text, fractionDigits: fractionDigits, locale: locale, source: .printed)
+        }
         guard let match = pattern.firstMatch(in: text),
               let count = match.group(1, in: text).flatMap(Int.init),
               let unitText = match.group(2, in: text),
-              let unit = MinorUnitParser.minorUnits(from: unitText, fractionDigits: fractionDigits),
+              let unit = minorUnits(unitText),
               unit <= ReceiptPrice.largestPrice else { return nil }
         quantity = max(count, 1)
         self.unit = unit
-        total = match.group(3, in: text).flatMap { MinorUnitParser.minorUnits(from: $0, fractionDigits: fractionDigits) }
+        total = match.group(3, in: text).flatMap(minorUnits)
     }
 }
 
@@ -439,8 +465,10 @@ private enum MerchantReader {
     ]
 
     /// The tallest plain line near the top, which is almost always the shop's name.
-    static func merchant(in rows: [ReceiptRow], fractionDigits: Int) -> String? {
-        let firstPriced = rows.firstIndex { ReceiptPrice.split($0.text, fractionDigits: fractionDigits) != nil } ?? rows.count
+    static func merchant(in rows: [ReceiptRow], fractionDigits: Int, locale: Locale) -> String? {
+        let firstPriced = rows.firstIndex {
+            ReceiptPrice.split($0.text, fractionDigits: fractionDigits, locale: locale) != nil
+        } ?? rows.count
         let header = rows.prefix(min(firstPriced, 6))
         let candidates = header.filter { isPlausible($0.text) }
         guard let best = candidates.enumerated().max(by: { lhs, rhs in
@@ -479,7 +507,8 @@ enum ReceiptDateReader {
     ]
 
     /// The day of the purchase. A date printed with a time wins, since the till stamps both together;
-    /// otherwise the first plausible date. Dates on lines such as "Member since" never count.
+    /// otherwise the first plausible date. Dates on lines such as "Member since" never count, and neither does a
+    /// day still to come.
     static func date(in rows: [String], options: ReceiptParsingOptions) -> Date? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = options.locale
@@ -497,7 +526,7 @@ enum ReceiptDateReader {
             guard let date = calendar.date(from: components),
                   calendar.component(.month, from: date) == parts.month,
                   parts.year >= 2000,
-                  date <= options.referenceDate.addingTimeInterval(86_400) else { continue }
+                  calendar.startOfDay(for: date) <= options.referenceDate else { continue }
             if time != nil { return date }
             if firstDate == nil { firstDate = date }
         }
@@ -505,7 +534,8 @@ enum ReceiptDateReader {
     }
 
     private static func prefersDayFirst(_ locale: Locale) -> Bool {
-        let format = DateFormatter.dateFormat(fromTemplate: "yMd", options: 0, locale: locale) ?? "M/d/y"
+        // the day and the month alone, as the payment reader asks: Sweden writes 3/12 and yet 2026-12-03
+        let format = DateFormatter.dateFormat(fromTemplate: "Md", options: 0, locale: locale) ?? "M/d"
         guard let day = format.firstIndex(of: "d"), let month = format.firstIndex(of: "M") else { return false }
         return day < month
     }

@@ -207,6 +207,47 @@ struct GroupDetailViewModelTests {
         #expect(rows.first(where: { $0.person.id == fixture.sam.id })?.isSettled == true)
     }
 
+    /// Sam left while even, then a bill he had paid was added: his money is still in the group.
+    @Test(arguments: [true, false])
+    func netRowsKeepSomeoneWhoLeftWithABalance(simplifies: Bool) throws {
+        let fixture = try Fixture(simplifies: simplifies)
+        try fixture.services.groups.removeMember(fixture.sam.id, from: fixture.group.id)
+        #expect(makeModel(fixture).netRows.map(\.person.id).contains(fixture.sam.id) == false)
+        try fixture.addExpense(cents: 3000, paidBy: fixture.sam, splitBetween: [fixture.me.id, fixture.priya.id])
+
+        let model = makeModel(fixture)
+        let rows = model.netRows
+        let sam = try #require(rows.first)
+        #expect(sam.person.id == fixture.sam.id)
+        #expect(sam.hasLeft)
+        #expect(sam.amounts == [usdAmount(3000)])
+        #expect(rows.dropFirst().allSatisfy { !$0.hasLeft })
+        #expect(rows.flatMap(\.amounts).map(\.minorUnits).reduce(0, +) == 0)
+        // the same people as the report and the ring
+        let group = try #require(model.group), balances = try #require(model.balances)
+        let report = GroupReport(
+            group: group, people: model.peopleByID, expenses: model.expenses, payments: [], balances: balances,
+            exportedAt: utcDate(2026, 5, 20)
+        )
+        #expect(Set(report.members.map(\.name)) == Set(rows.map(\.person.name)))
+        #expect(report.members.filter(\.isFormer).map(\.name) == ["Sam"])
+        #expect(Set(model.orbitBoard(currency: "USD").nodes.map(\.id)) == Set(rows.map(\.person.id)))
+    }
+
+    /// Someone who left with an even net but a debt each way, in a group that settles pair by pair.
+    @Test func netRowsKeepSomeoneWhoLeftWithDebtsThatCancel() throws {
+        let fixture = try Fixture(simplifies: false)
+        try fixture.services.groups.removeMember(fixture.sam.id, from: fixture.group.id)
+        try fixture.addExpense(cents: 1000, paidBy: fixture.sam, splitBetween: [fixture.me.id])
+        try fixture.addExpense(cents: 1000, paidBy: fixture.priya, splitBetween: [fixture.sam.id])
+        let model = makeModel(fixture)
+        let sam = try #require(model.netRows.first { $0.person.id == fixture.sam.id })
+        #expect(sam.hasLeft && sam.amounts.isEmpty && !sam.isSettled)
+        // once nothing is left between them, he is off the list
+        model.setSimplifiesDebts(true)
+        #expect(!model.netRows.contains { $0.person.id == fixture.sam.id })
+    }
+
     @Test func recordingAPaymentSettlesTheGroup() throws {
         let fixture = try Fixture()
         try fixture.addExpense(cents: 3000)
@@ -234,6 +275,15 @@ struct GroupDetailViewModelTests {
         #expect(model.grouping == .month)
         #expect(model.rowsShowDates)
         #expect(sections.map { model.sectionTitle($0, locale: GroupsTestCalendar.english) } == ["May 2026", "March 2026"])
+    }
+
+    /// As the plain search lists them. Several, since ids are random and could fall in this order by chance.
+    @Test func expensesWithTheSameDateListTheLastAddedFirst() throws {
+        let fixture = try Fixture()
+        for index in 1...8 { _ = try fixture.add("Coffee \(index)", cents: 300, on: utcDate(2026, 5, 10)) }
+        let shown = makeModel(fixture).sections.flatMap(\.expenses).map(\.title)
+        #expect(shown == (1...8).reversed().map { "Coffee \($0)" })
+        #expect(try fixture.services.search.search("coffee", limit: 20).expenses.map(\.title) == shown)
     }
 
     @Test func aShortStretchGroupsByDayEvenOutsideATrip() throws {

@@ -93,6 +93,39 @@ struct BalanceWidgetTests {
         #expect(BalanceWidgetSnapshot.load(from: defaults)?.owedToYou == [usd(250)])
     }
 
+    @Test func isSavedAgainWhenRatesLoad() async throws {
+        let services = try DataServices.inMemory()
+        let me = try services.people.ensureMe(name: "Me")
+        let sam = Person(name: "Sam"), priya = Person(name: "Priya")
+        try services.people.add(sam)
+        try services.people.add(priya)
+        let group = SplitGroup(name: "Kyoto", currencyCode: "USD", memberIDs: [me.id, sam.id, priya.id], simplifiesDebts: false)
+        try services.groups.create(group)
+        for (friend, total) in [(sam, usd(4_000)), (priya, Money(minorUnits: 5_000, currencyCode: "JPY"))] {
+            try services.expenses.add(Expense(
+                groupID: group.id, title: "Hotel", total: total, date: Date(), paidBy: me.id, split: .equal(participants: [friend.id])
+            ))
+        }
+        let defaults = isolatedDefaults()
+        let publisher = BalanceWidgetPublisher(services: services, defaults: defaults, visibility: FriendVisibilityStore(defaults: defaults))
+        func names() -> [String] { BalanceWidgetSnapshot.load(from: defaults)?.friends.map(\.name) ?? [] }
+        #expect(names() == ["Priya", "Sam"])
+
+        // another store's rates are not these: nothing is saved again for them
+        defaults.removeObject(forKey: BalanceWidgetSnapshot.key)
+        let table = RateTable(base: "USD", day: "2026-03-02", rates: ["JPY": 150], fetchedAt: Date())
+        RatesSnapshot().store(table)
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(BalanceWidgetSnapshot.load(from: defaults) == nil)
+
+        services.rates.snapshot.store(table)
+        let deadline = ContinuousClock.now + .seconds(10)
+        while names() != ["Sam", "Priya"], ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(names() == ["Sam", "Priya"])
+        #expect(BalanceWidgetSnapshot.load(from: defaults)?.position.primary == usd(4_000))
+        withExtendedLifetime(publisher) {}
+    }
+
     @Test func survivesAWriteAndRead() throws {
         let defaults = try #require(UserDefaults(suiteName: "BalanceWidgetTests"))
         defaults.removePersistentDomain(forName: "BalanceWidgetTests")

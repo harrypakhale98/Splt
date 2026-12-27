@@ -4,11 +4,14 @@ import Foundation
 /// The widget works the count out from the inbox file itself, so it stays right when the share
 /// extension adds a payment or a payment turns a week old while the app is closed.
 struct ToSplitSnapshot: Codable, Hashable, Sendable {
-    /// A trip that ended lately with payments from it still waiting, as the app offers it in To Split.
+    /// A trip with payments from it still waiting, as the app offers it in To Split once it ends.
     struct WrapUp: Codable, Hashable, Sendable {
         var groupID: UUID
         var tripName: String
         var paymentIDs: [UUID]
+        /// The evening the trip ends, when the app starts offering it. One saved ahead of that shows up on time
+        /// even when Splt doesn't run then. Nil in one saved by an older build, which was on offer already.
+        var offeredFrom: Date?
         /// Two weeks after the trip ends, when the app stops offering it.
         var offeredUntil: Date
     }
@@ -25,8 +28,9 @@ struct ToSplitSnapshot: Codable, Hashable, Sendable {
     /// The group the app would split each payment into, by name, for the caption the list shows:
     /// "2 hours ago · Lisbon".
     var targets: [UUID: String] = [:]
-    /// The Face ID lock is on, so widgets show how many payments wait but never what they were.
-    var hidesDetails = false
+    /// The Face ID lock is on, so widgets show how many payments wait but never what they were. No group, friend or
+    /// trip is named in it then: the count, Mine and the Split Last Payment control need only which payments wait.
+    private(set) var hidesDetails = false
 
     init(
         reviewed: Set<UUID> = [], counted: Set<UUID> = [], wrapUps: [WrapUp] = [], targets: [UUID: String] = [:],
@@ -36,7 +40,16 @@ struct ToSplitSnapshot: Codable, Hashable, Sendable {
         self.counted = counted
         self.wrapUps = wrapUps
         self.targets = targets
-        self.hidesDetails = hidesDetails
+        setHidesDetails(hidesDetails)
+    }
+
+    /// Follows the Face ID lock. Turning it on takes out every name; they come back when the app next looks at
+    /// the payments with it off.
+    mutating func setHidesDetails(_ hides: Bool) {
+        hidesDetails = hides
+        guard hides else { return }
+        wrapUps = []
+        targets = [:]
     }
 
     /// Reads one saved by an older build, which may lack the later fields.
@@ -69,7 +82,7 @@ struct ToSplitSnapshot: Codable, Hashable, Sendable {
     func wrapUps(in pending: [PendingPayment], at now: Date) -> [WrapUp] {
         let waiting = Set(pending.map(\.id))
         return wrapUps.compactMap { wrapUp in
-            guard now < wrapUp.offeredUntil else { return nil }
+            guard now >= wrapUp.offeredFrom ?? .distantPast, now < wrapUp.offeredUntil else { return nil }
             var left = wrapUp
             left.paymentIDs = wrapUp.paymentIDs.filter(waiting.contains)
             return left.paymentIDs.isEmpty ? nil : left
@@ -77,11 +90,13 @@ struct ToSplitSnapshot: Codable, Hashable, Sendable {
     }
 
     /// The moments after `now` when what the widgets show changes: a counted payment turns a week old,
-    /// or a wrap-up stops being offered. Earliest first.
+    /// or a wrap-up starts or stops being offered. Earliest first.
     func changes(in pending: [PendingPayment], after now: Date) -> [Date] {
         let drops = pending.filter { counts($0, at: now) }.map { $0.agesFrom.addingTimeInterval(Self.staleAfter + 1) }
-        let endings = wrapUps(in: pending, at: now).map(\.offeredUntil)
-        return Set(drops + endings).filter { $0 > now }.sorted()
+        let waiting = Set(pending.map(\.id))
+        let offers = wrapUps.filter { !waiting.isDisjoint(with: $0.paymentIDs) }
+            .flatMap { [$0.offeredFrom, $0.offeredUntil].compactMap { $0 } }
+        return Set(drops + offers).filter { $0 > now }.sorted()
     }
 
     /// The moments a widget timeline shows, earliest first: `now`, every hour for `hours`, and each change
@@ -102,7 +117,15 @@ struct ToSplitSnapshot: Codable, Hashable, Sendable {
         snapshot.save(to: defaults)
     }
 
+    /// What to show. It names nothing under the lock, even when an older build saved the names.
     static func load(from defaults: UserDefaults) -> ToSplitSnapshot {
+        var snapshot = stored(in: defaults)
+        snapshot.setHidesDetails(snapshot.hidesDetails)
+        return snapshot
+    }
+
+    /// Exactly what is saved, for the app to tell whether it has to be saved again.
+    static func stored(in defaults: UserDefaults) -> ToSplitSnapshot {
         guard let data = defaults.data(forKey: key),
               let snapshot = try? JSONDecoder().decode(ToSplitSnapshot.self, from: data) else { return ToSplitSnapshot() }
         return snapshot

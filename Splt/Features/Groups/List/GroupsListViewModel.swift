@@ -155,7 +155,8 @@ final class GroupsListViewModel {
 
     private func matching(_ summaries: [GroupSummary]) -> [GroupSummary] {
         guard isSearching else { return summaries }
-        return summaries.filter { $0.group.name.localizedStandardContains(trimmedQuery) }
+        let words = NameSearch.words(in: query)
+        return summaries.filter { NameSearch.matches($0.group.name, words) }
     }
 
     @discardableResult

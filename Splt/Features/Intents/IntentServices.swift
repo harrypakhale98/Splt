@@ -7,12 +7,24 @@ final class IntentServices {
     static let shared = IntentServices()
 
     private var cached: DataServices?
+    private let inbox: PaymentInbox
+    private let make: () -> DataServices?
 
-    /// Makes the app's data on first use and hands out the same services afterwards.
+    init(inbox: PaymentInbox = .shared, make: @escaping () -> DataServices? = { try? DataServices.live() }) {
+        self.inbox = inbox
+        self.make = make
+    }
+
+    /// Makes the app's data on first use and hands out the same services afterwards. What the widgets read follows
+    /// it from then on, since a sync wake-up or Siri opens it where no screen ever does.
     func live() -> DataServices? {
         if let cached { return cached }
-        cached = try? DataServices.live()
-        if let cached { BalanceWidgetPublisher.start(services: cached) }
+        cached = make()
+        if let cached {
+            BalanceWidgetPublisher.start(services: cached)
+            // a window on other data, such as a debug build's sample trip, keeps its own
+            if inbox.services == nil { inbox.services = cached }
+        }
         return cached
     }
 

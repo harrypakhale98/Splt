@@ -20,7 +20,7 @@ Many bill splitting apps start free, then cap how many expenses you can add in a
 ## What's included, for free
 
 - Splitting equally, by exact amounts, percentages, shares, adjustments, or item by item
-- Any currency per expense, with reference exchange rates or a rate you set for the trip
+- Any currency per expense. A reference rate, or one you set for the trip, shows what it comes to
 - Receipt scanning, with a split by item
 - Quick add: type "dinner 60 with Sam and Priya", or say it
 - Search in plain language, and spending charts

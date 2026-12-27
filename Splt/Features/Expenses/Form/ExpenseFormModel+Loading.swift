@@ -69,8 +69,12 @@ extension ExpenseFormModel {
         currencyCode = group.currencyCode
     }
 
+    /// Who a new expense starts out paid by: you, also in a group you are no longer in, as in To Split and Siri.
+    /// Whoever holds the phone most likely paid, and naming someone else would say they did.
+    private var startingPayer: PersonID? { me?.id ?? members.first?.id }
+
     private func applyDefaults() {
-        payer.single = me?.id ?? members.first?.id
+        payer.single = startingPayer
         participants = Set(members.map(\.id))
         date = dependencies.now()
     }
@@ -118,7 +122,8 @@ extension ExpenseFormModel {
         // The draft can name people who have left the group since. The form cannot show them,
         // so they must not stay in what it saves.
         let present = Set(members.map(\.id))
-        let payers = draft.payers.filter { present.contains($0.key) }
+        let canPay = Set(payerChoices.map(\.id))
+        let payers = draft.payers.filter { canPay.contains($0.key) }
         if !payers.isEmpty {
             payer = PayerState(payers: payers, locale: locale)
         } else if !draft.payers.isEmpty {
@@ -160,7 +165,7 @@ extension ExpenseFormModel {
         if chosenCurrency != nil, currencyWasFilled { filledFields.insert(.currency) }
         participants = Set(members.map(\.id))
         payer = PayerState()
-        payer.single = members.contains { $0.id == me?.id } ? me?.id : members.first?.id
+        payer.single = startingPayer
         // The items, tax, tip and discount belong to the bill, not to the group. Only who owes what starts over.
         split.keepPeople([])
         if split.method != .itemized { split.method = .equal }
@@ -172,32 +177,14 @@ extension ExpenseFormModel {
         possibleDuplicates = []
     }
 
-    /// The currency a new expense in `group` starts in: the one the last expense added there used,
-    /// so a trip abroad does not cost a currency change on every expense, else the group's own.
+    /// The currency a new expense in `group` starts in, as `LastUsedStore` says.
     func startingCurrency(for group: SplitGroup) -> String {
-        // once a trip group's last day is over, its expenses start in the group's own currency again
-        if group.kind == .trip, let end = group.tripEnd,
-           let after = Calendar.current.date(byAdding: .day, value: 1, to: TripDay.startOfDay(end)),
-           dependencies.now() >= after {
-            return group.currencyCode
-        }
-        return dependencies.defaults.string(forKey: Self.lastCurrencyKey(for: group.id)) ?? group.currencyCode
+        LastUsedStore(defaults: dependencies.defaults).startingCurrency(for: group, now: dependencies.now())
     }
 
-    /// Remembers the currency of an expense just added to `group`. The group's own currency is not
-    /// stored, so a group whose currency changes later is not held to the old one.
-    func rememberCurrency(_ code: String, for group: SplitGroup) {
-        let key = Self.lastCurrencyKey(for: group.id)
-        if code == group.currencyCode {
-            dependencies.defaults.removeObject(forKey: key)
-        } else {
-            dependencies.defaults.set(code, forKey: key)
-        }
-    }
+    nonisolated static let lastGroupKey = "expenses.lastGroupID"
 
-    static let lastGroupKey = "expenses.lastGroupID"
-
-    static func lastCurrencyKey(for groupID: GroupID) -> String {
+    nonisolated static func lastCurrencyKey(for groupID: GroupID) -> String {
         "expenses.lastCurrency.\(groupID.description)"
     }
 }

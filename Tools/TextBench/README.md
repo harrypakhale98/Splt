@@ -8,10 +8,10 @@ Tools/TextBench/run.sh qa qam search searchm cat catm
 
 | Mode | What it scores |
 | --- | --- |
-| `qa` | 188 quick add notes in six locales, rules only |
+| `qa` | 216 quick add notes in six locales, rules only |
 | `qam` | The same notes with the rules and the on-device model |
 | `fresh`, `freshm` | Notes that were never tuned on, without and with the model |
-| `search`, `searchm` | 50 search questions with the rules, and the model's reading of them after its checks |
+| `search`, `searchm` | 57 search questions with the rules, and the model's reading of them after its checks |
 | `cat`, `catm` | 66 titles from the keyword table, and with the model and the word embedding |
 
 Add `-v` to print every note that is not fully right.

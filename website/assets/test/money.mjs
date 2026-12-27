@@ -15,7 +15,7 @@ const site = join(here, "..", "..");
 const script = readFileSync(join(site, "assets", "money.js"), "utf8");
 const sandbox = { Intl, Number, Array, String, Object };
 vm.runInNewContext(script, sandbox);
-const { parseMinor, parsePercent } = sandbox.SpltMoney;
+const { parseMinor, parsePercent, readMoney } = sandbox.SpltMoney;
 
 let failures = 0;
 function check(name, body) {
@@ -71,6 +71,44 @@ check("extra decimals must be zeros", () => expectAll([
   ["12.345", "USD", us, null], ["0.125", "USD", us, null],
 ]));
 
+const arabic = { decimal: "\u066B", grouping: "\u066C" };
+
+check("an Arabic decimal mark is always the decimal point, never a thousands mark", () => expectAll([
+  ["1\u066B500", "EUR", germany, 150], ["\u0661\u066B\u0665\u0660\u0660", "EUR", germany, 150], ["1\u066B234", "KWD", germany, 1234],
+  ["\u20AC1\u066B500", "EUR", germany, 150], ["1\u066B000", "JPY", us, 1], ["1\u066B500", "JPY", us, null], ["1\u066B234", "EUR", germany, null],
+  ["1\u066B500", "USD", us, 150], ["1\u066B500", "EUR", france, 150], ["1\u066B500", "KWD", arabic, 1500], ["12\u066B345", "KWD", swiss, 12345],
+  // the point and the Arabic thousands mark still group where they did
+  ["1.500", "EUR", germany, 150000], ["1.500", "JPY", us, 1500], ["1\u066C500", "EUR", arabic, 150000], ["1\u066C234\u066B50", "EUR", germany, 123450],
+  ["\u0661\u066C\u0662\u0663\u0664", "KWD", arabic, 1234000], ["\u0661\u066B\u0662\u0663\u0664", "KWD", arabic, 1234],
+]));
+
+check("digits from any script read, not only a few", () => expectAll([
+  ["\u0661\u0662.\u0665", "USD", us, 1250], ["\uFF11\uFF12", "USD", us, 1200], ["\u06F2\u06F5", "USD", us, 2500],
+  // Myanmar, Gujarati, mathematical bold, Tamil, Tibetan, N'Ko and Adlam
+  ["\u1041\u1042", "USD", us, 1200], ["\u0AE7\u0AE8.\u0AEB\u0AE6", "USD", us, 1250], ["\u{1D7CF}\u{1D7D0}", "USD", us, 1200],
+  ["\u0BE7\u0BE8", "USD", us, 1200], ["\u0F29\u0F20", "USD", us, 9000], ["\u07C1\u07C2", "USD", us, 1200], ["\u{1E951}\u{1E952}", "JPY", us, 12],
+  ["\u1041,\u1042\u1043\u1044.\u1045\u1040", "USD", us, 123450],
+]));
+
+check("every decimal digit Unicode has reads as its own value", () => {
+  let seen = 0;
+  for (let code = 0x80; code <= 0x1FFFF; code += 1) {
+    const ch = String.fromCodePoint(code);
+    if (!/\p{Nd}/u.test(ch)) continue;
+    // digits come in runs of ten from zero, so the run's first digit tells where this one stands
+    let first = code;
+    while (/\p{Nd}/u.test(String.fromCodePoint(first - 1))) first -= 1;
+    assert.equal(read(ch, "JPY", us), (code - first) % 10, `U+${code.toString(16)}`);
+    seen += 1;
+  }
+  assert.ok(seen >= 600 && seen % 10 === 0, `${seen} digits`);
+});
+
+check("a separator and zeros is zero, also without minor units", () => expectAll([
+  [".0", "JPY", us, 0], [",0", "JPY", us, 0], [".00", "KRW", us, 0], [",000", "JPY", germany, 0], ["\u00A5.0", "JPY", us, 0],
+  [".00", "USD", us, 0], ["0.0", "JPY", us, 0], [".5", "JPY", us, null], [".05", "JPY", us, null], [".", "JPY", us, null],
+]));
+
 check("a dash for no cents is not a minus", () => expectAll([
   ["12.-", "CHF", swiss, 1200], ["Fr. 12.–", "CHF", swiss, 1200], ["12,-", "EUR", germany, 1200],
 ]));
@@ -98,6 +136,34 @@ check("percentages in basis points", () => {
   for (const [text, points] of [["15", 1500], ["12.5", 1250], ["12,5", 1250], ["18%", 1800], ["", 0], ["100", 10000], ["101", null], ["x", null], ["-5", null]]) {
     assert.equal(parsePercent(text), points, `"${text}"`);
   }
+});
+
+// The app reads a percent with the reader it uses for amounts (AmountInput.hundredths), so these read there too.
+check("percentages read digits from any script and the Arabic decimal mark, as amounts do", () => {
+  for (const [text, points] of [
+    ["\u0661\u0665", 1500], ["12\u066B5", 1250], ["\u0661\u0662\u066B\u0665", 1250], ["\u0661\u0662\u066B\u0665\u0660", 1250], ["\u06F1\u06F8%", 1800],
+    ["\u1041\u1045", 1500], ["\u0AE7\u0AE8.\u0AEB", 1250], ["\uFF11\uFF10\uFF10", 10000], ["\u0661\u066B", 100], ["12\u066C5", 1250],
+    ["\u200F\u0661\u0665", 1500], ["\u0661\u0665\u00A0%", 1500],
+    // over 100 percent, three decimals, a minus and the Arabic percent sign (which the app does not read) stay refused
+    ["\u0661\u0660\u0661", null], ["12\u066B345", null], ["\u2212\u0665", null], ["-\u0665", null], ["\u0661\u0665\u066A", null],
+  ]) {
+    assert.equal(parsePercent(text), points, `"${text}"`);
+  }
+});
+
+check("an amount that is too large says so, whatever script its digits are in", () => {
+  const problem = (text, digits = 2) => readMoney(text, digits, "USD", "the bill", true).problem;
+  assert.equal(problem("123456789012"), "That amount is too large.");
+  assert.equal(problem("\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660\u0661\u0662"), "That amount is too large.");
+  assert.equal(problem("\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660\u0661\u0662\u066B\u0665\u0660"), "That amount is too large.");
+  assert.equal(problem("\u0661\u066C\u0662\u0663\u0664\u066C\u0665\u0666\u0667\u066C\u0668\u0669\u0660\u066C\u0661\u0662\u0663"), "That amount is too large.");
+  assert.equal(problem("\u1041".repeat(12)), "That amount is too large.");
+  assert.equal(problem("\u0AE7".repeat(13), 0), "That amount is too large.");
+  // a readable amount still reads, and an unreadable short one still asks to be checked
+  assert.equal(readMoney("\u0661\u0662\u066B\u0665\u0660", 2, "USD", "the bill", true).value, 1250);
+  assert.equal(readMoney("1000000000", 2, "USD", "the bill", true).value, 100000000000);
+  assert.equal(problem("\u0661\u0662\u066B\u0665\u0660\u0665"), "Check the bill.");
+  assert.equal(problem("\u0661\u0662x"), "Check the bill.");
 });
 
 check("the script never writes HTML, stores anything or talks to the network", () => {

@@ -42,6 +42,19 @@ struct FriendVisibilityStore {
         })
     }
 
+    /// Which of several people with one name it means: the one in the Friends list, then a hidden one, then a
+    /// blocked one.
+    func preferred(among people: [Person]) -> Person? {
+        preferredFirst(people).first
+    }
+
+    /// The people in that order, each kind in the order it came in.
+    func preferredFirst(_ people: [Person]) -> [Person] {
+        let hidden = ids(in: .hidden), blocked = ids(in: .blocked)
+        return people.filter { !hidden.contains($0.id) && !blocked.contains($0.id) }
+            + people.filter { hidden.contains($0.id) } + people.filter { blocked.contains($0.id) }
+    }
+
     /// Everyone who is kept out of the Friends list.
     var hiddenOrBlocked: Set<PersonID> {
         Set(table.keys.compactMap(PersonID.init(uuidString:)))

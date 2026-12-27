@@ -52,6 +52,7 @@ final class GroupImportViewModel {
     @ObservationIgnored private let people: any PersonRepository
     @ObservationIgnored private let history: GroupImportHistory
     @ObservationIgnored private let profile: AccountProfile
+    @ObservationIgnored private let visibility: FriendVisibilityStore
     @ObservationIgnored private var text = ""
     @ObservationIgnored private var fingerprint = ""
     /// What the file filled in, to tell a match, name or currency changed since.
@@ -59,12 +60,13 @@ final class GroupImportViewModel {
 
     init(
         services: DataServices, history: GroupImportHistory = GroupImportHistory(), defaultCurrencyCode: String,
-        profile: AccountProfile = .shared
+        profile: AccountProfile = .shared, visibility: FriendVisibilityStore = FriendVisibilityStore()
     ) {
         groups = services.groups
         people = services.people
         self.history = history
         self.profile = profile
+        self.visibility = visibility
         currencyCode = defaultCurrencyCode
     }
 
@@ -163,8 +165,10 @@ final class GroupImportViewModel {
     /// True while nobody in the file is matched to you, so you would join the group as one more person.
     var addsYouAsExtra: Bool { myNameInFile == nil }
 
+    /// Whoever has the name: you, or of several people the one Add Friend would take.
     private func autoChoice(for name: String) -> MemberMapping.Choice {
-        let match = candidates.first { Self.sameName($0.name, name) }
+        let matches = candidates.filter { FriendMatcher.isWholeName(name, of: $0) }
+        let match = matches.first(where: \.isMe) ?? visibility.preferred(among: matches)
         return match.map { .existing($0.id) } ?? .newPerson
     }
 
@@ -179,12 +183,6 @@ final class GroupImportViewModel {
 
     func person(_ id: PersonID) -> Person? {
         candidates.first { $0.id == id }
-    }
-
-    private static func sameName(_ lhs: String, _ rhs: String) -> Bool {
-        lhs.trimmingCharacters(in: .whitespacesAndNewlines)
-            .compare(rhs.trimmingCharacters(in: .whitespacesAndNewlines), options: [.caseInsensitive, .diacriticInsensitive])
-            == .orderedSame
     }
 
     /// Why the current matches cannot be imported, or nil when they are fine.
@@ -206,7 +204,7 @@ final class GroupImportViewModel {
             if case .existing(let id) = mapping.choice, let person = person(id), !person.isMe { members.append(person) }
         }
         for (index, person) in members.enumerated() {
-            if let twin = members[..<index].first(where: { Self.sameName($0.name, person.name) }) {
+            if let twin = members[..<index].first(where: { FriendMatcher.isWholeName(person.name, of: $0) }) {
                 let name = twin.name
                 return String(localized: "Two people in the group are named \(name). Rename one of them first.")
             }
@@ -293,8 +291,8 @@ final class GroupImportViewModel {
         return result
     }
 
+    /// Names with the same key are read as one person's, as `FriendMatcher.isWholeName` compares them.
     private static func key(_ name: String) -> String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
-            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        name.tidied.matchKey
     }
 }

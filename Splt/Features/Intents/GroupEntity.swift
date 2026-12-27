@@ -92,10 +92,9 @@ enum IntentGroups {
         store: UserDefaults = .standard
     ) throws -> [GroupEntity] {
         guard !IntentLock.hidesNames(store: store) else { throw IntentError.namesHidden() }
-        let found = all(services: services, left: left).filter {
-            $0.name.range(of: string, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-        }
-        guard !found.isEmpty else { throw IntentError(.unknownGroup) }
+        let words = NameSearch.words(in: string)
+        let found = all(services: services, left: left).filter { NameSearch.matches($0.name, words) }
+        guard !words.isEmpty, !found.isEmpty else { throw IntentError(.unknownGroup) }
         return found
     }
 

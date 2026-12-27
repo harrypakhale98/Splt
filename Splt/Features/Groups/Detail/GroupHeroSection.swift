@@ -195,27 +195,31 @@ private extension GroupHeroSection {
     }
 }
 
-/// The group's strip as a small chart: each person's slice is what they paid, largest first.
+/// The group's strip as a small chart: each member's slice is what they paid, largest first.
 /// Someone who paid nothing keeps a thin sliver, so the strip still shows everyone in the group.
-/// With no spending yet, everyone gets an equal slice.
+/// With no spending yet, everyone gets an equal slice. The spoken percents are of everything paid, as in the
+/// recap, and end with the share of people who left the group, who have no slice.
 struct PaidStrip: Equatable {
     let people: [PersonID]
     let weights: [Double]?
-    private let shares: [PersonID: Double]
+    /// Whole percents of everything paid. Empty when nothing is.
+    private let percents: [PersonID: Int]
+    /// The percent paid by people who left the group.
+    private let leftPercent: Int
 
-    /// The sliver's size, as a share of what everyone paid.
+    /// The sliver's size, as a share of what the people shown paid.
     static let sliver = 0.02
 
     init(members: [PersonID], paid: [GroupTotals.PersonAmount]) {
-        var amounts: [PersonID: Double] = [:]
-        for entry in paid where members.contains(entry.personID) {
-            amounts[entry.personID, default: 0] += Double(max(entry.paid.minorUnits, 0))
-        }
-        let total = amounts.values.reduce(0, +)
+        let amounts = Dictionary(paid.map { ($0.personID, max($0.paid.minorUnits, 0)) }, uniquingKeysWith: { $0.addingSaturating($1) })
+        let everything = amounts.values.reduce(Int64(0)) { $0.addingSaturating($1) }
+        percents = everything > 0 ? amounts.mapValues { InsightSummarizer.percent($0, of: everything) } : [:]
+        let left = amounts.filter { !members.contains($0.key) }.values.reduce(Int64(0)) { $0.addingSaturating($1) }
+        leftPercent = InsightSummarizer.percent(left, of: everything)
+        let total = members.reduce(0.0) { $0 + Double(amounts[$1] ?? 0) }
         guard total > 0 else {
             people = members
             weights = nil
-            shares = [:]
             return
         }
         let order = Dictionary(members.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
@@ -223,19 +227,19 @@ struct PaidStrip: Equatable {
             let left = amounts[$0] ?? 0, right = amounts[$1] ?? 0
             return left != right ? left > right : (order[$0] ?? 0) < (order[$1] ?? 0)
         }
-        weights = people.map { max(amounts[$0] ?? 0, total * Self.sliver) }
-        shares = amounts.mapValues { $0 / total }
+        weights = people.map { max(Double(amounts[$0] ?? 0), total * Self.sliver) }
     }
 
-    /// "Paid: Maya Chen 55%, You 16%, …", or nil-safe plain list when nothing is spent yet.
+    /// "Paid: Maya Chen 55%, You 16%, …, people who left 25%", or nil-safe plain list when nothing is spent yet.
     func spoken(names: [PersonID: String]) -> String {
-        guard weights != nil else {
+        guard !percents.isEmpty else {
             return ListFormatter.localizedString(byJoining: people.map { names[$0] ?? "" })
         }
-        let parts = people.map { person -> String in
-            let percent = Int(((shares[person] ?? 0) * 100).rounded())
+        var parts = people.map { person -> String in
+            let percent = percents[person] ?? 0
             return String(localized: "\(names[person] ?? "") \(percent)%")
         }
+        if leftPercent > 0 { parts.append(String(localized: "people who left \(leftPercent)%")) }
         return String(localized: "Paid: \(parts.joined(separator: ", "))")
     }
 }

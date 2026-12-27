@@ -11,7 +11,7 @@ struct SmartQuickAddParser: QuickAddParsing {
 
     func parse(_ text: String, context: QuickAddContext) async -> QuickAddDraft {
         let normalized = QuickAddText.normalized(text, locale: context.locale)
-        let (ruleDraft, unlikelyAmounts) = rules.reading(normalized, context: context)
+        let (ruleDraft, unlikelyAmounts) = rules.reading(text, context: context)
         var draft = ruleDraft
         // a payment back is not read further: the form points to Settle Up
         guard !normalized.isEmpty, !draft.doubts.contains(.repayment) else { return draft }
@@ -22,16 +22,27 @@ struct SmartQuickAddParser: QuickAddParsing {
             // The model can only pick a number that is written. An amount the rules worked out, such as
             // a price per person times the people, is not written, so it stays.
             if let amount = draft.amount,
-               !QuickAddValidator.writtenAmounts(in: normalized, currencyCode: amount.currencyCode).contains(amount.minorUnits) {
+               !QuickAddValidator.writtenAmounts(in: normalized, currencyCode: amount.currencyCode, locale: context.locale)
+                   .contains(amount.minorUnits) {
                 checked.amount = nil
             }
             // "table 12 dinner 140": a number the rules read as a table, a time or a count is never the price,
             // and an amount the rules left blank on purpose stays blank
-            if let amount = checked.amount, unlikelyAmounts.contains(amount.minorUnits) || draft.doubts.contains(.amount) {
+            if let amount = checked.amount, unlikelyAmounts.contains(amount.minorUnits)
+                || draft.doubts.contains(.amount) || draft.doubts.contains(.unclearAmount) {
                 checked.amount = nil
                 checked.currencyHint = nil
             }
+            // "2025 CAD $45": the model picks the number, and the rules read the currency beside it
+            if let amount = draft.amount, let picked = checked.amount, picked.currencyCode != amount.currencyCode,
+               picked.decimalValue == amount.decimalValue {
+                checked.amount = nil
+                checked.currencyHint = nil
+                if case .adjustments = checked.splitHint { checked.splitHint = nil }
+            }
             if draft.doubts.contains(.debt) { checked.splitHint = nil }
+            // with no currency, "Sam pays 20 less" has none either
+            if draft.doubts.contains(.unclearAmount), case .adjustments = checked.splitHint { checked.splitHint = nil }
             draft = Self.merge(rules: draft, model: checked)
             if draft.payer != nil { draft.doubts.removeAll { $0 == .payer } }
         }

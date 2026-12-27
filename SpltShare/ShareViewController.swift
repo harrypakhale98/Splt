@@ -26,7 +26,7 @@ final class ShareViewController: UIViewController {
 final class ShareModel {
     var merchant = ""
     var amountText = ""
-    var currencyCode = PaymentAmount.localCurrencyCode
+    var currencyCode = PaymentEntry.startingCurrency()
     var isReading = true
     var foundNothing = false
     /// When the screenshot or text says it was paid. Nil means now.
@@ -44,21 +44,11 @@ final class ShareModel {
         self.context = context
     }
 
-    /// Read as the app's amount field reads it, in this iPhone's way of writing numbers, and failing that
-    /// the forgiving way bank texts are read, so "12.50" still works on a phone that writes "12,50".
-    var amount: Money? {
-        let text = amountText.trimmingCharacters(in: .whitespaces)
-        if let parsed = try? MoneyParser.parse(text, currencyCode: currencyCode, locale: .current, allowNegative: false),
-           parsed.isPositive {
-            return parsed
-        }
-        return PaymentTextParser.decimal(text, fractionDigits: Currency.minorUnitExponent(for: currencyCode))
-            .flatMap { PaymentAmount.money($0, currencyCode: currencyCode) }
-    }
+    var amount: Money? { PaymentEntry.amount(amountText, currencyCode: currencyCode) }
 
-    /// The currency menu: what was found and this iPhone's currency first, then every other in code order.
+    /// The currency menu: what was found, the Default Currency and this iPhone's first, then every other in code order.
     var currencyChoices: [String] {
-        let lead = [currencyCode, PaymentAmount.localCurrencyCode]
+        let lead = [currencyCode, PaymentEntry.startingCurrency(), PaymentAmount.localCurrencyCode]
         var seen = Set<String>()
         return (lead + Self.allCurrencies).filter { seen.insert($0).inserted }
     }

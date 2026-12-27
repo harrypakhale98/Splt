@@ -7,8 +7,13 @@ import UIKit
 @MainActor
 @Suite("Create group")
 struct CreateGroupViewModelTests {
-    private func makeModel(_ services: DataServices, today: Date = utcDate(2026, 5, 8)) -> CreateGroupViewModel {
-        CreateGroupViewModel(services: services, defaultCurrencyCode: "EUR", today: today, calendar: GroupsTestCalendar.utc)
+    private func makeModel(
+        _ services: DataServices, today: Date = utcDate(2026, 5, 8),
+        visibility: FriendVisibilityStore = FriendVisibilityStore(defaults: isolatedDefaults())
+    ) -> CreateGroupViewModel {
+        CreateGroupViewModel(
+            services: services, defaultCurrencyCode: "EUR", today: today, calendar: GroupsTestCalendar.utc, visibility: visibility
+        )
     }
 
     @Test func needsAName() throws {
@@ -39,6 +44,51 @@ struct CreateGroupViewModelTests {
         model.tripStart = model.tripEnd.addingTimeInterval(86_400 * 3)
         model.tripStartChanged()
         #expect(model.tripEnd == model.tripStart)
+    }
+
+    /// Typed with a second space, as Add Friend reads it.
+    @Test func extraSpacesInANameAreTheSamePerson() throws {
+        let services = try DataServices.inMemory()
+        _ = try services.people.ensureMe(name: "Jamie Rivera")
+        let hana = Person(name: "Hana Mori")
+        try services.people.add(hana)
+        let model = makeModel(services)
+        model.name = "Weekend"
+        #expect(!model.offersNewPerson(for: "Hana  Mori"))
+        #expect(model.addTypedMember("Hana  Mori"))
+        #expect(model.members.map(\.existingID) == [hana.id])
+        #expect(model.addMember(named: "Lea  Roth"))
+        #expect(!model.addMember(named: "Lea Roth"))
+        #expect(!model.addMember(named: "Jamie   Rivera"))
+        #expect(model.members.map(\.name) == ["Hana Mori", "Lea Roth"])
+        let group = try #require(try services.groups.group(id: try model.create(leftoverName: "Hana   Mori")))
+        #expect(group.memberIDs.count == 3)
+    }
+
+    /// Three people with one name: the one in the Friends list is meant, then the hidden one, then the blocked one,
+    /// as in Add Friend, whichever comes first in the store and however the name is typed in.
+    @Test func aNameSeveralPeopleHaveIsTheOneAddFriendWouldTake() throws {
+        let services = try DataServices.inMemory()
+        _ = try services.people.ensureMe(name: "Jamie")
+        for name in ["Alex", "alex", "ALEX"] { try services.people.add(Person(name: name)) }
+        let alexes = try services.people.friends().map(\.id)
+        for start in 0..<3 {
+            let blocked = alexes[start], hidden = alexes[(start + 1) % 3], visible = alexes[(start + 2) % 3]
+            let visibility = FriendVisibilityStore(defaults: isolatedDefaults())
+            visibility.set(.blocked, for: blocked)
+            visibility.set(.hidden, for: hidden)
+            func added(_ add: (CreateGroupViewModel) -> Bool) -> [PersonID?] {
+                let model = makeModel(services, visibility: visibility)
+                #expect(add(model))
+                return model.members.map(\.existingID)
+            }
+            #expect(added { $0.addMember(named: "Alex") } == [visible])
+            #expect(added { $0.addTypedMember("Alex") } == [visible])
+            #expect(added { $0.addTypedMember("al") } == [visible])
+            #expect(makeModel(services, visibility: visibility).friendSuggestions(for: "alex").map(\.id) == [visible, hidden])
+            visibility.set(.blocked, for: visible)
+            #expect(added { $0.addMember(named: "Alex") } == [hidden])
+        }
     }
 
     @Test func creatingAddsYouAndPlaceholdersForNamedPeople() throws {

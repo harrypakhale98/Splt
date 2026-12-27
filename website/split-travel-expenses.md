@@ -48,14 +48,14 @@ Two payments settle it: Priya pays Sam $80 and Alex pays Sam $140. Try your own 
 
 [Splt](/) is a free iPhone app that does the sums for you, with no daily limit on expenses.
 
-- **Any currency per expense.** Use reference exchange rates, or set one rate for the whole trip.
+- **Any currency per expense.** Splt shows what it comes to in your group's currency, at the day's reference rate or one you set for the trip. Balances stay in each currency.
 - **Scan a receipt** with the camera and split it by item.
 - **Type a sentence** like "dinner 60 with Sam and Priya", or say it out loud.
 - **Balances** shows the fewest payments that settle the whole group, and **Settle Up** records yours.
-- **A recap** shows where the money went once you're home.
+- **A recap** shows where the money went once you're home. It counts one currency and lists what you spent in the others.
 - **Friends without an iPhone** can see the balances in any browser with a balance link. It's a snapshot, so send a new one when things change.
 
-There's no account to make. Invite the group with a link or a QR code, and everything syncs through each person's own iCloud.
+There's no account to make. Invite the group with a link or a QR code, and everything syncs through iCloud. The group is kept in the iCloud of whoever made it.
 
 {% include get.html %}
 

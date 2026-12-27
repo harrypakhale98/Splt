@@ -101,8 +101,8 @@ struct OrbitBoardTests {
         #expect(board.transfers[0].debt == debt(sam, me, 1000))
     }
 
-    /// A group that settles pair by pair: the middle shows what you are owed first, as the group's hero leads,
-    /// and an even net with debts left is not settled.
+    /// A group that settles pair by pair: the middle shows the larger side, as the group's hero leads, and what
+    /// you are owed when both are the same. An even net with debts left is not settled.
     @Test func aPairwiseGroupCentersOnYourOwnDebts() {
         func pairwise(_ debts: [Debt], nets: [PersonID: Int64] = [:]) -> OrbitBoard {
             OrbitBoard(
@@ -112,6 +112,12 @@ struct OrbitBoardTests {
         }
         let owed = pairwise([debt(sam, me, 2000), debt(me, priya, 500)], nets: [me.id: 1500])
         #expect(owed.center(for: .none) == OrbitCenter(kind: .owed, subject: "You", subjectIsMe: true, amount: usdAmount(2000)))
+        let owesMore = pairwise([debt(sam, me, 500), debt(me, priya, 2000)], nets: [me.id: -1500])
+        #expect(owesMore.center(for: .none) == OrbitCenter(kind: .owes, subject: "You", subjectIsMe: true, amount: usdAmount(2000)))
+        let hero = HeroLine.main(
+            of: HeroLine.lines(of: BalanceTotals(owedToYou: [usdAmount(500)], youOwe: [usdAmount(2000)])), currencyCode: "USD"
+        )
+        #expect(hero == HeroLine(isOwed: false, money: usdAmount(2000)))
         let even = pairwise([debt(sam, me, 500), debt(me, priya, 500)])
         #expect(even.center(for: .none).kind == .owed)
         #expect(even.center(for: .none).amount == usdAmount(500))

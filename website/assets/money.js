@@ -3,7 +3,8 @@
 // A copy of SpltCore's MoneyParser: "12.5", "12,50", "$1,234.50", "1 234,56" and "1'234.50" all read as
 // people mean them. A lone separator is a thousands separator only when it follows one to three digits,
 // is followed by exactly three, and the currency has no minor units or the reader's locale groups with
-// that character; otherwise it is the decimal point. Extra decimals must be zeros. A minus sign or
+// that character; otherwise it is the decimal point. A lone Arabic decimal mark (U+066B) is the decimal
+// point whatever the locale groups with. Extra decimals must be zeros. A minus sign or
 // parentheses make an amount negative, which the calculators refuse, rather than dropping the sign.
 // Money is a whole number of minor units. website/assets/test/money.mjs checks it against the app's
 // own cases. Nothing is stored and nothing is sent anywhere.
@@ -51,14 +52,15 @@
         case "‘": case "’": return "'";
         default: {
           if (ch === own) return ",";
-          // digits from other scripts, such as Arabic-Indic, read as ASCII
+          // digits from any other script, such as Arabic-Indic or Myanmar, read as ASCII
           if (ch > "\u007f" && /\p{Nd}/u.test(ch)) {
             const value = Number.parseInt(ch.normalize("NFKD"), 10);
             if (Number.isInteger(value)) return String(value);
-            for (const zero of [0x0660, 0x06F0, 0x0966, 0x09E6, 0x0E50, 0xFF10]) {
-              const offset = ch.codePointAt(0) - zero;
-              if (offset >= 0 && offset <= 9) return String(offset);
-            }
+            // every script's digits run 0 to 9 in order, so a digit's value is how far it is from its run's start
+            const code = ch.codePointAt(0);
+            let back = 0;
+            while (back < 64 && /\p{Nd}/u.test(String.fromCodePoint(code - back - 1))) back += 1;
+            return String(back % 10);
           }
           return ch;
         }
@@ -129,7 +131,8 @@
     return Array.from(groups.join(""));
   }
 
-  function readMagnitude(core, digits, separators) {
+  // `arabicDecimal` says the typed text held an Arabic decimal mark: a lone separator is then the decimal point
+  function readMagnitude(core, digits, separators, arabicDecimal) {
     const spaceGrouped = core.some((ch) => ch === " " || ch === "'");
     const body = spaceGrouped ? joinSpaceGroups(core) : core;
     if (!body || !body.every((ch) => isDigit(ch) || isSeparator(ch))) return null;
@@ -155,7 +158,7 @@
       const marks = dots.length ? dots : commas;
       if (marks.length > 1) groupCharacter = body[marks[0]];
       else if (marks.length === 1) {
-        if (looksLikeGrouping(body, marks[0], digits, separators)) groupCharacter = body[marks[0]];
+        if (!arabicDecimal && looksLikeGrouping(body, marks[0], digits, separators)) groupCharacter = body[marks[0]];
         else decimalIndex = marks[0];
       }
     }
@@ -201,12 +204,13 @@
 
     const negative = readSign(chars.slice(0, start), chars.slice(suffixStart));
     if (negative !== false) return null;
-    return readMagnitude(chars.slice(start, end + 1), digits, separators);
+    return readMagnitude(chars.slice(start, end + 1), digits, separators, String(text).includes("\u066B"));
   }
 
-  // "15", "12.5", "12,5" or "18%" percent in basis points, from 0 to 100 percent, or null
+  // "15", "12.5", "12,5" or "18%" percent in basis points, from 0 to 100 percent, or null. Digits from
+  // other scripts and the Arabic marks read as they do in an amount.
   function parsePercent(text) {
-    const cleaned = String(text).trim().replace(",", ".").replace(/%$/, "").trim();
+    const cleaned = normalize(text, ENGLISH).join("").trim().replace(",", ".").replace(/%$/, "").trim();
     if (cleaned === "") return 0;
     if (!/^\d{1,3}(\.\d{0,2})?$/.test(cleaned)) return null;
     const [whole, fraction = ""] = cleaned.split(".");
@@ -227,7 +231,8 @@
     if (digits < 2 && parseMinor(typed, 2) !== null) {
       return { value: null, problem: `${NO_DECIMALS[currency] || "This currency"} has no decimals.` };
     }
-    const body = typed.replace(/[^\d.,]/g, "");
+    // digits from other scripts count as well, so a long amount in any of them is called too large
+    const body = normalize(typed, readerSeparators).join("").replace(/[^\d.,]/g, "");
     const point = /[.,]\d{1,2}$/.test(body) ? Math.max(body.lastIndexOf("."), body.lastIndexOf(",")) : body.length;
     const whole = body.slice(0, point).replace(/\D/g, "");
     if (whole !== "" && Number(whole) * 10 ** digits >= MAX_MINOR) return { value: null, problem: "That amount is too large." };

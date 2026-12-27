@@ -37,7 +37,7 @@ enum QuickAddValidator {
         var draft = QuickAddDraft()
         draft.source = .model
 
-        let mentioned = QuickAddText.currencyCodes(in: text, defaultCode: context.defaultCurrencyCode)
+        let mentioned = QuickAddText.currencies(in: text, defaultCode: context.defaultCurrencyCode).codes
         let modelCurrency = reading.currency.trimmingCharacters(in: .whitespaces).uppercased()
         if mentioned.contains(modelCurrency) {
             draft.currencyHint = modelCurrency
@@ -45,9 +45,9 @@ enum QuickAddValidator {
             draft.currencyHint = mentioned.first
         }
         let code = draft.currencyHint ?? context.defaultCurrencyCode.uppercased()
-        let written = writtenAmounts(in: text, currencyCode: code)
+        let written = writtenAmounts(in: text, currencyCode: code, locale: context.locale)
 
-        if let minor = amount(reading.amount, currencyCode: code), written.contains(minor) {
+        if let minor = amount(reading.amount, currencyCode: code, locale: context.locale), written.contains(minor) {
             draft.amount = Money(minorUnits: minor, currencyCode: code)
         }
 
@@ -72,7 +72,9 @@ enum QuickAddValidator {
             draft.participantNames.append(name)
         }
 
-        draft.splitHint = splitHint(reading, resolver: resolver, words: words, code: code, written: written, text: text)
+        draft.splitHint = splitHint(
+            reading, resolver: resolver, words: words, code: code, written: written, text: text, locale: context.locale
+        )
         if case .adjustments(let shares) = draft.splitHint {
             for share in shares where seen.insert(share.name.folded).inserted {
                 draft.participantNames.append(share.name)
@@ -81,26 +83,28 @@ enum QuickAddValidator {
         return draft
     }
 
-    /// Every number written in the note, in minor units of `currencyCode`.
+    /// Every number written in the note, in minor units of `currencyCode`, read with the marks `locale` uses.
     /// Plain spaces join digits only as thousands before written decimals: "1 234,50" is one number,
     /// and "table 12 45" is two, not 1245.
-    static func writtenAmounts(in text: String, currencyCode: String) -> Set<Int64> {
+    static func writtenAmounts(in text: String, currencyCode: String, locale: Locale = .current) -> Set<Int64> {
         var result = Set<Int64>()
-        let pattern = TextPattern(#"\d{1,3}(?: \d{3})+[.,]\d{1,2}(?!\d)|\d+(?:[.,'\x{00A0}\x{202F}]\d+)*(?<k>k)?"#)
+        let digits = MinorUnitParser.fractionDigits(for: currencyCode)
+        let pattern = TextPattern(#"\d{1,3}(?: \d{3})+[.,]\d{1,\#(max(digits, 2))}(?!\d)|\d+(?:[.,'\x{00A0}\x{202F}]\d+)*(?<k>k)?"#)
         for match in pattern.matches(in: text) {
             guard let token = match.group(0, in: text)?.filter({ $0 != " " }) else { continue }
             let isThousands = match.group(named: "k", in: text) != nil
-            let digits = isThousands ? String(token.dropLast()) : token
-            guard let minor = MinorUnitParser.minorUnits(from: digits, currencyCode: currencyCode) else { continue }
+            let number = isThousands ? String(token.dropLast()) : token
+            guard let minor = MinorUnitParser.minorUnits(from: number, fractionDigits: digits, locale: locale) else { continue }
             let (value, overflow) = minor.multipliedReportingOverflow(by: isThousands ? 1000 : 1)
             if !overflow { result.insert(value) }
         }
         return result
     }
 
-    private static func amount(_ text: String, currencyCode: String) -> Int64? {
-        let cleaned = text.trimmingCharacters(in: CharacterSet(charactersIn: "$€£¥₹₩₺₱฿₫ ").union(.letters))
-        guard let minor = MinorUnitParser.minorUnits(from: cleaned, currencyCode: currencyCode), minor > 0 else { return nil }
+    private static func amount(_ text: String, currencyCode: String, locale: Locale) -> Int64? {
+        let digits = MinorUnitParser.fractionDigits(for: currencyCode)
+        let cleaned = text.trimmingCharacters(in: CharacterSet.letters.union(.symbols).union(.whitespaces))
+        guard let minor = MinorUnitParser.minorUnits(from: cleaned, fractionDigits: digits, locale: locale), minor > 0 else { return nil }
         return minor
     }
 
@@ -146,7 +150,8 @@ enum QuickAddValidator {
         words: Set<String>,
         code: String,
         written: Set<Int64>,
-        text: String
+        text: String,
+        locale: Locale
     ) -> QuickAddSplitHint? {
         switch reading.split {
         case .unspecified:
@@ -162,7 +167,7 @@ enum QuickAddValidator {
                 guard !words.isDisjoint(with: adjustment.isLess ? lessWords : moreWords) else { return nil }
                 guard let name = resolver.validatedName(adjustment.name, writtenIn: text),
                       seen.insert(name.folded).inserted,
-                      let minor = Self.amount(adjustment.amount, currencyCode: code),
+                      let minor = Self.amount(adjustment.amount, currencyCode: code, locale: locale),
                       written.contains(minor) else { return nil }
                 return QuickAddShare(name: name, amount: Money(minorUnits: adjustment.isLess ? -minor : minor, currencyCode: code))
             }

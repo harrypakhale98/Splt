@@ -70,6 +70,19 @@ struct GroupsListViewModelTests {
         #expect(model.active.count == 1)
     }
 
+    @Test func searchFindsEveryWordInAnyOrderAsFriendsDoes() throws {
+        let fixture = try Fixture()
+        let trip = SplitGroup(name: "Lisbon Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        let model = GroupsListViewModel(services: fixture.services, leftGroups: isolatedLeftGroups())
+        for query in ["trip lisbon", "lis tri", "Lisbon  trip", "LÍSBON"] {
+            model.query = query
+            #expect(model.active.map(\.group.id) == [trip.id], "\(query)")
+        }
+        model.query = "lisbon flat"
+        #expect(!model.hasResults)
+    }
+
     @Test func searchMatchesNamesAndKeepsTotalsStable() throws {
         let fixture = try Fixture()
         try fixture.addExpense(cents: 3000)

@@ -224,7 +224,7 @@ struct RecapBiggestPage: View {
                     .minimumScaleFactor(0.6)
                     .lineLimit(3)
                 RecapNumber(money: biggest.amount, hidden: hidesAmounts, active: active, size: 52)
-                Text(detail(biggest))
+                Text(recapPaidLine(biggest, locale: locale))
                     .font(.headline)
                     .foregroundStyle(Ink.secondary)
             }
@@ -232,12 +232,16 @@ struct RecapBiggestPage: View {
             .accessibilityElement(children: .combine)
         }
     }
+}
 
-    private func detail(_ biggest: RecapStats.Biggest) -> String {
-        let date = biggest.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(locale))
-        guard let payer = biggest.payerName else { return date }
-        return String(localized: "Paid by \(payer) on \(date)")
-    }
+/// Who paid the biggest expense and when. Up to two people by name and more as a count, as in the expense's row.
+func recapPaidLine(_ biggest: RecapStats.Biggest, locale: Locale) -> String {
+    let date = biggest.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(locale))
+    let count = biggest.payers.count
+    if count == 0 { return date }
+    if count > 2 { return String(localized: "Paid by \(count) people on \(date)") }
+    let names = biggest.payers.map(\.name).formatted(.list(type: .and).locale(locale))
+    return String(localized: "Paid by \(names) on \(date)")
 }
 
 struct RecapPayerPage: View {

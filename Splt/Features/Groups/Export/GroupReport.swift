@@ -62,6 +62,8 @@ struct GroupReport: Equatable, Sendable {
         var amounts: [Money]
         /// Someone who left the group but still has money in it.
         var isFormer: Bool = false
+        /// False while a group that settles pair by pair still has a debt of theirs, even when their net is even.
+        var isSquare = true
     }
 
     /// Paid, share and net per person in one currency, so a reader can check the sums by hand:
@@ -114,15 +116,13 @@ struct GroupReport: Equatable, Sendable {
         self.exportedAt = exportedAt
 
         // Current members, then anyone who left but still owes or is owed, so the balances add up to zero.
-        let former = Set(balances.netBalances.values.flatMap { byPerson in
-            byPerson.filter { !$0.value.isZero }.keys
-        }).subtracting(memberIDs)
-        let formerIDs = former.sorted { (name($0), $0.description) < (name($1), $1.description) }
+        let formerIDs = balances.formerMembers(besides: group.memberIDs).sorted { (name($0), $0.description) < (name($1), $1.description) }
         members = (group.memberIDs + formerIDs).map { id in
             MemberBalance(
                 name: name(id),
                 amounts: BalanceLine.lines(for: balances.net(for: id)).map(\.money),
-                isFormer: !memberIDs.contains(id)
+                isFormer: !memberIDs.contains(id),
+                isSquare: balances.isSquare(id)
             )
         }
         transfers = balances.suggestedSettlements.map {
@@ -137,16 +137,18 @@ struct GroupReport: Equatable, Sendable {
         self.payments = livePayments.sorted { $0.date < $1.date }.map {
             PaymentLine(date: $0.date, from: name($0.payer), to: name($0.receiver), amount: $0.amount)
         }
-        totals = GroupTotals.make(expenses: live, names: [:]).map(\.total)
+        // the group's own currency first, as on the group's screen
+        totals = GroupTotals.make(expenses: live, names: [:], leadCurrency: group.currencyCode).map(\.total)
         self.people = Self.personTables(
-            expenses: live, payments: livePayments, members: group.memberIDs, name: name
+            expenses: live, payments: livePayments, members: group.memberIDs,
+            currencies: [group.currencyCode] + totals.map(\.currencyCode), name: name
         )
     }
 
-    /// One table per currency, the group's own currency first. Only entries the ledger counts are
-    /// added, so the net column matches the balances.
+    /// One table per currency, in the order of `currencies`, then any others by code. Only entries the ledger
+    /// counts are added, so the net column matches the balances.
     private static func personTables(
-        expenses: [Expense], payments: [Payment], members: [PersonID], name: (PersonID) -> String
+        expenses: [Expense], payments: [Payment], members: [PersonID], currencies: [String], name: (PersonID) -> String
     ) -> [PersonTable] {
         struct Sums { var paid: Int128 = 0; var share: Int128 = 0; var settled: Int128 = 0 }
         var byCurrency: [String: [PersonID: Sums]] = [:]
@@ -187,9 +189,9 @@ struct GroupReport: Equatable, Sendable {
             return PersonTable(currencyCode: code, lines: lines, hasPayments: paymentCurrencies.contains(code))
         }
         .sorted { lhs, rhs in
-            let lhsSpent = lhs.total(\.paid).minorUnits.magnitude
-            let rhsSpent = rhs.total(\.paid).minorUnits.magnitude
-            return lhsSpent == rhsSpent ? lhs.currencyCode < rhs.currencyCode : lhsSpent > rhsSpent
+            let left = currencies.firstIndex(of: lhs.currencyCode) ?? .max
+            let right = currencies.firstIndex(of: rhs.currencyCode) ?? .max
+            return left != right ? left < right : lhs.currencyCode < rhs.currencyCode
         }
     }
 
@@ -223,7 +225,9 @@ struct GroupReport: Equatable, Sendable {
         for member in members {
             let label = person(member.name, isFormer: member.isFormer)
             if member.amounts.isEmpty {
-                rows.append(ReportRow(.body, label, trailing: String(localized: "Settled up")))
+                // even overall, with debts still to settle pair by pair, as on Balances
+                let state = member.isSquare ? String(localized: "Settled up") : String(localized: "Not settled up")
+                rows.append(ReportRow(.body, label, trailing: state))
             } else {
                 for amount in member.amounts {
                     let value = MoneyFormatting.magnitudeString(amount, locale: locale)

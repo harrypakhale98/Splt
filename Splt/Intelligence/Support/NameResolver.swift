@@ -57,7 +57,8 @@ struct NameResolver: Sendable {
         return candidates.filter { $0.foldedWords.first == words[0] }.count > 1
     }
 
-    private static func umlautsSpelledOut(_ name: String) -> [String] {
+    /// A name's words with "ü" as "ue", the way they are typed on a keyboard without umlauts.
+    static func umlautsSpelledOut(_ name: String) -> [String] {
         name.lowercased()
             .replacingOccurrences(of: "ä", with: "ae").replacingOccurrences(of: "ö", with: "oe")
             .replacingOccurrences(of: "ü", with: "ue").replacingOccurrences(of: "ß", with: "ss")

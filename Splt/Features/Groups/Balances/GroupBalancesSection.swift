@@ -230,6 +230,8 @@ private struct NetBalanceRowView: View {
     var body: some View {
         HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
             AvatarView(name: row.person.name, id: row.person.id, members: members, size: 28)
+                // the name beside it says who this is
+                .accessibilityHidden(true)
             if typeSize.isAccessibilitySize {
                 // name above, balance below, so neither is squeezed off the card
                 VStack(alignment: .leading, spacing: 4) {
@@ -238,17 +240,21 @@ private struct NetBalanceRowView: View {
                 }
                 Spacer(minLength: 0)
             } else {
+                // the amount keeps its size and a long name wraps in all the room beside it, so "(left)" is
+                // never cut off. A spacer would take half of that room.
                 name
-                    .lineLimit(1)
-                Spacer(minLength: 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 status(alignment: .trailing)
+                    .layoutPriority(1)
             }
         }
         .accessibilityElement(children: .combine)
     }
 
     private var name: Text {
-        Text(isMe ? String(localized: "You") : row.person.name)
+        let name = isMe ? String(localized: "You") : row.person.name
+        return Text(row.hasLeft ? String(localized: "\(name) (left)") : name)
+            .accessibilityLabel(row.hasLeft ? String(localized: "\(name), left the group") : name)
     }
 
     @ViewBuilder

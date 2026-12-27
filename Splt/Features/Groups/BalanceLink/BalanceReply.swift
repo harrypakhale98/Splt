@@ -27,7 +27,8 @@ struct BalanceReply: Equatable, Sendable {
     /// The longest reply the app reads, in characters after the `#` or `d=`.
     static let maxFragmentLength = 4_000
     static let titleLimit = 60
-    /// A trillion in the currency's main unit, the same ceiling the app's amount fields use.
+    /// A trillion in the currency's main unit, where the page's amount field stops too. The app's own amount
+    /// fields stop at `MoneyParser.maximumMinorUnits`, which is higher for most currencies.
     static let maxAmountMajor: Int64 = 1_000_000_000_000
     /// When a reply or a balance link can say it was made, in seconds since 1970: up to the end of the
     /// year 9999. No clock gives a time outside it, and one far outside could not be written back as
@@ -205,7 +206,7 @@ extension BalanceReply: Codable {
     /// Whether `text` is there and short enough to draw. One character can carry thousands of combining marks, and
     /// a long enough run of them stops the app when it's laid out, so its UTF-16 length is checked too.
     private static func fits(_ text: String, characters: Int) -> Bool {
-        (1...characters).contains(text.count) && text.utf16.count <= characters * 20
+        (1...characters).contains(text.count) && text.utf16.count <= characters * BalanceSnapshot.unitsPerCharacter
     }
 
     /// Checks everything that can be checked without the group, so a reader never has to guess.

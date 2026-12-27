@@ -22,7 +22,8 @@ struct RecapStats: Equatable, Sendable {
         var amount: Money
         var date: Date
         var category: ExpenseCategory
-        var payerName: String?
+        /// Everyone who paid, in the order the expense's row names them.
+        var payers: [Payer]
     }
 
     struct Payer: Equatable, Sendable {
@@ -119,10 +120,9 @@ struct RecapStats: Equatable, Sendable {
 
         let biggestExpense = live.max { $0.total.minorUnits < $1.total.minorUnits }
         biggest = biggestExpense.map { expense in
-            let payer = expense.payers.max { $0.value.minorUnits < $1.value.minorUnits }?.key
-            return Biggest(
+            Biggest(
                 title: expense.title, amount: expense.total, date: expense.date, category: expense.category,
-                payerName: payer.flatMap { names[$0] }
+                payers: expense.payers.keys.sorted().map { Payer(id: $0, name: names[$0] ?? String(localized: "Someone")) }
             )
         }
 

@@ -11,7 +11,9 @@ struct IntentActionsTests {
     private let english = Locale(identifier: "en_US")
 
     private func actions(_ fixture: Fixture) -> IntentActions {
-        IntentActions(services: fixture.services, now: { fixture.clock.start }, defaults: isolatedDefaults())
+        IntentActions(
+            services: fixture.services, now: { fixture.clock.start }, defaults: isolatedDefaults(), categories: KeywordCategorySuggester()
+        )
     }
 
     @Test func anUnlockedDeviceIsNeededToReadOrChangeMoney() {
@@ -19,9 +21,9 @@ struct IntentActionsTests {
         #expect(ViewBalanceIntent.authenticationPolicy == .requiresAuthentication)
     }
 
-    @Test func addsAnExpenseToTheNewestGroupSplitEqually() throws {
+    @Test func addsAnExpenseToTheNewestGroupSplitEqually() async throws {
         let fixture = try Fixture()
-        let added = try actions(fixture).addExpense(title: "Pizza", amount: 30, group: nil, friend: nil)
+        let added = try await actions(fixture).addExpense(title: "Pizza", amount: 30, group: nil, friend: nil)
         #expect(added.amount == usdAmount(3000))
         #expect(added.groupName == "Flat")
         let stored = try #require(try fixture.services.expenses.expenses(in: fixture.group.id).first)
@@ -31,30 +33,30 @@ struct IntentActionsTests {
         #expect(try fixture.services.people.friendBalance(with: fixture.sam.id).total == [usdAmount(1000)])
     }
 
-    @Test func addsToAChosenGroup() throws {
+    @Test func addsToAChosenGroup() async throws {
         let fixture = try Fixture()
         let trip = SplitGroup(name: "Trip", currencyCode: "EUR", memberIDs: [fixture.me.id, fixture.sam.id])
         try fixture.services.groups.create(trip)
-        let added = try actions(fixture).addExpense(title: "Museum", amount: 24.5, group: trip.id.rawValue, friend: nil)
+        let added = try await actions(fixture).addExpense(title: "Museum", amount: 24.5, group: trip.id.rawValue, friend: nil)
         #expect(added.amount == Money(minorUnits: 2450, currencyCode: "EUR"))
         #expect(try fixture.services.expenses.expenses(in: trip.id).count == 1)
         #expect(try fixture.services.expenses.expenses(in: fixture.group.id).isEmpty)
     }
 
-    @Test func splitsTheGroupsUsualWay() throws {
+    @Test func splitsTheGroupsUsualWay() async throws {
         let fixture = try Fixture()
         let home = SplitGroup(name: "Home", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
         try fixture.services.groups.create(home)
         try fixture.services.groups.setDefaultSplit(
             DefaultSplit(method: .percentages, weights: [fixture.me.id: 6000, fixture.sam.id: 4000]), for: home.id
         )
-        try actions(fixture).addExpense(title: "Rent", amount: 2000, group: home.id.rawValue, friend: nil)
+        try await actions(fixture).addExpense(title: "Rent", amount: 2000, group: home.id.rawValue, friend: nil)
         let stored = try #require(try fixture.services.expenses.expenses(in: home.id).first)
         #expect(stored.split == .percentages(basisPoints: [fixture.me.id: 6000, fixture.sam.id: 4000]))
         #expect(try stored.shares().shares == [fixture.me.id: usdAmount(120_000), fixture.sam.id: usdAmount(80_000)])
     }
 
-    @Test func addsToTheGroupYouUsedLast() throws {
+    @Test func addsToTheGroupYouUsedLast() async throws {
         let fixture = try Fixture()
         let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
         try fixture.services.groups.create(trip)
@@ -62,25 +64,25 @@ struct IntentActionsTests {
         defaults.set(fixture.group.id.description, forKey: ExpenseFormModel.lastGroupKey)
         var actions = actions(fixture)
         actions.defaults = defaults
-        let added = try actions.addExpense(title: "Pizza", amount: 30, group: nil, friend: nil)
+        let added = try await actions.addExpense(title: "Pizza", amount: 30, group: nil, friend: nil)
         #expect(added.groupName == "Flat")
         #expect(try fixture.services.expenses.expenses(in: trip.id).isEmpty)
     }
 
-    @Test func addsToTheDirectGroupWithAFriend() throws {
+    @Test func addsToTheDirectGroupWithAFriend() async throws {
         let fixture = try Fixture()
-        let added = try actions(fixture).addExpense(title: "Coffee", amount: 8, group: nil, friend: fixture.sam.id.rawValue)
+        let added = try await actions(fixture).addExpense(title: "Coffee", amount: 8, group: nil, friend: fixture.sam.id.rawValue)
         #expect(added.groupName == "Sam")
         let balance = try fixture.services.people.friendBalance(with: fixture.sam.id)
         #expect(balance.total == [usdAmount(400)])
     }
 
-    @Test func saysAnExpenseIsWithAFriendAndToAGroup() throws {
+    @Test func saysAnExpenseIsWithAFriendAndToAGroup() async throws {
         let fixture = try Fixture()
         let actions = actions(fixture)
-        let coffee = try actions.addExpense(title: "Coffee", amount: 8, group: nil, friend: fixture.sam.id.rawValue)
+        let coffee = try await actions.addExpense(title: "Coffee", amount: 8, group: nil, friend: fixture.sam.id.rawValue)
         #expect(coffee.sentence(locale: english) == "Added Coffee, $8.00, with Sam.")
-        let pizza = try actions.addExpense(title: "Pizza", amount: 30, group: fixture.group.id.rawValue, friend: nil)
+        let pizza = try await actions.addExpense(title: "Pizza", amount: 30, group: fixture.group.id.rawValue, friend: nil)
         #expect(pizza.sentence(locale: english) == "Added Pizza, $30.00, to Flat.")
     }
 
@@ -89,34 +91,34 @@ struct IntentActionsTests {
         #expect(String(localized: IntentError.paymentNotSaved.localizedStringResource) == "The payment couldn't be saved. Try again.")
     }
 
-    @Test func refusesBadInput() throws {
+    @Test func refusesBadInput() async throws {
         let fixture = try Fixture()
         let actions = actions(fixture)
-        #expect(throws: IntentActions.Failure.badAmount) {
-            try actions.addExpense(title: "Free", amount: 0, group: nil, friend: nil)
+        await #expect(throws: IntentActions.Failure.badAmount) {
+            try await actions.addExpense(title: "Free", amount: 0, group: nil, friend: nil)
         }
-        #expect(throws: IntentActions.Failure.badAmount) {
-            try actions.addExpense(title: "Negative", amount: -5, group: nil, friend: nil)
+        await #expect(throws: IntentActions.Failure.badAmount) {
+            try await actions.addExpense(title: "Negative", amount: -5, group: nil, friend: nil)
         }
-        #expect(throws: IntentActions.Failure.unknownGroup) {
-            try actions.addExpense(title: "Lost", amount: 5, group: UUID(), friend: nil)
+        await #expect(throws: IntentActions.Failure.unknownGroup) {
+            try await actions.addExpense(title: "Lost", amount: 5, group: UUID(), friend: nil)
         }
-        #expect(throws: IntentActions.Failure.unknownFriend) {
-            try actions.addExpense(title: "Lost", amount: 5, group: nil, friend: UUID())
+        await #expect(throws: IntentActions.Failure.unknownFriend) {
+            try await actions.addExpense(title: "Lost", amount: 5, group: nil, friend: UUID())
         }
     }
 
-    @Test func needsAGroupWhenNoneExists() throws {
+    @Test func needsAGroupWhenNoneExists() async throws {
         let services = try DataServices.inMemory()
         _ = try services.people.ensureMe(name: "Me")
-        #expect(throws: IntentActions.Failure.noGroup) {
-            try IntentActions(services: services).addExpense(title: "Lunch", amount: 10, group: nil, friend: nil)
+        await #expect(throws: IntentActions.Failure.noGroup) {
+            try await IntentActions(services: services).addExpense(title: "Lunch", amount: 10, group: nil, friend: nil)
         }
     }
 
-    @Test func blankTitlesGetADefault() throws {
+    @Test func blankTitlesGetADefault() async throws {
         let fixture = try Fixture()
-        let added = try actions(fixture).addExpense(title: "   ", amount: 5, group: nil, friend: nil)
+        let added = try await actions(fixture).addExpense(title: "   ", amount: 5, group: nil, friend: nil)
         #expect(added.title == "Expense")
     }
 
@@ -147,12 +149,12 @@ struct IntentActionsTests {
         #expect(IntentActions.overallSentence(even, locale: english) == "You're even: friends owe you $10.00, and you owe $10.00.")
     }
 
-    @Test func withAGroupAndAFriendBothIntentsUseTheGroup() throws {
+    @Test func withAGroupAndAFriendBothIntentsUseTheGroup() async throws {
         let fixture = try Fixture()
         let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
         try fixture.services.groups.create(trip)
         let actions = actions(fixture)
-        let added = try actions.addExpense(title: "Museum", amount: 20, group: trip.id.rawValue, friend: fixture.sam.id.rawValue)
+        let added = try await actions.addExpense(title: "Museum", amount: 20, group: trip.id.rawValue, friend: fixture.sam.id.rawValue)
         #expect(added.groupName == "Trip")
         #expect(try fixture.services.expenses.expenses(in: trip.id).count == 1)
         #expect(try actions.balanceSentence(friend: fixture.sam.id.rawValue, group: trip.id.rawValue, locale: english)
@@ -169,10 +171,158 @@ struct IntentActionsTests {
         }
     }
 
+    // MARK: As the form does
+
+    @Test func addsInTheCurrencyTheFormWouldStartIn() async throws {
+        let harness = try ExpenseFormHarness()
+        let services = harness.fixture.services, start = harness.fixture.clock.start
+        let model = harness.filledDinner()
+        model.changeCurrency(to: "EUR")
+        try model.save()
+        var actions = actions(harness.fixture)
+        actions.defaults = harness.defaults
+        let museum = try await actions.addExpense(title: "Museum", amount: 24.5, group: harness.fixture.group.id.rawValue, friend: nil)
+        #expect(museum.amount == Money(minorUnits: 2_450, currencyCode: "EUR"))
+        #expect(harness.newExpense().currencyCode == "EUR")
+
+        // once a trip is over, its expenses start in its own currency again
+        let over = SplitGroup(
+            name: "Kyoto", currencyCode: "USD", kind: .trip, memberIDs: [harness.me, harness.priya],
+            tripStart: TripDay.stored(start.addingTimeInterval(-9 * 86_400)), tripEnd: TripDay.stored(start.addingTimeInterval(-3 * 86_400))
+        )
+        try services.groups.create(over)
+        harness.defaults.set("JPY", forKey: ExpenseFormModel.lastCurrencyKey(for: over.id))
+        let late = try await actions.addExpense(title: "Taxi", amount: 30, group: over.id.rawValue, friend: nil)
+        #expect(late.amount == usdAmount(3_000))
+        #expect(harness.newExpense(in: over.id).currencyCode == "USD")
+    }
+
+    @Test func splitsBetweenTheMembersOnlyWhenYouAreNoLongerOne() async throws {
+        let harness = try ExpenseFormHarness()
+        let fixture = harness.fixture
+        let others = SplitGroup(name: "Ski", currencyCode: "USD", memberIDs: [fixture.sam.id, fixture.priya.id])
+        try fixture.services.groups.create(others)
+        try await actions(fixture).addExpense(title: "Lift passes", amount: 90, group: others.id.rawValue, friend: nil)
+        let stored = try #require(try fixture.services.expenses.expenses(in: others.id).first)
+        #expect(stored.payers == [fixture.me.id: usdAmount(9_000)])
+        #expect(stored.split == .equal(participants: [fixture.sam.id, fixture.priya.id]))
+        #expect(harness.newExpense(in: others.id).participants == stored.split.participants)
+    }
+
+    @Test func theGroupYouAddToBecomesTheOneYouUsedLast() async throws {
+        let fixture = try Fixture()
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        let actions = actions(fixture)
+        // the newest group is where one with nothing said would go
+        #expect(try await actions.addExpense(title: "Museum", amount: 20, group: fixture.group.id.rawValue, friend: nil).groupName == "Flat")
+        #expect(try await actions.addExpense(title: "Pizza", amount: 30, group: nil, friend: nil).groupName == "Flat")
+        #expect(actions.defaults.string(forKey: ExpenseFormModel.lastGroupKey) == fixture.group.id.description)
+    }
+
+    /// The language model can take seconds, so what can't be added is said before it is asked.
+    @Test func whatCantBeAddedIsRefusedBeforeTheCategoryIsLookedFor() async throws {
+        let fixture = try Fixture()
+        var asked = 0
+        var actions = actions(fixture)
+        actions.categories = WaitingSuggester { asked += 1 }
+        await #expect(throws: IntentActions.Failure.badAmount) {
+            try await actions.addExpense(title: "Pizza", amount: 0, group: fixture.group.id.rawValue, friend: nil)
+        }
+        await #expect(throws: IntentActions.Failure.unknownGroup) {
+            try await actions.addExpense(title: "Pizza", amount: 5, group: UUID(), friend: nil)
+        }
+        await #expect(throws: IntentActions.Failure.unknownFriend) {
+            try await actions.addExpense(title: "Pizza", amount: 5, group: nil, friend: UUID())
+        }
+        #expect(asked == 0)
+        try await actions.addExpense(title: "Pizza", amount: 5, group: nil, friend: nil)
+        #expect(asked == 1)
+    }
+
+    /// Sync can change the group while the category is looked for.
+    @Test func aGroupThatChangesMeanwhileIsReadAgain() async throws {
+        let fixture = try Fixture()
+        let groups = fixture.services.groups, id = fixture.group.id
+        let lee = Person(name: "Lee")
+        try fixture.services.people.add(lee)
+        var actions = actions(fixture)
+        actions.categories = WaitingSuggester { try? groups.addMember(lee.id, to: id) }
+        try await actions.addExpense(title: "Pizza", amount: 5, group: id.rawValue, friend: nil)
+        let pizza = try #require(try fixture.services.expenses.expenses(in: id).first)
+        #expect(pizza.split.participants.contains(lee.id))
+
+        actions.categories = WaitingSuggester { try? groups.delete(id: id) }
+        await #expect(throws: IntentActions.Failure.unknownGroup) {
+            try await actions.addExpense(title: "Tacos", amount: 5, group: id.rawValue, friend: nil)
+        }
+    }
+
+    @Test func fillsInTheCategoryTheFormWould() async throws {
+        let harness = try ExpenseFormHarness()
+        let fixture = harness.fixture
+        var actions = actions(fixture)
+        func added(_ title: String) async throws -> ExpenseCategory? {
+            try await actions.addExpense(title: title, amount: 30, group: nil, friend: nil)
+            return try fixture.services.expenses.expenses(in: fixture.group.id).first { $0.title == title }?.category
+        }
+        #expect(try await added("Pizza night") == .dining)
+        let form = harness.newExpense(prefill: ExpenseDraft(title: "Pizza night", total: usdAmount(3_000)))
+        await form.categoryTask?.value
+        #expect(form.category == .dining)
+        // nothing fits, or it says too little to go on
+        #expect(try await added("Qwxz") == .general)
+        actions.categories = AlwaysGifts()
+        #expect(try await added("Qwxz two") == .gifts)
+        #expect(try await added("QT") == .general)
+    }
+
+    @Test func leadsWithTheBiggerAmountOnTheRatesSavedLastTime() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "rates-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        await RatesCache(directory: folder).storeLatest(
+            RateTable(base: "USD", day: "2026-03-02", rates: ["JPY": 150], fetchedAt: Date(timeIntervalSince1970: 0))
+        )
+        // as when Siri starts Splt in the background: nothing has loaded yet
+        let services = try DataServices.inMemory(rates: RatesService(provider: NoRatesProvider(), cache: RatesCache(directory: folder)))
+        let me = try services.people.ensureMe(name: "Me")
+        let sam = Person(name: "Sam"), priya = Person(name: "Priya")
+        try services.people.add(sam)
+        try services.people.add(priya)
+        let group = SplitGroup(name: "Kyoto", currencyCode: "USD", memberIDs: [me.id, sam.id, priya.id], simplifiesDebts: false)
+        try services.groups.create(group)
+        try services.expenses.add(Expense(
+            groupID: group.id, title: "Hotel", total: usdAmount(4_000), date: Date(), paidBy: me.id, split: .equal(participants: [sam.id])
+        ))
+        try services.expenses.add(Expense(
+            groupID: group.id, title: "Ramen", total: Money(minorUnits: 5_000, currencyCode: "JPY"), date: Date(), paidBy: priya.id,
+            split: .equal(participants: [me.id])
+        ))
+        let said = try IntentActions(services: services, defaults: isolatedDefaults()).balanceSentence(friend: nil, group: nil, locale: english)
+        #expect(said.hasPrefix("You're owed $40.00 overall."))
+    }
+
     @Test func settledFriendsAreSaidSo() {
         #expect(IntentActions.sentence(about: "Sam", amounts: [], locale: english) == "You and Sam are settled up.")
         #expect(IntentActions.sentence(about: "Sam", amounts: [usdAmount(100), Money(minorUnits: -200, currencyCode: "EUR")], locale: english)
             == "Sam owes you $1.00, and you owe Sam \u{20AC}2.00.")
+    }
+}
+
+/// Finds nothing, and does something while it is asked.
+private struct WaitingSuggester: CategorySuggesting {
+    let meanwhile: @MainActor @Sendable () -> Void
+
+    func suggest(title: String, merchant: String?) async -> CategorySuggestion? {
+        await meanwhile()
+        return nil
+    }
+}
+
+/// Finds the same category for everything, as a model that always answers would.
+private struct AlwaysGifts: CategorySuggesting {
+    func suggest(title: String, merchant: String?) async -> CategorySuggestion? {
+        CategorySuggestion(category: .gifts, source: .model)
     }
 }
 
@@ -210,6 +360,31 @@ struct IntentEntityTests {
         let fixture = try Fixture()
         try fixture.services.groups.create(SplitGroup(name: "Sam", currencyCode: "USD", kind: .friend, memberIDs: [fixture.me.id, fixture.sam.id]))
         #expect(IntentGroups.all(services: fixture.services).map(\.name) == ["Flat"])
+    }
+
+    /// Siri and Shortcuts find a name by the words typed, as the lists in the app do.
+    @Test func namesAreFoundAsTheAppFindsThem() throws {
+        let fixture = try Fixture()
+        let store = isolatedDefaults()
+        let maya = Person(name: "Maya Lena Chén")
+        try fixture.services.people.add(maya)
+        try fixture.services.groups.create(SplitGroup(name: "Lisbon Trip 2026", currencyCode: "EUR", memberIDs: [fixture.me.id, maya.id]))
+        func friends(_ words: String) throws -> [String] {
+            try IntentFriends.matching(words, services: fixture.services, visibility: FriendVisibilityStore(defaults: store), store: store).map(\.name)
+        }
+        func groups(_ words: String) throws -> [String] {
+            try IntentGroups.matching(words, services: fixture.services, left: LeftGroupsStore(defaults: store), store: store).map(\.name)
+        }
+        for words in ["maya chen", "Chen Maya", " maya ", "may lena\n"] {
+            #expect(try friends(words) == ["Maya Lena Chén"], "\(words)")
+            #expect(FriendSections.search([maya, fixture.sam], for: words) == [maya], "\(words)")
+        }
+        for words in ["trip lisbon", "Lisbon 2026", " lisbon "] { #expect(try groups(words) == ["Lisbon Trip 2026"], "\(words)") }
+        // every word has to be there, and no words at all find nobody rather than everybody
+        #expect(throws: IntentError.self) { try friends("maya sam") }
+        #expect(throws: IntentError.self) { try friends("  ") }
+        #expect(throws: IntentError.self) { try groups("lisbon flat") }
+        #expect(throws: IntentError.self) { try groups("") }
     }
 
     @Test func entitiesCarryNameAndId() {
@@ -290,19 +465,21 @@ struct IntentEntityTests {
     }
 
     /// A shortcut saved before the lock was turned on adds to its own group, never to the one used last.
-    @Test func aSavedShortcutKeepsItsGroupAndFriendWithTheLockOn() throws {
+    @Test func aSavedShortcutKeepsItsGroupAndFriendWithTheLockOn() async throws {
         let fixture = try Fixture()
         let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
         try fixture.services.groups.create(trip)
         let defaults = isolatedDefaults(), store = isolatedDefaults()
         defaults.set(fixture.group.id.description, forKey: ExpenseFormModel.lastGroupKey)
         store.set(true, forKey: Preferences.Key.biometricLockEnabled)
-        let actions = IntentActions(services: fixture.services, now: { fixture.clock.start }, defaults: defaults)
+        let actions = IntentActions(
+            services: fixture.services, now: { fixture.clock.start }, defaults: defaults, categories: KeywordCategorySuggester()
+        )
 
         let group = try #require(IntentGroups.saved([trip.id.rawValue], services: fixture.services, left: LeftGroupsStore(defaults: defaults), store: store).first)
-        #expect(try actions.addExpense(title: "Museum", amount: 20, group: group.id, friend: nil).groupName == "Trip")
+        #expect(try await actions.addExpense(title: "Museum", amount: 20, group: group.id, friend: nil).groupName == "Trip")
         let friend = try #require(IntentFriends.saved([fixture.sam.id.rawValue], services: fixture.services, visibility: FriendVisibilityStore(defaults: defaults), store: store).first)
-        #expect(try actions.addExpense(title: "Coffee", amount: 8, group: nil, friend: friend.id).groupName == "Sam")
+        #expect(try await actions.addExpense(title: "Coffee", amount: 8, group: nil, friend: friend.id).groupName == "Sam")
         #expect(try fixture.services.expenses.expenses(in: fixture.group.id).isEmpty)
     }
 

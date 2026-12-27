@@ -35,7 +35,8 @@ struct SearchKeepsMatchesTests {
             leftGroups: isolatedLeftGroups(),
             reader: FixedReader(reading: reading),
             now: { now },
-            calendar: calendar
+            calendar: calendar,
+            defaults: isolatedDefaults()
         )
     }
 

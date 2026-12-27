@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import SpltCore
 import SwiftUI
+import UIKit
 import WidgetKit
 
 /// The To Split list in the app. It reads and writes `PaymentInboxFile`, then brings notifications,
@@ -30,12 +31,13 @@ final class PaymentInbox {
     private(set) var state: PaymentInboxState
     @ObservationIgnored private let file: PaymentInboxFile
     @ObservationIgnored var now: () -> Date = { Date() }
-    /// The data the app window uses. An intent that starts the app in the background falls back to the shared store.
+    /// The data the app runs on, set wherever it is opened: the window, an intent or a sync wake-up. To Split follows
+    /// what is saved to it.
     @ObservationIgnored var services: DataServices? {
         didSet {
             guard services !== oldValue else { return }
             storeObserver = services.map { services in
-                ContainerChangeObserver(container: services.container, watching: [GroupRecord.self, ExpenseRecord.self, PersonRecord.self]) { [weak self] in self?.scheduleStoreChange() }
+                ContainerChangeObserver(container: services.container, watching: [GroupRecord.self, ExpenseRecord.self, PersonRecord.self]) { [weak self] in self?.storeChanged() }
             }
         }
     }
@@ -43,6 +45,14 @@ final class PaymentInbox {
     @ObservationIgnored private var pendingStoreChange: Task<Void, Never>?
     /// Off in tests, so nothing is posted or reloaded.
     @ObservationIgnored var runsEffects = true
+    /// This device's settings: the groups you left, the friends you blocked, the group you used last, the Face ID lock.
+    @ObservationIgnored var defaults: UserDefaults = .standard
+    /// Where the widgets read what the app last decided.
+    @ObservationIgnored var widgetDefaults: UserDefaults = PaymentInboxFile.sharedDefaults
+    @ObservationIgnored var center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
+    /// Opens the app's store when nothing has yet. Nil when it can't be opened.
+    @ObservationIgnored var openStore: () -> DataServices? = { IntentServices.shared.live() }
+    @ObservationIgnored var isActive: () -> Bool = { UIApplication.shared.applicationState == .active }
     /// Works out each payment's category on this iPhone: the word table, then the system language model.
     @ObservationIgnored var categories: any CategorySuggesting = CategorySuggester()
     /// Payments already looked at, so one the detector can't place is not asked about on every refresh.
@@ -157,7 +167,7 @@ final class PaymentInbox {
 
     /// Which waiting payments look added already, as an expense typed in by hand.
     func alreadyAdded(services: DataServices) throws -> AlreadyAdded {
-        try AlreadyAdded(state: state, groups: SplitTargetPicker.offeredGroups(services: services), services: services)
+        try AlreadyAdded(state: state, groups: SplitTargetPicker.openGroups(services: services, defaults: defaults), services: services)
     }
 
     /// Marks a payment split because `expense` is it already. It adds nothing, and never changes the expense.
@@ -219,7 +229,7 @@ final class PaymentInbox {
         if !evenIfAdded, let match = try alreadyAdded(services: services).match(for: payment) {
             throw AlreadyAddedError(match: match)
         }
-        let expense = try PaymentSplitter(services: services)
+        let expense = try PaymentSplitter(services: services, defaults: defaults)
             .split(payment, into: group, category: state.memory(for: payment)?.category)
         markSplit(payment.id, expense: expense)
         return expense
@@ -235,12 +245,23 @@ final class PaymentInbox {
     func refresh() {
         let isRead = reload()
         forgetOld()
-        if let services = services ?? IntentServices.shared.live() { settleRestored(services: services) }
+        if let services = services ?? openStore() { settleRestored(services: services) }
         // whatever forgot a payment, this or the share sheet, a widget or a new payment coming in. Only after a good
         // read: an inbox that couldn't be read looks empty, and would clear notifications for payments still waiting.
-        if isRead, runsEffects { notify { [weak self] in if let self { await PaymentNotifier.removeForgotten(self.state) } } }
+        if isRead, runsEffects {
+            notify { [weak self] in if let self { await PaymentNotifier.removeForgotten(self.state, center: self.center) } }
+        }
         afterChange()
         fillMissingCategories()
+    }
+
+    /// After a friend was hidden, blocked or shown again. The list, the widget and the nudges still waiting go to
+    /// another group than a blocked friend's, and a nudge on screen that names them goes. Its payment still waits.
+    func friendVisibilityChanged() {
+        refresh()
+        guard runsEffects, let services = services ?? openStore() else { return }
+        let offered = Set(SplitTargetPicker.offeredGroups(services: services, defaults: defaults).map(\.id))
+        notify { [center] in await PaymentNotifier.removeShownNudges(offering: offered, center: center) }
     }
 
     /// Old payments are otherwise forgotten only as one comes in or is split or marked Mine, so opening Splt forgets
@@ -266,7 +287,8 @@ final class PaymentInbox {
         guard !PendingPayment.isUnnamed(merchant) else { return nil }
         if let remembered = rememberedCategory(merchant: merchant) { return remembered }
         let name = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
-        return await categories.suggest(title: name, merchant: name).map { ExpenseCategory($0.category) }
+        // once, as the form reads it: as the shop too, every word would count twice
+        return await categories.suggest(title: name, merchant: nil).map { ExpenseCategory($0.category) }
     }
 
     /// Payments saved by the share extension, or before detection existed, get a category in the background.
@@ -292,26 +314,53 @@ final class PaymentInbox {
 
     /// A trip's dates, an archived or deleted trip or a left group change which payments count and what the
     /// trip shows, a new name changes what a nudge says, and an expense typed in may be a payment waiting here,
-    /// so To Split follows the store too. A burst of saves catches up once.
-    private func scheduleStoreChange() {
-        guard !state.pending.isEmpty else { return }
+    /// so To Split follows the store too. A burst of saves catches up once. In the background, after a silent push
+    /// or a Siri add, iOS may suspend the app inside that second, so there it catches up straight away.
+    private func storeChanged() {
         pendingStoreChange?.cancel()
+        guard isActive() else {
+            // the share sheet or the widget's Mine can have changed the inbox since the app was last in front
+            reload()
+            followStore()
+            return
+        }
         pendingStoreChange = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled, let self else { return }
-            // an expense that came back, by a later edit or a restore, may be one an Undo took back
-            if let services = self.services { self.settleRestored(services: services) }
-            self.afterChange()
+            guard !Task.isCancelled else { return }
+            self?.followStore()
         }
+    }
+
+    private func followStore() {
+        guard !state.pending.isEmpty else {
+            takeOutNamesUnderLock()
+            return
+        }
+        // an expense that came back, by a later edit or a restore, may be one an Undo took back
+        if let services { settleRestored(services: services) }
+        afterChange(inboxChanged: false)
+    }
+
+    /// With nothing waiting there is nothing to look at again, but an older build saved names under the Face ID lock.
+    private func takeOutNamesUnderLock() {
+        guard runsEffects, NotificationPrivacy.isHidingDetails(store: defaults) else { return }
+        let stored = ToSplitSnapshot.stored(in: widgetDefaults)
+        var hidden = stored
+        hidden.setHidesDetails(true)
+        guard hidden != stored else { return }
+        hidden.save(to: widgetDefaults)
+        WidgetCenter.shared.reloadTimelines(ofKind: SpltWidgetKind.inbox)
     }
 
     /// Writes the nudges still waiting again, after the Face ID lock was turned on or off. Turning it on also takes
     /// every notification of Splt's off the screen, even when the store can't be opened to write the others again.
     func rewritePendingNudges() {
         guard runsEffects else { return }
-        let services = services ?? IntentServices.shared.live()
-        let review = services.map { InboxReview(state: state, services: $0, now: now()) }
-        notify { await PaymentNotifier.rewritePendingNudges(review: review, services: services) }
+        let services = services ?? openStore()
+        let review = services.map { InboxReview(state: state, services: $0, now: now(), defaults: defaults) }
+        notify { [defaults, center] in
+            await PaymentNotifier.rewritePendingNudges(review: review, services: services, store: defaults, center: center)
+        }
     }
 
     /// Changes the payment notifications once the change before this one is done, so what an older look at the
@@ -324,23 +373,30 @@ final class PaymentInbox {
     }
 
     /// Brings the notifications and widgets in line with the inbox. True when `new` is one worth a nudge.
+    /// `inboxChanged` is false when only the store did, and then the widget redraws only if what it reads is new.
     @discardableResult
-    private func afterChange(new: PendingPayment? = nil, resolved: UUID? = nil) -> Bool {
+    private func afterChange(new: PendingPayment? = nil, resolved: UUID? = nil, inboxChanged: Bool = true) -> Bool {
         guard runsEffects else { return false }
         if let resolved { PaymentNotifier.cancel(resolved) }
-        let defaults = PaymentInboxFile.sharedDefaults
-        let hidesDetails = NotificationPrivacy.isHidingDetails()
-        guard let services = services ?? IntentServices.shared.live() else {
-            var snapshot = ToSplitSnapshot.load(from: defaults)
-            snapshot.hidesDetails = hidesDetails
-            snapshot.save(to: defaults)
+        let hidesDetails = NotificationPrivacy.isHidingDetails(store: defaults)
+        // as it is stored, so names an older build left there under the lock count as a change
+        let saved = ToSplitSnapshot.stored(in: widgetDefaults)
+        guard let services = services ?? openStore() else {
+            var snapshot = saved
+            snapshot.setHidesDetails(hidesDetails)
+            snapshot.save(to: widgetDefaults)
             WidgetCenter.shared.reloadTimelines(ofKind: SpltWidgetKind.inbox)
             return false
         }
-        let review = InboxReview(state: state, services: services, now: now())
-        ToSplitSnapshot(review, services: services, hidesDetails: hidesDetails).save(to: defaults)
-        WidgetCenter.shared.reloadTimelines(ofKind: SpltWidgetKind.inbox)
-        notify { await PaymentNotifier.follow(review, new: new?.id, services: services) }
+        let review = InboxReview(state: state, services: services, now: now(), defaults: defaults)
+        let snapshot = ToSplitSnapshot(review, services: services, hidesDetails: hidesDetails)
+        if inboxChanged || snapshot != saved {
+            snapshot.save(to: widgetDefaults)
+            WidgetCenter.shared.reloadTimelines(ofKind: SpltWidgetKind.inbox)
+        }
+        notify { [defaults, center] in
+            await PaymentNotifier.follow(review, new: new?.id, services: services, store: defaults, center: center)
+        }
         return new.flatMap { review.row(for: $0.id) }?.priority == .high
     }
 }
@@ -373,12 +429,19 @@ private struct PaymentInboxRefresh: ViewModifier {
     let services: DataServices?
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(Preferences.Key.biometricLockEnabled) private var lockEnabled = false
+    @AppStorage(Preferences.Key.defaultCurrency) private var defaultCurrency: String?
 
     func body(content: Content) -> some View {
         content
             .task {
                 PaymentInbox.shared.services = services
                 PaymentInbox.shared.refresh()
+            }
+            // the share sheet starts in it, and can't read the app's own settings
+            .onChange(of: defaultCurrency, initial: true) { PaymentEntry.saveDefaultCurrency(defaultCurrency) }
+            // a blocked friend's name leaves the widget and the nudges straight away
+            .onReceive(NotificationCenter.default.publisher(for: FriendVisibilityStore.didChange)) { _ in
+                PaymentInbox.shared.friendVisibilityChanged()
             }
             .onChange(of: scenePhase) { _, phase in
                 // payments shared from another app and the evening summary catch up here
@@ -401,8 +464,12 @@ extension ToSplitSnapshot {
         self.init(
             reviewed: Set(review.rows.map(\.id)),
             counted: Set(review.toSplit.map(\.id)),
-            wrapUps: review.wrapUps.map {
-                WrapUp(groupID: $0.trip.id.rawValue, tripName: $0.trip.name, paymentIDs: $0.payments.map(\.id), offeredUntil: $0.offeredUntil)
+            // those still to come too, so the widget shows each on time while the app is closed
+            wrapUps: review.wrapUpOffers.map {
+                WrapUp(
+                    groupID: $0.trip.id.rawValue, tripName: $0.trip.name, paymentIDs: $0.wrapUp.payments.map(\.id),
+                    offeredFrom: $0.opens, offeredUntil: $0.wrapUp.offeredUntil
+                )
             },
             // named as the list's caption names it
             targets: Dictionary(

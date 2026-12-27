@@ -14,6 +14,17 @@ final class SwiftDataPaymentRepository: PaymentRepository {
         try env.payments(inGroup: group, includeDeleted: includeDeleted)
     }
 
+    func payments(between one: PersonID, and other: PersonID) throws -> [Payment] {
+        let one = one.rawValue, other = other.rawValue
+        let descriptor = FetchDescriptor<PaymentRecord>(
+            predicate: #Predicate {
+                ($0.payerID == one && $0.receiverID == other) || ($0.payerID == other && $0.receiverID == one)
+            },
+            sortBy: [SortDescriptor(\.date, order: .reverse), SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        return try env.context.fetch(descriptor).map(Payment.init)
+    }
+
     func payment(id: PaymentID) throws -> Payment? {
         try env.paymentRecord(id).map(Payment.init)
     }

@@ -31,8 +31,10 @@ struct IntentActions {
     let services: DataServices
     var now: @Sendable () -> Date = { Date() }
     var leftGroups = LeftGroupsStore()
-    /// Where the group you used last in the app is remembered.
+    /// Where the group and currency you used last are remembered.
     var defaults: UserDefaults = .standard
+    /// Finds the category, as the form does.
+    var categories: any CategorySuggesting = CategorySuggester()
 
     // MARK: The group or friend chosen
 
@@ -50,37 +52,55 @@ struct IntentActions {
 
     // MARK: Add expense
 
-    /// Records an expense you paid, split the group's usual way, as To Split and the form do. With one
-    /// friend it goes in your direct group with them. With neither, it goes in the group you used last.
-    /// With both, the group wins, as in `balanceSentence`.
+    /// Records an expense you paid, split the group's usual way and in the currency you used last there, as the
+    /// form does. With one friend it goes in your direct group with them. With neither, it goes in the group you
+    /// used last. With both, the group wins, as in `balanceSentence`.
     @discardableResult
-    func addExpense(title: String, amount: Double, group: UUID?, friend: UUID?) throws -> AddedExpense {
-        let me = try services.people.me() ?? services.people.ensureMe(name: String(localized: "You"))
-        let target = try targetGroup(group: group, friend: friend)
-        guard let total = IntentAmount.money(from: amount, currencyCode: target.currencyCode) else {
-            throw Failure.badAmount
-        }
+    func addExpense(title: String, amount: Double, group: UUID?, friend: UUID?) async throws -> AddedExpense {
         let cleaned = title.tidied
-        var members = target.memberIDs
-        if !members.contains(me.id) { members.append(me.id) }
+        let me = try services.people.me() ?? services.people.ensureMe(name: String(localized: "You"))
+        let lastUsed = LastUsedStore(defaults: defaults), date = now()
+        func total(in group: SplitGroup) throws -> Money {
+            guard let total = IntentAmount.money(from: amount, currencyCode: lastUsed.startingCurrency(for: group, now: date)) else {
+                throw Failure.badAmount
+            }
+            return total
+        }
+        let chosen = try targetGroup(group: group, friend: friend)
+        _ = try total(in: chosen)
+        // only once the rest is known to work, since the language model can take seconds. Setting it on the saved
+        // expense instead would show everyone in the group an edit.
+        let category = await category(for: cleaned)
+        // the group can change or go in those seconds, so it is read again
+        guard let target = try services.groups.group(id: chosen.id) else { throw Failure.unknownGroup }
+        let total = try total(in: target)
         let expense = Expense(
             groupID: target.id,
             title: cleaned.isEmpty ? String(localized: "Expense") : cleaned,
             total: total,
-            date: now(),
+            date: date,
+            category: category ?? .general,
             paidBy: me.id,
-            split: PaymentSplitter.definition(for: target, members: members)
+            split: PaymentSplitter.definition(for: target)
         )
         do {
             try services.expenses.add(expense)
         } catch {
             throw Failure.saveFailed
         }
+        // Siri says the currency only once it is saved, so it doesn't become the one to go on in
+        lastUsed.rememberGroup(target)
         // an expense with a friend is said to be with them, not in "Direct expenses"
         return AddedExpense(
             title: expense.title, amount: total, groupName: SplitTargetName.of(target, services: services),
             isWithFriend: target.kind == .friend
         )
+    }
+
+    /// What the form fills in for this title. Nil when it says too little or nothing fits.
+    private func category(for title: String) async -> ExpenseCategory? {
+        guard title.count >= 3 else { return nil }
+        return await categories.suggest(title: title, merchant: nil).map { ExpenseCategory($0.category) }
     }
 
     private func targetGroup(group: UUID?, friend: UUID?) throws -> SplitGroup {

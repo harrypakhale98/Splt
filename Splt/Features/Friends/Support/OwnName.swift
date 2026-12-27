@@ -4,8 +4,8 @@ import Foundation
 enum OwnName {
     /// True for your whole name, and for "You", which is what you are called until you pick one.
     static func matches(_ name: String, me: Person?) -> Bool {
-        let typed = name.matchKey
+        let typed = name.tidied.matchKey
         guard !typed.isEmpty else { return false }
-        return typed == String(localized: "You").matchKey || me?.name.matchKey == typed
+        return typed == String(localized: "You").matchKey || me?.name.tidied.matchKey == typed
     }
 }

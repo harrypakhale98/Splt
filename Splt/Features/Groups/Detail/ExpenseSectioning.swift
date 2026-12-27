@@ -50,7 +50,8 @@ enum ExpenseSectioning {
         return span <= daySpanLimit ? .day : .month
     }
 
-    /// Groups expenses by month or day, newest section first and newest expense first inside each.
+    /// Groups expenses by month or day, newest section first and newest expense first inside each. Expenses with the
+    /// same date keep the order they come in, which from the store is the one added last first.
     static func sections(_ expenses: [Expense], grouping: ExpenseGrouping, calendar: Calendar) -> [ExpenseSection] {
         let component: Calendar.Component = grouping == .month ? .month : .day
         var buckets: [Date: [Expense]] = [:]
@@ -59,7 +60,10 @@ enum ExpenseSectioning {
             buckets[start, default: []].append(expense)
         }
         return buckets.keys.sorted(by: >).map { start in
-            ExpenseSection(start: start, expenses: (buckets[start] ?? []).sorted { ($0.date, $0.id) > ($1.date, $1.id) })
+            let expenses = (buckets[start] ?? []).enumerated().sorted {
+                $0.element.date != $1.element.date ? $0.element.date > $1.element.date : $0.offset < $1.offset
+            }
+            return ExpenseSection(start: start, expenses: expenses.map(\.element))
         }
     }
 

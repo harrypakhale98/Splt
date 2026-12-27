@@ -34,6 +34,14 @@ struct BalanceLine: Identifiable, Equatable, Sendable {
     }
 }
 
+extension GroupBalances {
+    /// People who are off the member list but still have money in the group, in no order. As `isSquare` has it, that
+    /// is a net that isn't zero, or in a group that settles pair by pair a debt left with one person.
+    func formerMembers(besides members: [PersonID]) -> [PersonID] {
+        ledger.people.subtracting(members).filter { !isSquare($0) }
+    }
+}
+
 extension BalanceDirection {
     /// A short phrase to set under or beside a figure.
     var phrase: String {

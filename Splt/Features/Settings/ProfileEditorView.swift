@@ -36,7 +36,7 @@ struct ProfileEditorView: View {
             } header: {
                 SectionHeader("Name").paperHeader()
             } footer: {
-                note("Friends see this name in groups and when you invite them. It stays on your devices.")
+                note("Friends see this name in your groups and in links made from them. It syncs through iCloud.")
             }
             .paperSection()
 

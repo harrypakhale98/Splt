@@ -41,8 +41,8 @@ struct OrbitBoard: Equatable {
     private let settlesPairwise: Bool
 
     /// `nets` is each person's balance in `currencyCode`, positive when they are owed. `settlesPairwise` is
-    /// for a group that does not simplify debts: there the middle counts each person's own debts, as the
-    /// group's hero does, so an even net with debts left is not called settled.
+    /// for a group that does not simplify debts: there the middle counts each person's own debts and shows
+    /// the larger side, as the group's hero does, so an even net with debts left is not called settled.
     init(
         members: [Person],
         me: PersonID?,
@@ -102,7 +102,7 @@ struct OrbitBoard: Equatable {
         let owed: Int64
         let owes: Int64
         if settlesPairwise {
-            // what the person is owed leads, as on the group's hero, and what they owe shows once nobody owes them
+            // both ways can hold money at once here, so the larger side shows, as on the group's hero
             owed = transfers.filter { $0.creditor == subjectID }.reduce(0) { $0 &+ $1.amount.minorUnits }
             owes = transfers.filter { $0.debtor == subjectID }.reduce(0) { $0 &+ $1.amount.minorUnits }
         } else {
@@ -110,8 +110,10 @@ struct OrbitBoard: Equatable {
             owed = max(net, 0)
             owes = net < 0 ? abs(net) : 0
         }
-        let kind: OrbitCenter.Kind = owed > 0 ? .owed : (owes > 0 ? .owes : .settled)
-        let units = owed > 0 ? owed : owes
+        // the same amount both ways shows what they are owed, as in `HeroLine.main`
+        let leadsWithOwing = owes > owed
+        let units = leadsWithOwing ? owes : owed
+        let kind: OrbitCenter.Kind = units == 0 ? .settled : (leadsWithOwing ? .owes : .owed)
         return OrbitCenter(
             kind: kind,
             subject: shortName(of: subjectID),

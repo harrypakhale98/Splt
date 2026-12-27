@@ -175,6 +175,16 @@ enum PaymentNotifier {
         if !shown.isEmpty { await center.removeDeliveredNotifications(withIdentifiers: shown) }
     }
 
+    /// Takes back the nudges on screen that would split into a group To Split no longer offers, such as your direct
+    /// group with a friend you just blocked, since they name it. The payments still wait in To Split.
+    static func removeShownNudges(
+        offering groups: Set<GroupID>, center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
+    ) async {
+        let offered = Set(groups.map(\.rawValue.uuidString))
+        let gone = await center.deliveredNotificationGroups().filter { isNudge($0.key) && !offered.contains($0.value) }.map(\.key)
+        if !gone.isEmpty { await center.removeDeliveredNotifications(withIdentifiers: gone) }
+    }
+
     /// One list at nine in the evening of what came in since nine the evening before, replaced whenever the
     /// inbox changes.
     static func refreshDigest(
@@ -340,6 +350,8 @@ protocol PaymentNotificationCenter {
     func deliveredNotificationIdentifiers() async -> [String]
     /// The categories of the notifications on screen, whose buttons need them kept.
     func deliveredNotificationCategories() async -> [String]
+    /// The group each notification on screen would split into, by the notification's identifier. Only for those that name one.
+    func deliveredNotificationGroups() async -> [String: String]
     func removeDeliveredNotifications(withIdentifiers identifiers: [String]) async
     func notificationCategories() async -> Set<UNNotificationCategory>
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
@@ -367,6 +379,13 @@ struct SystemPaymentNotificationCenter: PaymentNotificationCenter {
 
     func deliveredNotificationCategories() async -> [String] {
         await center.deliveredNotifications().map(\.request.content.categoryIdentifier)
+    }
+
+    func deliveredNotificationGroups() async -> [String: String] {
+        let named = await center.deliveredNotifications().compactMap { shown in
+            (shown.request.content.userInfo[PaymentNotifier.groupKey] as? String).map { (shown.request.identifier, $0) }
+        }
+        return Dictionary(named, uniquingKeysWith: { first, _ in first })
     }
 
     func removeDeliveredNotifications(withIdentifiers identifiers: [String]) async {

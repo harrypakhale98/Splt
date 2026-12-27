@@ -106,17 +106,17 @@ enum IntentFriends {
         IntentLock.hidesNames(store: store) ? [] : all(services: services, visibility: visibility)
     }
 
-    /// The friends whose name has these words in it. Finding nobody is an error, and so is asking while the Face ID
-    /// lock is on: an empty answer would let a shortcut go on without the friend it asked for.
+    /// The friends whose name has these words in it, found as the app's own search finds them. Finding nobody is an
+    /// error, and so are no words at all and asking while the Face ID lock is on: an empty answer would let a
+    /// shortcut go on without the friend it asked for.
     static func matching(
         _ string: String, services: DataServices? = IntentServices.shared.live(),
         visibility: FriendVisibilityStore = FriendVisibilityStore(), store: UserDefaults = .standard
     ) throws -> [FriendEntity] {
         guard !IntentLock.hidesNames(store: store) else { throw IntentError.namesHidden() }
-        let found = all(services: services, visibility: visibility).filter {
-            $0.name.range(of: string, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-        }
-        guard !found.isEmpty else { throw IntentError(.unknownFriend) }
+        let words = NameSearch.words(in: string)
+        let found = all(services: services, visibility: visibility).filter { NameSearch.matches($0.name, words) }
+        guard !words.isEmpty, !found.isEmpty else { throw IntentError(.unknownFriend) }
         return found
     }
 

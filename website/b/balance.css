@@ -86,6 +86,8 @@ button.row:active { background: var(--press); }
   width: 30px; height: 30px; border-radius: 50%;
   display: inline-grid; place-items: center; flex: none;
   font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--on);
+  /* one character can be many joined emoji, wider than the disc */
+  overflow: hidden;
 }
 /* solidDisc in CardSurface.swift: a soft highlight up and to the left, and a small shadow */
 span.av {

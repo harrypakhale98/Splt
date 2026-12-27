@@ -16,7 +16,7 @@ struct SearchEdgeCaseTests {
         let start = fixture.clock.start
         return SearchModel(
             services: fixture.services, recentStore: RecentSearchesStore(defaults: defaults),
-            reader: NoModel(), now: { start }
+            reader: NoModel(), now: { start }, defaults: defaults
         )
     }
 

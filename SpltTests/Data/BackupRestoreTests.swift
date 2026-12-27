@@ -396,6 +396,114 @@ struct BackupRestoreTests {
         #expect(try target.tracker.allNonPersonRecords().count == before)
     }
 
+    /// The file keeps dates to the sub-millisecond. iCloud keeps whole milliseconds and may hand a date
+    /// back cut to the one before, so a copy that has synced is not made at the file's exact instant any
+    /// more. It is still the copy: restoring the same file again, after the ids changed, adds nothing.
+    @Test(arguments: [0.0, 1.0])
+    func aCopyWhoseDateICloudCutIsNotDoubled(millisecondsBefore: Double) throws {
+        let source = try source()
+        // made between two milliseconds, as real groups and friends are
+        let made = source.device.clock.start.addingTimeInterval(0.0007654)
+        let sourceTracker = source.device.tracker
+        let flat = try #require(try GroupRecord.find(recordName: source.populated.zone, in: sourceTracker.context))
+        flat.createdAt = made
+        sourceTracker.recordEdit(flat)
+        try sourceTracker.save()
+        // a friend in no group is only known by name and date once the ids change
+        try source.device.services.people.add(Person(name: "Dana", createdAt: made))
+        let document = try backup(of: source.device)
+
+        let (target, me) = try emptyDevice()
+        let first = try restorer(target).restore(document)
+        #expect(first.groupsRestored == 1)
+        #expect(first.people == 3)
+
+        // what coming back from the server does to each date
+        let tracker = target.tracker
+        let cut = { (date: Date) in
+            Date(timeIntervalSinceReferenceDate: ((date.timeIntervalSinceReferenceDate * 1000).rounded(.down) - millisecondsBefore) / 1000)
+        }
+        let groups = try tracker.context.fetch(FetchDescriptor<GroupRecord>())
+        let people = try tracker.context.fetch(FetchDescriptor<PersonRecord>())
+        for group in groups { group.createdAt = cut(group.createdAt) }
+        for person in people { person.createdAt = cut(person.createdAt) }
+        try tracker.save()
+        #expect(groups.map(\.createdAt) != [made])
+
+        #expect(try IdentityAdopter(tracker: target.tracker).adopt(userRecordName: "_restorer") != .alreadyUsing(me.id))
+        let before = try target.tracker.allNonPersonRecords().count
+
+        let plan = try restorer(target).plan(for: document)
+        #expect(plan.groupsAlreadyHere == ["Flat"])
+        #expect(plan.groupsToRestore == 0)
+        let summary = try restorer(target).restore(document)
+        #expect(summary.groupsRestored == 0)
+        #expect(summary.people == 0)
+        #expect(try target.tracker.allNonPersonRecords().count == before)
+        #expect(try target.services.people.allPeople().count(where: { $0.name == "Dana" }) == 1)
+    }
+
+    /// Only a few milliseconds count as the same moment. A group of your own with the same name, made a
+    /// second away from the one in the file, is another group, and the file's group is still restored.
+    @Test func aGroupWithTheSameNameMadeASecondAwayIsAnotherGroup() throws {
+        let source = try source()
+        let document = try backup(of: source.device)
+        let (target, me) = try emptyDevice()
+        let made = try #require(try GroupRecord.find(recordName: source.populated.zone, in: source.device.tracker.context)).createdAt
+
+        for offset in [-1.0, 1.0] {
+            let own = SplitGroup(name: "Flat", currencyCode: "USD", memberIDs: [me.id])
+            try target.services.groups.create(own)
+            let tracker = target.tracker
+            let record = try #require(try GroupRecord.find(recordName: own.id.description, in: tracker.context))
+            record.createdAt = made.addingTimeInterval(offset)
+            try tracker.save()
+        }
+
+        let plan = try restorer(target).plan(for: document)
+        #expect(plan.groupsToRestore == 1)
+        #expect(plan.groupsAlreadyHere.isEmpty)
+        #expect(try restorer(target).restore(document).groupsRestored == 1)
+    }
+
+    // MARK: Groups you left
+
+    /// Leaving a shared group offline, or with changes still to send, only hides it until they have gone
+    /// out. It is still in the store with no deletion date, and the backup holds what you can see, so the
+    /// group stays out with its expenses and photos. Nothing in the store changes, so what waits to be
+    /// sent still goes out.
+    @Test func aGroupYouLeftThatIsOnlyHiddenStaysOutOfTheBackup() throws {
+        let source = try source()
+        let services = source.device.services
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [source.populated.me.id, source.populated.priya.id])
+        try services.groups.create(trip)
+        try services.expenses.add(Expense(
+            groupID: trip.id, title: "Ferry", total: usdAmount(2000), date: source.device.clock.start,
+            paidBy: source.populated.priya.id, split: .equal(participants: [source.populated.me.id, source.populated.priya.id])
+        ))
+        let left = isolatedLeftGroups()
+        var writer = writer(source.device)
+        writer.leftGroups = left
+
+        let all = try writer.contents(now: source.device.clock.start, appVersion: "test")
+        #expect(Set(all.document.groups.map { $0.group.syncFields.string("name") }) == ["Flat", "Trip"])
+        #expect(Set(all.photos.map(\.name)) == [source.receipt, source.cover])
+
+        left.insert(source.populated.group.id)
+        let before = try snapshot(source.device)
+        let contents = try writer.contents(now: source.device.clock.start, appVersion: "test")
+
+        #expect(contents.document.groups.map(\.group.id) == [trip.id.rawValue])
+        let titles = contents.document.groups.flatMap(\.expenses).map { $0.syncFields.string("title") }
+        #expect(titles == ["Ferry"])
+        #expect(contents.photos.isEmpty)
+        // its people are still on the phone, as they are once the group has gone
+        #expect(Set(contents.document.people.map { $0.syncFields.string("name") }) == ["Me", "Sam", "Priya"])
+        // the group is only left out of the file: it and its unsent changes are as they were
+        #expect(try snapshot(source.device) == before)
+        #expect(before.contains { $0.hasPrefix(source.populated.zone + " true") })
+    }
+
     // MARK: Photos
 
     @Test func photosComeBackUnderNewNames() throws {

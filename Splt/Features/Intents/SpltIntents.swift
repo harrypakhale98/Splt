@@ -45,7 +45,7 @@ struct AddExpenseIntent: AppIntent {
         guard let services = IntentServices.shared.live() else { throw IntentError.noStorage }
         do {
             let chosen = try IntentActions.chosen(group: group, friend: friend)
-            let added = try IntentActions(services: services).addExpense(
+            let added = try await IntentActions(services: services).addExpense(
                 title: title, amount: amount, group: chosen.group, friend: chosen.friend
             )
             await IntentServices.shared.sendChanges()

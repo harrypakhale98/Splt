@@ -204,12 +204,22 @@ struct BackupRestorer {
         return (restore, alreadyHere)
     }
 
-    /// A live person with the backup person's name, made at the same instant, as a restore makes them.
+    /// How far apart two dates can be and still be the same moment. The file keeps a date to the
+    /// sub-millisecond. iCloud keeps whole milliseconds and may cut a date down to the one before (see
+    /// `Date.isLaterEdit(than:)`), so a copy that has synced is up to two milliseconds off, either way.
+    /// This leaves room for more than one such cut, and is far less than anyone needs to make two groups.
+    static let sameMoment: TimeInterval = 0.005
+
+    /// A live person with the backup person's name, made at the same moment, as a restore makes them.
     private func hasLiveCopy(of person: BackupRecord) throws -> Bool {
         guard case .date(let createdAt)? = person.fields["createdAt"], case .string(let name)? = person.fields["name"] else {
             return false
         }
-        let descriptor = FetchDescriptor<PersonRecord>(predicate: #Predicate { $0.createdAt == createdAt && $0.deletedAt == nil })
+        let earliest = createdAt.addingTimeInterval(-Self.sameMoment)
+        let latest = createdAt.addingTimeInterval(Self.sameMoment)
+        let descriptor = FetchDescriptor<PersonRecord>(
+            predicate: #Predicate { $0.createdAt >= earliest && $0.createdAt <= latest && $0.deletedAt == nil }
+        )
         return try context.fetch(descriptor).contains { $0.name == name.limited(to: RecordLimits.name) }
     }
 
@@ -217,12 +227,16 @@ struct BackupRestorer {
         try GroupRecord.find(recordName: id.uuidString, in: context).map { $0.deletedAt == nil } ?? false
     }
 
-    /// A live group with the backup group's name, made at the same instant. A restore keeps both, so
-    /// this finds a copy whatever ids it was given.
+    /// A live group with the backup group's name, made at the same moment. A restore keeps both, so
+    /// this finds a copy whatever ids it was given, also once iCloud has cut its date to milliseconds.
     private func hasLiveCopy(of group: BackupGroup) throws -> Bool {
         guard case .date(let createdAt)? = group.group.fields["createdAt"] else { return false }
         let name = Self.name(of: group)
-        let descriptor = FetchDescriptor<GroupRecord>(predicate: #Predicate { $0.createdAt == createdAt && $0.deletedAt == nil })
+        let earliest = createdAt.addingTimeInterval(-Self.sameMoment)
+        let latest = createdAt.addingTimeInterval(Self.sameMoment)
+        let descriptor = FetchDescriptor<GroupRecord>(
+            predicate: #Predicate { $0.createdAt >= earliest && $0.createdAt <= latest && $0.deletedAt == nil }
+        )
         return try context.fetch(descriptor).contains { $0.name == name }
     }
 

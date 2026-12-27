@@ -292,6 +292,30 @@ struct ReceiptRowParserTests {
         #expect(other.date == nil)
     }
 
+    /// Sweden writes 3/12 for 3 December and 2026-12-03 in full. The payment reader goes by the short form.
+    @Test func aReceiptAndAPaymentReadTheSameDay() {
+        let calendar = Calendar(identifier: .gregorian)
+        let options = ReceiptParsingOptions(
+            defaultCurrencyCode: "SEK", locale: Locale(identifier: "sv_SE"),
+            referenceDate: calendar.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 9))!
+        )
+        let date = ReceiptDateReader.date(in: ["03/12/2026"], options: options)
+        #expect(calendar.dateComponents([.month, .day], from: date ?? .distantPast) == DateComponents(month: 12, day: 3))
+        #expect(ReceiptDateReader.date(in: ["2026-12-03"], options: options) == date)
+    }
+
+    @Test func aReceiptDatedTomorrowIsRefusedAtEveryHour() {
+        let calendar = Calendar(identifier: .gregorian)
+        for hour in [0, 9, 13, 23] {
+            var options = options
+            options.referenceDate = calendar.date(from: DateComponents(year: 2026, month: 3, day: 14, hour: hour))!
+            #expect(ReceiptDateReader.date(in: ["03/15/2026"], options: options) == nil, "at \(hour)")
+            #expect(ReceiptDateReader.date(in: ["03/15/2026 00:05"], options: options) == nil, "at \(hour)")
+            #expect(ReceiptDateReader.date(in: ["03/14/2026"], options: options) != nil, "at \(hour)")
+            #expect(ReceiptDateReader.date(in: ["03/14/2026 23:40"], options: options) != nil, "at \(hour)")
+        }
+    }
+
     @Test func indianReceiptsGroupLakhsInTwos() {
         let parsed = receipt(["Electronics Hub", "Laptop ₹1,23,456.00", "Mouse ₹1,499.00", "Total ₹1,24,955.00"])
         #expect(parsed.currencyCode == "INR")

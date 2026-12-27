@@ -28,18 +28,21 @@ extension String {
     }
 }
 
-/// Small regular expression helper so call sites stay readable.
+/// Small regular expression helper so call sites stay readable. Each expression is compiled once, however often its
+/// pattern is made, because compiling takes far longer than matching a line.
 struct TextPattern: Sendable {
-    private let source: String
-    private let options: NSRegularExpression.Options
+    let expression: NSRegularExpression?
+    /// Safe to use from any thread, as `NSCache` documents.
+    nonisolated(unsafe) private static let compiled = NSCache<NSString, NSRegularExpression>()
 
     init(_ source: String, caseInsensitive: Bool = true) {
-        self.source = source
-        self.options = caseInsensitive ? [.caseInsensitive] : []
-    }
-
-    private var expression: NSRegularExpression? {
-        try? NSRegularExpression(pattern: source, options: options)
+        let key = ((caseInsensitive ? "i" : "c") + source) as NSString
+        if let known = Self.compiled.object(forKey: key) {
+            expression = known
+            return
+        }
+        expression = try? NSRegularExpression(pattern: source, options: caseInsensitive ? [.caseInsensitive] : [])
+        if let expression { Self.compiled.setObject(expression, forKey: key) }
     }
 
     func matches(in text: String) -> [NSTextCheckingResult] {
@@ -48,7 +51,7 @@ struct TextPattern: Sendable {
     }
 
     func firstMatch(in text: String) -> NSTextCheckingResult? {
-        matches(in: text).first
+        expression?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))
     }
 
     func isMatch(in text: String) -> Bool {

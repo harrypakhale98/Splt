@@ -23,7 +23,7 @@ extension ExpenseFormModel {
         beginReading()
         defer { endReading() }
         let others = members.filter { $0.id != me?.id }.map(\.name)
-        let context = QuickAddContext(candidateNames: others, defaultCurrencyCode: currencyCode)
+        let context = QuickAddContext(candidateNames: others, defaultCurrencyCode: currencyCode, locale: locale)
         let started = (amountText: amountText, currencyCode: currencyCode)
         var draft = await dependencies.parser.parse(text, context: context)
         guard !Task.isCancelled else { return }
@@ -63,7 +63,9 @@ extension ExpenseFormModel {
                 apply(ExpenseDraft(title: payment.merchant ?? "", total: payment.amount))
                 // the day the text gives, unless the person picked one already
                 var filled: [String] = []
-                let day = applyNoteDay(payment.date?.date, filled: &filled, from: typed ? .note : .pastedText)
+                let day = applyNoteDay(
+                    payment.date?.date, hasTime: payment.date?.hasTime == true, filled: &filled, from: typed ? .note : .pastedText
+                )
                 let source = typed
                     ? String(localized: "Filled in from your description.")
                     : String(localized: "Filled in from the pasted text.")
@@ -276,7 +278,7 @@ extension ExpenseFormModel {
         }
         // the day the note names, and what it says that could not be placed, each said in the notice
         let notes = [applyNoteDay(draft.date, filled: &filled)].compactMap { $0 }
-            + draft.doubts.filter { $0 != .amount || total == nil }.map(\.notice)
+            + draft.doubts.filter { ($0 != .amount && $0 != .unclearAmount) || total == nil }.map(\.notice)
         if !notes.isEmpty { filledNotice = ([filledNotice].compactMap { $0 } + notes).joined(separator: " ") }
         finishFill(before: filled.isEmpty ? nil : before)
     }

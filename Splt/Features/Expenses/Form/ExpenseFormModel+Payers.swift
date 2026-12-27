@@ -23,6 +23,13 @@ extension ExpenseFormModel {
         participants = Set(members.map(\.id))
     }
 
+    /// Who can be picked as having paid: everyone the form lists, and you, since you can pay for a group you are
+    /// no longer in. Only the people listed share the cost.
+    var payerChoices: [Person] {
+        guard let me, !members.contains(where: { $0.id == me.id }) else { return members }
+        return members + [me]
+    }
+
     func isPayer(_ id: PersonID) -> Bool {
         payer.isMultiple ? payer.selected.contains(id) : payer.single == id
     }

@@ -4,7 +4,9 @@ import Foundation
 ///
 /// A single separator is read as a decimal point unless it sits where a thousands separator
 /// would (one to three digits, then exactly three) and the locale uses that character for
-/// grouping. Currency symbols, currency codes and spaces around the number are ignored.
+/// grouping. A lone Arabic decimal mark (U+066B) is the decimal point whatever the locale groups with;
+/// several of them group thousands, as any repeated separator does. Currency symbols, currency codes
+/// and spaces around the number are ignored.
 /// A minus sign, a trailing minus or parentheses make the amount negative.
 public enum MoneyParser {
     /// The largest amount that can be typed, in minor units: ten trillion dollars. Far below what
@@ -71,7 +73,11 @@ public enum MoneyParser {
         if negative && !allowNegative { throw MoneyParseError.negativeNotAllowed }
 
         let exponent = Currency.minorUnitExponent(for: currencyCode)
-        let magnitude = try readMagnitude(Array(chars[start...end]), exponent: exponent, separators: separators)
+        // With an Arabic decimal mark in the text, a lone separator is the decimal point and never groups thousands.
+        let arabicDecimal = text.unicodeScalars.contains("\u{066B}")
+        let magnitude = try readMagnitude(
+            Array(chars[start...end]), exponent: exponent, separators: separators, arabicDecimal: arabicDecimal
+        )
         return Money(minorUnits: negative ? -magnitude : magnitude, currencyCode: currencyCode)
     }
 
@@ -133,7 +139,9 @@ public enum MoneyParser {
         return minusCount == 1 || parentheses
     }
 
-    private static func readMagnitude(_ core: [Character], exponent: Int, separators: Separators) throws -> Int64 {
+    private static func readMagnitude(
+        _ core: [Character], exponent: Int, separators: Separators, arabicDecimal: Bool
+    ) throws -> Int64 {
         let spaceGrouped = core.contains { $0 == " " || $0 == "'" }
         let body = spaceGrouped ? try joinSpaceGroups(core) : core
         guard body.allSatisfy({ isDigit($0) || isSeparator($0) }) else { throw MoneyParseError.invalidFormat }
@@ -156,7 +164,7 @@ public enum MoneyParser {
             let character = body[marks[0]]
             if marks.count > 1 {
                 groupCharacter = character
-            } else if looksLikeGrouping(body, at: marks[0], exponent: exponent, separators: separators) {
+            } else if !arabicDecimal, looksLikeGrouping(body, at: marks[0], exponent: exponent, separators: separators) {
                 groupCharacter = character
             } else {
                 decimalIndex = marks[0]
@@ -181,7 +189,10 @@ public enum MoneyParser {
         }
         fraction += Array(repeating: "0", count: exponent - fraction.count)
 
-        guard let value = Int64(String(integerDigits + fraction)), value <= maximumMinorUnits else {
+        let digits = integerDigits + fraction
+        // ".0" in a currency without minor units leaves no digits once the zeros are dropped. That is zero.
+        guard !digits.isEmpty else { return 0 }
+        guard let value = Int64(String(digits)), value <= maximumMinorUnits else {
             throw MoneyParseError.outOfRange
         }
         return value

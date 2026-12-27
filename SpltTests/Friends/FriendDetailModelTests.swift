@@ -105,6 +105,29 @@ struct FriendDetailModelTests {
         #expect(model.balance == [usdAmount(600)])
     }
 
+    /// As expenses are, also across groups and with one undone. Several, since ids are random and could fall in this
+    /// order by chance.
+    @Test func paymentsWithTheSameDateListTheLastAddedFirst() throws {
+        let fixture = try Fixture()
+        let trip = SplitGroup(name: "Lisbon", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        func pay(_ cents: Int64, on date: Date, toMe: Bool, in group: GroupID) throws -> PaymentID {
+            let payment = Payment(
+                groupID: group, payer: toMe ? fixture.sam.id : fixture.me.id, receiver: toMe ? fixture.me.id : fixture.sam.id,
+                amount: usdAmount(cents), date: date
+            )
+            try fixture.services.payments.record(payment)
+            return payment.id
+        }
+        let day = utcDate(2026, 5, 10)
+        let sameDay = try (1...8).map { try pay(Int64($0) * 100, on: day, toMe: $0 < 4, in: $0.isMultiple(of: 2) ? trip.id : fixture.group.id) }
+        // the date still comes first, whenever a payment was added
+        let earlier = try pay(900, on: utcDate(2026, 5, 9), toMe: true, in: trip.id)
+        try fixture.services.payments.undo(id: sameDay[2])
+        let model = FriendDetailModel(friendID: fixture.sam.id, services: fixture.services)
+        #expect(model.payments.map(\.id) == sameDay.reversed() + [earlier])
+    }
+
     @Test func keepsPaymentsInAGroupTheFriendLeft() throws {
         let fixture = try Fixture()
         try fixture.addExpense("Dinner", cents: 3000)

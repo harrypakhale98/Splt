@@ -40,7 +40,7 @@ struct PaymentScorer: Sendable {
     /// The category found when the payment was caught, or the word table's answer for one caught before that.
     static func kind(of payment: PendingPayment) -> ExpenseCategory? {
         payment.category
-            ?? KeywordCategorySuggester().suggestNow(title: payment.merchant, merchant: payment.merchant).map { ExpenseCategory($0.category) }
+            ?? KeywordCategorySuggester().suggestNow(title: payment.merchant, merchant: nil).map { ExpenseCategory($0.category) }
     }
 
     /// Minor units that count as a big payment: a fixed line for common currencies, or two and a half
@@ -67,7 +67,7 @@ struct PaymentScorer: Sendable {
 struct SplitTargetPicker {
     nonisolated static let focusGroupKey = "inbox.focusGroupID"
 
-    /// Open groups you haven't left, friends' direct groups included.
+    /// The groups a payment is offered to, as `offeredGroups` says.
     let groups: [SplitGroup]
     private let recent: [(group: GroupID, date: Date)]
     private let fallback: GroupID?
@@ -94,11 +94,19 @@ struct SplitTargetPicker {
         recent = expenses.compactMap { expense in expense.groupID.map { (group: $0, date: expense.date) } }
     }
 
-    /// The groups To Split offers a payment to: open groups you haven't left, friends' direct groups included.
-    /// A button made earlier, like a notification's, checks its group is still one of these.
-    static func offeredGroups(services: DataServices, defaults: UserDefaults = .standard) -> [SplitGroup] {
+    /// Every open group you haven't left, friends' direct groups included, blocked or not: a payment may be in any
+    /// of them already.
+    static func openGroups(services: DataServices, defaults: UserDefaults = .standard) -> [SplitGroup] {
         let left = LeftGroupsStore(defaults: defaults)
         return ((try? services.groups.groups(includeArchived: false)) ?? []).filter { !left.contains($0.id) }
+    }
+
+    /// The groups To Split offers a payment to: the open ones, without your direct group with a friend you blocked.
+    /// A button made earlier, like a notification's, checks its group is still one of these.
+    static func offeredGroups(services: DataServices, defaults: UserDefaults = .standard) -> [SplitGroup] {
+        let blocked = FriendVisibilityStore(defaults: defaults).ids(in: .blocked)
+        return openGroups(services: services, defaults: defaults)
+            .filter { $0.kind != .friend || blocked.isDisjoint(with: $0.memberIDs) }
     }
 
     func target(for payment: PendingPayment, memory: MerchantMemory?) -> SplitGroup? {
@@ -165,11 +173,12 @@ struct InboxReview {
         var id: GroupID { trip.id }
     }
 
-    /// A trip whose wrap-up is still to come, with payments from it already waiting.
-    struct UpcomingWrapUp: Hashable {
-        var trip: SplitGroup
-        /// When its wrap-up opens, and its reminder fires.
+    /// A trip's wrap-up, open or still to come, with payments from it already waiting.
+    struct WrapUpOffer: Hashable {
+        var wrapUp: WrapUp
+        /// When it opens, and its reminder fires.
         var opens: Date
+        var trip: SplitGroup { wrapUp.trip }
     }
 
     static let staleAfter = ToSplitSnapshot.staleAfter
@@ -180,9 +189,11 @@ struct InboxReview {
     let now: Date
     let rows: [Row]
     let activeTrip: SplitGroup?
+    /// The wrap-ups open now and those still to come, in the order the list shows them.
+    let wrapUpOffers: [WrapUpOffer]
     let wrapUps: [WrapUp]
     /// Every trip that gets a wrap-up reminder: trips can follow each other, so this is not only the active one.
-    let upcomingWrapUps: [UpcomingWrapUp]
+    let upcomingWrapUps: [WrapUpOffer]
     /// Payments marked Mine in the last 30 days, newest first, to put back.
     let markedMine: [PendingPayment]
 
@@ -198,7 +209,8 @@ struct InboxReview {
         let current = SplitTargetPicker.activeTrip(among: trips, on: now, calendar: calendar)
         activeTrip = current
         markedMine = state.markedMine(at: now)
-        let added = try? AlreadyAdded(state: state, groups: picker.groups, services: services)
+        let open = SplitTargetPicker.openGroups(services: services, defaults: defaults)
+        let added = try? AlreadyAdded(state: state, groups: open, services: services)
         rows = pending.map { payment in
             let trip = SplitTargetPicker.activeTrip(among: trips, on: payment.date, calendar: calendar)
             let scorer = PaymentScorer(
@@ -215,21 +227,18 @@ struct InboxReview {
                 alreadyAdded: added?.match(for: payment)
             )
         }
-        wrapUps = trips.compactMap { trip in
+        wrapUpOffers = trips.compactMap { trip in
             guard let range = SplitTargetPicker.tripRange(of: trip, calendar: calendar),
-                  now >= Self.wrapUpOpens(range, calendar: calendar),
                   now.timeIntervalSince(range.upperBound) < Self.wrapUpWindow else { return nil }
             let fromTrip = pending.filter { range.contains($0.date) }
-            return fromTrip.isEmpty
-                ? nil
-                : WrapUp(trip: trip, payments: fromTrip, offeredUntil: range.upperBound.addingTimeInterval(Self.wrapUpWindow))
+            guard !fromTrip.isEmpty else { return nil }
+            return WrapUpOffer(
+                wrapUp: WrapUp(trip: trip, payments: fromTrip, offeredUntil: range.upperBound.addingTimeInterval(Self.wrapUpWindow)),
+                opens: Self.wrapUpOpens(range, calendar: calendar)
+            )
         }
-        upcomingWrapUps = trips.compactMap { trip in
-            guard let range = SplitTargetPicker.tripRange(of: trip, calendar: calendar) else { return nil }
-            let opens = Self.wrapUpOpens(range, calendar: calendar)
-            guard opens > now, pending.contains(where: { range.contains($0.date) }) else { return nil }
-            return UpcomingWrapUp(trip: trip, opens: opens)
-        }
+        wrapUps = wrapUpOffers.filter { $0.opens <= now }.map(\.wrapUp)
+        upcomingWrapUps = wrapUpOffers.filter { $0.opens > now }
     }
 
     /// How far back the review reads expenses, to place each payment by what was added near it: the last month,

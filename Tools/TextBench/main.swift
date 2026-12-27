@@ -243,6 +243,35 @@ let qaCases: [QACase] = [
     QACase(text: "dinner 5000 at 7pm with Sakura", locale: "ja_JP", amount: "5000", people: ["Sakura"]),
     QACase(text: "￥3,000 lunch with Ren", locale: "ja_JP", amount: "3000", people: ["Ren"], note: "fullwidth yen"),
     QACase(text: "lunch ３０００ with Ren", locale: "ja_JP", amount: "3000", people: ["Ren"], note: "fullwidth digits"),
+    // signs, codes and years that used to change the amount
+    QACase(text: "Dinner HK$200 with Sam", locale: "en_US", amount: "200", currency: "HKD", people: ["Sam Lee"]),
+    QACase(text: "lunch US$40 with Priya", locale: "en_US", amount: "40", currency: "USD", people: ["Priya Shah"]),
+    QACase(text: "Dinner $45 CAD with Sam", locale: "en_US", amount: "45", currency: "CAD", people: ["Sam Lee"]),
+    QACase(text: "Dinner 60 on Dec 3 2024 with Sam", locale: "en_US", amount: "60", people: ["Sam Lee"]),
+    QACase(text: "Dinner 60 on Dec 3, 2025 with Sam", locale: "en_US", amount: "60", people: ["Sam Lee"]),
+    QACase(text: "rent 900 for December 2024 with Maya", locale: "en_US", amount: "900", people: ["Maya"]),
+    QACase(text: "beer ₪45 with Maya", locale: "en_US", amount: "45", currency: "ILS", people: ["Maya"]),
+    QACase(text: "beer ₿45 with Maya", locale: "en_US", amount: nil, people: ["Maya"]),
+    QACase(text: "ramen ￥1200 with Maya", locale: "en_US", amount: "1200", currency: "JPY", people: ["Maya"]),
+    QACase(text: "dinner 100 RMB with Maya", locale: "en_US", amount: "100", currency: "CNY", people: ["Maya"]),
+    QACase(text: "Hotel 1234.500 KWD with Sam", locale: "en_US", amount: "1234.500", currency: "KWD", people: ["Sam Lee"]),
+    QACase(text: "taxi Rs 2 500 with Alex", locale: "en_US", amount: "2500", currency: "INR", people: ["Alex Kim"], note: "spaced thousands"),
+    QACase(text: "hotel USD 1 200 with Maya", locale: "en_US", amount: "1200", people: ["Maya"], note: "spaced thousands"),
+    QACase(text: "flat Rs 1 25 000 with Neha", locale: "en_IN", amount: "125000", people: ["Neha"], note: "spaced lakh"),
+    QACase(text: "I paid 2 500 for the hotel with Maya", locale: "en_US", amount: "2500", people: ["Maya"], payer: "me", note: "spaced thousands"),
+    QACase(text: "hotel Dec 3 249 € with Alex", locale: "en_US", amount: "249", currency: "EUR", people: ["Alex Kim"], note: "a day is no thousand"),
+    QACase(text: "tickets 2 500 with Alex", locale: "en_US", amount: nil, people: ["Alex Kim"], note: "one number or two"),
+    QACase(text: "dinner at 8 120.50 with Alex", locale: "en_US", amount: nil, people: ["Alex Kim"], note: "one number or two"),
+    QACase(text: "hotel Dec 3 2025 USD 45 with Alex", locale: "en_US", amount: "45", people: ["Alex Kim"], note: "a year is no price"),
+    QACase(text: "hotel 3 Dec 1 200 € with Harry", locale: "en_GB", amount: "1200", currency: "EUR", people: ["Harry"], note: "a day, then a price with thousands"),
+    QACase(text: "flights 15 Nov 12 500 kr with Alex", locale: "en_US", amount: "12500", currency: "SEK", people: ["Alex Kim"], note: "a day, then a price with thousands"),
+    QACase(text: "ski trip Dec 45 000 yen with Maya", locale: "en_US", amount: "45000", currency: "JPY", people: ["Maya"], note: "45 is no day"),
+    QACase(text: "room 12 000 yen with Maya", locale: "en_US", amount: "12000", currency: "JPY", people: ["Maya"], note: "000 is no price"),
+    QACase(text: "hotel Dec 3 249 € with Maya", locale: "en_US", amount: "249", currency: "EUR", people: ["Maya"], note: "a day, then a price"),
+    QACase(text: "loyer Dec 1 200 € avec Hugo", locale: "fr_FR", amount: nil, people: ["Hugo"], note: "a day and a price, or 1 200"),
+    QACase(text: "room 1 200 euros with Alex", locale: "en_US", amount: nil, people: ["Alex Kim"], note: "a room and a price, or 1 200"),
+    QACase(text: "hotel on March 15, 2025 CAD $45 with Alex", locale: "en_US", amount: "45", currency: "CAD", people: ["Alex Kim"], note: "a year is no price"),
+    QACase(text: "rent 900 for Dec. 2024 with Priya", locale: "en_US", amount: "900", people: ["Priya Shah"], note: "a year is no price"),
 ]
 
 enum Verdict: String { case right, flagged, missed, silentWrong }
@@ -434,6 +463,14 @@ let searchCases: [SCase] = [
     SCase(q: "taxi over 1 000", locale: "fr_FR", want: ["cat": "transport", "min": "1000"]),
     SCase(q: "ramen under 1,200", locale: "ja_JP", want: ["max": "1200", "terms": "ramen"]),
     SCase(q: "dinner over 1,000", locale: "en_GB", want: ["cat": "dining", "min": "1000"]),
+    // currency signs and words
+    SCase(q: "over US$50", want: ["min": "50", "cur": "USD"]),
+    SCase(q: "taxi under HK$80", want: ["cat": "transport", "max": "80", "cur": "HKD"]),
+    SCase(q: "over $50 CAD", want: ["min": "50", "cur": "CAD"]),
+    SCase(q: "over ₱500", want: ["min": "500", "cur": "PHP"]),
+    SCase(q: "dinner under ￥1200", want: ["cat": "dining", "max": "1200", "cur": "JPY"]),
+    SCase(q: "over 50 kr", want: ["min": "50", "cur": "SEK"]),
+    SCase(q: "taxi between $10 and $20", want: ["cat": "transport", "min": "10", "max": "20", "cur": "USD"]),
 ]
 
 func describe(_ f: SearchFilter, people: [Person], cal: Calendar) -> [String: String] {
@@ -556,6 +593,36 @@ let freshCases: [QACase] = [
     QACase(text: "locker 14 rental 6 with Maya", locale: "en_US", amount: "6", people: ["Maya"]),
     QACase(text: "suite 12 breakfast 48 with Maya", locale: "en_US", amount: "48", people: ["Maya"]),
     QACase(text: "ランチ ２０００ with Ren", locale: "ja_JP", amount: "2000", people: ["Ren"]),
+    QACase(text: "taxi NT$350 with Maya", locale: "en_US", amount: "350", currency: "TWD", people: ["Maya"]),
+    QACase(text: "souvenirs C$28.50 with Priya", locale: "en_US", amount: "28.50", currency: "CAD", people: ["Priya Shah"]),
+    QACase(text: "falafel 32 ₪ with Alex", locale: "en_US", amount: "32", currency: "ILS", people: ["Alex Kim"]),
+    QACase(text: "museum 1 500 ₽ with Maya", locale: "en_US", amount: "1500", currency: "RUB", people: ["Maya"]),
+    QACase(text: "train 45 CHF on Nov 8 2025 with Alex", locale: "en_US", amount: "45", currency: "CHF", people: ["Alex Kim"]),
+    QACase(text: "hostel 8 March 2025 64 with Priya", locale: "en_US", amount: "64", people: ["Priya Shah"]),
+    QACase(text: "dinner 75 on 21st of November, 2025 with Maya", locale: "en_US", amount: "75", people: ["Maya"]),
+    QACase(text: "boat trip R$ 240 with Alex", locale: "en_US", amount: "240", currency: "BRL", people: ["Alex Kim"]),
+    QACase(text: "pho ₫180000 with Alex", locale: "en_US", amount: "180000", currency: "VND", people: ["Alex Kim"]),
+    QACase(text: "karaoke CNY ¥320 with Maya", locale: "en_US", amount: "320", currency: "CNY", people: ["Maya"]),
+    QACase(text: "gym December 2025 55 with Alex", locale: "en_US", amount: "55", people: ["Alex Kim"]),
+    QACase(text: "sauna 18,750 KWD with Maya", locale: "en_US", amount: "18750", currency: "KWD", people: ["Maya"]),
+    QACase(text: "scooter INR 3 750 with Neha", locale: "en_IN", amount: "3750", people: ["Neha"]),
+    QACase(text: "villa THB 14 300 with Maya", locale: "en_US", amount: "14300", currency: "THB", people: ["Maya"]),
+    QACase(text: "Hotel CHF 2 150 mit Anna", locale: "de_DE", amount: "2150", currency: "CHF", people: ["Anna"]),
+    QACase(text: "conference ZAR 8 950.00 with Alex", locale: "en_US", amount: "8950", currency: "ZAR", people: ["Alex Kim"]),
+    QACase(text: "jeep IDR 1 750 000 with Maya", locale: "en_US", amount: "1750000", currency: "IDR", people: ["Maya"]),
+    QACase(text: "Alex owes me 3 600 for flights", locale: "en_US", amount: "3600", people: ["Alex Kim"], payer: "me"),
+    QACase(text: "covered 1 900 for the cabin with Maya", locale: "en_US", amount: "1900", people: ["Maya"]),
+    QACase(text: "museum passes 4 180 with Maya", locale: "en_US", amount: nil, people: ["Maya"]),
+    QACase(text: "brunch Nov 9 215 with Maya", locale: "en_US", amount: "215", people: ["Maya"]),
+    QACase(text: "paint 3 250 ml tins 48 with Maya", locale: "en_US", amount: "48", people: ["Maya"]),
+    QACase(text: "Airbnb 21st of June 1 450 € with Priya", locale: "en_US", amount: "1450", currency: "EUR", people: ["Priya Shah"]),
+    QACase(text: "ferry Aug 9 1 150.00 with Alex", locale: "en_US", amount: "1150", people: ["Alex Kim"]),
+    QACase(text: "gate 14 USD 1 340 with Maya", locale: "en_US", amount: "1340", people: ["Maya"]),
+    QACase(text: "villa Oct 60 000 INR with Priya", locale: "en_US", amount: "60000", currency: "INR", people: ["Priya Shah"]),
+    QACase(text: "train 8 Jan 2 050 kr with Harry", locale: "en_GB", amount: "2050", currency: "SEK", people: ["Harry"]),
+    QACase(text: "table 12 1 080 € avec Camille", locale: "fr_FR", amount: "1080", people: ["Camille"]),
+    QACase(text: "locker 6 150 euros with Alex", locale: "en_US", amount: nil, people: ["Alex Kim"]),
+    QACase(text: "concert Sept. 5 CAD $85 with Maya", locale: "en_US", amount: "85", currency: "CAD", people: ["Maya"]),
 ]
 
 // MARK: - Search with the model
@@ -574,7 +641,8 @@ func runSearchModel(verbose: Bool) async {
         let people = c.twoSams ? base + [Person(name: "Sam Patel")] : base
         guard let reading = try? await reader.read(c.q, names: people.filter { !$0.isMe }.map(\.name)) else { continue }
         asked += 1
-        let f = SearchIntentValidator(people: people, now: now, calendar: cal).filter(from: reading, query: c.q)
+        let f = SearchIntentValidator(people: people, now: now, calendar: cal, locale: Locale(identifier: c.locale))
+            .filter(from: reading, query: c.q)
         var got = describe(f, people: people, cal: cal)
         got["terms"] = nil
         var want = c.want

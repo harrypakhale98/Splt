@@ -382,7 +382,7 @@ private struct GroupSettingsForm: View {
             SectionHeader("Trip").paperHeader()
         } footer: {
             if model.pinsRate {
-                Text("Expenses in the other currency use this rate instead of the daily one.")
+                Text("Expenses in the other currency show what they come to at this rate, not the daily one. Balances stay in each currency.")
                     .paperFooter()
             }
         }

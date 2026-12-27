@@ -43,6 +43,18 @@ actor RatesCache {
         return RatesCache(directory: base?.appendingPathComponent("Rates", isDirectory: true), now: now)
     }
 
+    /// The latest tables on disk, however old, read without waiting for the actor. Only for starting up: anything
+    /// that needs a rate asks `latest(base:)`.
+    nonisolated func savedLatest() -> [RateTable] {
+        /// The file without its historical tables, which can be hundreds.
+        struct Saved: Decodable {
+            var latest: [String: RateTable]
+        }
+        guard let fileURL, let data = try? Data(contentsOf: fileURL),
+              let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return [] }
+        return Array(saved.latest.values)
+    }
+
     func latest(base: String) -> Latest? {
         loadIfNeeded()
         guard let table = stored.latest[base.uppercased()] else { return nil }

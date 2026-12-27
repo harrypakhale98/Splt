@@ -340,6 +340,18 @@ struct ExpenseRepositoryTests {
         #expect(Set(try fixture.services.expenses.expenses(ids: asked).map(\.id)) == [live.id, deleted.id, restored.id])
     }
 
+    @Test func whenExpensesWereAddedIsReadForSeveralAtOnce() throws {
+        let fixture = try Fixture()
+        let expenses = try ["First", "Second", "Third"].map { try fixture.addExpense($0) }
+        let asked = Set(expenses.prefix(2).map(\.id) + [ExpenseID()])
+        let added = try fixture.services.expenses.dateAdded(ids: asked)
+        #expect(Set(added.keys) == Set(expenses.prefix(2).map(\.id)))
+        for expense in expenses.prefix(2) {
+            #expect(try added[expense.id] == fixture.services.expenses.details(id: expense.id)?.createdAt)
+        }
+        #expect(try fixture.services.expenses.dateAdded(ids: []).isEmpty)
+    }
+
     @Test func sharedExpensesAreTheOnesYouAndAFriendBothTakePartIn() throws {
         let fixture = try Fixture()
         let both = try fixture.addExpense("With Sam", splitBetween: [fixture.me.id, fixture.sam.id])

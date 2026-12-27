@@ -200,7 +200,7 @@ private struct RestoreBackupContent: View {
             Section {
                 RaisedRows {
                     if plan.groupsToRestore > 0 {
-                        Text("^[\(plan.groupsToRestore) group](inflect: true) will be added as your own, in your iCloud. People in them who aren't you are added as new people, and pick their name when they join.")
+                        Text("^[\(plan.groupsToRestore) group](inflect: true) will be added as your own, in your iCloud. People already on this iPhone stay the same. Anyone else is added by name, and picks their name when they join.")
                     }
                     if !plan.groupsAlreadyHere.isEmpty {
                         Text("Already here and will be skipped: \(plan.groupsAlreadyHere.formatted(.list(type: .and)))")

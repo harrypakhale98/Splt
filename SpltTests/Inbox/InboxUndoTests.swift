@@ -25,6 +25,7 @@ struct InboxUndoTests {
         let file = PaymentInboxFile(url: FileManager.default.temporaryDirectory.appending(path: "PaymentInbox-\(UUID().uuidString).json"))
         let inbox = PaymentInbox(file: file)
         inbox.runsEffects = false
+        inbox.defaults = isolatedDefaults()
         let controller = InboxController(services: services, inbox: inbox, undoVisibleFor: undoVisibleFor, voiceOverIsRunning: { voiceOver })
         return Setup(services: services, flat: flat, file: file, inbox: inbox, controller: controller)
     }

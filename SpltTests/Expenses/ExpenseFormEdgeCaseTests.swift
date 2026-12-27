@@ -126,6 +126,37 @@ struct ExpenseFormEdgeCaseTests {
         #expect(model.availableGroups.map(\.id) == [harness.fixture.group.id])
     }
 
+    /// Someone took you off the member list and the group is still here. However the form gets to it, you paid and
+    /// the members share it, as To Split and Siri save it, and the payer list has you in it.
+    @Test func inAGroupYouAreNoLongerInYouStillPaid() throws {
+        let harness = try ExpenseFormHarness()
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [harness.sam, harness.priya])
+        try harness.fixture.services.groups.create(trip)
+        let opened = harness.newExpense(in: trip.id)
+        let moved = harness.newExpense()
+        moved.switchGroup(to: trip.id)
+        var draft = ExpenseDraft(title: "Taxi", total: usdAmount(3000))
+        draft.payers = [harness.me: usdAmount(3000)]
+        let copied = harness.newExpense(in: trip.id, prefill: draft)
+
+        for model in [opened, moved, copied] {
+            model.amountText = "30"
+            model.title = "Taxi"
+            #expect(model.payer.single == harness.me)
+            #expect(model.participants == [harness.sam, harness.priya])
+            #expect(model.payerChoices.map(\.id) == [harness.sam, harness.priya, harness.me])
+            let expense = try #require(model.makeExpense())
+            #expect(expense.payers == [harness.me: usdAmount(3000)])
+            #expect(expense.split == PaymentSplitter.definition(for: trip))
+        }
+        // someone else can be picked, and you again after that
+        opened.makeSolePayer(harness.sam)
+        opened.toggleAlsoPaid(harness.me)
+        #expect(opened.payer.selected == [harness.sam, harness.me])
+        // in a group you are in, you are listed once, in your place
+        #expect(harness.newExpense().payerChoices.map(\.id) == [harness.me, harness.sam, harness.priya])
+    }
+
     @Test func movingToAnotherGroupKeepsTheChosenCurrencyAndTheItems() throws {
         let harness = try ExpenseFormHarness()
         let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [harness.me, harness.priya])

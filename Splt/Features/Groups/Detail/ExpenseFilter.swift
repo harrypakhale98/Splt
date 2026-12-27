@@ -76,10 +76,10 @@ struct ExpenseFilter: Equatable, Sendable {
         }
     }
 
-    /// Everything a search looks through for one expense, as on the Search tab: its title, note, category,
-    /// amount and everyone who paid or shares it.
+    /// Everything a search looks through for one expense, as on the Search tab: its title, note, amount, everyone
+    /// who paid or shares it, and its category by the name shown and the one it is saved under, as "Stay" is "lodging".
     static func searchText(of expense: Expense, names: [PersonID: String], locale: Locale = .current) -> String {
-        ([expense.title, expense.note, expense.category.title]
+        ([expense.title, expense.note, expense.category.title, expense.category.rawValue]
             + AmountSearchText.texts(for: expense.total, locale: locale)
             + expense.participants.compactMap { names[$0] })
             .joined(separator: " ")

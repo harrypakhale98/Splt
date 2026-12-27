@@ -22,10 +22,12 @@ struct GroupImportViewModelTests {
     }
 
     private func makeModel(
-        _ fixture: Fixture, history: GroupImportHistory? = nil
+        _ fixture: Fixture, history: GroupImportHistory? = nil,
+        visibility: FriendVisibilityStore = FriendVisibilityStore(defaults: isolatedDefaults())
     ) -> GroupImportViewModel {
         GroupImportViewModel(
-            services: fixture.services, history: history ?? isolatedHistory(), defaultCurrencyCode: "EUR"
+            services: fixture.services, history: history ?? isolatedHistory(), defaultCurrencyCode: "EUR",
+            visibility: visibility
         )
     }
 
@@ -71,6 +73,55 @@ struct GroupImportViewModelTests {
         #expect(model.candidates.first?.id == fixture.me.id)
         #expect(model.mappingProblem == nil)
         #expect(model.canImport)
+    }
+
+    /// Three people called Alex: the one in the Friends list is meant, then the hidden one, then the blocked one,
+    /// whichever comes first in the store.
+    @Test func aNameSeveralPeopleHaveIsTheOneAddFriendWouldTake() throws {
+        let fixture = try Fixture()
+        for _ in 0..<3 { try fixture.services.people.add(Person(name: "Alex")) }
+        let alexes = try fixture.services.people.allPeople().filter { $0.name == "Alex" }.map(\.id)
+        for start in 0..<3 {
+            let blocked = alexes[start], hidden = alexes[(start + 1) % 3], visible = alexes[(start + 2) % 3]
+            let visibility = FriendVisibilityStore(defaults: isolatedDefaults())
+            visibility.set(.blocked, for: blocked)
+            visibility.set(.hidden, for: hidden)
+            func match() -> MemberMapping.Choice {
+                let model = makeModel(fixture, visibility: visibility)
+                model.load(text: csv, fileName: fileName)
+                return model.choice(for: "Alex")
+            }
+            #expect(match() == .existing(visible))
+            visibility.set(.blocked, for: visible)
+            #expect(match() == .existing(hidden))
+        }
+    }
+
+    /// Extra spaces in a stored name don't make it someone else's, to the end of the import.
+    @Test func aFriendStoredWithExtraSpacesIsMatched() throws {
+        let fixture = try Fixture()
+        let ken = Person(name: "Ken  Abe")
+        try fixture.services.people.add(ken)
+        let model = makeModel(fixture)
+        model.load(text: csv.replacingOccurrences(of: ",Alex\n", with: ",Ken Abe\n"), fileName: fileName)
+        #expect(model.choice(for: "Ken Abe") == .existing(ken.id))
+
+        let people = try fixture.services.people.allPeople().count
+        let id = try #require(model.performImport())
+        #expect(try fixture.services.people.allPeople().count == people)
+        #expect(try fixture.services.groups.group(id: id)?.memberIDs.contains(ken.id) == true)
+    }
+
+    /// Nor does a new person get a name that only the spaces tell apart from someone's in the group.
+    @Test func aNewPersonsNameDiffersByMoreThanSpaces() throws {
+        let fixture = try Fixture()
+        let ken = Person(name: "Ken  Abe")
+        try fixture.services.people.add(ken)
+        let model = makeModel(fixture)
+        model.load(text: csv.replacingOccurrences(of: ",Alex\n", with: ",Ken Abe\n"), fileName: fileName)
+        model.setChoice(.newPerson, for: "Ken Abe")
+        model.setChoice(.existing(ken.id), for: "Sam")
+        #expect(model.resolvedNames(me: fixture.me)["Ken Abe"] == "Ken Abe (imported)")
     }
 
     @Test func theCommonCurrencyBecomesTheGroupCurrency() throws {

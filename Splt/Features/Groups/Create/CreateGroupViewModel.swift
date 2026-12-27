@@ -25,6 +25,7 @@ final class CreateGroupViewModel {
 
     @ObservationIgnored private let groups: any GroupRepository
     @ObservationIgnored private let people: any PersonRepository
+    @ObservationIgnored private let visibility: FriendVisibilityStore
     @ObservationIgnored private var symbolWasChosen = false
     /// The group this form made. A second tap on Create hands it back and stores nothing.
     @ObservationIgnored private var createdID: GroupID?
@@ -43,6 +44,7 @@ final class CreateGroupViewModel {
     ) {
         groups = services.groups
         people = services.people
+        self.visibility = visibility
         currencyCode = defaultCurrencyCode
         startingCurrencyCode = defaultCurrencyCode
         self.calendar = calendar
@@ -107,20 +109,20 @@ final class CreateGroupViewModel {
     /// with the reason in `alreadyAddedMessage`. You are always on it, so your own name adds nobody.
     @discardableResult
     func addMember(named rawName: String, contactHint: String? = nil) -> Bool {
-        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
-        if let listed = members.first(where: { Self.sameName($0.name, trimmed) }) {
+        let tidy = rawName.tidied
+        guard !tidy.isEmpty else { return false }
+        if let listed = members.first(where: { Self.sameName($0.name, tidy) }) {
             sayAlreadyAdded(listed.name)
             return false
         }
-        // the same name as a friend is that friend, as in group settings
-        if let friend = friends.first(where: { Self.sameName($0.name, trimmed) }) ?? blockedPerson(named: trimmed) {
+        // the same name as a friend is that friend, as in group settings, and of several the one Add Friend would take
+        if let friend = visibility.preferred(among: friends.filter { Self.sameName($0.name, tidy) }) ?? blockedPerson(named: tidy) {
             members.append(MemberDraft(person: friend))
-        } else if isMe(trimmed) {
+        } else if isMe(tidy) {
             alreadyAddedMessage = String(localized: "You're already in this group.")
             return false
         } else {
-            members.append(MemberDraft(name: trimmed, contactHint: contactHint))
+            members.append(MemberDraft(name: tidy, contactHint: contactHint))
         }
         return true
     }
@@ -137,7 +139,7 @@ final class CreateGroupViewModel {
     /// Friends a half-typed name could mean, for the rows under the name field. Someone already on
     /// the list stays in, ticked, so "ruc" never looks like nobody.
     func friendSuggestions(for query: String) -> [Person] {
-        FriendMatcher.matches(for: query, in: friends)
+        FriendMatcher.matches(for: query, in: visibility.preferredFirst(friends))
     }
 
     /// Return in the name field. A name friends match adds the first of them not yet on the list,
@@ -162,7 +164,7 @@ final class CreateGroupViewModel {
     func offersNewPerson(for query: String) -> Bool {
         let matches = friendSuggestions(for: query)
         return !matches.isEmpty && !matches.contains { FriendMatcher.isWholeName(query, of: $0) }
-            && !containsName(query.trimmingCharacters(in: .whitespacesAndNewlines))
+            && !containsName(query)
             && blockedPerson(named: query) == nil && !isMe(query)
     }
 
@@ -199,8 +201,7 @@ final class CreateGroupViewModel {
     }
 
     private static func sameName(_ lhs: String, _ rhs: String) -> Bool {
-        lhs.trimmingCharacters(in: .whitespacesAndNewlines)
-            .compare(rhs, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        lhs.tidied.compare(rhs.tidied, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
     }
 
     // MARK: Saving
@@ -211,7 +212,7 @@ final class CreateGroupViewModel {
     func create(leftoverName: String = "") throws -> GroupID {
         if let createdID { return createdID }
         // a whole name that is listed, or yours, means them, never a friend whose longer name starts the same
-        if !containsName(leftoverName.trimmingCharacters(in: .whitespacesAndNewlines)), !isMe(leftoverName) {
+        if !containsName(leftoverName), !isMe(leftoverName) {
             addTypedMember(leftoverName)
             alreadyAddedMessage = nil
         }

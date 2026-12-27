@@ -56,6 +56,52 @@ struct GroupImportEdgeCaseTests {
         #expect(ImportCategoryMap.category(for: "Medical expenses") == .health)
     }
 
+    /// "card" starts with "car" and "business" with "bus", but neither is a car or a bus.
+    @Test func aWordThatOnlyStartsLikeAKeywordIsNotThatKeyword() {
+        #expect(ImportCategoryMap.category(for: "Gift card") == .gifts)
+        #expect(ImportCategoryMap.category(for: "Credit card fee") == .general)
+        #expect(ImportCategoryMap.category(for: "Business") == .general)
+        #expect(ImportCategoryMap.category(for: "Barber") == .general)
+        #expect(ImportCategoryMap.category(for: "Training") == .general)
+        #expect(ImportCategoryMap.category(for: "Petty cash") == .general)
+    }
+
+    /// Whole words, their plurals and the words with many endings keep the category they had.
+    @Test func pluralsAndWordEndingsStillMatch() {
+        let expected: [(String, ExpenseCategory)] = [
+            ("Car", .transport), ("Cars", .transport), ("Buses", .transport), ("Taxis", .transport),
+            ("Bicycle", .transport), ("Parking", .transport), ("Transportation", .transport),
+            ("Plane", .travel), ("Flights", .travel), ("Travelling", .travel), ("Hotel", .lodging),
+            ("Games", .entertainment), ("Movies", .entertainment), ("Music", .entertainment), ("Sports", .entertainment),
+            ("Liquor", .drinks), ("Drinks", .drinks), ("Lunches", .dining), ("Groceries", .groceries), ("Grocery", .groceries),
+            ("Furniture", .home), ("Maintenance", .home), ("Cleaning", .home), ("Mortgage", .rent), ("Rental", .rent),
+            ("Pets", .pets), ("Gifts", .gifts), ("Clothing", .shopping), ("Education", .education),
+            ("Healthcare", .health), ("Electricity", .utilities), ("Heating", .utilities), ("Water", .utilities),
+            ("Trash", .utilities), ("Utilities", .utilities), ("Subscriptions", .subscriptions), ("Petrol", .fuel)
+        ]
+        for (name, category) in expected {
+            #expect(ImportCategoryMap.category(for: name) == category, "\(name)")
+        }
+    }
+
+    /// The expense editor never saves a title with a line break in it, so an imported one has none either.
+    @Test func aDescriptionWithLineBreaksBecomesATitleOnOneLine() throws {
+        let result = try parse("2025-03-14,\"Dinner\nat Luigi's\r\nwith Ana \",General,10.00,USD,5.00,-5.00")
+        #expect(result.expenses.map(\.title) == ["Dinner at Luigi's with Ana"])
+        #expect(result.warnings.isEmpty)
+    }
+
+    /// The editor refuses an empty title. Skipping the row would change the balances, so it is kept
+    /// under the title an expense added with Siri gets when it has none.
+    @Test(arguments: ["", "\"\n\"", "\"  \""])
+    func aRowWithACostAndNoDescriptionIsKeptUnderAPlainTitle(description: String) throws {
+        let result = try parse("2025-03-14,\(description),General,10.00,USD,5.00,-5.00")
+        #expect(result.expenses.map(\.title) == [String(localized: "Expense")])
+        #expect(result.expenses.first?.total == Money(minorUnits: 1000, currencyCode: "USD"))
+        #expect(try result.expenses.first?.netBalances().values.map(\.minorUnits).sorted() == [-500, 500])
+        #expect(result.warnings.isEmpty)
+    }
+
     @Test func readsUTF16WithAByteOrderMark() throws {
         var little = Data([0xFF, 0xFE])
         little.append(try #require("Date,Ana\n".data(using: .utf16LittleEndian)))

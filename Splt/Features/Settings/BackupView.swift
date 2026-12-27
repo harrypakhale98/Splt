@@ -128,8 +128,8 @@ private struct BackupContent: View {
 
     private var footer: LocalizedStringKey {
         model.hasNoPhotos
-            ? "The backup holds every group, expense, payment and comment you can see. There are no receipt or group photos to include."
-            : "The backup holds every group, expense, payment and comment you can see, and with Include Photos on, the receipt and group photos on this iPhone."
+            ? "The backup holds every group, expense, payment and comment you can see, plus deleted expenses and payments. There are no receipt or group photos to include."
+            : "The backup holds every group, expense, payment and comment you can see, plus deleted expenses and payments. With Include Photos on, it also holds the receipt and group photos on this iPhone."
     }
 
     @ViewBuilder

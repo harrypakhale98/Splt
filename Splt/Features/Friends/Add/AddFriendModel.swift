@@ -67,8 +67,9 @@ final class AddFriendModel {
 
     // MARK: Suggestions
 
-    /// Friends the half-typed name could mean, as in New Group and Group Settings.
-    var suggestions: [Person] { FriendMatcher.matches(for: name, in: friends) }
+    /// Friends the half-typed name could mean, as in New Group and Group Settings. Of several with the same name,
+    /// the one in the Friends list comes before a hidden one.
+    var suggestions: [Person] { FriendMatcher.matches(for: name, in: visibility.preferredFirst(friends)) }
 
     /// Whether the rows offer the typed name as a new person: only when friends match it, since otherwise
     /// Return already does that, and nobody here has that whole name.
@@ -147,10 +148,7 @@ final class AddFriendModel {
     private func add(name: String, contactHint: String?, kind: PersonKind, isTyped: Bool = false) throws -> Result {
         let tidy = name.tidied
         guard !tidy.isEmpty else { throw Failure.emptyName }
-        let matches = try people.friends().filter { Self.sameName($0.name, tidy) }
-        // of two with the same name, the one in the Friends list, then a hidden one, then a blocked one
-        if let match = matches.first(where: { visibility.state(of: $0.id) == nil })
-            ?? matches.first(where: { visibility.state(of: $0.id) == .hidden }) ?? matches.first {
+        if let match = visibility.preferred(among: try people.friends().filter { FriendMatcher.isWholeName(tidy, of: $0) }) {
             return addAgain(match)
         }
         if OwnName.matches(tidy, me: me) { throw isTyped ? Failure.yourself : Failure.sameNameAsYou }
@@ -171,10 +169,6 @@ final class AddFriendModel {
     private func isMyInviteName(_ name: String) -> Bool {
         let mine = inviteName.tidied
         return !mine.isEmpty && mine.caseInsensitiveCompare(name.tidied) == .orderedSame
-    }
-
-    private static func sameName(_ lhs: String, _ rhs: String) -> Bool {
-        lhs.compare(rhs, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
     }
 
     private func message(for error: any Error) -> String {

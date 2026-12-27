@@ -105,12 +105,20 @@ enum GroupCSVImporter {
             }
             if nets.isEmpty && even.isEmpty { skip("No one in this row paid or owes anything."); continue }
             guard let expense = expense(
-                title: description, category: ImportCategoryMap.category(for: category),
+                title: title(from: description), category: ImportCategoryMap.category(for: category),
                 cost: cost, date: date, nets: nets, even: even, groupID: groupID
             ) else { skip("The amounts cannot be matched to payers and shares."); continue }
             result.expenses.append(expense)
         }
         return result
+    }
+
+    /// The title as the expense editor saves one: on one line, with nothing around it. A row with a cost
+    /// and no description still changes balances, so it is kept, under the title Siri gives an expense
+    /// that has none.
+    private static func title(from description: String) -> String {
+        let line = description.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        return line.isEmpty ? String(localized: "Expense") : line
     }
 
     private static func payment(nets: [PersonID: Int64], cost: Money, date: Date, groupID: GroupID) -> Payment? {

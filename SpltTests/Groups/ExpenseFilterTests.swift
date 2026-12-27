@@ -67,6 +67,19 @@ struct ExpenseFilterTests {
         #expect(filter.apply(to: [item], names: [:], now: now, calendar: calendar).isEmpty)
     }
 
+    /// "Stay" is the category's name in the app and "lodging" the one it is saved under. The Search tab finds both.
+    @Test func aCategoryIsFoundByEitherOfItsNames() {
+        let hotel = Expense(
+            title: "Casa Azul", total: usdAmount(9000), date: now, category: .lodging, paidBy: PersonID(),
+            split: .equal(participants: [PersonID()])
+        )
+        for word in ["stay", "lodging"] {
+            var filter = ExpenseFilter()
+            filter.query = word
+            #expect(filter.apply(to: [hotel], names: [:], now: now, calendar: calendar) == [hotel], "\(word)")
+        }
+    }
+
     @Test func amountsAreFoundInBothDecimalStyles() {
         let item = Expense(
             title: "Dinner", total: usdAmount(4250), date: now, paidBy: PersonID(), split: .equal(participants: [PersonID()])

@@ -4,8 +4,8 @@ import UIKit
 import WidgetKit
 
 /// Keeps the Your Balance widget in step with the store. It saves a `BalanceWidgetSnapshot` after anything
-/// saves to the store, sync included, when the app comes forward, when a friend is hidden or shown, and
-/// when the Face ID lock changes. It reloads the widget only when what it shows has changed.
+/// saves to the store, sync included, when the app comes forward, when a friend is hidden or shown, when new
+/// exchange rates load, and when the Face ID lock changes. It reloads the widget only when what it shows has changed.
 @MainActor
 final class BalanceWidgetPublisher {
     private static var running: BalanceWidgetPublisher?
@@ -34,8 +34,13 @@ final class BalanceWidgetPublisher {
         self.defaults = defaults
         self.visibility = visibility
         observer = ContainerChangeObserver(container: services.container, watching: WatchedRecords.balances) { [weak self] in self?.schedule() }
-        for name in [UIApplication.didBecomeActiveNotification, FriendVisibilityStore.didChange] {
-            tokens.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+        // the rates are heard only from the services this publishes for
+        let changes: [(name: Notification.Name, object: AnyObject?)] = [
+            (UIApplication.didBecomeActiveNotification, nil), (FriendVisibilityStore.didChange, nil),
+            (RatesSnapshot.didChange, services.rates.snapshot)
+        ]
+        for change in changes {
+            tokens.append(NotificationCenter.default.addObserver(forName: change.name, object: change.object, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.schedule() }
             })
         }

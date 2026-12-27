@@ -45,7 +45,7 @@ Whatever the split, don't settle every purchase. Keep a running balance and even
 - **Split by percentage,** or drag the split bar to 60/40.
 - **Recurring expenses** for rent and the subscriptions you share.
 - **Spending charts** show where the money went.
-- **Private by design.** No account, no ads and no tracking. Your data stays on your phones and in your own iCloud.
+- **Private by design.** No account, no ads and no tracking. What you share stays on your phones and in the iCloud of whichever of you shared it.
 
 {% include get.html %}
 

@@ -25,6 +25,7 @@ private struct Setup {
         file = PaymentInboxFile(url: FileManager.default.temporaryDirectory.appending(path: "PaymentInbox-\(UUID().uuidString).json"))
         inbox = PaymentInbox(file: file)
         inbox.runsEffects = false
+        inbox.defaults = isolatedDefaults()
         controller = InboxController(services: services, inbox: inbox, undoVisibleFor: .seconds(60), voiceOverIsRunning: { false })
     }
 
@@ -562,7 +563,7 @@ struct AlreadyAddedTests {
         let splits = setup.controller.splitsPayment
         setup.controller.splitsPayment = { payment, trip in
             guard payment.id != hotel.id else { throw CocoaError(.fileWriteOutOfSpace) }
-            return try PaymentSplitter(services: setup.services).split(payment, into: trip, category: nil)
+            return try PaymentSplitter(services: setup.services, defaults: isolatedDefaults()).split(payment, into: trip, category: nil)
         }
         let first = setup.controller.wrapUp(wrapUp, choices: &choices)
         #expect(!first)

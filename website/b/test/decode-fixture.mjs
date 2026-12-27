@@ -259,6 +259,13 @@ await check("initials match the app", () => {
   assert.equal(page$.initial("Hana Sato"), "HS");
   assert.equal(page$.initial("Priya"), "P");
   assert.equal(page$.initial("  maya   de la Cruz "), "MC");
+  // a character made of several code points stays whole, as in AvatarStyle.initials
+  assert.equal(page$.initial("\u{1F469}\u200D\u{1F373} Kitchen"), "\u{1F469}\u200D\u{1F373}K");
+  assert.equal(page$.initial("Team \u{1F1F5}\u{1F1F9}"), "T\u{1F1F5}\u{1F1F9}");
+  assert.equal(page$.initial("e\u0301lodie"), "E\u0301");
+  assert.equal(page$.initial("   "), "?");
+  // one character can be a thousand joined emoji, so the disc hides what doesn't fit
+  assert.match(readFileSync(join(here, "..", "balance.css"), "utf8"), /^\.av \{[^}]*overflow: hidden;/m);
 });
 
 await check("refuses broken and hostile links calmly", async () => {
@@ -372,7 +379,9 @@ await check("reads amounts exactly as the calculators' copy of the app's reader 
   const { parseMinor, separatorsFor } = box.SpltMoney;
   let seed = 20261223;
   const next = (count) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return Math.floor((seed / 4294967296) * count); };
-  const pieces = ["0", "1", "5", "12", "50", "234", "500", "007", ".", ",", ".", ",", " ", "'", "\u2019", "\u00A0", "-", "\u2212", "(", ")", "+", "k", "R", "Rs", "EUR", "$", "\u20AC", "\u0665", "%"];
+  const pieces = ["0", "1", "5", "12", "50", "234", "500", "007", ".", ",", ".", ",", " ", "'", "\u2019", "\u00A0", "-", "\u2212", "(", ")", "+", "k", "R", "Rs", "EUR", "$", "\u20AC", "\u0665", "%",
+    // the Arabic decimal mark, which never groups thousands, and digits from scripts far from Arabic's
+    "\u066B", "\u1042", "\u0AE8"];
   let readable = 0;
   try {
     for (const locale of ["en-GB", "de-DE", "fr-FR", "de-CH", "es-ES", "en-IN", "pt-BR", "ar-KW"]) {
@@ -1067,6 +1076,102 @@ await check("help comes up when Join in Splt opens nothing, and not when Splt op
   assert.ok(!went.text().includes("Didn't open?"));
 });
 
+// MARK: Picking items
+
+// Maya shared it. Leo paid for part of dinner but is on no item, and Priya is on one.
+const receipt = {
+  ...replyable,
+  e: [["Dinner", "2026-11-08", 0, 5000, [[0, 3000], [1, 2000]], [[0, 2000], [2, 3000]]]],
+  i: [[0, [["Soup", 2000, [0]], ["Fish", 3000, [2]]]]]
+};
+const linkIn = (opened) => (nodesIn(opened.root).find((node) => node.className === "linkbox") || { textContent: "" }).textContent;
+
+await check("someone who paid but is on no item can pick, as in the app", async () => {
+  const snapshot = await page$.decodeFragment(pack(receipt));
+  assert.equal(page$.canPick(snapshot, snapshot.expenses[0], 1), true);
+  // on Splt, the same person picks in the app
+  const onSplt = await page$.decodeFragment(pack({ ...receipt, a: [1] }));
+  assert.equal(page$.canPick(onSplt, onSplt.expenses[0], 1), false);
+  assert.equal(page$.picksInApp(onSplt, onSplt.expenses[0], 1), true);
+  // someone who neither paid nor shares it can't
+  const without = await page$.decodeFragment(pack({ ...receipt, e: [["Dinner", "2026-11-08", 0, 5000, [[0, 5000]], [[0, 2000], [2, 3000]]]] }));
+  assert.equal(page$.canPick(without, without.expenses[0], 1), false);
+  // and it works from the balances to the finished link
+  const opened = await openPage("Android", receipt);
+  await opened.tap("LLeo");
+  await opened.tap("Dinner");
+  fieldsIn(opened.root)[1].checked = true;
+  await submit(opened.root);
+  const reply = await page$.decodeReply(linkIn(opened).split("#r.")[1]);
+  assert.deepEqual([reply.author, reply.expense, Array.from(reply.items), reply.amount], [1, 0, [1], 3000]);
+});
+
+// Text that deflate can't shrink much, the same on every run
+let noiseSeed = 7;
+const noise = (count) => Array.from({ length: count }, () => {
+  noiseSeed = (Math.imul(noiseSeed, 1103515245) + 12345) >>> 0;
+  return "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor((noiseSeed / 4294967296) * 36)];
+}).join("");
+
+await check("a link sent back is never longer than the app reads", async () => {
+  const items = Array.from({ length: 100 }, () => [noise(60), 100, [0]]);
+  const many = { ...receipt, e: [["Shopping", "2026-11-08", 0, 10000, [[0, 10000]], [[0, 9900], [1, 100]]]], i: [[0, items]] };
+  // every item of a long receipt: the names stay out of the link, and the picks all go
+  const opened = await openPage("Android", many);
+  await opened.tap("LLeo");
+  await opened.tap("MShopping");
+  for (const box of fieldsIn(opened.root)) box.checked = true;
+  await submit(opened.root);
+  const payload = linkIn(opened).split("#r.")[1];
+  assert.ok(payload, "no link was made: " + opened.text().slice(-120));
+  assert.ok(payload.length <= 4000, `${payload.length} characters`);
+  const reply = await page$.decodeReply(payload);
+  assert.deepEqual([reply.items.length, reply.labels.length, reply.amount], [100, 0, 10000]);
+  // and the page shows what the link carries, so not the names it left out
+  assert.ok(opened.text().includes("You picked 100 items"));
+  assert.ok(!opened.text().includes(items[0][0]), "names an item the link doesn't");
+  // a short one keeps its names
+  const few = await page$.decodeFragment(pack(many));
+  const short = await page$.packReply(page$.buildReply(few, 1, { kind: "i", expense: 0, items: [0, 1] }, Date.UTC(2026, 10, 11)));
+  assert.equal((await page$.decodeReply(short)).labels.length, 2);
+  const two = await openPage("Android", many);
+  await two.tap("LLeo");
+  await two.tap("MShopping");
+  for (const box of fieldsIn(two.root).slice(0, 2)) box.checked = true;
+  await submit(two.root);
+  assert.ok(two.text().includes(items[0][0]) && two.text().includes(items[1][0]));
+  // an expense between very many people can't be made shorter, so the page says so and makes no link
+  const crowd = { ...replyable, m: [["Maya", 0, 0], ["Leo", 5, 0], ...Array.from({ length: 200 }, () => [noise(40), 1, 0])] };
+  const full = await openPage("Android", crowd);
+  await full.tap("LLeo");
+  await full.tap("Add Expense");
+  const [title, amount] = fieldsIn(full.root);
+  title.value = "Bus";
+  amount.value = "500";
+  const [currency, payer] = nodesIn(full.root).filter((node) => node.tagName === "SELECT");
+  currency.value = "0";
+  payer.value = "1";
+  await submit(full.root);
+  assert.equal(linkIn(full), "", "a link the app refuses");
+  assert.ok(full.text().includes("This is too long to send as a link."));
+  assert.ok(!nodesIn(full.root).find((node) => node.textContent === "Make the Link").disabled, "it can be changed and tried again");
+});
+
+await check("a year below 100 asks for the date, and doesn't blame the browser", async () => {
+  for (const day of ["0024-11-01", "0000-01-01", "0099-12-31", "2026-02-30", ""]) {
+    const opened = await openPage("Android", replyable);
+    await opened.tap("LLeo");
+    await opened.tap("Add Expense");
+    const [title, amount, date] = fieldsIn(opened.root);
+    title.value = "Taxi";
+    amount.value = "24.00";
+    date.value = day;
+    nodesIn(opened.root).find((node) => node.tagName === "SELECT").value = "0";
+    await submit(opened.root);
+    assert.ok(opened.text().includes("Pick the date it was paid."), `${day || "no date"}: ${opened.text().slice(-120)}`);
+  }
+});
+
 // MARK: Names
 
 await check("a sender who never chose a name is never called You", async () => {
@@ -1121,6 +1226,12 @@ await check("a one-to-one invite isn't called by anyone's name", async () => {
       assert.ok(!opened.text().includes("For " + raw.n + "."), raw.n);
     }
   }
+  // three people are a group, also when it's named after whoever sent the invite
+  const three = { ...inviteOne, n: "Maya" };
+  assert.deepEqual(titles(await openPage("iPhone", three)), ["Maya"]);
+  assert.equal((await page$.decodeFragment(pack(three))).direct, false);
+  // with someone who left, the two still there are one-to-one
+  assert.equal((await page$.decodeFragment(pack({ ...three, m: [["Maya", 0, 0], ["Leo", 5, 0], ["Priya", 10, 0, 1]] }))).direct, true);
   // a real group, and a balance link, keep their names
   assert.deepEqual(titles(await openPage("iPhone", inviteOne)), ["Lisbon trip"]);
   assert.equal((await page$.decodeFragment(pack({ ...pair, n: "Flat" }))).direct, false);

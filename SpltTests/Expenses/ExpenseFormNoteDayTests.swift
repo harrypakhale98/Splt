@@ -26,6 +26,27 @@ struct ExpenseFormNoteDayTests {
         #expect(Calendar.current.isDate(model.date, inSameDayAs: start))
     }
 
+    /// Midnight is the day before in the next time zone west. Every other reader saves midday.
+    @Test func aDayWithoutATimeIsSavedAtMidday() async throws {
+        let harness = try ExpenseFormHarness()
+        let calendar = Calendar.current
+        let model = harness.newExpense()
+        model.describeText = "Taxi 30 the day before yesterday"
+        model.apply(quickAdd: RuleBasedQuickAddParser().parseNow(
+            model.describeText, context: QuickAddContext(now: harness.fixture.clock.start)
+        ))
+        let expected = try #require(calendar.date(byAdding: .day, value: -2, to: harness.fixture.clock.start))
+        #expect(calendar.isDate(model.date, inSameDayAs: expected))
+        #expect(calendar.dateComponents([.hour, .minute], from: model.date) == DateComponents(hour: 12, minute: 0))
+
+        // a time that is written stays
+        let timed = harness.newExpense()
+        let written = try #require(calendar.date(bySettingHour: 9, minute: 30, second: 0, of: expected))
+        var filled: [String] = []
+        _ = timed.applyNoteDay(written, hasTime: true, filled: &filled)
+        #expect(timed.date == written)
+    }
+
     @Test func aPickedDayOrAFutureDayIsLeftAlone() throws {
         let harness = try ExpenseFormHarness()
         let calendar = Calendar.current
@@ -56,5 +77,10 @@ struct ExpenseFormNoteDayTests {
         draft.doubts = [.payer]
         unsure.apply(quickAdd: draft)
         #expect(unsure.filledNotice?.hasSuffix(QuickAddDoubt.payer.notice) == true)
+
+        let blank = harness.newExpense()
+        blank.apply(quickAdd: RuleBasedQuickAddParser().parseNow("Beer ₿45", context: QuickAddContext()))
+        #expect(blank.amountText.isEmpty)
+        #expect(blank.filledNotice?.hasSuffix(QuickAddDoubt.unclearAmount.notice) == true)
     }
 }

@@ -14,7 +14,7 @@ struct PayerSection: View {
                         get: { model.payer.single ?? model.me?.id },
                         set: { if let id = $0 { model.selectPayer(id) } }
                     )) {
-                        ForEach(model.members) { person in
+                        ForEach(model.payerChoices) { person in
                             Text(model.displayName(for: person.id)).tag(Optional(person.id))
                         }
                     }
@@ -27,7 +27,7 @@ struct PayerSection: View {
                     .tint(Ink.switchOn)
 
                 if model.payer.isMultiple {
-                    ForEach(model.members) { person in
+                    ForEach(model.payerChoices) { person in
                         let paid = model.payer.selected.contains(person.id)
                         PersonSwitch(
                             person: person, name: model.displayName(for: person.id), members: model.members.map(\.id), isOn: paid

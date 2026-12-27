@@ -78,6 +78,32 @@ struct PaidStripTests {
         #expect((strip.weights ?? []).allSatisfy { $0 > 0 })
     }
 
+    /// Cy left the group. What he paid still counts, so Ana's percent is the recap's, and his share is spoken last
+    /// so the percents add up.
+    @Test func percentsAreOfEverythingPaidAsInTheRecap() throws {
+        let expenses = [(ana, 5000), (ben, 2500), (cy, 2500)].map { payer, cents in
+            Expense(
+                title: "Bill", total: usdAmount(Int64(cents)), date: utcDate(2026, 5, 9), paidBy: payer,
+                split: .equal(participants: [ana, ben, cy])
+            )
+        }
+        let names = [ana: "Ana", ben: "Ben"]
+        let strip = PaidStrip(members: [ana, ben], paid: GroupTotals.make(expenses: expenses, names: names)[0].byPerson)
+        #expect(strip.people == [ana, ben])
+        #expect(strip.weights == [5000, 2500])
+        #expect(strip.spoken(names: names) == "Paid: Ana 50%, Ben 25%, people who left 25%")
+        // also when only someone who left paid, and never for one who paid nothing
+        let onlyCy = PaidStrip(members: [ana, ben], paid: [paid(cy, 2500)])
+        #expect(onlyCy.spoken(names: names) == "Paid: Ana 0%, Ben 0%, people who left 100%")
+        let cyNothing = PaidStrip(members: [ana, ben], paid: [paid(ana, 2500), paid(cy, 0)])
+        #expect(cyNothing.spoken(names: names) == "Paid: Ana 100%, Ben 0%")
+        let recap = try #require(RecapStats(
+            group: SplitGroup(name: "Flat", currencyCode: "USD", memberIDs: [ana, ben]), expenses: expenses, names: names,
+            now: utcDate(2026, 5, 20), calendar: GroupsTestCalendar.utc
+        ))
+        #expect(recap.topPayer?.percent == 50)
+    }
+
     @Test func voiceOverReadsTheShares() {
         let strip = PaidStrip(members: [ana, ben], paid: [paid(ana, 7500), paid(ben, 2500)])
         #expect(strip.spoken(names: [ana: "Ana", ben: "Ben"]) == "Paid: Ana 75%, Ben 25%")

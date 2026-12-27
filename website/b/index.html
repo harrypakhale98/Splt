@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OjTs2L2lLRTHAWfI+WSCcTnl5EUKq95rpyvuxC7rPJw='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MnYrIubblVMTGNHRgk+0+2iEcK+f6mDiNfur10secOY='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
@@ -130,6 +130,11 @@ function day(value) {
   const date = new Date(Date.UTC(y, m - 1, d));
   if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) fail();
   return date;
+}
+
+// Whether a typed date is one a reply can carry. A year below 100, half typed or short for 20xx, isn't.
+function isDay(value) {
+  try { day(value); return true; } catch (_) { return false; }
 }
 
 function validate(raw) {
@@ -267,9 +272,9 @@ function isDirect(title, members, sharedBy) {
   const named = (member) => title === member.name
     // the app clips a member's name sooner than a title
     || (member.name.length > 1 && member.name.endsWith("…") && title.startsWith(member.name.slice(0, -1)));
-  const sharer = members[sharedBy];
-  if (sharer && named(sharer)) return true;
+  // a group of three or more is never one-to-one, even one named after somebody in it
   if (members.filter((member) => !member.left).length > 2) return false;
+  const sharer = members[sharedBy];
   return members.some(named) || Boolean(sharer && sharer.name === NO_NAME && title === "Splt");
 }
 
@@ -503,6 +508,22 @@ async function encodeReply(reply) {
   return base64UrlFromBytes(await deflateRaw(JSON.stringify(reply)));
 }
 
+// The reply packed for a link, never longer than the app reads. The names of picked items only label the
+// reply in a browser, so they go first when it's too long.
+async function packReply(reply) {
+  let payload = await encodeReply(reply);
+  if (payload.length > MAX_REPLY && reply.l) payload = await encodeReply({ ...reply, l: undefined });
+  if (payload.length > MAX_REPLY) throw new LinkProblem("long");
+  return payload;
+}
+
+// Why a reply's link couldn't be made.
+function noLink(error) {
+  return error instanceof LinkProblem && error.kind === "long"
+    ? "This is too long to send as a link."
+    : "This browser can't make the link. Try a recent version of Chrome, Safari, Firefox or Edge.";
+}
+
 function replyLink(payload) {
   const here = typeof window !== "undefined" && window.location && /^https?:$/.test(window.location.protocol)
     ? window.location.href.split("#")[0] : PAGE_URL;
@@ -630,11 +651,18 @@ function subtitle(snapshot) {
   return snapshot.currencies[0].code + " · " + people;
 }
 
-// Initials as the app draws them: the first letters of the first and last words.
+// The first character as people see it, so an emoji made of several stays whole. A browser too old to know
+// takes the first code point.
+function firstCharacter(word) {
+  if (graphemes) for (const part of graphemes.segment(word)) return part.segment;
+  return Array.from(word)[0];
+}
+
+// Initials as the app draws them: the first characters of the first and last words.
 function initial(name) {
   const words = name.split(/\s+/).filter((word) => word.length > 0);
-  const first = Array.from(words[0] || "?")[0];
-  const last = words.length > 1 ? Array.from(words[words.length - 1])[0] : "";
+  const first = firstCharacter(words[0] || "?");
+  const last = words.length > 1 ? firstCharacter(words[words.length - 1]) : "";
   return (first + last).toLocaleUpperCase(locale);
 }
 
@@ -1321,11 +1349,17 @@ function showAll(card, snapshot, state) {
   card.appendChild(more);
 }
 
+// Whether someone is in an expense split by item, and so may have items on it. Whoever paid is in it too,
+// as in the app, even when they're on no item yet. Someone who left can't pick.
+function hasPicks(snapshot, expense, me) {
+  return Boolean(snapshot.reply && expense.items && !snapshot.members[me].left
+    && [...expense.payers, ...expense.shares].some((part) => part.person === me));
+}
+
 // Picks can go back when the link takes replies, the bill is split by item and you're in it, as in the
-// app. Someone who left can't pick, and someone on Splt picks in the app, where the picks are theirs.
+// app. Someone on Splt picks in the app, where the picks are theirs.
 function canPick(snapshot, expense, me) {
-  return Boolean(snapshot.reply && expense.items && me !== snapshot.sharedBy && !snapshot.members[me].left
-    && !snapshot.members[me].splt && expense.shares.some((part) => part.person === me));
+  return hasPicks(snapshot, expense, me) && me !== snapshot.sharedBy && !snapshot.members[me].splt;
 }
 
 // An expense can go back from anyone but the person who shared the link. The app refuses one from
@@ -1344,8 +1378,7 @@ function paymentTargets(snapshot, me) {
 }
 
 function picksInApp(snapshot, expense, me) {
-  return Boolean(snapshot.reply && expense.items && snapshot.members[me].splt && !snapshot.members[me].left
-    && expense.shares.some((part) => part.person === me));
+  return hasPicks(snapshot, expense, me) && Boolean(snapshot.members[me].splt);
 }
 
 // Pick Your Items, as in the app: tick the items you had, starting from the ones the split gives you.
@@ -1392,11 +1425,13 @@ function drawPicks(root, snapshot, me, place, state) {
     make.disabled = true;
     try {
       const reply = buildReply(snapshot, me, { kind: "i", expense: place, items }, Date.now());
-      const link = replyLink(await encodeReply(reply));
+      const payload = await packReply(reply);
+      // read back from the link, so the page shows what it carries and nothing else
+      const carried = await decodeReply(payload);
       make.disabled = false;
-      state.sent({ link, draft, reply: validateReply(reply) });
-    } catch (_) {
-      error.textContent = "This browser can't make the link. Try a recent version of Chrome, Safari, Firefox or Edge.";
+      state.sent({ link: replyLink(payload), draft, reply: carried });
+    } catch (problem) {
+      error.textContent = noLink(problem);
       make.disabled = false;
     }
   });
@@ -1464,7 +1499,7 @@ function drawCompose(root, snapshot, me, kind, state) {
       const currency = amount.currency();
       const minor = parseAmount(amount.input.value, snapshot.currencies[currency].digits);
       if (minor === null) return { problem: "Enter an amount, like " + plainAmount(2450, snapshot.currencies[currency].digits) + ".", focus: amount.input };
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) return { problem: "Pick the date it was paid.", focus: date };
+      if (!isDay(date.value)) return { problem: "Pick the date it was paid.", focus: date };
       const participants = boxes.filter((entry) => entry.box.checked).map((entry) => entry.index);
       if (participants.length === 0) return { problem: "Pick at least one person to split it with.", focus: boxes[0].box };
       return { input: { kind: "e", title: Array.from(name).slice(0, TITLE_LIMIT).join(""), amount: minor, currency, day: date.value, payer: Number(payer.value), participants } };
@@ -1520,11 +1555,13 @@ function drawCompose(root, snapshot, me, kind, state) {
     make.disabled = true;
     try {
       const reply = buildReply(snapshot, me, result.input, Date.now());
-      const link = replyLink(await encodeReply(reply));
+      const payload = await packReply(reply);
+      // read back from the link, so the page shows what it carries and nothing else
+      const carried = await decodeReply(payload);
       make.disabled = false;
-      state.sent({ link, draft, reply: validateReply(reply) });
-    } catch (_) {
-      error.textContent = "This browser can't make the link. Try a recent version of Chrome, Safari, Firefox or Edge.";
+      state.sent({ link: replyLink(payload), draft, reply: carried });
+    } catch (problem) {
+      error.textContent = noLink(problem);
       make.disabled = false;
     }
   });
@@ -1869,7 +1906,7 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
   globalThis.SpltBalanceLink = {
     decodeFragment, validate, money, describePerson, expenseFor, stripSlices, subtitle, initial, joinLink, LinkProblem,
     isIPhoneOrIPad, newcomer, drawJoin, drawJoinPicker, drawReply,
-    parseAmount, plainAmount, buildReply, encodeReply, decodeReply, validateReply, replyLink, appReplyLink, replyMoney,
+    parseAmount, plainAmount, buildReply, encodeReply, packReply, decodeReply, validateReply, replyLink, appReplyLink, replyMoney,
     canPick, picksInApp, shortDay, canAddExpense, paymentTargets, paidLabel,
     setLocale: (value) => { locale = value; formatters.clear(); }
   };
