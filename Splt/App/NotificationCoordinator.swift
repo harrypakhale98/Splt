@@ -37,6 +37,17 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         return nil
     }
 
+    /// How a notification shows while Splt is open. A payment nudge due just as its friend was blocked, or as the
+    /// Face ID lock was turned on, still says what it was written with, so it isn't shown. Its payment waits in To Split.
+    static func presentation(
+        of shown: ShownNotification, services: @autoclosure () -> DataServices?, store: UserDefaults = .standard
+    ) -> UNNotificationPresentationOptions {
+        // the store is opened only for a nudge
+        guard PaymentNotifier.isNudge(shown.identifier) else { return [.banner, .sound] }
+        let blocked = services().map { SplitTargetPicker.blockedGroups(services: $0, defaults: store) } ?? []
+        return PaymentNotifier.saysTooMuch(shown, blocked: blocked, store: store) ? [] : [.banner, .sound]
+    }
+
     // The completion-handler forms, not the async ones: an async delegate method here runs off the
     // main thread, and the handler Swift then calls for it makes UIKit update the app's snapshot
     // there, which aborts the app when a tap launches it.
@@ -45,7 +56,11 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .sound])
+        let shown = ShownNotification(identifier: notification.request.identifier, content: notification.request.content)
+        let done = UncheckedCompletion(completionHandler)
+        Task { @MainActor in
+            done.call(Self.presentation(of: shown, services: PaymentInbox.shared.services ?? IntentServices.shared.live()))
+        }
     }
 
     nonisolated func userNotificationCenter(
@@ -59,7 +74,7 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             // a button can save an expense with the app in the background, where no screen starts sync,
             // so it is sent before iOS suspends the app again
             if changed { await IntentServices.shared.sendChanges() }
-            done.call()
+            done.call(())
         }
     }
 
@@ -121,10 +136,10 @@ private struct Tap: Sendable {
 }
 
 /// The system's completion handler, carried to the main actor and called there.
-private struct UncheckedCompletion: @unchecked Sendable {
-    let call: () -> Void
+private struct UncheckedCompletion<Value>: @unchecked Sendable {
+    let call: (Value) -> Void
 
-    init(_ call: @escaping () -> Void) {
+    init(_ call: @escaping (Value) -> Void) {
         self.call = call
     }
 }

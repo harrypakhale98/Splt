@@ -101,6 +101,18 @@ struct OrbitBoardTests {
         ])
     }
 
+    /// A group can arrive before a member's profile does.
+    @Test func aMemberWithoutAProfileHereHasNotLeft() {
+        let unknown = Person(name: "Not Here Yet")
+        let board = OrbitBoard(
+            members: [sam, me], memberIDs: [sam.id, me.id, unknown.id], me: me.id,
+            nets: [me.id: usdAmount(500), unknown.id: usdAmount(-500)],
+            debts: [debt(unknown, me, 500)], currencyCode: "USD"
+        )
+        #expect(board.node(unknown.id)?.hasLeft == false)
+        #expect(board.name(of: unknown.id) == "Someone")
+    }
+
     @Test func theSummaryCountsPayments() {
         let board = board(debts: [debt(sam, me, 1000), debt(priya, me, 500)])
         #expect(board.summary(locale: english) == "2 payments would settle this group.")

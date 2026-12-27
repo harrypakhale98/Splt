@@ -259,9 +259,6 @@ final class PaymentInbox {
     /// another group than a blocked friend's, and a nudge on screen that names them goes. Its payment still waits.
     func friendVisibilityChanged() {
         refresh()
-        guard runsEffects, let services = services ?? openStore() else { return }
-        let offered = Set(SplitTargetPicker.offeredGroups(services: services, defaults: defaults).map(\.id))
-        notify { [center] in await PaymentNotifier.removeShownNudges(offering: offered, center: center) }
     }
 
     /// Old payments are otherwise forgotten only as one comes in or is split or marked Mine, so opening Splt forgets

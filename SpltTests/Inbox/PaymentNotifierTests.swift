@@ -19,8 +19,13 @@ final class FakePaymentCenter: PaymentNotificationCenter {
         Array(pending.values)
     }
 
+    /// Those that fire just before they can be taken back, as one due that moment can.
+    var firesFirst: Set<String> = []
     func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
-        for id in identifiers { pending[id] = nil }
+        for id in identifiers {
+            if firesFirst.contains(id) { deliver(id) }
+            pending[id] = nil
+        }
     }
 
     func deliveredNotificationIdentifiers() async -> [String] {
@@ -32,9 +37,23 @@ final class FakePaymentCenter: PaymentNotificationCenter {
         deliveredCategories
     }
 
+    /// The group each one on screen would split into, for tests that say nothing else about it.
     var deliveredGroups: [String: String] = [:]
-    func deliveredNotificationGroups() async -> [String: String] {
-        deliveredGroups.filter { delivered.contains($0.key) }
+    private var deliveredContents: [String: UNNotificationContent] = [:]
+    func shownNotifications() async -> [ShownNotification] {
+        delivered.map { id in
+            if let content = deliveredContents[id] { return ShownNotification(identifier: id, content: content) }
+            let content = UNMutableNotificationContent()
+            content.userInfo = deliveredGroups[id].map { [PaymentNotifier.groupKey: $0] } ?? [:]
+            return ShownNotification(identifier: id, content: content)
+        }
+    }
+
+    /// One waiting comes on screen, as when its time is up.
+    func deliver(_ identifier: String) {
+        guard let request = pending.removeValue(forKey: identifier) else { return }
+        delivered.append(identifier)
+        deliveredContents[identifier] = request.content
     }
 
     func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
@@ -296,6 +315,129 @@ struct PaymentNotifierTests {
         await PaymentNotifier.removeForgotten(state, center: center)
         #expect(center.pending.isEmpty)
         #expect(center.delivered == Array(others.dropFirst()))
+    }
+
+    /// One due within a second is never written again, so it is taken back before it can name a friend just blocked.
+    @Test func aNudgeDueAsItsFriendIsBlockedIsTakenBack() async throws {
+        let fixture = try fixture()
+        let store = isolatedDefaults(), center = FakePaymentCenter()
+        store.set(true, forKey: Preferences.Key.notificationsEnabled)
+        let direct = SplitGroup(name: "Sam", currencyCode: "USD", kind: .friend, memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(direct)
+        var state = PaymentInboxState()
+        let now = Date(), usd = { Money(minorUnits: $0, currencyCode: "USD") }
+        let taxi = state.capture(merchant: "Taxi", amount: usd(6_480), date: now, source: .wallet, now: now).payment
+        let bar = state.capture(merchant: "Bar", amount: usd(7_200), date: now, source: .wallet, now: now).payment
+        let withSam = PaymentNotifier.identifier(for: taxi.id), inFlat = PaymentNotifier.identifier(for: bar.id)
+        func nudge(_ payment: PendingPayment, into group: SplitGroup) async {
+            await PaymentNotifier.nudge(row(payment, target: group), delay: 0, services: fixture.services, store: store, center: center)
+        }
+        func refresh() async {
+            let review = InboxReview(state: state, services: fixture.services, now: Date(), defaults: store)
+            await PaymentNotifier.follow(review, new: nil, services: fixture.services, store: store, center: center)
+        }
+        await nudge(taxi, into: direct)
+        await nudge(bar, into: fixture.flat)
+        let flats = try #require(center.pending[inFlat])
+
+        // hiding only keeps them out of the Friends list
+        let visibility = FriendVisibilityStore(defaults: store)
+        visibility.set(.hidden, for: fixture.sam.id)
+        await refresh()
+        #expect(center.pending[withSam]?.content.body.contains("Sam") == true)
+
+        visibility.set(.blocked, for: fixture.sam.id)
+        await refresh()
+        #expect(center.pending[withSam] == nil)
+        #expect(center.delivered.isEmpty)
+        // one that says nothing it shouldn't is left alone, since adding it again could show it twice
+        #expect(center.pending[inFlat] === flats)
+
+        // one that fires before it can be taken back goes from the screen in the same refresh
+        await nudge(taxi, into: direct)
+        center.firesFirst = [withSam]
+        await refresh()
+        #expect(center.delivered.isEmpty)
+        #expect(center.pending[withSam] == nil)
+    }
+
+    /// The same for the Face ID lock, for one that still says what was bought.
+    @Test func aNudgeDueAsTheLockIsTurnedOnIsTakenBack() async throws {
+        let fixture = try fixture()
+        let store = isolatedDefaults(), center = FakePaymentCenter()
+        store.set(true, forKey: Preferences.Key.notificationsEnabled)
+        var state = PaymentInboxState()
+        let now = Date(), usd = { Money(minorUnits: $0, currencyCode: "USD") }
+        let taxi = state.capture(merchant: "Taxi", amount: usd(6_480), date: now, source: .wallet, now: now).payment
+        let bar = state.capture(merchant: "Bar", amount: usd(7_200), date: now, source: .wallet, now: now).payment
+        let named = PaymentNotifier.identifier(for: taxi.id), hidden = PaymentNotifier.identifier(for: bar.id)
+        func review() -> InboxReview { InboxReview(state: state, services: fixture.services, now: Date(), defaults: store) }
+        // with no group to split into, only what it says tells it from one written under the lock
+        func nudge(_ payment: PendingPayment, locked: Bool) async {
+            store.set(locked, forKey: Preferences.Key.biometricLockEnabled)
+            await PaymentNotifier.nudge(row(payment, target: nil), delay: 0, services: fixture.services, store: store, center: center)
+            store.set(true, forKey: Preferences.Key.biometricLockEnabled)
+        }
+        await nudge(taxi, locked: false)
+        await nudge(bar, locked: true)
+        let bars = try #require(center.pending[hidden])
+        await PaymentNotifier.rewritePendingNudges(review: review(), services: fixture.services, store: store, center: center)
+        #expect(center.pending[named] == nil)
+        // one written under the lock gives nothing away, so it is left alone, waiting or on screen
+        #expect(center.pending[hidden] === bars)
+        center.deliver(hidden)
+
+        // one that fires before it can be taken back goes from the screen in the same refresh
+        await nudge(taxi, locked: false)
+        center.firesFirst = [named]
+        await PaymentNotifier.follow(review(), new: nil, services: fixture.services, store: store, center: center)
+        #expect(center.delivered == [hidden])
+        #expect(center.pending[named] == nil && center.pending[hidden] == nil)
+    }
+
+    /// A banner over the open app can't be taken back later, so one that may no longer say what it says never shows.
+    @Test func aNudgeThatSaysTooMuchShowsNoBannerWhileSpltIsOpen() async throws {
+        let fixture = try fixture()
+        let store = isolatedDefaults()
+        let direct = SplitGroup(name: "Sam", currencyCode: "USD", kind: .friend, memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(direct)
+        func nudge(into group: SplitGroup?) async -> ShownNotification {
+            let taxi = payment("Taxi")
+            let content = await PaymentNotifier.content(
+                for: row(taxi, target: group), services: fixture.services, store: store, center: FakePaymentCenter()
+            )
+            return ShownNotification(identifier: PaymentNotifier.identifier(for: taxi.id), content: content)
+        }
+        func options(_ shown: ShownNotification) -> UNNotificationPresentationOptions {
+            NotificationCoordinator.presentation(of: shown, services: fixture.services, store: store)
+        }
+        let withSam = await nudge(into: direct), inFlat = await nudge(into: fixture.flat), unnamed = await nudge(into: nil)
+        let change = UNMutableNotificationContent()
+        change.title = "Lisbon Trip"
+        let other = ShownNotification(identifier: ChangeMessages.identifier(forRecordName: "A1"), content: change)
+        for shown in [withSam, inFlat, unnamed, other] { #expect(options(shown) == [.banner, .sound]) }
+        // only a payment's nudge needs the store, so nothing else waits for it to open
+        var opened = 0
+        func open() -> DataServices? {
+            opened += 1
+            return fixture.services
+        }
+        _ = NotificationCoordinator.presentation(of: other, services: open(), store: store)
+        #expect(opened == 0)
+        _ = NotificationCoordinator.presentation(of: withSam, services: open(), store: store)
+        #expect(opened == 1)
+
+        let visibility = FriendVisibilityStore(defaults: store)
+        visibility.set(.hidden, for: fixture.sam.id)
+        #expect(options(withSam) == [.banner, .sound])
+        visibility.set(.blocked, for: fixture.sam.id)
+        #expect(options(withSam) == [])
+        for shown in [inFlat, unnamed, other] { #expect(options(shown) == [.banner, .sound]) }
+
+        store.set(true, forKey: Preferences.Key.biometricLockEnabled)
+        for shown in [withSam, inFlat, unnamed] { #expect(options(shown) == []) }
+        // written under the lock, it gives nothing away
+        #expect(options(await nudge(into: fixture.flat)) == [.banner, .sound])
     }
 
     @Test func aPaymentThatLooksAddedAlreadyGetsNoNudge() async throws {

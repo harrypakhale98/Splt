@@ -46,8 +46,10 @@ struct OrbitBoard: Equatable {
     /// `nets` is each person's balance in `currencyCode`, positive when they are owed. `settlesPairwise` is
     /// for a group that does not simplify debts: there the middle counts each person's own debts and shows
     /// the larger side, as the group's hero does, so an even net with debts left is not called settled.
+    /// `memberIDs` is who is still in the group, for when a member's profile isn't on this phone yet.
     init(
         members: [Person],
+        memberIDs: [PersonID]? = nil,
         me: PersonID?,
         nets: [PersonID: Money],
         debts: [Debt],
@@ -60,8 +62,8 @@ struct OrbitBoard: Equatable {
             ordered.insert(ordered.remove(at: index), at: 0)
         }
         let transfers = debts.filter { $0.amount.currencyCode == currencyCode }.map(OrbitTransfer.init)
-        let current = Set(ordered.map(\.id))
-        var known = current
+        var known = Set(ordered.map(\.id))
+        let current = Set(memberIDs ?? ordered.map(\.id))
         for id in transfers.flatMap({ [$0.debtor, $0.creditor] }) where known.insert(id).inserted {
             ordered.append(extraPeople[id] ?? Person(id: id, name: String(localized: "Someone")))
         }

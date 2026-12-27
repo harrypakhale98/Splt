@@ -125,7 +125,8 @@ struct IntentActions {
     // MARK: Balance
 
     /// One sentence about what is owed in a group, with a friend, or overall. With both a group and a friend,
-    /// the group wins, as in `addExpense`, and as the Shortcuts editor shows it.
+    /// the group wins, as in `addExpense`, and as the Shortcuts editor shows it. It ends by saying when expenses are
+    /// left out, as the group's own screen does.
     func balanceSentence(friend: UUID?, group: UUID?, locale: Locale = .current) throws -> String {
         if let group {
             let id = GroupID(rawValue: group)
@@ -134,7 +135,10 @@ struct IntentActions {
             // as the group's own screen: pair by pair when the group does not simplify, so a debt and a credit
             // that cancel are both said rather than "settled up"
             let totals = BalanceTotals(amounts: balances.settlingAmounts(for: me.id))
-            return try Self.groupSentence(name: found.name, amounts: totals.owedToYou + totals.youOwe.map { try $0.negated() }, locale: locale)
+            let amounts = try totals.owedToYou + totals.youOwe.map { try $0.negated() }
+            let newer = (try? services.environment.unreadableExpenseCount(inGroup: id)) ?? 0
+            return Self.groupSentence(name: found.name, amounts: amounts, locale: locale)
+                + Self.leftOut(uncounted: Self.uncounted(in: balances.ledger), newer: newer)
         }
         if let friend {
             let id = PersonID(rawValue: friend)
@@ -143,12 +147,50 @@ struct IntentActions {
             // what cancels across groups is still owed in each, so it is said both ways rather than "settled up"
             let byGroup = BalanceTotals(amounts: balance.byGroup.flatMap(\.amounts))
             let amounts = try balance.total.isEmpty ? byGroup.owedToYou + byGroup.youOwe.map { try $0.negated() } : balance.total
+            let newer = (try? services.people.unreadableExpenseCount(sharedWith: id)) ?? 0
             return Self.sentence(about: person.name, amounts: amounts, locale: locale)
+                + Self.leftOut(uncounted: uncounted(sharedWith: id), newer: newer)
         }
         services.friendsStore.refresh()
         let totals = services.friendsStore.totals
         let position = NetPosition(owedToYou: totals.owedToYou, youOwe: totals.youOwe, unitValues: services.rates.snapshot.unitValues())
         return Self.overallSentence(totals, position: position, locale: locale)
+            + Self.leftOut(uncounted: uncounted(sharedWith: nil), newer: services.friendsStore.unreadableCount)
+    }
+
+    /// Expenses that don't add up in the groups you share with this friend, or in all of yours when nil. Which groups
+    /// those are goes by the same rule as `unreadableExpenseCount(sharedWith:)`. A group that can't be read counts none,
+    /// so the balance is still said.
+    private func uncounted(sharedWith friend: PersonID?) -> Int {
+        guard let me = try? services.people.me(), let groups = try? services.groups.groups(includeArchived: true) else { return 0 }
+        let pair: Set<PersonID> = friend.map { [me.id, $0] } ?? [me.id]
+        return groups.reduce(0) { count, group in
+            guard let ledger = try? services.environment.ledger(forGroup: group.id),
+                  pair.isSubset(of: ledger.people.union(group.memberIDs)) else { return count }
+            return count + Self.uncounted(in: ledger)
+        }
+    }
+
+    /// The expenses a ledger skips, such as one whose payers don't add up to its total.
+    private static func uncounted(in ledger: Ledger) -> Int {
+        ledger.issues.count { if case .expense = $0 { true } else { false } }
+    }
+
+    /// What a balance leaves out, said after it: expenses that don't add up, in the words the group's screen uses, then
+    /// those from a newer version of Splt. Empty when everything is counted.
+    private static func leftOut(uncounted: Int, newer: Int) -> String {
+        var notes: [String] = []
+        if uncounted == 1 {
+            notes.append(String(localized: "One expense can't be counted. Open it to check it."))
+        } else if uncounted > 1 {
+            notes.append(String(localized: "\(uncounted) expenses can't be counted. Open them to check them."))
+        }
+        if newer == 1 {
+            notes.append(String(localized: "One expense from a newer version of Splt isn't counted yet. Update Splt to see it."))
+        } else if newer > 1 {
+            notes.append(String(localized: "\(newer) expenses from a newer version of Splt aren't counted yet. Update Splt to see them."))
+        }
+        return notes.map { " " + $0 }.joined()
     }
 
     static func sentence(about name: String, amounts: [Money], locale: Locale) -> String {

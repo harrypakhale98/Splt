@@ -142,6 +142,76 @@ struct IntentActionsTests {
         #expect(try actions.balanceSentence(friend: nil, group: nil, locale: english) == "You're owed $20.00.")
     }
 
+    @Test func everyBalanceSaysWhenExpensesFromANewerVersionAreLeftOut() throws {
+        let fixture = try Fixture()
+        try fixture.addExpense("Dinner", cents: 3000)
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        let actions = actions(fixture)
+        func said(friend: Person? = nil, group: SplitGroup? = nil) throws -> String {
+            try actions.balanceSentence(friend: friend?.id.rawValue, group: group?.id.rawValue, locale: english)
+        }
+        let one = " One expense from a newer version of Splt isn't counted yet. Update Splt to see it."
+        let two = " 2 expenses from a newer version of Splt aren't counted yet. Update Splt to see them."
+
+        try addUnreadableExpense(in: trip.id, fixture)
+        #expect(try said() == "You're owed $20.00." + one)
+        #expect(try said(friend: fixture.sam) == "Sam owes you $10.00." + one)
+        // nothing it can count is owed in the trip, which is when it matters most
+        #expect(try said(group: trip) == "You're settled up in Trip." + one)
+        // Priya isn't in the trip, and nothing is left out of the flat
+        #expect(try said(friend: fixture.priya) == "Priya owes you $10.00.")
+        #expect(try said(group: fixture.group) == "In Flat, you're owed $20.00.")
+
+        try addUnreadableExpense(in: fixture.group.id, fixture)
+        #expect(try said() == "You're owed $20.00." + two)
+        #expect(try said(friend: fixture.sam) == "Sam owes you $10.00." + two)
+        #expect(try said(group: fixture.group) == "In Flat, you're owed $20.00." + one)
+    }
+
+    @Test func everyBalanceSaysWhenExpensesCantBeCounted() throws {
+        let fixture = try Fixture()
+        try fixture.addExpense("Dinner", cents: 3000)
+        let trip = SplitGroup(name: "Trip", currencyCode: "USD", memberIDs: [fixture.me.id, fixture.sam.id])
+        try fixture.services.groups.create(trip)
+        let actions = actions(fixture)
+        func said(friend: Person? = nil, group: SplitGroup? = nil) throws -> String {
+            try actions.balanceSentence(friend: friend?.id.rawValue, group: group?.id.rawValue, locale: english)
+        }
+        /// Read fine, but its payers don't add up to its total, so the balances skip it.
+        func addBroken(in group: SplitGroup) throws {
+            let record = ExpenseRecord(Expense(
+                groupID: group.id, title: "Taxi", total: usdAmount(1000), date: fixture.clock.start,
+                payers: [fixture.me.id: usdAmount(900)], split: .equal(participants: [fixture.me.id, fixture.sam.id])
+            ))
+            let environment = fixture.services.environment
+            environment.context.insert(record)
+            environment.tracker.noteBalanceChange(record, zone: group.id.rawValue.uuidString)
+            try environment.context.save()
+        }
+        // as the group's own screen says it
+        let one = " One expense can't be counted. Open it to check it."
+        let two = " 2 expenses can't be counted. Open them to check them."
+
+        try addBroken(in: trip)
+        #expect(GroupDetailViewModel(groupID: trip.id, services: fixture.services).uncountedCount == 1)
+        #expect(try said() == "You're owed $20.00." + one)
+        #expect(try said(friend: fixture.sam) == "Sam owes you $10.00." + one)
+        #expect(try said(group: trip) == "You're settled up in Trip." + one)
+        // Priya isn't in the trip, and everything in the flat adds up
+        #expect(try said(friend: fixture.priya) == "Priya owes you $10.00.")
+        #expect(try said(group: fixture.group) == "In Flat, you're owed $20.00.")
+
+        try addBroken(in: fixture.group)
+        #expect(try said() == "You're owed $20.00." + two)
+        #expect(try said(friend: fixture.priya) == "Priya owes you $10.00." + one)
+
+        // with one from a newer version too, both are said, in the screen's order
+        try addUnreadableExpense(in: trip.id, fixture)
+        #expect(try said(group: trip) == "You're settled up in Trip." + one
+            + " One expense from a newer version of Splt isn't counted yet. Update Splt to see it.")
+    }
+
     @Test func overallLeadsWithTheNetAndSaysWhenYouAreEven() {
         let both = BalanceTotals(owedToYou: [Money(minorUnits: 5_000, currencyCode: "USD")], youOwe: [Money(minorUnits: 3_000, currencyCode: "USD")])
         #expect(IntentActions.overallSentence(both, locale: english) == "You're owed $20.00 overall. Friends owe you $50.00, and you owe $30.00.")

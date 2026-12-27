@@ -31,7 +31,8 @@ enum PaymentNotifier {
     }
 
     /// Brings every payment notification in line with the inbox after a change: a nudge for the payment just
-    /// caught, the nudges still waiting, the evening summary and the trip reminders.
+    /// caught, the nudges still waiting, those on screen that say too much, the evening summary and the trip
+    /// reminders.
     static func follow(
         _ review: InboxReview, new: UUID?, services: DataServices, store: UserDefaults = .standard,
         center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
@@ -40,6 +41,8 @@ enum PaymentNotifier {
             await nudge(row, delay: row.isInActiveTrip ? 5 : pause, services: services, store: store, center: center)
         }
         await refreshPendingNudges(review: review, services: services, store: store, center: center)
+        // after the nudges still waiting, so one that fired before it could be taken back goes too
+        await removeShownNudges(services: services, store: store, center: center)
         await refreshDigest(review, store: store, center: center)
         await scheduleWrapUp(review, store: store, center: center)
     }
@@ -71,6 +74,10 @@ enum PaymentNotifier {
         return calendar.date(bySettingHour: quietHours.end, minute: 0, second: 0, of: day) ?? fire
     }
 
+    /// What a nudge says with the Face ID lock on.
+    private static let hiddenTitle = "Splt"
+    private static var hiddenBody: String { String(localized: "A payment is waiting in To Split.") }
+
     /// What a nudge says and which buttons it has. With the Face ID lock on it names no merchant, amount or
     /// group, and has no button that splits without opening the app.
     static func content(
@@ -85,8 +92,8 @@ enum PaymentNotifier {
             SystemReminderCenter.linkKey: DeepLink.payment(row.payment.id).url.absoluteString
         ]
         if NotificationPrivacy.isHidingDetails(store: store) {
-            content.title = "Splt"
-            content.body = String(localized: "A payment is waiting in To Split.")
+            content.title = hiddenTitle
+            content.body = hiddenBody
             content.categoryIdentifier = await category(for: nil, services: services, center: center)
         } else {
             let amount = MoneyFormatting.magnitudeString(row.payment.amount)
@@ -120,8 +127,8 @@ enum PaymentNotifier {
     }
 
     /// Writes the nudges still waiting again, with the group each payment would go to now and that group's name now.
-    /// A nudge keeps its time. One whose payment no longer waits, or looks added already, is dropped. Nothing
-    /// already on screen changes.
+    /// A nudge keeps its time. One whose payment no longer waits, or looks added already, is dropped, and so is one
+    /// due now that says too much. Nothing already on screen changes.
     static func refreshPendingNudges(
         review: InboxReview, services: DataServices, store: UserDefaults = .standard,
         center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
@@ -136,8 +143,15 @@ enum PaymentNotifier {
             }
             let fire = (request.content.userInfo[fireKey] as? TimeInterval).map(Date.init(timeIntervalSince1970:))
                 ?? trigger.nextTriggerDate() ?? .now
-            // one firing now is left alone, since adding it again would show it twice
-            guard fire.timeIntervalSinceNow > 1 else { continue }
+            // one firing now is never written again, since it could show twice. It is left alone, or taken back when
+            // it says too much: its payment still waits in To Split.
+            guard fire.timeIntervalSinceNow > 1 else {
+                let due = ShownNotification(identifier: request.identifier, content: request.content)
+                if saysTooMuch(due, blocked: SplitTargetPicker.blockedGroups(services: services, defaults: store), store: store) {
+                    await center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
+                }
+                continue
+            }
             let made = await content(for: row, services: services, store: store, center: center)
             guard !saysTheSame(made, as: request.content) else { continue }
             made.userInfo[fireKey] = fire.timeIntervalSince1970
@@ -152,7 +166,7 @@ enum PaymentNotifier {
     }
 
     /// A payment's own nudge, not the evening summary or a trip wrap-up.
-    private static func isNudge(_ identifier: String) -> Bool {
+    static func isNudge(_ identifier: String) -> Bool {
         identifier.hasPrefix("\(categoryPrefix).") && identifier != digestID && !identifier.hasPrefix(wrapUpPrefix)
     }
 
@@ -175,14 +189,23 @@ enum PaymentNotifier {
         if !shown.isEmpty { await center.removeDeliveredNotifications(withIdentifiers: shown) }
     }
 
-    /// Takes back the nudges on screen that would split into a group To Split no longer offers, such as your direct
-    /// group with a friend you just blocked, since they name it. The payments still wait in To Split.
+    /// Takes back the nudges on screen that say too much. The payments still wait in To Split.
     static func removeShownNudges(
-        offering groups: Set<GroupID>, center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
+        services: DataServices, store: UserDefaults = .standard,
+        center: any PaymentNotificationCenter = SystemPaymentNotificationCenter()
     ) async {
-        let offered = Set(groups.map(\.rawValue.uuidString))
-        let gone = await center.deliveredNotificationGroups().filter { isNudge($0.key) && !offered.contains($0.value) }.map(\.key)
+        let blocked = SplitTargetPicker.blockedGroups(services: services, defaults: store)
+        guard !blocked.isEmpty || NotificationPrivacy.isHidingDetails(store: store) else { return }
+        let gone = await center.shownNotifications().filter { saysTooMuch($0, blocked: blocked, store: store) }.map(\.identifier)
         if !gone.isEmpty { await center.removeDeliveredNotifications(withIdentifiers: gone) }
+    }
+
+    /// Whether a nudge says what it no longer may: what was bought, now that the Face ID lock is on, or the name of a
+    /// friend you blocked, when it would split into one of `blocked`, your direct groups with them.
+    static func saysTooMuch(_ shown: ShownNotification, blocked: Set<GroupID>, store: UserDefaults = .standard) -> Bool {
+        guard isNudge(shown.identifier) else { return false }
+        if NotificationPrivacy.isHidingDetails(store: store), shown.title != hiddenTitle || shown.body != hiddenBody { return true }
+        return blocked.contains { $0.rawValue.uuidString == shown.groupID }
     }
 
     /// One list at nine in the evening of what came in since nine the evening before, replaced whenever the
@@ -341,6 +364,21 @@ enum PaymentNotificationActions {
     }
 }
 
+/// What a notification on screen, or about to be, says, and the group its button would split into when it names one.
+struct ShownNotification: Sendable {
+    let identifier: String
+    let title: String
+    let body: String
+    let groupID: String?
+
+    init(identifier: String, content: UNNotificationContent) {
+        self.identifier = identifier
+        title = content.title
+        body = content.body
+        groupID = content.userInfo[PaymentNotifier.groupKey] as? String
+    }
+}
+
 /// The parts of the notification center the payment nudges use, so tests can stand in for it.
 @MainActor
 protocol PaymentNotificationCenter {
@@ -350,8 +388,8 @@ protocol PaymentNotificationCenter {
     func deliveredNotificationIdentifiers() async -> [String]
     /// The categories of the notifications on screen, whose buttons need them kept.
     func deliveredNotificationCategories() async -> [String]
-    /// The group each notification on screen would split into, by the notification's identifier. Only for those that name one.
-    func deliveredNotificationGroups() async -> [String: String]
+    /// What each notification on screen says.
+    func shownNotifications() async -> [ShownNotification]
     func removeDeliveredNotifications(withIdentifiers identifiers: [String]) async
     func notificationCategories() async -> Set<UNNotificationCategory>
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
@@ -381,11 +419,8 @@ struct SystemPaymentNotificationCenter: PaymentNotificationCenter {
         await center.deliveredNotifications().map(\.request.content.categoryIdentifier)
     }
 
-    func deliveredNotificationGroups() async -> [String: String] {
-        let named = await center.deliveredNotifications().compactMap { shown in
-            (shown.request.content.userInfo[PaymentNotifier.groupKey] as? String).map { (shown.request.identifier, $0) }
-        }
-        return Dictionary(named, uniquingKeysWith: { first, _ in first })
+    func shownNotifications() async -> [ShownNotification] {
+        await center.deliveredNotifications().map { ShownNotification(identifier: $0.request.identifier, content: $0.request.content) }
     }
 
     func removeDeliveredNotifications(withIdentifiers identifiers: [String]) async {

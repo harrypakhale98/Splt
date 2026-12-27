@@ -109,6 +109,14 @@ struct SplitTargetPicker {
             .filter { $0.kind != .friend || blocked.isDisjoint(with: $0.memberIDs) }
     }
 
+    /// Your direct groups with friends you blocked, archived or left ones too. Empty when they can't be read.
+    static func blockedGroups(services: DataServices, defaults: UserDefaults = .standard) -> Set<GroupID> {
+        let blocked = FriendVisibilityStore(defaults: defaults).ids(in: .blocked)
+        guard !blocked.isEmpty else { return [] }
+        let groups = (try? services.groups.groups(includeArchived: true)) ?? []
+        return Set(groups.filter { $0.kind == .friend && !blocked.isDisjoint(with: $0.memberIDs) }.map(\.id))
+    }
+
     func target(for payment: PendingPayment, memory: MerchantMemory?) -> SplitGroup? {
         let regular = groups.filter { $0.kind != .friend }
         if let focus = group(focusGroupID) { return focus }

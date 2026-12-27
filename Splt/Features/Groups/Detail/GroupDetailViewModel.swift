@@ -387,6 +387,7 @@ final class GroupDetailViewModel {
     func orbitBoard(currency: String) -> OrbitBoard {
         OrbitBoard(
             members: members,
+            memberIDs: group?.memberIDs,
             me: me?.id,
             nets: balances?.netBalances[currency] ?? [:],
             debts: transfers,

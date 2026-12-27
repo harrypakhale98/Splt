@@ -818,6 +818,9 @@
         }
       }
     },
+    "%lld expenses from a newer version of Splt aren't counted yet. Update Splt to see them." : {
+      "comment" : "Siri says this after a balance. %lld is the number of expenses, always 2 or more."
+    },
     "%lld expenses here came from a newer version of Splt and aren't counted yet. Update Splt to see them." : {
 
     },
@@ -2935,6 +2938,9 @@
     },
     "One expense can't be counted. Open it to check it." : {
       "comment" : "Note on a group's balances when one expense can't be counted."
+    },
+    "One expense from a newer version of Splt isn't counted yet. Update Splt to see it." : {
+      "comment" : "Siri says this after a balance, when one expense is left out of it."
     },
     "One expense here came from a newer version of Splt and isn't counted yet. Update Splt to see it." : {
 
