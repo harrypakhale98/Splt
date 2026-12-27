@@ -28,6 +28,16 @@ extension String {
     }
 }
 
+extension Locale {
+    /// True where 3/12 is 3 December. Asked of the day and the month alone, as the payment reader does: Sweden writes
+    /// 3/12 and yet 2026-12-03.
+    var writesDayFirst: Bool {
+        let format = DateFormatter.dateFormat(fromTemplate: "Md", options: 0, locale: self) ?? "M/d"
+        guard let day = format.firstIndex(of: "d"), let month = format.firstIndex(of: "M") else { return false }
+        return day < month
+    }
+}
+
 /// Small regular expression helper so call sites stay readable. Each expression is compiled once, however often its
 /// pattern is made, because compiling takes far longer than matching a line.
 struct TextPattern: Sendable {

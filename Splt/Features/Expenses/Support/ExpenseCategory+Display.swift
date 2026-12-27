@@ -57,14 +57,19 @@ extension ExpenseCategory {
         case .groceries: self = .groceries
         case .drinks: self = .drinks
         case .transport: self = .transport
+        case .fuel: self = .fuel
         case .travel: self = .travel
         case .lodging: self = .lodging
         case .entertainment: self = .entertainment
         case .shopping: self = .shopping
         case .utilities: self = .utilities
         case .rent: self = .rent
+        case .home: self = .home
         case .health: self = .health
         case .gifts: self = .gifts
+        case .education: self = .education
+        case .subscriptions: self = .subscriptions
+        case .pets: self = .pets
         case .other: self = .other
         }
     }

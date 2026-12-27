@@ -21,6 +21,8 @@ struct ExpenseFormHarness {
         var value = ExpenseFormModel.Dependencies()
         value.parser = RuleBasedQuickAddParser()
         value.categories = KeywordCategorySuggester()
+        // not the To Split of whatever ran on this simulator before
+        value.rememberedCategory = { _ in nil }
         value.receipts = receipts
         value.locale = Locale(identifier: "en_US")
         value.defaults = defaults

@@ -517,6 +517,7 @@ struct InboxUndoTests {
         let editing = try #require(controller.editing)
         var dependencies = ExpenseFormModel.Dependencies()
         dependencies.categories = KeywordCategorySuggester()
+        dependencies.rememberedCategory = { _ in nil }
         dependencies.defaults = isolatedDefaults()
         let form = ExpenseFormModel(
             mode: .add(groupID: editing.groupID, prefill: editing.draft), services: setup.services, dependencies: dependencies

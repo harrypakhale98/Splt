@@ -643,6 +643,47 @@ struct QuickAddAccuracyTests {
         #expect(parse("4 tickets 25 each with Sam, Priya and Alex").amount == usd(10_000))
     }
 
+    /// The count was read as the price: 6.00 for the coffees.
+    @Test func aCountIsNeverThePriceBesideAPriceEach() {
+        for (text, day) in [
+            ("6 coffees today at 3.50 each", day(2026, 12, 4)), ("6 coffees yesterday at 3.50 each", day(2026, 12, 3)),
+            ("6 coffees on 12/03/2026 at 3.50 each", day(2026, 12, 3)), ("6 coffees on Dec 3 at 3.50 each", day(2026, 12, 3))
+        ] as [(String, Date)] {
+            let draft = parse(text)
+            #expect(draft.amount == usd(2100), "\(text)")
+            #expect(draft.title == "Coffees", "\(text)")
+            #expect(draft.date == day, "\(text)")
+        }
+        // blank, with the notice, when it can't be worked out
+        for text in [
+            "6 iced coffees at 3.50 each", "6 coffees with Sam at 3.50 each", "coffees 3.50 each, 6 cups", "coffees 3.50 each x 6",
+            "3 coffee today at 1.50 each", "120 stickers at 0.50 each", "stickers 0.50 x 120"
+        ] {
+            let draft = parse(text)
+            #expect(draft.amount == nil, "\(text)")
+            #expect(draft.doubts == [.amount], "\(text)")
+        }
+        let yen = context(currency: "JPY", locale: "ja_JP")
+        for text in [
+            "coffees 3.50 x 6", "6 x 3.50 coffees", "6 coffees at 3.50 each", "6 coffees today at 3.50 each", "2 beers 3 x 12.50"
+        ] {
+            let draft = parse(text, yen)
+            #expect(draft.amount == nil, "\(text)")
+            #expect(draft.leavesAmountBlank, "\(text)")
+        }
+        // the count was all that was read of these too: $3.00 for the flights
+        #expect(parse("flights 1,200 x 3").amount == usd(360_000))
+        #expect(parse("Flüge 1.200 x 3", context(currency: "EUR", locale: "de_DE")).amount?.minorUnits == 360_000)
+        #expect(parse("coffees 1.500 x 3", context(currency: "KWD", locale: "ar_KW")).amount?.minorUnits == 4500)
+        // a table and a price are not how many there are, and a total beside its price each still counts
+        for text in ["table 4 drinks yesterday 20 each with Sam", "table 4 lunch 20 each with Sam"] {
+            #expect(parse(text).amount == usd(4000), "\(text)")
+        }
+        for text in ["dinner 60, 20 each with Sam and Priya", "60 dinner today 20 each with Sam and Priya", "taxi 18 each, total 60"] {
+            #expect(parse(text).amount == usd(6000), "\(text)")
+        }
+    }
+
     @Test func aPercentageOrAPriceANightThatCannotBeWorkedOutLeavesTheAmountBlank() {
         let percent = parse("dinner 60 with 18% off")
         #expect(percent.amount == nil)
@@ -723,6 +764,224 @@ struct QuickAddAccuracyTests {
         #expect(parse("brunch last Friday 45 with Sam").date == day(2026, 11, 27))
         #expect(parse("brunch on Friday 45 with Sam").date == day(2026, 12, 4))
         #expect(parse("brunch 45 with Sam").date == nil)
+    }
+
+    /// "Each" may be each coffee or each person, and a number before "dinner" may be how many or the total.
+    @Test func aPriceEachThatCouldBeForEitherIsLeftBlank() async {
+        for text in [
+            "6 iced coffees at $3.50 each with Sam", "6 coffees with Sam at 7 each", "6 coffees yesterday with Sam at 7 each",
+            "60 dinner 20 each", "60 dinner 20 each with Sam", "60 dinner 25 each with Sam", "12 lunch 6 each with Sam",
+            "6 coffee today 3 each with Sam", "15 coffee at $3.50 each with Sam", "6 coffee with Sam at $7 each",
+            "15 coffee today at $3.50 each with Sam", "tacos 9 ea", "tacos 9 a piece", "FIFA 60 EA with Sam", "60 DINNER 20 EA WITH SAM"
+        ] {
+            let draft = parse(text)
+            #expect(draft.amount == nil, "\(text)")
+            #expect(draft.doubts == [.amount], "\(text)")
+            #expect(!draft.amountCountsPeople, "\(text)")
+        }
+        // nor when the model picks the price
+        let smart = SmartQuickAddParser(
+            reader: FixedReader(reading: QuickAddReading(title: "coffees", amount: "7")), categories: StubSuggester(result: nil)
+        )
+        #expect(await smart.parse("6 coffees with Sam at 7 each", context: context()).amount == nil)
+
+        // the note says enough for these
+        for (text, cents, title) in [
+            ("60 dinner 20 each with Sam and Priya", 6000, "Dinner 20"), ("60 dinner $20 each with Sam and Priya", 6000, "60 dinner"),
+            ("tacos 9 ea with Sam", 1800, "Tacos"), ("tacos 9 a piece with Sam", 1800, "Tacos")
+        ] as [(String, Int64, String)] {
+            let draft = parse(text)
+            #expect(draft.amount == usd(cents), "\(text)")
+            #expect(draft.title == title, "\(text)")
+        }
+    }
+
+    /// What was already right beside those.
+    @Test func aPriceEachThatIsClearIsStillWorkedOut() {
+        for (text, cents) in [
+            ("2 pizzas with Sam 20 each", 4000), ("6 coffee at 3.50 each", 2100), ("6 coffee 3 each", 1800), ("6 people 3 each", 1800),
+            ("boxes 15 at 12.50 each", 18_750), ("boxes 15 for 5 each with Sam", 7500), ("15 boxes 5 each with Sam and Priya", 7500),
+            ("dinner 60, 20 each", 6000), ("dinner 20 each with Sam", 4000),
+            ("2 nights hotel with Sam 50 each", 10_000), ("3 course dinner 20 each with Sam", 4000),
+            ("cake 20 a piece of heaven with Sam", 2000)
+        ] as [(String, Int64)] {
+            #expect(parse(text).amount == usd(cents), "\(text)")
+        }
+    }
+
+    @Test func aCurrencyWordIsNeverWhatIsCounted() {
+        for (text, code) in [
+            ("dinner 60 dollars yesterday 20 each with Sam and Priya", "USD"), ("dinner 60 bucks yesterday 20 each with Sam and Priya", "USD"),
+            ("dinner 60 euros 12/03/2026 20 each with Sam and Priya", "EUR"), ("dinner 60 pounds yesterday 20 each with Sam and Priya", "GBP"),
+            ("dinner 60 rupees today 20 each with Sam and Priya", "INR"), ("dinner 60 dollars 20 each with Sam and Priya", "USD")
+        ] {
+            #expect(parse(text).amount == Money(minorUnits: 6000, currencyCode: code), "\(text)")
+        }
+        #expect(parse("dinner 9 euros 3 each with Sam and Priya").amount == Money(minorUnits: 900, currencyCode: "EUR"))
+    }
+
+    @Test func aCountAfterOnIsNotADay() {
+        for (text, cents) in [
+            ("spent on 4 tickets 25 each with Sam", 10_000), ("bet on 3 horses 10 each with Sam", 3000),
+            ("spent on 4 tickets yesterday 25 each with Sam", 10_000),
+            // an hour and a table are still no count
+            ("at 7 dinner 20 each with Sam", 4000), ("dinner at 7 with Sam 20 each", 4000), ("table 4 drinks 20 each with Sam", 4000)
+        ] as [(String, Int64)] {
+            #expect(parse(text).amount == usd(cents), "\(text)")
+        }
+        for text in ["spent on 6 iced coffees 5 each with Sam", "spent on 4 coffee 5 each with Sam", "at 7 drinks 20 each with Sam"] {
+            #expect(parse(text).amount == nil, "\(text)")
+            #expect(parse(text).doubts == [.amount], "\(text)")
+        }
+    }
+
+    @Test func aPriceEachBesideOneThingIsForEachPerson() {
+        for (text, cents) in [
+            ("1 pizza yesterday 12 each with Sam", 2400), ("1 ticket 1,200 each with Sam", 240_000), ("1 pizza 12 each with Sam", 2400),
+            ("1 pizza yesterday 12 each", 1200)
+        ] as [(String, Int64)] {
+            #expect(parse(text).amount == usd(cents), "\(text)")
+        }
+    }
+
+    @Test func aTotalIsStillReadBesideARoundedShare() {
+        for (text, cents) in [
+            ("pizza 25, 8.33 each with Sam and Priya", 2500), ("pizza 22, 7.33 each with Sam and Priya", 2200),
+            ("pizza 70, 23.33 each with Sam and Priya", 7000), ("pizza 50, 16.67 each with Sam and Priya", 5000),
+            ("pizza 50, 16.66 each with Sam and Priya", 5000), ("pizza 25, 8.33 each", 2500), ("pizza 25 total, 8.33 each", 2500),
+            ("pizza 25 total, 9 each with Sam", 2500)
+        ] as [(String, Int64)] {
+            #expect(parse(text).amount == usd(cents), "\(text)")
+        }
+        // not a share rounded to a whole unit, nor what may be how many
+        for text in [
+            "pizza 25, 8 each with Sam and Priya", "gum 8, 0.99 each", "stickers 20, 0.99 each", "stickers 50, 1.20 each",
+            "coffees 15 total, 3.50 each", "coffee 6 total, 3.50 each", "6 total coffees at 3 each",
+            "coffees 3.50 each, 15 total", "pizza 1.20 each, 3 total with Sam"
+        ] {
+            #expect(parse(text).amount == nil, "\(text)")
+            #expect(parse(text).doubts == [.amount], "\(text)")
+        }
+    }
+
+    @Test func todayLeavesTheTitleAsYesterdayDoes() {
+        for (text, title) in [
+            ("Dinner today 60", "Dinner"), ("dinner 60 today with Sam", "Dinner"), ("Today lunch 20", "Lunch"),
+            ("today's lunch 20", "Lunch"), ("Dinner with Sam Today 60", "Dinner"), ("dinner today for two 60", "Dinner for two")
+        ] {
+            let draft = parse(text)
+            #expect(draft.title == title, "\(text)")
+            #expect(draft.date == day(2026, 12, 4), "\(text)")
+        }
+        // the word never changes the amount
+        #expect(parse("tickets 2 today 20 each with Sam").amount == usd(4000))
+        // another day wins, so paying today for yesterday's dinner is yesterday's
+        #expect(parse("paid today for dinner yesterday 60").date == day(2026, 12, 3))
+    }
+
+    @Test func todayInANameStays() {
+        for (text, title) in [
+            ("Today Cafe 12", "Today Cafe"), ("Cafe Today 12", "Cafe Today"), ("USA Today subscription 10", "USA Today subscription"),
+            ("lunch at Today 30", "Lunch at Today"), ("Today's Special 20", "Today's Special"),
+            ("the today show tickets 80", "Today show tickets")
+        ] {
+            let draft = parse(text)
+            #expect(draft.title == title, "\(text)")
+            #expect(draft.date == nil, "\(text)")
+            #expect(draft.amount != nil, "\(text)")
+        }
+    }
+
+    @Test func theModelsTitleKeepsTheDayAsTheRulesReadIt() async {
+        for (text, picked, title) in [
+            ("Today Cafe 12 with Sam", "Cafe", "Today Cafe"), ("Dinner today 60 with Sam", "Dinner today", "Dinner"),
+            ("Dinner 60 12/03/2026 with Sam", "Dinner 12/03/2026", "Dinner"), ("Lunch special today 60 with Sam", "Lunch", "Lunch")
+        ] {
+            let smart = SmartQuickAddParser(
+                reader: FixedReader(reading: QuickAddReading(title: picked)), categories: StubSuggester(result: nil)
+            )
+            #expect(await smart.parse(text, context: context()).title == title, "\(text)")
+        }
+    }
+
+    @Test func aDateInNumbersIsReadInThePhonesOrder() {
+        for (text, locale, date) in [
+            ("dinner 60 on 12/03/2026 with Sam", "en_US", day(2026, 12, 3)),
+            ("dinner 60 on 12/03/2026 with Sam", "en_GB", day(2026, 3, 12)),
+            ("dinner 60 on 03/12/2026 with Sam", "en_GB", day(2026, 12, 3)),
+            ("dinner 60 12-3-2026 with Sam", "en_US", day(2026, 12, 3)),
+            ("dinner 60 3.12.2026 with Sam", "de_DE", day(2026, 12, 3)),
+            // the same on every phone
+            ("dinner 60 2026-11-20 with Sam", "en_GB", day(2026, 11, 20)),
+            ("dinner 60 25/12/2025 with Sam", "en_US", day(2025, 12, 25)),
+            // earlier today still counts
+            ("dinner 60 12/04/2026 with Sam", "en_US", day(2026, 12, 4))
+        ] as [(String, String, Date)] {
+            let draft = parse(text, context(locale: locale))
+            #expect(draft.date == date, "\(text) \(locale)")
+            #expect(draft.amount == usd(6000), "\(text) \(locale)")
+            #expect(draft.title == "Dinner", "\(text) \(locale)")
+        }
+    }
+
+    @Test func theWordBeforeADateGoesWithIt() {
+        let after = parse("dinner 60 on 12/03/2026 at 7pm")
+        #expect(after.title == "Dinner at 7pm")
+        #expect(after.amount == usd(6000))
+        #expect(parse("cena 60 el 3/12/2026", context(currency: "EUR", locale: "es_ES")).title == "Cena")
+        #expect(parse("dîner 60 le 3/12/2026 avec Sam", context(currency: "EUR", locale: "fr_FR")).date == day(2026, 12, 3))
+
+        // "am" is "on" in German, and a clock after an hour in English
+        let german = context(["Anna"], currency: "EUR", locale: "de_DE")
+        for (text, cents) in [("Abendessen 60 am 3.12.2026 mit Anna", 6000), ("Kaffee 7 am 3.12.2026 mit Anna", 700), ("Essen 60,50 am 3.12.2026 mit Anna", 6050)] {
+            let draft = parse(text, german)
+            #expect(draft.amount == Money(minorUnits: Int64(cents), currencyCode: "EUR"), "\(text)")
+            #expect(draft.date == day(2026, 12, 3), "\(text)")
+            #expect(!draft.title.contains("am"), "\(text)")
+        }
+        // still to come, so it stays in the title with its word
+        let planned = parse("Hotel 60 am 30.12.2026 mit Anna", german)
+        #expect(planned.amount == Money(minorUnits: 6000, currencyCode: "EUR"))
+        #expect(planned.title == "Hotel am 30.12.2026")
+        let breakfast = parse("breakfast 7 am 12/03/2026 with Sam")
+        #expect(breakfast.amount == nil)
+        #expect(breakfast.title == "Breakfast 7 am")
+    }
+
+    /// It stays in the title, where the person can see it.
+    @Test func aDateThatCannotBeToldIsNoDate() {
+        for text in [
+            // a day still to come, none at all, and too long ago
+            "Hotel 12/05/2026", "Hotel 02/30/2026", "Hotel 13/13/2026", "Hotel 12/03/1999",
+            // two days, and one that is 3 December to the payment reader
+            "Hotel 11/01/2026 to 11/05/2026", "Hotel 03.12.2026",
+            // no year, or half of one
+            "Hotel 12/03", "Hotel 12/03/26"
+        ] {
+            let draft = parse(text + ", 300 with Sam")
+            #expect(draft.date == nil, "\(text)")
+            #expect(draft.title == text, "\(text)")
+            #expect(draft.amount == usd(30_000), "\(text)")
+        }
+        // a day in words is the one that counts
+        #expect(parse("dinner yesterday 60, booked 11/20/2026").date == day(2026, 12, 3))
+    }
+
+    @Test func noPartOfADateIsEverThePrice() async {
+        for text in ["hotel 12-03-2026 with Sam", "hotel 12/03/2026 with Sam", "hotel 03.12.2026 with Sam", "hotel 12-05-2026 with Sam"] {
+            #expect(parse(text).amount == nil, "\(text)")
+            #expect(parse(text).doubts.isEmpty, "\(text)")
+            // nor when the model picks it
+            for picked in ["12", "3", "2026"] {
+                let reading = QuickAddReading(title: "hotel", amount: picked)
+                let smart = SmartQuickAddParser(reader: FixedReader(reading: reading), categories: StubSuggester(result: nil))
+                #expect(await smart.parse(text, context: context()).amount == nil, "\(text) \(picked)")
+            }
+        }
+        // not 25.12
+        #expect(parse("lunch 25 dollars 12-03-2026").amount == usd(2500))
+        #expect(QuickAddText.normalized("lunch 25 dollars 12-03-2026", locale: Locale(identifier: "en_US")) == "lunch 25 dollars 12-03-2026")
+        #expect(parse("tickets 2 12/03/2026 500").amount == usd(50_000))
     }
 
     // MARK: Written years

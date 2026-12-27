@@ -45,15 +45,20 @@ struct EmbeddingCategorySuggester: CategorySuggesting {
         .food: ["food", "meal", "restaurant", "eat"],
         .groceries: ["groceries", "supermarket", "vegetables"],
         .drinks: ["drink", "beer", "coffee", "cocktail"],
-        .transport: ["taxi", "transport", "fuel", "parking"],
+        .transport: ["taxi", "transport", "train", "parking"],
+        .fuel: ["fuel", "petrol", "gasoline"],
         .travel: ["flight", "travel", "airport", "vacation"],
         .lodging: ["hotel", "lodging", "hostel"],
         .entertainment: ["movie", "concert", "entertainment", "game"],
         .shopping: ["shopping", "clothes", "store"],
         .utilities: ["electricity", "internet", "utility", "phone"],
         .rent: ["rent", "mortgage", "apartment"],
+        .home: ["furniture", "cleaning", "repair"],
         .health: ["doctor", "medicine", "health", "gym"],
-        .gifts: ["gift", "present", "flowers"]
+        .gifts: ["gift", "present", "flowers"],
+        .education: ["school", "tuition", "education"],
+        .subscriptions: ["subscription"],
+        .pets: ["pet"]
     ]
 
     /// Off the main actor, since loading the embedding and comparing every word is heavy.

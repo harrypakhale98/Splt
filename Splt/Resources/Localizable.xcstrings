@@ -4177,6 +4177,9 @@
     "The amount doesn't divide between these people. Ask for it to be sent again." : {
 
     },
+    "The amount is in %@, so it wasn't filled in. The currency you chose was kept." : {
+      "comment" : "Under the expense title after a typed note or a pasted text gave a price in another currency than the one the person picked. %@ is that other currency's code, such as EUR."
+    },
     "The amount is now %@, from the receipt." : {
       "comment" : "Under the expense title after a receipt scan replaced an amount the person typed. %@ is the new amount with its currency. An Undo button sits beside it."
     },
@@ -4242,6 +4245,9 @@
     },
     "The link is made for %@." : {
       "comment" : "Invite sheet footer for one person who is already on Splt. %@ is their first name."
+    },
+    "The note is in %@, but the currency you chose was kept." : {
+      "comment" : "Under the expense title after a typed note named another currency than the one the person picked, and no price. %@ is that other currency's code, such as EUR."
     },
     "The payment couldn't be saved. Try again." : {
 

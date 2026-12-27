@@ -6,14 +6,19 @@ enum ExpenseCategoryHint: String, CaseIterable, Codable, Sendable {
     case groceries
     case drinks
     case transport
+    case fuel
     case travel
     case lodging
     case entertainment
     case shopping
     case utilities
     case rent
+    case home
     case health
     case gifts
+    case education
+    case subscriptions
+    case pets
     case other
 
     /// One plain phrase per category for prompts and embedding anchors.
@@ -22,15 +27,20 @@ enum ExpenseCategoryHint: String, CaseIterable, Codable, Sendable {
         case .food: "restaurants, takeout, meals, snacks"
         case .groceries: "supermarket and household food shopping"
         case .drinks: "coffee, bars, beer, wine, cocktails"
-        case .transport: "taxi, ride share, fuel, parking, public transport"
-        case .travel: "flights, trains, tours, visas, luggage"
+        case .transport: "taxi, ride share, trains, buses, parking"
+        case .fuel: "petrol, gas or diesel for a vehicle"
+        case .travel: "flights, tours, visas, luggage"
         case .lodging: "hotels, hostels, vacation rentals"
-        case .entertainment: "movies, concerts, games, events, subscriptions"
+        case .entertainment: "movies, concerts, games, events, streaming"
         case .shopping: "clothes, electronics, general purchases"
         case .utilities: "electricity, water, internet, phone, gas bills"
-        case .rent: "rent, mortgage, home maintenance"
+        case .rent: "rent, mortgage, deposits"
+        case .home: "furniture, cleaning, repairs, home maintenance"
         case .health: "doctor, pharmacy, gym, wellness"
         case .gifts: "presents, flowers, donations"
+        case .education: "school, tuition, lessons, textbooks"
+        case .subscriptions: "software, news and other subscriptions"
+        case .pets: "pet food, vet, pet care"
         case .other: "anything else"
         }
     }

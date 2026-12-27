@@ -24,6 +24,10 @@ final class ExpenseFormModel {
     struct Dependencies {
         var parser: any QuickAddParsing = SmartQuickAddParser()
         var categories: any CategorySuggesting = CategorySuggester()
+        /// The category chosen for a shop in To Split last time.
+        var rememberedCategory: @MainActor @Sendable (_ shop: String) -> ExpenseCategory? = {
+            PaymentInbox.shared.rememberedCategory(merchant: $0)
+        }
         var scanner: @Sendable (_ defaultCurrencyCode: String) -> any ReceiptScanning = {
             VisionReceiptScanner(defaultCurrencyCode: $0)
         }

@@ -273,8 +273,8 @@ final class PaymentInbox {
         reload()
     }
 
-    /// The category you chose for this merchant last time. Nil for a payment with no merchant name.
-    private func rememberedCategory(merchant: String) -> ExpenseCategory? {
+    /// The category you chose for this merchant last time. Nil for a payment with no merchant name. The form asks too.
+    func rememberedCategory(merchant: String) -> ExpenseCategory? {
         PendingPayment.isUnnamed(merchant) ? nil : state.merchants[MerchantKey.make(merchant)]?.category
     }
 

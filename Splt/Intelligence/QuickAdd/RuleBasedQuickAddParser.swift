@@ -37,6 +37,7 @@ struct RuleBasedQuickAddParser: QuickAddParsing {
         )
         pass.amountUnclear = mentions.isUnclear || spaces.isUnclear
         pass.spaces = spaces
+        pass.setApartNumericDates()
         pass.takeAdjustments()
         pass.takeDebts()
         pass.takeExactShares()
@@ -44,9 +45,13 @@ struct RuleBasedQuickAddParser: QuickAddParsing {
         let explicitEqual = pass.takeEqualSplit()
         pass.takeParticipants()
         pass.placePronounPayer()
-        let date = pass.takeDate(now: context.now, calendar: context.calendar)
+        let named = pass.takeDate(now: context.now, calendar: context.calendar)
+            ?? pass.takeNumericDate(now: context.now, calendar: context.calendar)
 
         let found = pass.takeArithmetic(defaultCode: defaultCode) ?? pass.takeAmount(defaultCode: defaultCode)
+        // after the amount, which "tickets 2 today 20 each" gives across the word
+        let isToday = pass.takeToday()
+        let date = named ?? (isToday ? context.calendar.startOfDay(for: context.now) : nil)
         let amount = pass.amountUnclear ? nil : found
 
         var draft = QuickAddDraft()
@@ -118,12 +123,18 @@ enum QuickAddText {
         normalizing(text, locale: locale).text
     }
 
+    /// "Today", which is a day or part of a name. See `takeToday()`.
+    static let todayPattern = TextPattern(#"(?<![\p{L}\d-])(?:today|heute|hoy)(?:['’]s)?(?![\p{L}\d-])"#)
+
     /// The tidied note, and what the spaces in its numbers were.
     /// Normalize a note once: "3 five hundred" is a count and a price, and after the first time it reads "3 500".
     static func normalizing(_ text: String, locale: Locale) -> (text: String, spaces: ThousandsSpacing.Found) {
-        let (joined, spaces) = ThousandsSpacing.joined(narrowingDigits(text), locale: locale)
+        var plain = narrowingDigits(text)
+        var dates = NumericDates()
+        dates.setApart(in: &plain, locale: locale)
+        let (joined, spaces) = ThousandsSpacing.joined(plain, locale: locale)
         let written = NumberWords.replacingSpelledNumbers(in: joined.tidied)
-        return (CentPhrases.normalized(LargeUnits.normalized(written)), spaces)
+        return (dates.putBack(in: CentPhrases.normalized(LargeUnits.normalized(written))), spaces)
     }
 
     /// ２０００ from a Japanese or Chinese keyboard is 2000. Only full-width digits and the point and comma
@@ -195,6 +206,8 @@ private struct Pass {
 
     /// Stands in for removed phrases so words on either side never glue together.
     static let gap = " \u{00A6} "
+    /// The gap a day leaves. A price may still go with the words before it: "6 coffees yesterday at 3.50 each".
+    private static let dayGap = " \u{00A6}\u{00A6} "
 
     var text: String
     let resolver: NameResolver
@@ -223,6 +236,8 @@ private struct Pass {
     var unlikelyAmounts: Set<Int64> = []
     /// The day and the year of a date, which are never the price either.
     var dateNumbers: [Int] = []
+    /// The dates written in numbers, "12/03/2026", each with a mark in its place in `text`.
+    var numericDates = NumericDates()
     /// A number after a day of a month that is more likely a price than a year, unless there is another price:
     /// 2000 in "rent Dec 1 2000", but not 2030 in "dinner 60 on Dec 3 2030".
     var maybeYears: Set<Int> = []
@@ -622,7 +637,13 @@ private struct Pass {
     private static let maybeMoneyBefore: Set<String> = ["order", "flight", "bus"]
 
     /// Words right after a price that make it the price for one person.
-    private static let perPersonPattern = TextPattern(#"^\s*(?:each|apiece|per\s+(?:person|head)|a\s+head)(?![\p{L}])"#)
+    private static let perPersonPattern = TextPattern(
+        #"^\s*(?:(?<each>each|apiece|ea|a\s+piece(?!\s+of(?!\p{L})))|per\s+(?:person|head)|a\s+head)(?![\p{L}])"#
+    )
+    /// "6 iced coffees at ", "6 coffees with Sam at ", up to a price each: how many of what, with nothing else between.
+    private static let countBeforePrice = TextPattern(
+        #"(?<![\p{L}\d.,:/#-])(?<n>\d{1,3})\s+(?<words>\p{L}[\p{L}\s¦@'’MARKS-]*)$"#.replacingOccurrences(of: "MARKS", with: NumericDates.anyMark)
+    )
 
     static let monthNames = "january|february|march|april|may|june|july|august|september|october|november|december"
         + "|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec"
@@ -657,7 +678,7 @@ private struct Pass {
     private static let numberThenPrice = TextPattern(
         #"(?<![\p{L}\d.,:/#$])(?<num>\d+)\s?(?:"# + CurrencyDetector.wordAlternation + #")(?![\p{L}])(?="# + startOfPrice + ")"
     )
-    /// "yesterday", "the day before yesterday", "last Friday", "on Friday".
+    /// "yesterday", "the day before yesterday", "last Friday", "on Friday". `takeToday()` takes "today".
     private static let relativeDayPattern = TextPattern(
         #"(?<![\p{L}])(?:(?<before>(?:the\s+)?day\s+before\s+yesterday)|(?<yesterday>yesterday|gestern|ayer)"#
             + #"|(?<which>last|on|this\s+past)\s+(?<weekday>monday|tuesday|wednesday|thursday|friday|saturday|sunday))(?![\p{L}])"#
@@ -712,7 +733,7 @@ private struct Pass {
                     found = date
                 }
             }
-            blank(range)
+            blank(range, leaving: Self.dayGap)
         }
         if let match = Self.relativeDayPattern.firstMatch(in: text) {
             var date: Date?
@@ -728,9 +749,43 @@ private struct Pass {
                 date = calendar.date(byAdding: .day, value: -(back == 0 && !includesToday ? 7 : back), to: today)
             }
             if found == nil { found = date }
-            blank(match.range)
+            blank(match.range, leaving: Self.dayGap)
         }
         return found
+    }
+
+    /// Sets every "12/03/2026" apart, before any other number is read.
+    mutating func setApartNumericDates() {
+        numericDates.setApart(in: &text, locale: locale)
+        dateNumbers += numericDates.dates.flatMap(\.numbers)
+    }
+
+    /// The day the note writes in numbers, taken out of the title. One it can't be, such as a day still to come, a day
+    /// that could be either of two or two different days, stays in the title for the person to see.
+    mutating func takeNumericDate(now: Date, calendar: Calendar) -> Date? {
+        guard let day = numericDates.day(dayFirst: locale.writesDayFirst, calendar: calendar),
+              day <= calendar.startOfDay(for: now), numericDates.dates.allSatisfy({ couldBeYear($0.year) }) else { return nil }
+        numericDates.removeMarks(from: &text, leaving: Self.dayGap)
+        return day
+    }
+
+    /// Takes "today" out of the title and says whether it was there. In a name it stays: "Today Cafe", "USA Today",
+    /// "lunch at Today". With a capital it is the day only where a phrase begins, before a word without one. In the
+    /// middle of one, it is the day only when the phrase ends there or a small word follows: "dinner today for two".
+    mutating func takeToday() -> Bool {
+        for match in QuickAddText.todayPattern.matches(in: text) {
+            guard let range = Range(match.range, in: text) else { continue }
+            let previous = String(text[..<range.lowerBound].reversed().drop { $0 == " " }.prefix { $0.isLetter }.reversed()).lowercased()
+            let next = text[range.upperBound...].drop { $0 == " " }.prefix { $0.isLetter }
+            let hasCapital = text[range].first?.isUppercase == true
+            let isDay = previous.isEmpty
+                ? !(hasCapital && next.first?.isUppercase == true)
+                : !hasCapital && !["at", "from"].contains(previous) && (next.isEmpty || Self.fillerWords.contains(next.lowercased()))
+            guard isDay else { continue }
+            blank(match.range)
+            return true
+        }
+        return false
     }
 
     private static let weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
@@ -743,6 +798,8 @@ private struct Pass {
     // MARK: Totals worked out from the note
 
     private static let price = "(?:" + CurrencyDetector.signPattern + #"\s?)?\d+(?:[.,]\d{1,2})?"#
+    /// The same with thousands or three decimals: "1,200", "1.500" dinars.
+    private static let longPrice = "(?:" + CurrencyDetector.signPattern + #"\s?)?\d+(?:[.,'’]\d{3})*(?:[.,]\d{1,2})?"#
     /// "40 plus 20% tip", "60 + 10% service".
     private static let percentPattern = TextPattern(
         (#"(?<![\d.,])(?<a>PRICE)\s*(?:(?:\+|plus)\s*(?<pct>\d{1,2}(?:[.,]\d)?)\s*%\s*(?:tip|service|gratuity|tax|vat)?"#
@@ -758,18 +815,29 @@ private struct Pass {
         TextPattern(#"(?<![\d.,])(?<b>PRICE)\s+(?:tip|service)\s+on\s+(?:a\s+|the\s+)?(?<a>PRICE)(?![\d.,])"#
             .replacingOccurrences(of: "PRICE", with: price))
     ]
-    /// "6 coffees at 3.50 each", "4 tickets 25 each".
+    /// "6 coffees at 3.50 each", "4 tickets 25 each", and with a day between them, "6 coffees today at 3.50 each". Never
+    /// the 60 of "dinner 60 dollars 20 each", which is a price.
     private static let countEachPattern = TextPattern(
-        #"(?<![\d.,])(?<n>\d{1,2})\s+(?<item>\p{L}[\p{L}'’-]*)\s+(?:(?:at|@|for)\s+)?(?<a>PRICE)\s*(?:each|apiece|a\s+piece|ea)(?![\p{L}])"#
-            .replacingOccurrences(of: "PRICE", with: price)
+        #"(?<![\d.,])(?<n>\d{1,2})\s+(?!(?:WORDS)(?![\p{L}'’-]))(?<item>\p{L}[\p{L}'’-]*)"#
+            .replacingOccurrences(of: "WORDS", with: CurrencyDetector.wordAlternation)
+            + #"(?<between>(?:¦¦|[\sMARKS]|(?<!\p{L})(?:today|heute|hoy)(?!\p{L}))+)"#
+            .replacingOccurrences(of: "MARKS", with: NumericDates.anyMark)
+            + #"(?:(?:at|@|for)\s+)?(?<a>PRICE)\s*(?:each|apiece|a\s+piece|ea)(?![\p{L}])"#
+            .replacingOccurrences(of: "PRICE", with: longPrice)
+    )
+    /// After a price that is for one of them, or for one person.
+    private static let eachAfter = TextPattern(
+        #"^\s*(?:"# + CurrencyDetector.signPattern + #")?\s*(?:each|apiece|a\s+piece|ea|per\s+(?:person|head|piece)|a\s+head)(?![\p{L}])"#
     )
     /// Counted in `countEachPattern`, these are the people sharing the cost, not things that were bought.
     private static let peopleWords: Set<String> = ["people", "persons", "ppl", "pax"]
     /// "3.50 x 6", "6 x 3.50".
     private static let timesPatterns: [TextPattern] = [
-        TextPattern(#"(?<![\d.,])(?<a>PRICE)\s*[x×*]\s*(?<n>\d{1,2})(?![\d.,]|\s*%)"#.replacingOccurrences(of: "PRICE", with: price)),
-        TextPattern(#"(?<![\d.,])(?<n>\d{1,2})\s*[x×*]\s*(?<a>PRICE)(?![\d.,])"#.replacingOccurrences(of: "PRICE", with: price))
+        TextPattern(#"(?<![\d.,])(?<a>PRICE)\s*[x×*]\s*(?<n>\d{1,2})(?![\d.,]|\s*%)"#.replacingOccurrences(of: "PRICE", with: longPrice)),
+        TextPattern(#"(?<![\d.,])(?<n>\d{1,2})\s*[x×*]\s*(?<a>PRICE)(?![\d.,])"#.replacingOccurrences(of: "PRICE", with: longPrice))
     ]
+    /// A product that is still in the note when the amount is read, because it can't be worked out: "3.50 x 6" in yen.
+    private static let timesLeft = TextPattern(#"\d\s*[x×*]\s*(?:"# + CurrencyDetector.signPattern + #"\s?)?\d"#)
     /// "2 x Rs 500", "500 INR x 2": a count and a price, not worked out here.
     private static let timesCurrencyPattern = TextPattern(
         #"(?<n1>\d+(?:[.,]\d+)?)\s*[x×*]\s*(?<c1>"# + CurrencyDetector.wordAlternation + #")\.?\s?(?:"# + CurrencyDetector.signPattern
@@ -778,6 +846,7 @@ private struct Pass {
     )
     private static let anyTimesPattern = TextPattern(#"(?<!\p{L})[x×*](?!\p{L})"#)
     private static let totalBefore = TextPattern(#"(?<!\p{L})total(?:\s+(?:is|was|of))?:?\s*$"#)
+    private static let totalAfter = TextPattern(#"^\s*total(?!\s*\p{L})"#)
     private static let equalsBefore = TextPattern(#"=\s*$"#)
     private static let addedBetween = TextPattern(#"[+&]|(?<!\p{L})(?:and|plus)(?!\p{L})"#)
     /// The "k" of "5k" and the "000" of "5 000", after a number.
@@ -826,14 +895,15 @@ private struct Pass {
                   let second = money(match.group(named: "b", in: text)) else { continue }
             return found(first.minor + second.minor, first.code ?? second.code, replacing: match.range)
         }
-        if let match = Self.countEachPattern.firstMatch(in: text), let count = match.group(named: "n", in: text).flatMap({ Int64($0) }),
-           let each = money(match.group(named: "a", in: text)) {
+        if let match = Self.countEachPattern.matches(in: text).first(where: countsItsItem),
+           let count = match.group(named: "n", in: text).flatMap({ Int64($0) }), let each = money(match.group(named: "a", in: text)),
+           !mayBeSharedTotal(match, each: each.minor, code: each.code ?? defaultCode) {
             let (total, overflow) = each.minor.multipliedReportingOverflow(by: count)
             if !overflow {
                 let item = match.group(named: "item", in: text) ?? ""
                 // "2 people 20 each, Sam paid" is the writer and Sam; "3 people" has someone the note doesn't name
                 amountCountsPeople = Self.peopleWords.contains(item.lowercased()) && count == Int64(participants.count + 1)
-                return found(total, each.code, replacing: match.range, with: item)
+                return found(total, each.code, replacing: match.range, with: item + (match.group(named: "between", in: text) ?? ""))
             }
         }
         for pattern in Self.timesPatterns {
@@ -863,6 +933,17 @@ private struct Pass {
             amountUnsure = true
         }
         return nil
+    }
+
+    /// True for a match of `countEachPattern` that says how many of what, and not for the 4 of "table 4 lunch 20 each".
+    /// Across a day, or after "on", it has to read as a count: "6 coffees today 3.50 each" and "spent on 4 tickets 25 each",
+    /// but not "60 dinner today 20 each". One of something says nothing about how many pay for it: "1 pizza 12 each with Sam".
+    private func countsItsItem(_ match: NSTextCheckingResult) -> Bool {
+        guard let range = Range(match.range(withName: "n"), in: text), let number = Int(text[range]),
+              !isTableOrYear(range), !isHour(range), number > 1 || participants.isEmpty,
+              let item = match.group(named: "item", in: text)?.lowercased() else { return false }
+        let hasDay = match.group(named: "between", in: text)?.contains { !$0.isWhitespace } == true
+        return !hasDay && !isLabel(range) || Self.isCount(number, before: item) && !Self.notMoneyAfter.contains(item)
     }
 
     /// The 1000 of "2 x Rs 500 = Rs 1000": a price elsewhere in the note that is the count times the price, or that the
@@ -906,11 +987,22 @@ private struct Pass {
 
     /// True for the number of a table, a year, an hour or a day, which has no currency.
     private func isLabel(_ range: Range<String.Index>) -> Bool {
+        isTableOrYear(range) || isHour(range) || word(before: range) == "on" && Int(text[range]).map((1...31).contains) == true
+    }
+
+    private func isTableOrYear(_ range: Range<String.Index>) -> Bool {
         guard let number = Int(text[range]) else { return false }
-        let before = text[..<range.lowerBound].reversed().drop { $0 == " " }
-        let word = String(before.prefix { $0.isLetter }.reversed()).lowercased()
-        return Self.notMoneyBefore.contains(word) || ((year - 1)...(year + 1)).contains(number) && !spaces.joined.contains(number)
-            || (word == "at" && (1...12).contains(number)) || (word == "on" && (1...31).contains(number))
+        return Self.notMoneyBefore.contains(word(before: range))
+            || ((year - 1)...(year + 1)).contains(number) && !spaces.joined.contains(number)
+    }
+
+    /// The 7 of "at 7 dinner 20 each".
+    private func isHour(_ range: Range<String.Index>) -> Bool {
+        word(before: range) == "at" && Int(text[range]).map((1...12).contains) == true
+    }
+
+    private func word(before range: Range<String.Index>) -> String {
+        String(text[..<range.lowerBound].reversed().drop { $0 == " " }.prefix { $0.isLetter }.reversed()).lowercased()
     }
 
     /// Two numbers with one currency between them, as in "taxi 5 USD 45". Not "20 euros 45", because "euros" only
@@ -957,7 +1049,9 @@ private struct Pass {
 
     /// True for the 3 of "3 beers" and the 1 of "1 bottle", which count something.
     private static func isCount(_ number: Int, before word: String) -> Bool {
-        guard !word.isEmpty, !fillerWords.contains(word), !chargeWords.contains(word) else { return false }
+        guard !word.isEmpty, !fillerWords.contains(word), !chargeWords.contains(word), !CurrencyDetector.isWord(word) else {
+            return false
+        }
         return number == 1 || number < 100 && (word.hasSuffix("s") || countedWords.contains(word))
     }
 
@@ -1038,6 +1132,65 @@ private struct Pass {
         return evenAYear || !(Int(text[number]).map { ((year - 1)...(year + 1)).contains($0) && !spaces.joined.contains($0) } ?? false)
     }
 
+    /// True for the 60 of "60 dinner 20 each", which may be the total of three shares and not sixty dinners. A number
+    /// up to 12 is only one when it makes a share for everyone named, so "6 coffee 3 each" is six coffees. "Boxes 15 at 5
+    /// each" and "boxes 15 for 5 each" say how many.
+    private func mayBeSharedTotal(_ match: NSTextCheckingResult, each: Int64, code: String) -> Bool {
+        guard let written = match.group(named: "n", in: text), let number = Int(written), let whole = minorUnits(written, code: code),
+              let item = match.group(named: "item", in: text)?.lowercased(), !Self.isCount(number, before: item),
+              !Self.notMoneyAfter.contains(item), !["at", "for"].contains(item), each > 0, whole > each else { return false }
+        return number > 12 || !participants.isEmpty && whole == each * Int64(participants.count + 1)
+    }
+
+    /// True when a price each may be for each of the things counted before it or for each person, and the two differ:
+    /// "6 coffees with Sam at 7 each". For "2 pizzas with Sam 20 each" they are the same, and the 60 of "60 dinner
+    /// $20 each with Sam and Priya" is what the three pay together.
+    private func mayBeForEachThing(_ price: NSRange, each: Int64, code: String) -> Bool {
+        guard let start = Range(price, in: text)?.lowerBound else { return false }
+        let before = String(text[..<start])
+        guard let match = Self.countBeforePrice.firstMatch(in: before), let range = Range(match.range(withName: "n"), in: text),
+              let number = Int(text[range]), number > 1, number != participants.count + 1, !isTableOrYear(range),
+              let words = match.group(named: "words", in: before)?.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init),
+              let first = words.first, !Self.notMoneyAfter.contains(first) else { return false }
+        if words.contains(where: { Self.isCount(min(number, 99), before: $0) }) { return true }
+        let isShared = number > 12 && minorUnits(String(number), code: code) == each * Int64(participants.count + 1)
+        // "6 coffee with Sam at $7 each", but not "3 course dinner 20 each with Sam"
+        let named = words.filter { !Self.fillerWords.contains($0) && !["today", "heute", "hoy"].contains($0) }
+        return !isShared && !isHour(range) && !Self.fillerWords.contains(first) && named.count == 1
+    }
+
+    /// True when a total is a whole number of shares, give or take a minor unit for each: the 25 of "pizza 25, 8.33 each".
+    /// Many small shares come close to any total, and the 8 of "gum 8, 0.99 each" may be how many, so those have to be exact.
+    private static func isShares(_ total: Int64, whole: Int, of share: Int64) -> Bool {
+        if total % share == 0 { return true }
+        let count = (total + share / 2) / share
+        return count >= 2 && count <= share / 10 && count != Int64(whole) && abs(total - count * share) <= count
+    }
+
+    /// True for the 25 of "pizza 25 total, 9 each". Not where it may be how many: "coffees 25 total", "pizza 3 each, 8 total".
+    private func isCalledTotal(_ place: Range<String.Index>, whole: Int, _ minor: Int64, pricesEach: [Int64?]) -> Bool {
+        guard whole > 12, !pricesEach.isEmpty, Self.totalAfter.isMatch(in: String(text[place.upperBound...])),
+              pricesEach.allSatisfy({ $0.map { $0 <= minor / 2 } == true }) else { return false }
+        let words = text[..<place.lowerBound].lowercased().split { !$0.isLetter }
+        return !words.contains { Self.isCount(min(whole, 99), before: String($0)) }
+    }
+
+    /// False for a number that may be how many there are, beside a price for each: "6 iced coffees at 3.50 each", "coffees
+    /// 3.50 each, 6 cups". The 60 of "dinner 60, 20 each" and "60 dinner, 20 each with Sam and Priya" is the total.
+    private func mayBeTotal(
+        _ minor: Int64, whole: Int?, isCounted: Bool, isBeforeWord: Bool, range: NSRange, pricesEach: [Int64?]
+    ) -> Bool {
+        guard let whole, let place = Range(range, in: text) else { return true }
+        let before = String(text[..<place.lowerBound])
+        if Self.eachAfter.isMatch(in: String(text[place.upperBound...])) || Self.totalBefore.isMatch(in: before)
+            || Self.equalsBefore.isMatch(in: before) { return true }
+        let prices = pricesEach.compactMap { $0 }.filter { $0 > 0 }
+        if isCalledTotal(place, whole: whole, minor, pricesEach: pricesEach) { return true }
+        let isShared = !participants.isEmpty && prices.contains { minor == $0 * Int64(participants.count + 1) }
+        if isCounted { return whole >= 100 && isShared }
+        return whole >= 100 || (isBeforeWord ? whole > 12 && isShared : prices.contains { Self.isShares(minor, whole: whole, of: $0) })
+    }
+
     mutating func takeAmount(defaultCode: String) -> FoundAmount? {
         guard !amountUnsure, !amountUnclear else { return nil }
         setApartNumbersWithoutCurrency()
@@ -1055,7 +1208,17 @@ private struct Pass {
             var mayBeCount: Bool
             /// True for the 25 of "Dec 9 25", which could be its year.
             var mayBeShortYear: Bool
+            /// The number when it is whole and has no currency.
+            var whole: Int?
+            /// True for the 6 of "6 iced coffees" and "6 cups at 3.50", which is how many there are beside a price each.
+            var isCounted: Bool
+            var isBeforeWord: Bool
+            /// True beside the "x" of "3.50 x 6".
+            var isInProduct: Bool
         }
+        // what "3.50 each" gives, or nil for a price that can't be read
+        var pricesEach: [Int64?] = []
+        let hasProductLeft = Self.timesLeft.isMatch(in: text)
         var candidates: [Candidate] = []
         var fallbacks: [Candidate] = []
         // numbers without a currency that can't be read: "1.000" in dollars, and "12.50" in yen
@@ -1105,6 +1268,14 @@ private struct Pass {
             // the 12 of "3€ 12 beers", and the day of "2,00 € 03.12."
             let isAfterPrice = !hasMarker && Self.priceAtEnd.isMatch(in: String(text[..<whole.lowerBound].suffix(24)))
                 && (mayBeCount || Self.dottedDay.isMatch(in: String(text[whole.lowerBound...].prefix(12))))
+            // the words right after it: "iced coffees at"
+            let phrase = following.prefix { $0.isLetter || $0 == " " }.lowercased().split(separator: " ").map(String.init)
+            let isCounted = bare.map { number in
+                number < 100 && phrase.last == "at" || number < 1000 && phrase.contains { Self.isCount(min(number, 99), before: $0) }
+            } == true
+            let timesSigns: [Character?] = ["×", "*"]
+            let isInProduct = hasProductLeft
+                && (previousWord == "x" || timesSigns.contains(preceding.first) || timesSigns.contains(following.first))
             let isUnlikely = (Self.notMoneyBefore.contains(previousWord) && !hasMarker) || isGlued
                 || isClockOrDay || isCount || isYear || isDistance || isAfterPrice
 
@@ -1119,6 +1290,7 @@ private struct Pass {
             ) ?? (isYen ? (after.first == "円" ? "JPY" : "CNY") : nil)
             let code = explicit ?? defaultCode
             guard let numberText = match.group(named: "num", in: text) else { continue }
+            if Self.eachAfter.isMatch(in: rest) { pricesEach.append(minorUnits(numberText, code: code)) }
             guard var minor = minorUnits(numberText, code: code) else {
                 guard !isUnlikely else { continue }
                 // "12.500" dinars where "." groups thousands is twelve and a half or twelve thousand, and so is "$12.500"
@@ -1146,7 +1318,9 @@ private struct Pass {
                 hasSignAfter: signAfter != nil,
                 isPastYear: bare.map(couldBeYear) == true,
                 mayBeCount: mayBeCount,
-                mayBeShortYear: preceding.first == "\u{00A6}" && bare.map { $0 < 100 && couldBeYear(year - year % 100 + $0) } == true
+                mayBeShortYear: preceding.first == "\u{00A6}" && bare.map { $0 < 100 && couldBeYear(year - year % 100 + $0) } == true,
+                whole: bare, isCounted: isCounted, isBeforeWord: !nextWord.isEmpty && !Self.fillerWords.contains(nextWord),
+                isInProduct: isInProduct
             )
             if isUnlikely {
                 unlikelyAmounts.insert(minor)
@@ -1157,7 +1331,8 @@ private struct Pass {
             }
         }
         // a price written with its currency is still the one that counts
-        if hasUnclearPoint && !candidates.contains(where: \.hasCurrency) || hasUnread && candidates.isEmpty && fallbacks.isEmpty {
+        if hasUnclearPoint && !candidates.contains(where: \.hasCurrency)
+            || candidates.isEmpty && fallbacks.isEmpty && (hasUnread || hasProductLeft) {
             amountUnclear = true
         }
         // "flight 511 4 tickets": the 4 is no price, and 511 may be the flight, the fare or the price of one ticket
@@ -1182,13 +1357,24 @@ private struct Pass {
             amountUnclear = true
             return nil
         }
+        if chosen.isInProduct || (hasProductLeft || !pricesEach.isEmpty) && !mayBeTotal(
+            chosen.found.minorUnits, whole: chosen.whole, isCounted: chosen.isCounted, isBeforeWord: chosen.isBeforeWord,
+            range: chosen.range, pricesEach: pricesEach
+        ) {
+            amountUnsure = true
+            return nil
+        }
         var found = chosen.found
         var priceRange = chosen.range
         let rest = Range(chosen.range, in: text).map { String(text[$0.upperBound...]) } ?? ""
         if let phrase = Self.perPersonPattern.firstMatch(in: rest) {
             // The writer and everyone named pay this much. With nobody named the head count is not
-            // known, so the amount stays blank and the price stays in the title for the person to see.
-            guard !participants.isEmpty else {
+            // known, so the amount stays blank and the price stays in the title for the person to see. So it does
+            // when it may be the price of each thing, or when "EA" may be the games company.
+            let each = phrase.group(named: "each", in: rest)
+            guard !participants.isEmpty, each != "EA",
+                  each == nil || !mayBeForEachThing(chosen.range, each: found.minorUnits, code: found.explicitCode ?? defaultCode)
+            else {
                 amountUnsure = true
                 return nil
             }
@@ -1222,7 +1408,8 @@ private struct Pass {
         }
         while let first = words.first, isFiller(first) { words.removeFirst() }
         while let last = words.last, isFiller(last) { words.removeLast() }
-        return words.joined(separator: " ").trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)).sentenceCased
+        let title = words.joined(separator: " ").trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+        return numericDates.putBack(in: title).sentenceCased
     }
 
     /// Drops spaces, punctuation and symbols from both ends, keeping whole emoji. A currency sign stays with
@@ -1241,9 +1428,9 @@ private struct Pass {
 
     // MARK: Helpers
 
-    private mutating func blank(_ range: NSRange) {
+    private mutating func blank(_ range: NSRange, leaving gap: String = Self.gap) {
         guard let swiftRange = Range(range, in: text) else { return }
-        text.replaceSubrange(swiftRange, with: Self.gap)
+        text.replaceSubrange(swiftRange, with: gap)
     }
 }
 

@@ -512,7 +512,7 @@ enum ReceiptDateReader {
     static func date(in rows: [String], options: ReceiptParsingOptions) -> Date? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = options.locale
-        let dayFirst = prefersDayFirst(options.locale)
+        let dayFirst = options.locale.writesDayFirst
         var firstDate: Date?
         for row in rows {
             guard Set(row.foldedWords).isDisjoint(with: otherDateWords),
@@ -531,13 +531,6 @@ enum ReceiptDateReader {
             if firstDate == nil { firstDate = date }
         }
         return firstDate
-    }
-
-    private static func prefersDayFirst(_ locale: Locale) -> Bool {
-        // the day and the month alone, as the payment reader asks: Sweden writes 3/12 and yet 2026-12-03
-        let format = DateFormatter.dateFormat(fromTemplate: "Md", options: 0, locale: locale) ?? "M/d"
-        guard let day = format.firstIndex(of: "d"), let month = format.firstIndex(of: "M") else { return false }
-        return day < month
     }
 
     private static func year(_ text: String) -> Int? {

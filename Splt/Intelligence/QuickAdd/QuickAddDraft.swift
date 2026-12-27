@@ -84,6 +84,14 @@ struct QuickAddDraft: Equatable, Sendable {
         return nil
     }
 
+    /// True when the split has amounts of its own, as in "Sam owes 10 less". They are in the note's currency.
+    var writesShares: Bool {
+        switch splitHint {
+        case .adjustments, .exactAmounts: true
+        case .equal, nil: false
+        }
+    }
+
     /// True when the note gives a price that can't be read for sure, so the amount is blank on purpose.
     var leavesAmountBlank: Bool {
         amount == nil && (doubts.contains(.amount) || doubts.contains(.unclearAmount))

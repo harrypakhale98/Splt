@@ -71,7 +71,7 @@ struct SmartQuickAddParser: QuickAddParsing {
             merged.currencyHint = model.currencyHint
             usedModel = true
         }
-        if !model.title.isEmpty {
+        if !model.title.isEmpty, agreesOnTheDay(model.title, with: rules.title) {
             merged.title = model.title
             usedModel = true
         }
@@ -100,6 +100,13 @@ struct SmartQuickAddParser: QuickAddParsing {
         merged.source = usedModel ? .model : .rules
         includeNamedPeople(in: &merged)
         return merged
+    }
+
+    /// The rules tell a day from a name, so the model's title may not turn "Today Cafe" into "Cafe", nor bring back a
+    /// "today" or a date the rules took out.
+    private static func agreesOnTheDay(_ title: String, with rules: String) -> Bool {
+        func namesToday(_ text: String) -> Bool { QuickAddText.todayPattern.firstMatch(in: text) != nil }
+        return namesToday(title) == namesToday(rules) && (!NumericDates.isWritten(in: title) || NumericDates.isWritten(in: rules))
     }
 
     /// Anyone named as payer or in a share is also a participant.

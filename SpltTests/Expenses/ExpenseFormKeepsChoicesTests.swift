@@ -247,6 +247,97 @@ struct ExpenseFormKeepsChoicesTests {
         #expect(written.total == nil)
     }
 
+    // MARK: A currency picked before the note is read
+
+    private static let amountLeftOut = "The amount is in EUR, so it wasn't filled in. The currency you chose was kept."
+
+    /// Types `title` in a form where GBP is picked, and fills from it.
+    private func inPounds(_ title: String) async throws -> (model: ExpenseFormModel, harness: ExpenseFormHarness) {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.changeCurrency(to: "GBP")
+        model.title = title
+        await model.fillFromTitleIfDescribed()
+        return (model, harness)
+    }
+
+    @Test func aCurrencyPickedBeforeANoteStaysAndTheFormSaysSo() async throws {
+        let (dinner, harness) = try await inPounds("Dinner €60 with Sam")
+        #expect(dinner.currencyCode == "GBP")
+        #expect(dinner.total == nil)
+        #expect(dinner.isChosen(.currency))
+        // the rest of the note still fills in
+        #expect(dinner.title == "Dinner")
+        #expect(dinner.participants == [harness.me, harness.sam])
+        #expect(dinner.showsFillNotice)
+        #expect(dinner.filledNotice == "Filled in from your description. \(Self.amountLeftOut)")
+
+        // the note names a currency and no price
+        let named = try await inPounds("Dinner in euros with Sam").model
+        #expect(named.currencyCode == "GBP")
+        #expect(named.filledNotice?.hasSuffix("The note is in EUR, but the currency you chose was kept.") == true)
+
+        // the same currency, or none, still fills in
+        for text in ["Dinner £60 with Sam", "Dinner 60 with Sam"] {
+            let same = try await inPounds(text).model
+            #expect(same.total == Money(minorUnits: 6000, currencyCode: "GBP"), "\(text)")
+            #expect(same.filledNotice == "Filled in from your description.", "\(text)")
+        }
+    }
+
+    @Test func aPaymentInAnotherCurrencyKeepsThePickedOneToo() async throws {
+        // read by the payment reader, since it names nobody
+        let taxi = try await inPounds("Taxi €30").model
+        #expect(taxi.currencyCode == "GBP")
+        #expect(taxi.total == nil)
+        #expect(taxi.title == "Taxi")
+        #expect(taxi.filledNotice?.hasSuffix(Self.amountLeftOut) == true)
+
+        let harness = try ExpenseFormHarness()
+        let pasted = harness.newExpense()
+        pasted.changeCurrency(to: "GBP")
+        pasted.amountText = "45"
+        await pasted.fill(fromPasted: "You spent €12.00 at Blue Bottle")
+        #expect(pasted.total == Money(minorUnits: 4500, currencyCode: "GBP"))
+        #expect(pasted.title == "Blue Bottle")
+        #expect(pasted.filledNotice == "Filled in from the pasted text. \(Self.amountLeftOut)")
+        #expect(pasted.canUndoFill)
+    }
+
+    /// With no shop and no day either, there is nothing to undo or to look over before saving.
+    @Test func aPaymentThatFillsNothingOffersNoUndo() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.changeCurrency(to: "GBP")
+        model.amountText = "45"
+        let fills = model.fillCount
+        await model.fill(fromPasted: "You spent €12.00")
+        #expect(model.filledNotice == Self.amountLeftOut)
+        #expect(model.showsFillNotice)
+        #expect(!model.canUndoFill)
+        #expect(model.fillCount == fills)
+    }
+
+    /// "Sam owes €10 less" is not £10 less.
+    @Test func aShareInAnotherCurrencyIsLeftOutWithItsPrice() async throws {
+        let (model, harness) = try await inPounds("Dinner €60 with Sam, Sam owes 10 less")
+        #expect(model.total == nil)
+        #expect(model.split.method == .equal)
+        #expect(model.split.adjustments.isEmpty)
+        #expect(model.participants == [harness.me, harness.sam])
+        #expect(model.filledNotice?.contains(Self.amountLeftOut) == true)
+        #expect(model.filledNotice?.hasSuffix(QuickAddDoubt.debt.notice) == true)
+    }
+
+    @Test func aCurrencyNobodyPickedStillFollowsTheNote() async throws {
+        let harness = try ExpenseFormHarness()
+        let model = harness.newExpense()
+        model.title = "Dinner €60 with Sam"
+        await model.fillFromTitleIfDescribed()
+        #expect(model.total == eur(6000))
+        #expect(model.filledFields.contains(.currency))
+    }
+
     // MARK: Dictation
 
     /// Hears what it is told to, and one last phrase after it is stopped, like the real service.

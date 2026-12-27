@@ -13,7 +13,7 @@ extension ExpenseFormModel {
     /// always answers, so this works without the on-device language model. `keepingAmount` leaves an
     /// amount already typed on the number pad as it is. With `onlyIfTitleIs`, the result is dropped when
     /// the title changed while the note was being read, so a slow read never overwrites newer typing. An amount
-    /// typed or a currency picked while it was being read stays too.
+    /// typed while it was being read stays too, and so does a currency picked at any time.
     ///
     /// `paid` is what the payment reader found in the same text. When the note gives the same number, the
     /// payment reader's currency stands: it reads "$" and "Rs" against the group's own currency.
@@ -24,7 +24,7 @@ extension ExpenseFormModel {
         defer { endReading() }
         let others = members.filter { $0.id != me?.id }.map(\.name)
         let context = QuickAddContext(candidateNames: others, defaultCurrencyCode: currencyCode, locale: locale)
-        let started = (amountText: amountText, currencyCode: currencyCode)
+        let startedAmount = amountText
         var draft = await dependencies.parser.parse(text, context: context)
         guard !Task.isCancelled else { return }
         if let expected, title.trimmingCharacters(in: .whitespacesAndNewlines) != expected { return }
@@ -32,20 +32,36 @@ extension ExpenseFormModel {
             draft.amount = paid
             draft.currencyHint = paid.currencyCode
         }
-        if currencyCode != started.currencyCode, isChosen(.currency), draft.amount?.currencyCode != currencyCode {
-            // a bare number is in the currency picked meanwhile; one written in another currency is left out
-            let bare = draft.currencyHint == nil ? draft.amount.map { AmountInput.text(for: $0, locale: locale) } : nil
-            draft.amount = bare.flatMap { AmountInput.money($0, currencyCode: currencyCode, locale: locale) }
+        var keptCurrency: String?
+        if isChosen(.currency), let written = draft.currencyHint, written != currencyCode {
+            // 60 euros are not 60 pounds, and "Sam owes €10 less" is not £10 less
+            keptCurrency = Self.keptCurrency(over: written, leavesOutAmount: draft.amount != nil || draft.writesShares)
+            draft.amount = nil
             draft.currencyHint = nil
+            draft.amountCountsPeople = false
+            if draft.writesShares {
+                draft.splitHint = nil
+                draft.doubts.append(.debt)
+            }
+        } else if isChosen(.currency), let bare = draft.amount, bare.currencyCode != currencyCode {
+            // a bare number is in the currency picked while the note was being read
+            draft.amount = AmountInput.money(AmountInput.text(for: bare, locale: locale), currencyCode: currencyCode, locale: locale)
         }
-        let typedSince = amountText != started.amountText && !AmountInput.isBlank(amountText)
+        let typedSince = amountText != startedAmount && !AmountInput.isBlank(amountText)
         if keepingAmount || typedSince {
             draft.amount = nil
             draft.currencyHint = nil
             draft.amountCountsPeople = false
         }
         // the form fills in with the motion its Undo puts it back with
-        Motion.perform(Motion.snappy) { apply(quickAdd: draft) }
+        Motion.perform(Motion.snappy) { apply(quickAdd: draft, keptCurrency: keptCurrency) }
+    }
+
+    /// Says that a note or a pasted text is in another currency than the one the person chose, which stays.
+    private static func keptCurrency(over written: String, leavesOutAmount: Bool) -> String {
+        leavesOutAmount
+            ? String(localized: "The amount is in \(written), so it wasn't filled in. The currency you chose was kept.")
+            : String(localized: "The note is in \(written), but the currency you chose was kept.")
     }
 
     /// Fills the form from pasted text. A bank text or receipt gives the shop, the amount and the day; anything
@@ -57,10 +73,13 @@ extension ExpenseFormModel {
             let before = FillState(self)
             // a payment typed into the title is the person's own description, not pasted text
             let typed = expected != nil
+            var fillsNothing = false
             Motion.perform(Motion.snappy) {
                 beginFill()
                 defer { endFill() }
-                apply(ExpenseDraft(title: payment.merchant ?? "", total: payment.amount))
+                let written = payment.amount.currencyCode
+                let keepsCurrency = isChosen(.currency) && written != currencyCode
+                apply(ExpenseDraft(title: payment.merchant ?? "", total: keepsCurrency ? nil : payment.amount))
                 // the day the text gives, unless the person picked one already
                 var filled: [String] = []
                 let day = applyNoteDay(
@@ -69,11 +88,13 @@ extension ExpenseFormModel {
                 let source = typed
                     ? String(localized: "Filled in from your description.")
                     : String(localized: "Filled in from the pasted text.")
-                filledNotice = ([source] + [day].compactMap { $0 }).joined(separator: " ")
+                let kept = keepsCurrency ? Self.keptCurrency(over: written, leavesOutAmount: true) : nil
+                fillsNothing = keepsCurrency && payment.merchant == nil && day == nil
+                filledNotice = [fillsNothing ? nil : source, day, kept].compactMap { $0 }.joined(separator: " ")
                 unmatchedNames = []
                 ambiguousNames = []
             }
-            finishFill(before: before)
+            finishFill(before: fillsNothing ? nil : before)
             return
         }
         describeText = trimmed
@@ -187,8 +208,9 @@ extension ExpenseFormModel {
         text.unicodeScalars.contains { $0.properties.generalCategory == .currencySymbol } || !words.isDisjoint(with: currencyCodes)
     }
 
-    func apply(quickAdd draft: QuickAddDraft) {
-        guard !draft.isEmpty else {
+    /// `keptCurrency` says that the note is in another currency than the one the person chose. See `fillFromNote`.
+    func apply(quickAdd draft: QuickAddDraft, keptCurrency: String? = nil) {
+        guard !draft.isEmpty || keptCurrency != nil else {
             filledNotice = String(localized: "Nothing to fill in. Try adding an amount and what it was for.")
             unmatchedNames = []
             ambiguousNames = []
@@ -211,9 +233,8 @@ extension ExpenseFormModel {
             title = draft.title
             filled.append(String(localized: "title"))
         }
-        if let hint = draft.category {
+        if let found = rememberedCategory(for: draft.title) ?? draft.category.map({ ExpenseCategory($0) }) {
             // read from the whole note, which says more than the title alone, so the title is not read again
-            let found = ExpenseCategory(hint)
             suggestedCategory = found
             categoryTitle = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
             categoryTask?.cancel()
@@ -249,11 +270,7 @@ extension ExpenseFormModel {
         // A note lists its own payer among its people. When that payer was overruled, a note that names nobody else
         // says nothing about who is in, so that stays too. It does say it when it writes a share for someone, when
         // its amount was worked out from its people, or when it splits 50/50, which is only right between two.
-        let namesShares = switch draft.splitHint {
-        case .adjustments, .exactAmounts: true
-        case .equal, nil: false
-        }
-        let countsItsPeople = namesShares || draft.amountCountsPeople || draft.splitsInHalf
+        let countsItsPeople = draft.writesShares || draft.amountCountsPeople || draft.splitsInHalf
         let namesOnlyItsPayer = notePayer != nil && unmatched.isEmpty && named.allSatisfy { $0.id == notePayer }
         let saysWhoIsIn = !named.isEmpty && !(overrulesPayer && namesOnlyItsPayer && !countsItsPeople)
         if !keepsPeople, saysWhoIsIn {
@@ -286,7 +303,7 @@ extension ExpenseFormModel {
             filledNotice = filled.isEmpty ? nil : String(localized: "Filled in from your description.")
         }
         // the day the note names, and what it says that could not be placed, each said in the notice
-        let notes = [applyNoteDay(draft.date, filled: &filled)].compactMap { $0 }
+        let notes = [keptCurrency, applyNoteDay(draft.date, filled: &filled)].compactMap { $0 }
             + draft.doubts.filter { ($0 != .amount && $0 != .unclearAmount) || total == nil }.map(\.notice)
         if !notes.isEmpty { filledNotice = ([filledNotice].compactMap { $0 } + notes).joined(separator: " ") }
         finishFill(before: filled.isEmpty ? nil : before)
@@ -454,7 +471,8 @@ extension ExpenseFormModel {
         let text = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text != categoryTitle else { return }
         categoryTask?.cancel()
-        guard text.count >= 3 else {
+        let remembered = rememberedCategory(for: text)
+        guard text.count >= 3 || remembered != nil else {
             categoryTitle = nil
             apply(detectedCategory: nil)
             return
@@ -463,16 +481,22 @@ extension ExpenseFormModel {
         categoryTask = Task { [weak self] in
             if delay > .zero { try? await Task.sleep(for: delay) }
             guard !Task.isCancelled else { return }
-            let hint = await suggester.suggest(title: text, merchant: nil)?.category
+            var found = remembered
+            if found == nil { found = await suggester.suggest(title: text, merchant: nil).map { ExpenseCategory($0.category) } }
             guard !Task.isCancelled, let self else { return }
             self.categoryTitle = text
-            let found = hint.map { ExpenseCategory($0) }
             if quietly {
                 self.changeQuietly { self.apply(detectedCategory: found) }
             } else {
                 self.apply(detectedCategory: found)
             }
         }
+    }
+
+    /// The category you chose in To Split last time for the shop with this name, as To Split fills it in. General is no
+    /// finding: an expense nobody gave a category has it too.
+    private func rememberedCategory(for title: String) -> ExpenseCategory? {
+        dependencies.rememberedCategory(title).flatMap { $0 == .general ? nil : $0 }
     }
 
     /// Sets the found category when allowed. When nothing is found, a category the detector set
