@@ -31,7 +31,7 @@ Many bill splitting apps start free, then cap how many expenses you can add in a
 
 ## Why it can stay free
 
-Most apps pay for servers that hold everyone's data. Splt has no server. Your groups live on your iPhone and sync through your own iCloud, and the smart features run on the device. With nothing to run, there's nothing to charge for, and no reason to show ads or sell data.
+Most apps pay for servers that hold everyone's data. Splt has no server. Your groups live on your iPhone and in the iCloud of whoever made them, and the smart features run on the device. With nothing to run, there's nothing to charge for, and no reason to show ads or sell data.
 
 The source code is [public](https://github.com/harrypakhale98/Splt), so you can read how it works.
 

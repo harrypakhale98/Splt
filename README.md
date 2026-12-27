@@ -6,7 +6,7 @@ Split costs with friends and groups on iPhone.
 
 [Get Splt on the App Store](https://apps.apple.com/app/splt-split-bills-expenses/id6832841859). See [splt-app.com](https://splt-app.com/).
 
-Splt is free forever: no daily limit on expenses, no ads, no account and no subscription. Groups sync through your own iCloud, and the smart features run on the device. There is no Splt server.
+Splt is free forever: no daily limit on expenses, no ads, no account and no subscription. Groups sync through iCloud, and the smart features run on the device. There is no Splt server.
 
 <table>
   <tr>
@@ -48,7 +48,7 @@ Splt is free forever: no daily limit on expenses, no ads, no account and no subs
 - Export as CSV, PDF or JSON, import a CSV from another app, and back up to a file you can restore.
 
 **Privacy**
-- No account and no Splt server. Groups sync through your own iCloud.
+- No account and no Splt server. Each group is stored in the iCloud of whoever made it.
 - Smart features run on the device.
 - An optional Face ID lock that also keeps names and amounts out of notifications, Spotlight and widgets.
 
