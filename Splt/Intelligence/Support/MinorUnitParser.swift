@@ -11,8 +11,28 @@ enum MinorUnitParser {
         Currency.minorUnitExponent(for: currencyCode)
     }
 
-    static func minorUnits(from text: String, currencyCode: String) -> Int64? {
-        minorUnits(from: text, fractionDigits: fractionDigits(for: currencyCode))
+    /// Currencies written with a comma for decimals, so a point before three digits can only group thousands.
+    private static let commaDecimals: Set<String> = [
+        "ALL", "AMD", "ANG", "AOA", "ARS", "AWG", "AZN", "BAM", "BGN", "BOB", "BRL", "BYN", "COP", "CRC", "CVE", "CZK", "DKK",
+        "DZD", "EUR", "GEL", "HUF", "IDR", "KGS", "KZT", "LAK", "MAD", "MDL", "MKD", "MZN", "NOK", "PLN", "RON", "RSD", "RUB",
+        "SEK", "SRD", "STN", "TJS", "TMT", "TRY", "UAH", "UYU", "UZS", "VED", "VES"
+    ]
+
+    /// True for one point before exactly three digits in a currency that writes its decimals with a point: "$3.499" is
+    /// a fuel price to one person and 3,499 to another.
+    static func hasUnclearPoint(_ text: String, currencyCode: String) -> Bool {
+        guard fractionDigits(for: currencyCode) == 2, !commaDecimals.contains(currencyCode.uppercased()) else { return false }
+        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count == 2 && !text.contains(",") && parts[1].filter(\.isNumber).count == 3
+    }
+
+    /// Reads an amount a person typed in this currency, with the marks of their region when it is given.
+    /// Nil when what the point means can't be told, in every region.
+    static func minorUnits(from text: String, currencyCode: String, locale: Locale? = nil) -> Int64? {
+        guard !hasUnclearPoint(text, currencyCode: currencyCode) else { return nil }
+        let digits = fractionDigits(for: currencyCode)
+        guard let locale else { return minorUnits(from: text, fractionDigits: digits) }
+        return minorUnits(from: text, fractionDigits: digits, locale: locale)
     }
 
     /// Reads a non-negative amount. Returns nil for anything that is not clearly a number.

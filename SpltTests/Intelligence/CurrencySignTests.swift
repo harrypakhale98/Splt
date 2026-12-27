@@ -220,6 +220,10 @@ struct CurrencySignTests {
             #expect(MinorUnitParser.minorUnits(from: "3.499", fractionDigits: 2, locale: locale) == 349_900)
             #expect(MinorUnitParser.minorUnits(from: "1,234.50", fractionDigits: 2, locale: locale) == 123_450)
             #expect(MinorUnitParser.minorUnits(from: "23.50", fractionDigits: 2, locale: locale) == 2350)
+            #expect(MinorUnitParser.minorUnits(from: "3.499", currencyCode: "EUR", locale: locale) == 349_900)
+            #expect(MinorUnitParser.minorUnits(from: "3.499", currencyCode: "USD", locale: locale) == nil)
+            #expect(MinorUnitParser.minorUnits(from: "1,234.50", currencyCode: "USD", locale: locale) == 123_450)
+            #expect(MinorUnitParser.minorUnits(from: "23.50", currencyCode: "USD", locale: locale) == 2350)
         }
     }
 }

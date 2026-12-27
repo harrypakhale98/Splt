@@ -14,16 +14,26 @@ struct NameResolver: Sendable {
     }
 
     private static let stopWords: Set<String> = [
-        "i", "me", "my", "myself", "we", "us", "our", "you", "he", "she", "they", "them", "it",
-        "and", "or", "the", "a", "an", "with", "for", "on", "at", "to", "of", "in", "by", "from",
+        "i", "me", "my", "myself", "and", "or", "the", "a", "an", "with", "for", "on", "at", "to", "of", "in", "by", "from",
         "also", "both", "each", "all", "everyone", "everybody", "someone", "somebody", "friends",
         "friend", "family", "team", "group", "people", "guys", "others", "other", "paid", "pays",
         "owes", "owe", "split", "equally", "evenly", "less", "more", "extra", "total", "tip", "tax",
         "dinner", "lunch", "breakfast", "today", "tomorrow", "yesterday", "tonight"
     ]
 
+    /// Words for people that never name one: "20 less for him".
+    private static let pronouns: Set<String> = [
+        "he", "him", "his", "himself", "she", "her", "hers", "herself", "they", "them", "their", "theirs", "themselves",
+        "it", "its", "itself", "you", "your", "yours", "yourself", "we", "us", "our", "ours", "ourselves"
+    ]
+
     static func isStopWord(_ word: String) -> Bool {
-        stopWords.contains(word.folded)
+        stopWords.contains(word.folded) || isPronoun(word)
+    }
+
+    /// True for "him" or "they": somebody the note does not name.
+    static func isPronoun(_ word: String) -> Bool {
+        pronouns.contains(word.folded)
     }
 
     /// True for "me", "I", "myself": the person typing, who is never listed as another participant.

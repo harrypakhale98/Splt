@@ -94,7 +94,7 @@ enum QuickAddValidator {
             guard let token = match.group(0, in: text)?.filter({ $0 != " " }) else { continue }
             let isThousands = match.group(named: "k", in: text) != nil
             let number = isThousands ? String(token.dropLast()) : token
-            guard let minor = MinorUnitParser.minorUnits(from: number, fractionDigits: digits, locale: locale) else { continue }
+            guard let minor = MinorUnitParser.minorUnits(from: number, currencyCode: currencyCode, locale: locale) else { continue }
             let (value, overflow) = minor.multipliedReportingOverflow(by: isThousands ? 1000 : 1)
             if !overflow { result.insert(value) }
         }
@@ -102,9 +102,8 @@ enum QuickAddValidator {
     }
 
     private static func amount(_ text: String, currencyCode: String, locale: Locale) -> Int64? {
-        let digits = MinorUnitParser.fractionDigits(for: currencyCode)
         let cleaned = text.trimmingCharacters(in: CharacterSet.letters.union(.symbols).union(.whitespaces))
-        guard let minor = MinorUnitParser.minorUnits(from: cleaned, fractionDigits: digits, locale: locale), minor > 0 else { return nil }
+        guard let minor = MinorUnitParser.minorUnits(from: cleaned, currencyCode: currencyCode, locale: locale), minor > 0 else { return nil }
         return minor
     }
 

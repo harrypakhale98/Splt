@@ -50,7 +50,9 @@ struct RuleBasedQuickAddParser: QuickAddParsing {
         let amount = pass.amountUnclear ? nil : found
 
         var draft = QuickAddDraft()
-        draft.currencyHint = mentions.isUnclear ? nil : amount?.explicitCode ?? mentions.codes.first
+        // "5 CAD $45": which of the two it is in can't be told
+        let isCurrencyUnclear = mentions.isUnclear || pass.hasTwoCurrencies && mentions.codes.count > 1
+        draft.currencyHint = isCurrencyUnclear ? nil : amount?.explicitCode ?? mentions.codes.first
         let code = draft.currencyHint ?? context.defaultCurrencyCode.uppercased()
         if let amount {
             draft.amount = Money(minorUnits: amount.minorUnits, currencyCode: amount.explicitCode ?? code)
@@ -68,8 +70,9 @@ struct RuleBasedQuickAddParser: QuickAddParsing {
             draft.doubts.append(.amount)
         }
         if pass.payer == nil, pass.pronounPaid || QuickAddText.mentionsPaying(pass.text) { draft.doubts.append(.payer) }
-        // "owes" is written, but no share was read from it: no split is better than a wrong one
-        if draft.splitHint == nil || draft.splitHint == .equal, QuickAddText.mentionsOwing(original) {
+        // "owes" is written, but no share was read from it, or a share is nobody's: no split is better than a wrong one
+        let isUnread = (draft.splitHint == nil || draft.splitHint == .equal) && QuickAddText.mentionsOwing(original)
+        if isUnread || pass.hasUnplacedShare(code: code) {
             draft.splitHint = nil
             draft.doubts.append(.debt)
         }
@@ -200,6 +203,8 @@ private struct Pass {
     var adjustments: [Entry] = []
     var exactShares: [Entry] = []
     var debt: Debt?
+    /// A share was written for "him" or "them".
+    var namesNobody = false
     /// "he paid" or "she paid", placed once the people are read.
     var pronounPaid = false
     /// A price per item or a percentage that could not be worked out into a total.
@@ -210,6 +215,8 @@ private struct Pass {
     var splitsInHalf = false
     /// The amount is written so that its currency or its decimals can't be told, so it stays blank.
     var amountUnclear = false
+    /// A code and a sign are written between two numbers.
+    var hasTwoCurrencies = false
     /// What the spaces in the note's numbers were.
     var spaces = ThousandsSpacing.Found()
     /// Numbers that read as a table, a time, a day, a count or a year rather than the price.
@@ -239,9 +246,19 @@ private struct Pass {
         ownCode = context.defaultCurrencyCode
     }
 
-    /// An amount in the note, read with the marks the person's region uses.
+    /// An amount in the note, read with the marks the person's region uses. "2k" is two thousand.
     func minorUnits(_ written: String, code: String) -> Int64? {
-        MinorUnitParser.minorUnits(from: written, fractionDigits: MinorUnitParser.fractionDigits(for: code), locale: locale)
+        guard written.last?.lowercased() == "k" else {
+            return MinorUnitParser.minorUnits(from: written, currencyCode: code, locale: locale)
+        }
+        guard let minor = MinorUnitParser.minorUnits(from: String(written.dropLast()), currencyCode: code, locale: locale) else { return nil }
+        let (scaled, overflow) = minor.multipliedReportingOverflow(by: 1000)
+        return overflow || scaled > MoneyParser.maximumMinorUnits ? nil : scaled
+    }
+
+    /// True when the note gives someone a share, but not clearly who, as in "20 less for him", or how much.
+    func hasUnplacedShare(code: String) -> Bool {
+        namesNobody || !amountUnclear && (adjustments + exactShares).contains { minorUnits($0.amountText, code: code) == nil }
     }
 
     private static let adjustmentPatterns: [TextPattern] = [
@@ -368,6 +385,7 @@ private struct Pass {
         let amountText = (match.group(named: "amt", in: text) ?? "").droppingSign
         blank(match.range)
         guard !NameResolver.refersToWriter(typedName), let name = resolver.plausibleName(typedName) ?? lenientName(typedName) else {
+            if NameResolver.isPronoun(typedName) { namesNobody = true }
             return
         }
         self[keyPath: keyPath].append(Entry(name: name, amountText: amountText, sign: sign))
@@ -611,21 +629,31 @@ private struct Pass {
     private static let months = Set(monthNames.split(separator: "|").map(String.init))
     /// "on March 15", "March 15th", "15 March", and the year after any of them: "March 15, 2025". A number with a
     /// currency after it is a price, not a year, unless another number follows: "Dec 3 2025 USD 45". The day is the
-    /// one before the month when a price with thousands comes after it: "3 Dec 1 200".
+    /// one before the month when a price with thousands or a count comes after it: "3 Dec 1 200", "3 Dec 2 nights".
     private static let datePattern = TextPattern(
         #"(?<![\p{L}\d])(?:on\s+)?(?:(?<m1>"# + monthNames + #")\.?\s+(?<day>\d{1,2})(?:st|nd|rd|th)?"#
-            + "|" + dayFirst(monthGroup: "m2") + #"(?!\s+\d{1,2}(?![\d.,])(?!\s\d{3}(?!\d))))(?![\p{L}\d]|[.,:/]\d)"#
-            + #"(?:\.?,?\s+(?<year>(?:19|20)\d{2})(?![\p{L}\d%]|[.,:/]\d|\s?(?:"# + CurrencyDetector.signPattern + "|(?:"
-            + CurrencyDetector.wordAlternation + #")(?![\p{L}]))(?!"# + startOfPrice + ")))?"
+            + "|" + dayFirst(monthGroup: "m2") + noDayNext + #")(?![\p{L}\d]|[.,:/]\d)"#
+            + #"(?:\.?,?\s+(?<year>"# + writtenYear + "))?"
     )
-    /// "3 Dec", "3rd of December". Not the 4 of "table 4 Dec 3".
+    /// A year, and not a price written with its currency.
+    private static let writtenYear = #"(?:19|20)\d{2}(?![\p{L}\d%]|[.,:/]\d|\s?(?:"# + CurrencyDetector.signPattern + "|(?:"
+        + CurrencyDetector.wordAlternation + #")(?![\p{L}]))(?!"# + startOfPrice + "))"
+    /// After the name of a month: no day of its own follows, as "March 16, 2025" has in "30 March 16, 2025".
+    static let noDayNext = #"(?!\s+\d{1,2}(?![\d.]|,(?!\s?"# + writtenYear + #"))(?!\s(?:\d{3}|0\d)(?!\d))(?!\s?(?:"#
+        + ThousandsSpacing.countedAfter.subtracting(["st", "nd", "rd", "th"]).sorted().joined(separator: "|") + #")(?!\p{L})))"#
+    /// The currency of the number after it, and not of the one before: the "$" of "$30 March 16", not the "€" of
+    /// "45€ 30 March" or "45 HK$ 30 March", nor the code of "45 in EUR 30 March".
+    private static let currencyOfNext = #"(?<!\dk?\s?(?:\p{L}{1,3}|(?-i:US|NT)\s)?)(?<!\bin\s)(?:"# + CurrencyDetector.signPattern
+        + #"|(?<!\p{L})(?!(?:dollars?|bucks?|euros|pounds?|quid|sterling)(?!\p{L}))(?:"# + CurrencyDetector.wordAlternation + #")\.?)\s?"#
+    /// "3 Dec", "3rd of December". Not the 4 of "table 4 Dec 3", and not a price or its cents: "$30.15 March 16".
     static func dayFirst(monthGroup: String) -> String {
-        #"(?<!(?<!\p{L})(?:"# + notMoneyBefore.sorted().joined(separator: "|") + #")\s)(?<first>0?[1-9]|[12]\d|3[01])"#
+        #"(?<!(?<!\p{L})(?:"# + notMoneyBefore.sorted().joined(separator: "|") + #")\s)(?<!\d[.,])(?<!"# + currencyOfNext + #")(?<first>0?[1-9]|[12]\d|3[01])"#
             + #"(?:st|nd|rd|th)?\s+(?:of\s+)?(?<"# + monthGroup + ">" + monthNames + ")"
     }
     /// A number, with or without its sign, right after a currency: the " $45" of "2025 CAD $45".
     private static let startOfPrice = #"\.?\s?(?:"# + CurrencyDetector.signPattern + #"\s?)?\d"#
-    private static let signNext = TextPattern(#"^\s?"# + CurrencyDetector.signPattern + #"(?!\s?\d)"#)
+    /// The sign after a price: "45€".
+    private static let signNext = TextPattern(#"^\s?(?<sign>"# + CurrencyDetector.signPattern + #")(?!\s?\d)"#)
     private static let numberThenPrice = TextPattern(
         #"(?<![\p{L}\d.,:/#$])(?<num>\d+)\s?(?:"# + CurrencyDetector.wordAlternation + #")(?![\p{L}])(?="# + startOfPrice + ")"
     )
@@ -645,8 +673,8 @@ private struct Pass {
     /// Where the note names a day of a month.
     private func datePhrases() -> [NSTextCheckingResult] {
         Self.datePattern.matches(in: text).filter { match in
-            // the 1 of "rent Dec 1 200" may be a part of the price
-            if spaces.hasUnclearDay, match.group(named: "m1", in: text) != nil, let range = Range(match.range, in: text),
+            // the 1 of "rent Dec 1 200" may be a part of the price, unless another price is sure
+            if spaces.isUnclear, spaces.hasUnclearDay, match.group(named: "m1", in: text) != nil, let range = Range(match.range, in: text),
                Self.groupNext.isMatch(in: String(text[range.upperBound...])) { return false }
             let day = match.group(named: "day", in: text) ?? match.group(named: "first", in: text)
             return day.flatMap { Int($0) }.map { (1...31).contains($0) } ?? false
@@ -742,6 +770,18 @@ private struct Pass {
         TextPattern(#"(?<![\d.,])(?<a>PRICE)\s*[x×*]\s*(?<n>\d{1,2})(?![\d.,]|\s*%)"#.replacingOccurrences(of: "PRICE", with: price)),
         TextPattern(#"(?<![\d.,])(?<n>\d{1,2})\s*[x×*]\s*(?<a>PRICE)(?![\d.,])"#.replacingOccurrences(of: "PRICE", with: price))
     ]
+    /// "2 x Rs 500", "500 INR x 2": a count and a price, not worked out here.
+    private static let timesCurrencyPattern = TextPattern(
+        #"(?<n1>\d+(?:[.,]\d+)?)\s*[x×*]\s*(?<c1>"# + CurrencyDetector.wordAlternation + #")\.?\s?(?:"# + CurrencyDetector.signPattern
+            + #"\s?)?(?<a1>\d+(?:[.,'’]\d+)*)|(?<a2>\d+(?:[.,'’]\d+)*)\s?(?<c2>"# + CurrencyDetector.signPattern + "|"
+            + CurrencyDetector.wordAlternation + #")\s*[x×*]\s*(?<n2>\d+)"#
+    )
+    private static let anyTimesPattern = TextPattern(#"(?<!\p{L})[x×*](?!\p{L})"#)
+    private static let totalBefore = TextPattern(#"(?<!\p{L})total(?:\s+(?:is|was|of))?:?\s*$"#)
+    private static let equalsBefore = TextPattern(#"=\s*$"#)
+    private static let addedBetween = TextPattern(#"[+&]|(?<!\p{L})(?:and|plus)(?!\p{L})"#)
+    /// The "k" of "5k" and the "000" of "5 000", after a number.
+    private static let numberGoesOn = TextPattern(#"^(?:k(?!\p{L})|[ .,'’]?\d)"#)
     /// "150 a night", "40 per day".
     private static let perUnitPattern = TextPattern(
         #"(?<![\d.,])(?<a>PRICE)\s*(?:a|an|per|/|each)\s*(?<unit>night|day|week|month|hour)(?![\p{L}])"#
@@ -765,6 +805,13 @@ private struct Pass {
             return FoundAmount(minorUnits: minor, explicitCode: code)
         }
 
+        if let match = Self.timesCurrencyPattern.firstMatch(in: text) {
+            if let (total, range) = writtenTotal(of: match, defaultCode: defaultCode) {
+                return found(total.minorUnits, total.explicitCode, replacing: range)
+            }
+            amountUnsure = true
+            return nil
+        }
         if let match = Self.percentPattern.firstMatch(in: text), let base = money(match.group(named: "a", in: text)),
            let percent = MinorUnitParser.minorUnits(
                from: match.group(named: "pct", in: text) ?? match.group(named: "pct2", in: text) ?? "", fractionDigits: 1
@@ -818,29 +865,201 @@ private struct Pass {
         return nil
     }
 
+    /// The 1000 of "2 x Rs 500 = Rs 1000": a price elsewhere in the note that is the count times the price, or that the
+    /// note calls the total. Not the second price of "2 x Rs 500 and Rs 1000 taxi", nor the 10 of "10 nights 2 x CAD 5".
+    private func writtenTotal(of match: NSTextCheckingResult, defaultCode: String) -> (total: FoundAmount, range: NSRange)? {
+        func group(_ name: String) -> String? {
+            match.group(named: name + "1", in: text) ?? match.group(named: name + "2", in: text)
+        }
+        let code = CurrencyDetector.code(forTokens: [group("c")], defaultCode: defaultCode, own: ownCode) ?? defaultCode
+        // "2 x Rs 5k" and "2 x Rs 5 000" say more than the number read here
+        guard let times = Range(match.range, in: text), !Self.numberGoesOn.isMatch(in: String(text[times.upperBound...])),
+            let count = group("n").flatMap({ Int64($0) }), let price = group("a").flatMap({ minorUnits($0, code: code) }) else { return nil }
+        let (product, overflow) = price.multipliedReportingOverflow(by: count)
+        let isOnlyOne = Self.anyTimesPattern.matches(in: text).count == 1
+        for other in Self.amountPattern.matches(in: text) where NSIntersectionRange(other.range, match.range).length == 0 {
+            guard let whole = Range(other.range, in: text), let number = Range(other.range(withName: "num"), in: text),
+                !Self.numberGoesOn.isMatch(in: String(text[number.upperBound...])), let minor = minorUnits(String(text[number]), code: code)
+            else { continue }
+            let written = CurrencyDetector.code(
+                forTokens: ["sym", "pre", "word"].map { other.group(named: $0, in: text) }, defaultCode: defaultCode, own: ownCode
+            )
+            guard (written ?? code) == code, minor > price, written != nil || mayBePrice(number) && !isLabel(number) else { continue }
+            let before = String(text[..<whole.lowerBound])
+            let between = whole.lowerBound < times.lowerBound ? text[whole.upperBound..<times.lowerBound] : text[times.upperBound..<whole.lowerBound]
+            let isProduct = !overflow && minor == product && isOnlyOne && !Self.addedBetween.isMatch(in: String(between))
+                && (written != nil || Self.equalsBefore.isMatch(in: before) || Int(text[number]).map { $0 >= 100 } == true)
+            if isProduct || Self.totalBefore.isMatch(in: before) {
+                return (FoundAmount(minorUnits: minor, explicitCode: code), other.range)
+            }
+        }
+        return nil
+    }
+
     /// "table 4 Rs 500", "NYE 2026 CAD $500": the currency is the next number's, so a gap goes before it.
     private mutating func setApartNumbersWithoutCurrency() {
         for match in Self.numberThenPrice.matches(in: text).reversed() {
-            guard let range = Range(match.range(withName: "num"), in: text), let number = Int(text[range]) else { continue }
-            let before = text[..<range.lowerBound].reversed().drop { $0 == " " }
-            let word = String(before.prefix { $0.isLetter }.reversed()).lowercased()
-            if Self.notMoneyBefore.contains(word) || ((year - 1)...(year + 1)).contains(number) && !spaces.joined.contains(number)
-                || (word == "at" && (1...12).contains(number)) || (word == "on" && (1...31).contains(number)) {
-                text.insert(contentsOf: Self.gap, at: range.upperBound)
+            guard let range = Range(match.range(withName: "num"), in: text), isLabel(range) else { continue }
+            text.insert(contentsOf: Self.gap, at: range.upperBound)
+        }
+    }
+
+    /// True for the number of a table, a year, an hour or a day, which has no currency.
+    private func isLabel(_ range: Range<String.Index>) -> Bool {
+        guard let number = Int(text[range]) else { return false }
+        let before = text[..<range.lowerBound].reversed().drop { $0 == " " }
+        let word = String(before.prefix { $0.isLetter }.reversed()).lowercased()
+        return Self.notMoneyBefore.contains(word) || ((year - 1)...(year + 1)).contains(number) && !spaces.joined.contains(number)
+            || (word == "at" && (1...12).contains(number)) || (word == "on" && (1...31).contains(number))
+    }
+
+    /// Two numbers with one currency between them, as in "taxi 5 USD 45". Not "20 euros 45", because "euros" only
+    /// ever comes after its number.
+    private static let currencyBetween = TextPattern(
+        #"(?<![\p{L}\d.,:/#-])(?<first>\d+(?:[.,'’]\d+)*k?)\s?(?<currency>"# + CurrencyDetector.signPattern
+            + #"|(?!(?:dollars?|bucks?|euros|pounds?|quid|sterling)(?!\p{L}))(?:"# + CurrencyDetector.wordAlternation
+            + #")\.?)\s?(?<second>\d+(?:[.,'’]\d+)*k?)"#
+    )
+    /// The same with a code and a sign between them: "5 CAD $45" may be two prices, or a count and one.
+    private static let codeAndSignBetween = TextPattern(
+        #"(?<![\p{L}\d.,:/#-])(?<first>\d+(?:[.,'’]\d+)*k?)\s?(?!(?:dollars?|bucks?|euros|pounds?|quid|sterling)(?!\p{L}))(?:"#
+            + CurrencyDetector.wordAlternation + #")\.?\s?"# + CurrencyDetector.signPattern + #"\s?\d"#
+    )
+    /// Signs that are only ever written before their number.
+    private static let signBefore = TextPattern(#"^(?:[£￡₹]|\p{L}+\x20?\$)$"#)
+    /// "552.27" and "1,200" are prices and no count. "12.30" may be a time.
+    private static let surePrice = TextPattern(
+        #"^(?!(?:[01]?\d|2[0-3])[.,][0-5]\d$)\d+(?:[.,'’]\d{3})*[.,]\d{2}$|^\d{1,3}(?:[.,'’]\d{3})+$"#
+    )
+    private static let currencyAtEnd = TextPattern(
+        "(?:" + CurrencyDetector.signPattern + #"|(?<!\p{L})(?:"# + CurrencyDetector.wordAlternation + #")\.?)\s?$"#
+    )
+    private static let currencyAtStart = TextPattern(
+        #"^\s?(?:"# + CurrencyDetector.signPattern + "|(?:" + CurrencyDetector.wordAlternation + #")(?!\p{L}))"#
+    )
+
+    /// "05.12", and "12.03." or "14.32" where the number before is surely a price: a day or a time with a dot.
+    private static let dottedDay = TextPattern(#"^0\d\.\d{2}(?!\d)"#)
+    private static let dottedDayOrTime = TextPattern(
+        #"^(?:(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?!\d{3})|(?:[01]?\d|2[0-3])\.[0-5]\d(?!\d|[.,]\d))"#
+    )
+    private static let hasCents = TextPattern(#"[.,]\d{2}$"#)
+    /// A price with its currency after it, right before a number: "12 EUR 3 beers".
+    private static let priceAtEnd = TextPattern(
+        #"\d\s?(?:"# + CurrencyDetector.signPattern + "|(?:" + CurrencyDetector.wordAlternation + #")(?!\p{L})\.?)[\s¦]*$"#
+    )
+    /// What is counted, where the word doesn't end in "s".
+    private static let countedWords: Set<String> = [
+        "tix", "children", "stück", "stk", "artikel", "karten", "flaschen", "nächte", "tage", "personen",
+        "biljetter", "nätter", "dagar", "personer"
+    ]
+    private static let chargeWords: Set<String> = ["plus", "tips", "fees", "taxes", "extras"]
+
+    /// True for the 3 of "3 beers" and the 1 of "1 bottle", which count something.
+    private static func isCount(_ number: Int, before word: String) -> Bool {
+        guard !word.isEmpty, !fillerWords.contains(word), !chargeWords.contains(word) else { return false }
+        return number == 1 || number < 100 && (word.hasSuffix("s") || countedWords.contains(word))
+    }
+
+    private func isCount(_ number: Range<String.Index>) -> Bool {
+        let word = text[number.upperBound...].drop { $0 == " " }.prefix { $0.isLetter }.lowercased()
+        return Int(text[number]).map { Self.isCount($0, before: word) } == true
+    }
+
+    /// True for a day or a time with a dot after a price: "249,00 SEK 14.32", "45 EUR 03.12". Not the 12.50 of
+    /// "tickets 3 EUR 12.50", where 3 may be how many.
+    private func isDayOrTime(_ second: Range<String.Index>, after first: Range<String.Index>) -> Bool {
+        let written = String(text[second.lowerBound...].prefix(12))
+        if Self.dottedDay.isMatch(in: written) { return true }
+        let price = String(text[first]), whole = Int(price)
+        let word = String(text[..<first.lowerBound].reversed().drop { $0 == " " }.prefix { $0.isLetter }.reversed()).lowercased()
+        let isPrice = whole.map { $0 >= 100 && !couldBeYear($0) && !Self.maybeMoneyBefore.contains(word) }
+            ?? Self.surePrice.isMatch(in: price)
+        // "12.50" may be a time as well, but then the "12.03." after it is still a day
+        let isDay = written.dropFirst(text[second].count).first == "."
+        return (isPrice || isDay && Self.hasCents.isMatch(in: price)) && Self.dottedDayOrTime.isMatch(in: written)
+    }
+
+    /// True when a sign right after a number doesn't say which is the price: "deposit 3€ 84.20".
+    private func isLargerPrice(_ second: Range<String.Index>, than first: Range<String.Index>) -> Bool {
+        guard let one = minorUnits(String(text[first]), code: ownCode), let other = minorUnits(String(text[second]), code: ownCode) else {
+            return false
+        }
+        return other > one && Int(text[second]).map(couldBeYear) != true
+    }
+
+    /// A currency between two numbers belongs to the one it touches: "5USD 45", "5 USD45". Touching both or neither, it
+    /// could be either's, so the amount is unclear, unless one of them can't have it: "table 4 € 20", "12 EUR 3 beers".
+    private mutating func placeCurrenciesBetweenNumbers() {
+        for match in Self.currencyBetween.matches(in: text).reversed() {
+            guard let first = Range(match.range(withName: "first"), in: text), let second = Range(match.range(withName: "second"), in: text),
+                  let currency = Range(match.range(withName: "currency"), in: text),
+                  // "$45 CAD 60": the first number has a currency of its own
+                  !Self.currencyAtEnd.isMatch(in: String(text[..<first.lowerBound].suffix(12))) else { continue }
+            let touchesFirst = currency.lowerBound == first.upperBound, touchesSecond = currency.upperBound == second.lowerBound
+            let isFirstSure = Self.surePrice.isMatch(in: String(text[first])) || Int(text[first]).map(spaces.joined.contains) == true
+            let isSign = text[currency].unicodeScalars.contains { $0.properties.generalCategory == .currencySymbol }
+            // a sign that doesn't touch only the first number may be the second's: "train 508 £ 12.50". Then only a price
+            // with cents has a time after it, and only a larger number has a count after it: "dinner 60 £ 2 pizzas"
+            let isAfterFirst = !isSign || touchesFirst && !touchesSecond
+            let isTime = (isAfterFirst || Self.hasCents.isMatch(in: String(text[first]))) && isDayOrTime(second, after: first)
+            let mayBeSecond = !isAfterFirst && isCount(second) && !isLargerPrice(first, than: second)
+            let isSecondPrice = (mayBePrice(second) || mayBeSecond) && !isTime
+            if touchesSecond && !touchesFirst || isLabel(first)
+                || !touchesFirst && !touchesSecond && Self.signBefore.isMatch(in: String(text[currency]))
+                && mayBePrice(second, evenAYear: true) && !isTime && !Self.dottedDay.isMatch(in: String(text[second.lowerBound...].prefix(12))) {
+                text.insert(contentsOf: Self.gap, at: first.upperBound)
+            } else if !isSecondPrice || isFirstSure && Int(text[second]) != nil
+                || touchesFirst && !touchesSecond && !(isSign && isLargerPrice(second, than: first)) {
+                text.insert(contentsOf: Self.gap, at: currency.upperBound)
+            } else {
+                amountUnclear = true
             }
         }
+        for match in Self.codeAndSignBetween.matches(in: text) {
+            // the first number of "$5 CAD $45" has a currency of its own
+            guard let first = Range(match.range(withName: "first"), in: text),
+                  !Self.currencyAtEnd.isMatch(in: String(text[..<first.lowerBound].suffix(12))) else { continue }
+            amountUnclear = true
+            hasTwoCurrencies = true
+        }
+    }
+
+    /// False for a number that has a currency after it, or that is a count, a time, a percentage or a year.
+    private func mayBePrice(_ number: Range<String.Index>, evenAYear: Bool = false) -> Bool {
+        let after = text[number.upperBound...]
+        let next = after.drop { $0 == " " }
+        if after.first?.isLetter == true || after.first.map({ ":/".contains($0) }) == true || next.first == "%" { return false }
+        // "7-Eleven", but not "500.00-UPI"
+        if after.first == "-", after.dropFirst().first?.isLetter == true, Int(text[number]).map({ $0 < 100 }) == true { return false }
+        let word = next.prefix { $0.isLetter }.lowercased()
+        if Self.notMoneyAfter.contains(word) || Self.currencyAtStart.isMatch(in: String(after)) { return false }
+        if isCount(number) { return false }
+        return evenAYear || !(Int(text[number]).map { ((year - 1)...(year + 1)).contains($0) && !spaces.joined.contains($0) } ?? false)
     }
 
     mutating func takeAmount(defaultCode: String) -> FoundAmount? {
         guard !amountUnsure, !amountUnclear else { return nil }
         setApartNumbersWithoutCurrency()
+        placeCurrenciesBetweenNumbers()
+        guard !amountUnclear else { return nil }
         struct Candidate {
             var range: NSRange
             var found: FoundAmount
+            /// Before it or in a word. A sign after a number is no more than its currency: "dinner 60 tip 5€".
             var hasCurrency: Bool
+            var hasSignAfter: Bool
+            /// True when it could be the year of the expense.
+            var isPastYear: Bool
+            /// True for the 4 of "4 tickets", which could be how many there are.
+            var mayBeCount: Bool
+            /// True for the 25 of "Dec 9 25", which could be its year.
+            var mayBeShortYear: Bool
         }
         var candidates: [Candidate] = []
         var fallbacks: [Candidate] = []
+        // numbers without a currency that can't be read: "1.000" in dollars, and "12.50" in yen
+        var hasUnclearPoint = false, hasUnread = false
         let hasThreeDecimals = MinorUnitParser.fractionDigits(for: defaultCode) == 3
         for match in (hasThreeDecimals ? Self.threeDecimalAmountPattern : Self.amountPattern).matches(in: text) {
             guard let whole = Range(match.range, in: text) else { continue }
@@ -855,8 +1074,9 @@ private struct Pass {
             let isAfterMonth = Self.months.contains(String(preceding.drop { $0 == "." }.prefix { $0.isLetter }.reversed()).lowercased())
             let hasSignBefore = match.group(named: "sym", in: text) != nil || match.group(named: "pre", in: text) != nil
             // "25 000 €", but not the 4 of "table 4 € 20"
-            let hasSignAfter = Self.signNext.isMatch(in: String(text[whole.upperBound...]))
-            let hasMarker = hasSignBefore || currencyWord != nil || hasSignAfter
+            let rest = String(text[whole.upperBound...])
+            let signAfter = Self.signNext.firstMatch(in: rest)
+            let hasMarker = hasSignBefore || currencyWord != nil || signAfter != nil
             // letters stuck to a number make it a measure or a code, unless they name a currency: "5kg", "7-Eleven"
             let after = text[whole.upperBound...]
             // "1200円" is yen
@@ -879,24 +1099,36 @@ private struct Pass {
                 !spaces.joined.contains($0) && (((year - 1)...(year + 1)).contains($0) || (isAfterMonth && couldBeYear($0)))
             } == true
             // "5k race" is a distance. An amount in thousands ends the phrase or meets a small word, as in "2k for rent".
-            let isDistance = isThousands && !hasMarker && !nextWord.isEmpty && !Self.fillerWords.contains(nextWord)
+            let isOwed = debt?.amountText == match.group(0, in: text)
+            let isDistance = isThousands && !hasMarker && !isOwed && !nextWord.isEmpty && !Self.fillerWords.contains(nextWord)
+            let mayBeCount = bare.map { Self.isCount($0, before: nextWord) } == true
+            // the 12 of "3€ 12 beers", and the day of "2,00 € 03.12."
+            let isAfterPrice = !hasMarker && Self.priceAtEnd.isMatch(in: String(text[..<whole.lowerBound].suffix(24)))
+                && (mayBeCount || Self.dottedDay.isMatch(in: String(text[whole.lowerBound...].prefix(12))))
             let isUnlikely = (Self.notMoneyBefore.contains(previousWord) && !hasMarker) || isGlued
-                || isClockOrDay || isCount || isYear || isDistance
+                || isClockOrDay || isCount || isYear || isDistance || isAfterPrice
 
             // a code with a number after it may be that number's: "$45 CAD 60"
             let wordIsNext = hasSignBefore && following.first?.isNumber == true
             let explicit = CurrencyDetector.code(
                 forTokens: [
                     match.group(named: "sym", in: text), match.group(named: "pre", in: text),
-                    wordIsNext ? nil : match.group(named: "word", in: text)
+                    wordIsNext ? nil : match.group(named: "word", in: text), signAfter?.group(named: "sign", in: rest)
                 ],
                 defaultCode: defaultCode, own: ownCode
             ) ?? (isYen ? (after.first == "円" ? "JPY" : "CNY") : nil)
             let code = explicit ?? defaultCode
             guard let numberText = match.group(named: "num", in: text) else { continue }
             guard var minor = minorUnits(numberText, code: code) else {
-                // "12.500" dinars where "." groups thousands is twelve and a half or twelve thousand
-                if !isUnlikely, MinorUnitParser.fractionDigits(for: code) == 3 { amountUnclear = true }
+                guard !isUnlikely else { continue }
+                // "12.500" dinars where "." groups thousands is twelve and a half or twelve thousand, and so is "$12.500"
+                if hasMarker || isYen || MinorUnitParser.fractionDigits(for: code) == 3 {
+                    amountUnclear = true
+                } else if MinorUnitParser.hasUnclearPoint(numberText, currencyCode: code) {
+                    hasUnclearPoint = true
+                } else {
+                    hasUnread = true
+                }
                 continue
             }
             guard minor > 0 else { continue }
@@ -905,10 +1137,16 @@ private struct Pass {
                 guard !overflow else { continue }
                 minor = scaled
             }
+            var range = match.range
+            if let signAfter { range.length += signAfter.range.length }
             let candidate = Candidate(
-                range: match.range,
+                range: range,
                 found: FoundAmount(minorUnits: minor, explicitCode: explicit),
-                hasCurrency: explicit != nil
+                hasCurrency: explicit != nil && (hasSignBefore || currencyWord != nil || isYen),
+                hasSignAfter: signAfter != nil,
+                isPastYear: bare.map(couldBeYear) == true,
+                mayBeCount: mayBeCount,
+                mayBeShortYear: preceding.first == "\u{00A6}" && bare.map { $0 < 100 && couldBeYear(year - year % 100 + $0) } == true
             )
             if isUnlikely {
                 unlikelyAmounts.insert(minor)
@@ -918,14 +1156,32 @@ private struct Pass {
                 candidates.append(candidate)
             }
         }
+        // a price written with its currency is still the one that counts
+        if hasUnclearPoint && !candidates.contains(where: \.hasCurrency) || hasUnread && candidates.isEmpty && fallbacks.isEmpty {
+            amountUnclear = true
+        }
+        // "flight 511 4 tickets": the 4 is no price, and 511 may be the flight, the fare or the price of one ticket
+        if !fallbacks.isEmpty, !candidates.isEmpty, candidates.allSatisfy(\.mayBeCount) { amountUnclear = true }
         guard !amountUnclear else { return nil }
         if candidates.isEmpty { candidates = fallbacks } else { fallbacks.forEach { unlikelyAmounts.insert($0.found.minorUnits) } }
         // A number written with its currency wins. Then the largest of the rest, because a count or a
         // detail is usually smaller than the bill. A number that reads as a day, an hour, a count, a year
         // or a distance is never the price: the amount stays blank rather than wrong.
-        let marked = candidates.filter(\.hasCurrency)
-        let pool = !marked.isEmpty ? marked : candidates
+        // a sign after a number marks it only beside another marked price: "dinner 60€ tip $5"
+        let marked = candidates.contains(where: \.hasCurrency) ? candidates.filter { $0.hasCurrency || $0.hasSignAfter } : []
+        // the 2024 of "hotel 2024 CAD $45"
+        if !marked.isEmpty || candidates.contains(where: \.hasSignAfter) {
+            candidates.filter { $0.isPastYear && !$0.hasCurrency && !$0.hasSignAfter }.forEach { unlikelyAmounts.insert($0.found.minorUnits) }
+        }
+        let pool = marked.isEmpty ? candidates : marked
         guard let chosen = pool.max(by: { $0.found.minorUnits < $1.found.minorUnits }) else { return nil }
+        // "8 beers 2€", "12€ on Dec 9 25", "rent 2020 deposit 300$": the larger number may be how many, or a year. This
+        // year and the ones beside it are already out.
+        if chosen.mayBeCount || chosen.mayBeShortYear || chosen.isPastYear, !chosen.hasCurrency, !chosen.hasSignAfter,
+           pool.contains(where: \.hasSignAfter) {
+            amountUnclear = true
+            return nil
+        }
         var found = chosen.found
         var priceRange = chosen.range
         let rest = Range(chosen.range, in: text).map { String(text[$0.upperBound...]) } ?? ""
@@ -997,9 +1253,13 @@ private enum CentPhrases {
         #"(?<![\p{L}\d.,])(\d+)\s*(dollars?|bucks?|euros?|pounds?|quid|rupees?)\s+(?:and\s+)?(\d{1,2})\s*(?:cents?|pence|paise)(?![\p{L}])"#
     )
     private static let alone = TextPattern(#"(?<![\p{L}\d.,$€£¥₹])(\d+)\s*(cents?|pence|paise)(?![\p{L}])"#)
+    /// The 17 of "25 dollars 17 March", but not of "25 dollars 17 March 16", nor the 20 of "2 pounds 20 April paid".
+    private static let dayOfMonth = #"(?:0[1-9]|[12]\d|3[01])(?:(?:st|nd|rd|th)(?!\p{L})|\s+(?:of\s+)?(?:"# + Pass.monthNames
+        + #")(?!\p{L}|\s+(?:paid|covered|treated|owes?)(?!\p{L}))"# + Pass.noDayNext + ")"
     /// "3 pounds 50", "2 dollars 40": the pence or cents follow without their word.
     private static let wholeThenCents = TextPattern(
-        #"(?<![\p{L}\d.,])(\d+)\s*(dollars?|bucks?|euros?|pounds?|quid)\s+(?:and\s+)?(\d{2})(?![\d.,%]|\s*(?:cents?|pence|paise|people|persons?|pax|items?|days?|nights?|hours?|each|x)(?![\p{L}]))"#
+        #"(?<![\p{L}\d.,])(\d+)\s*(dollars?|bucks?|euros?|pounds?|quid)\s+(?:and\s+)?(?!"# + dayOfMonth
+            + #")(\d{2})(?![\d.,%]|[:/]\d|\s*(?:cents?|pence|paise|people|persons?|pax|items?|days?|nights?|hours?|each|x)(?![\p{L}]))"#
     )
     /// "80p" is 80 pence.
     private static let gluedPence = TextPattern(#"(?<![\p{L}\d.,$€£¥₹])(\d{1,2})p(?![\p{L}\d])"#)
@@ -1080,8 +1340,9 @@ enum ThousandsSpacing {
                 + #")(?:[.,]\d{1,3})?)(?![\d:/%]|[.,]\d)(?: ?(?<back>"# + currency + #"|[円元])(?![\p{L}]))?"#
         )
     }
-    private static let inThrees = spaced(threes)
     private static let inThreesOrLakhs = spaced(threes + "|" + lakhs)
+    /// Where thousands have spaces, "3 12 500 000 kr" is a day and a price, and no lakhs.
+    private static let inThreesOrLoneLakhs = spaced(threes + "|" + lakhs + #"(?! \d{3}(?!\d))"#)
     /// A number with its currency, anywhere in the note, as the amount pass prefers one.
     private static let priced = TextPattern(
         #"(?<![\p{L}'’])(?:"# + currency + #")\.? ?\d|\d ?(?:"# + CurrencyDetector.wordAlternation + #"|[円元])(?![\p{L}])"#
@@ -1096,8 +1357,6 @@ enum ThousandsSpacing {
     )
     /// "3 Dec 1 200": the month has its day already.
     private static let dateBefore = TextPattern(#"(?<![\p{L}\d.,:/#-])"# + Pass.dayFirst(monthGroup: "month") + #"\.?\s+$"#)
-    /// "rent for Dec 1 200" is as likely the rent for December.
-    private static let wholeMonthBefore = TextPattern(#"(?<!\p{L})(?:for|in|of|by|and) (?:"# + Pass.monthNames + #")\.?\s+$"#)
     /// An hour, a day or a count of people comes after these: "dinner at 8 120.50", "hotel for 2 500 €".
     private static let countBefore = TextPattern(#"(?<!\p{L})(?:at|on|for) $"#)
     /// Only a price comes after these.
@@ -1112,7 +1371,7 @@ enum ThousandsSpacing {
     )
     /// Words for what was counted or measured, which leave the digits before them out of the price. The others in
     /// `notMoneyAfter` go on with it: "Rs 2 500 of fruit", "Rs 1 200 x 3".
-    private static let countedAfter = Pass.notMoneyAfter.subtracting([
+    static let countedAfter = Pass.notMoneyAfter.subtracting([
         "of", "x", "lakh", "lakhs", "lac", "lacs", "crore", "crores", "cr", "万", "億", "千"
     ])
     /// Measures, which always take the number before them: "Rs 120 500 ml" is 120 for half a litre.
@@ -1145,7 +1404,7 @@ enum ThousandsSpacing {
             separator.unicodeScalars.allSatisfy { CharacterSet.whitespaces.contains($0) }
         } ?? false
         var mayBeUnclear = false
-        for match in (groupsWithSpaces ? inThrees : inThreesOrLakhs).matches(in: result).reversed() {
+        for match in (groupsWithSpaces ? inThreesOrLoneLakhs : inThreesOrLakhs).matches(in: result).reversed() {
             guard let range = Range(match.range(withName: "number"), in: result) else { continue }
             let hasCurrency = match.group(named: "front", in: result) ?? match.group(named: "back", in: result) != nil
             switch reading(match, in: result, groupsWithSpaces: groupsWithSpaces) {
@@ -1181,6 +1440,13 @@ enum ThousandsSpacing {
         // no price or count is written "000" or "050", so it belongs to the number before it
         let isRound = groups.dropFirst().contains { $0.first == "0" }
         let isCounted = back == nil && !isRound && !groupsWithSpaces && countedAfter.contains(nextWord)
+        let isLakhs = groups.count > 2 && groups[1].count == 2
+        let isRupees = [front, back].compactMap { $0.flatMap { CurrencyDetector.code(forToken: $0, defaultCode: "INR") } }
+            .contains(where: lakhCurrencies.contains)
+        // where thousands have spaces, "tickets 2 25 000 kr" is two and 25,000: only rupees go in lakhs
+        if isLakhs, groupsWithSpaces, !isRupees {
+            return front == nil && groups.count == 3 && groups[1].first != "0" ? .wholeAfterFirst : .unclear
+        }
         // "Rs 500 200 tip" is two prices
         let isTwoPrices = groups.count == 2 && groups[0].count == 3 && back == nil && !isRound && !hasDecimals && !groupsWithSpaces
         if let front {
@@ -1192,19 +1458,21 @@ enum ThousandsSpacing {
             let isAddress = streetAfter.isMatch(in: String(text[whole.upperBound...]))
             return isCounted || isTwoPrices || isAddress ? .unclear : .whole
         }
-        let isLakhs = groups.count > 2 && groups[1].count == 2
+        // no number starts with "00", so this is one: "2 00 000 INR"
+        if isLakhs, isRupees, groups[1].first == "0" { return .whole }
         let mayBeDay = Int(groups[0]).map { mayBeDay($0, after: before) } == true
         if mayBeDay || numberedBefore.isMatch(in: before) {
             let unclear = mayBeDay ? Reading.unclearDay : .unclear
             if groups.count > 2 {
                 // the price after the day or the table has spaces of its own, but "Dec 1 25 000 INR" may be a lakh
-                let isRupees = back.flatMap { CurrencyDetector.code(forToken: $0, defaultCode: "INR") }.map(lakhCurrencies.contains) == true
                 return isLakhs && !isRupees && (back != nil || hasDecimals) ? .wholeAfterFirst : unclear
             }
             if !isRound {
-                // where thousands have spaces, "Dec 12 500 kr" is as likely 12,500; and "room 1 200 €" is everywhere
-                let isPrice = groupsWithSpaces || (mayBeDay ? wholeMonthBefore.isMatch(in: before) : back != nil)
-                return isPrice ? unclear : .apart
+                // "Dec 3 100 guests" is a day and a count
+                if isCounted { return .apart }
+                // "Dec 12 500 kr" and "room 1 200 €" are as likely 12,500 and 1,200. "table 4 249" is only where
+                // thousands have spaces.
+                return mayBeDay || groupsWithSpaces || back != nil ? unclear : .apart
             }
         }
         // "tickets 2 25 000" may be two for 25,000
@@ -1252,7 +1520,7 @@ private extension String {
     /// Fills the NAME and AMT placeholders used by the phrase patterns above.
     func replacingPlaceholders() -> String {
         replacingOccurrences(of: "NAME", with: #"[\p{L}][\p{L}\p{M}'’-]*"#)
-            .replacingOccurrences(of: "AMT", with: CurrencyDetector.signPattern + #"?\s?\d+(?:[.,]\d+)*(?!\d|[.,]\d| \d{3}(?!\d))"#)
+            .replacingOccurrences(of: "AMT", with: CurrencyDetector.signPattern + #"?\s?\d+(?:[.,]\d+)*(?:k(?![\p{L}\d]))?(?!\d|[.,]\d| \d{3}(?!\d)|k\d)"#)
     }
 
     /// An amount without the sign before it: "20" for "HK$20".

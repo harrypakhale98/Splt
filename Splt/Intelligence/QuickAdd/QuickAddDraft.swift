@@ -84,6 +84,11 @@ struct QuickAddDraft: Equatable, Sendable {
         return nil
     }
 
+    /// True when the note gives a price that can't be read for sure, so the amount is blank on purpose.
+    var leavesAmountBlank: Bool {
+        amount == nil && (doubts.contains(.amount) || doubts.contains(.unclearAmount))
+    }
+
     var isEmpty: Bool {
         title.isEmpty && amount == nil && participantNames.isEmpty && payer == nil && splitHint == nil && doubts.isEmpty
     }
@@ -104,12 +109,12 @@ struct QuickAddContext: Sendable {
 
     init(
         candidateNames: [String] = [], defaultCurrencyCode: String = "USD",
-        year: Int = Calendar(identifier: .gregorian).component(.year, from: Date()),
+        year: Int? = nil,
         locale: Locale = .current, now: Date = Date(), calendar: Calendar = .current
     ) {
         self.candidateNames = candidateNames
         self.defaultCurrencyCode = defaultCurrencyCode
-        self.year = year
+        self.year = year ?? Calendar(identifier: .gregorian).component(.year, from: now)
         self.locale = locale
         self.now = now
         self.calendar = calendar

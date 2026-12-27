@@ -15,10 +15,7 @@ extension RuleBasedQuickAddParser {
         let draft = parseNow(text, context: context)
         if Self.writerPaidPattern.isMatch(in: QuickAddText.normalized(text, locale: context.locale)) { return draft }
         guard !Self.readsAsBankWording(text) else { return nil }
-        let resolver = NameResolver(candidates: context.candidateNames)
-        func isMember(_ name: String) -> Bool {
-            resolver.matchingCandidate(for: name) != nil || resolver.fitsSeveral(name)
-        }
+        func isMember(_ name: String) -> Bool { Self.isMember(name, context: context) }
         let shares: [QuickAddShare] = switch draft.splitHint {
         case .adjustments(let shares), .exactAmounts(let shares): shares
         case .equal, nil: []
@@ -28,6 +25,31 @@ extension RuleBasedQuickAddParser {
             || shares.contains { isMember($0.name) }
         return namesMember || draft.splitHint == .equal ? draft : nil
     }
+
+    private static func isMember(_ name: String, context: QuickAddContext) -> Bool {
+        let resolver = NameResolver(candidates: context.candidateNames)
+        return resolver.matchingCandidate(for: name) != nil || resolver.fitsSeveral(name)
+    }
+
+    /// True for a note in a person's own words, where a price quick add can't read is in doubt. A bank or a shop
+    /// writes other numbers beside a price that is sure: "1% cashback", "your balance is $1.204", a card's number.
+    /// With such a word, or over several lines, it is a person's when it names who in the group paid.
+    func readsAsOwnWords(_ text: String, context: QuickAddContext) -> Bool {
+        if Self.toSomeonePattern.isMatch(in: text) { return false }
+        func namesPayer(_ line: String) -> Bool {
+            parseNow(line, context: context).payerName.map { Self.isMember($0, context: context) } == true
+        }
+        let hasBankWord = Self.bankWordingPattern.isMatch(in: text)
+        let lines = text.split(whereSeparator: \.isNewline).map(String.init)
+        if lines.count < 2, namesPayer(text) { return true }
+        if text.contains("%"), !Self.addedPercentPattern.isMatch(in: text) { return false }
+        guard lines.count < 2 || !hasBankWord else { return false }
+        return lines.count < 2 && !hasBankWord || lines.contains { Self.writerPaidPattern.isMatch(in: $0) || namesPayer($0) }
+    }
+
+    private static let toSomeonePattern = TextPattern(#"\byour?\b"#)
+    /// "with 18%", "+ 10%": added to the price by the person splitting it.
+    private static let addedPercentPattern = TextPattern(#"(?:\+|\b(?:with|plus))\s*(?:a\s+)?\d{1,2}(?:[.,]\d+)?\s*%"#)
 
     /// "I paid", "I covered it", "paid by me", "my treat". Never "Paid $12 at", which is how bank texts begin.
     private static let writerPaidPattern = TextPattern(

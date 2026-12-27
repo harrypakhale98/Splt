@@ -13,6 +13,22 @@ struct MinorUnitParserTests {
         #expect(MinorUnitParser.minorUnits(from: text, fractionDigits: 2) == expected)
     }
 
+    /// "$3.499" is a fuel price or 3,499, so it is neither. Where decimals have a comma, the point can only group.
+    @Test func aPointBeforeThreeDigitsIsReadOnlyWhereItGroupsThousands() {
+        for code in ["USD", "GBP", "INR", "CAD", "CHF", "MXN"] {
+            #expect(MinorUnitParser.minorUnits(from: "3.499", currencyCode: code) == nil, "\(code)")
+            #expect(MinorUnitParser.minorUnits(from: "1.000", currencyCode: code) == nil, "\(code)")
+            #expect(MinorUnitParser.minorUnits(from: "3,499", currencyCode: code) == 349_900, "\(code)")
+            #expect(MinorUnitParser.minorUnits(from: "3.49", currencyCode: code) == 349, "\(code)")
+            #expect(MinorUnitParser.minorUnits(from: "1.234.567", currencyCode: code) == 123_456_700, "\(code)")
+        }
+        for code in ["EUR", "BRL", "SEK", "TRY", "IDR"] {
+            #expect(MinorUnitParser.minorUnits(from: "3.499", currencyCode: code) == 349_900, "\(code)")
+        }
+        #expect(MinorUnitParser.minorUnits(from: "3.499", currencyCode: "JPY") == 3499)
+        #expect(MinorUnitParser.minorUnits(from: "3.499", currencyCode: "KWD") == 3499)
+    }
+
     @Test func zeroDigitCurrencyTreatsSeparatorsAsGrouping() {
         #expect(MinorUnitParser.minorUnits(from: "1,200", fractionDigits: 0) == 1200)
         #expect(MinorUnitParser.minorUnits(from: "1200", fractionDigits: 0) == 1200)

@@ -49,11 +49,11 @@ extension ExpenseFormModel {
     }
 
     /// Fills the form from pasted text. A bank text or receipt gives the shop, the amount and the day; anything
-    /// else is read like a typed description, and so is a payment that says who shares it.
+    /// else is read like a typed description, and so is a payment that says who shares it or not clearly how much.
     func fill(fromPasted text: String, onlyIfTitleIs expected: String? = nil) async {
         let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.longestNote))
         let payment = PaymentTextParser.parse(trimmed, localCurrency: currencyCode, now: dependencies.now())
-        if let payment, !saysWhoShares(trimmed, paid: payment) {
+        if let payment, !isDescription(trimmed, paid: payment) {
             let before = FillState(self)
             // a payment typed into the title is the person's own description, not pasted text
             let typed = expected != nil
@@ -83,10 +83,19 @@ extension ExpenseFormModel {
     /// "Lunch $40, Priya paid" reads as a payment too, but it says who shares the cost, so it is a description.
     /// In a person's own words the description wins when it finds an amount, even one it works out, as "$20 each"
     /// does. Beside a bank's words, only when both readers find the same number, so a receipt keeps its total.
-    private func saysWhoShares(_ text: String, paid payment: ParsedPaymentText) -> Bool {
+    ///
+    /// "Sam paid 2 x Rs 500" is one too: the description leaves the amount blank because it can't tell the total, and
+    /// the payment reader would fill in 500. A bank text's other numbers are no such doubt.
+    private func isDescription(_ text: String, paid payment: ParsedPaymentText) -> Bool {
         let others = members.filter { $0.id != me?.id }.map(\.name)
         let context = QuickAddContext(candidateNames: others, defaultCurrencyCode: currencyCode, locale: locale, now: dependencies.now())
-        guard let note = RuleBasedQuickAddParser().sharingReading(text, context: context) else { return false }
+        let rules = RuleBasedQuickAddParser()
+        let note = rules.sharingReading(text, context: context)
+        if (note ?? rules.parseNow(text, context: context)).leavesAmountBlank {
+            if note != nil, !text.contains(where: \.isNewline) { return true }
+            return rules.readsAsOwnWords(text, context: context)
+        }
+        guard let note else { return false }
         guard RuleBasedQuickAddParser.readsAsBankWording(text) else { return note.amount != nil }
         return note.amount.map { Self.sameNumber($0, payment.amount) } == true
     }

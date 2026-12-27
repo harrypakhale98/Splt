@@ -199,9 +199,6 @@ struct QuickAddAccuracyTests {
     }
 
     @Test func aDayATableOrATimeIsNotJoinedToThePrice() {
-        let hotel = parse("hotel Dec 3 249 €")
-        #expect(hotel.amount == Money(minorUnits: 24_900, currencyCode: "EUR"))
-        #expect(hotel.date == day(2026, 12, 3))
         #expect(parse("dinner table 4 249").amount == usd(24_900))
         #expect(parse("dinner 8:30 500 €").amount == Money(minorUnits: 50_000, currencyCode: "EUR"))
         #expect(parse("cola 9 for 2 500 ml bottles").amount == usd(900))
@@ -210,6 +207,13 @@ struct QuickAddAccuracyTests {
         let table = parse("dinner table 4 Rs 2 500")
         #expect(table.amount == Money(minorUnits: 250_000, currencyCode: "INR") && table.title == "Dinner table 4")
         #expect(parse("NYE 2026 Rs 2 500").amount == Money(minorUnits: 250_000, currencyCode: "INR"))
+        // a day and a count
+        let party = parse("party Dec 3 100 guests 500")
+        #expect(party.amount == usd(50_000) && party.date == day(2026, 12, 3))
+        // no single number is written like these
+        #expect(parse("hotel Dec 3 2025 249").amount == usd(24_900))
+        #expect(parse("hotel Dec 3, 249 €").amount == Money(minorUnits: 24_900, currencyCode: "EUR"))
+        #expect(parse("hotel Dec 3 €249").amount == Money(minorUnits: 24_900, currencyCode: "EUR"))
     }
 
     @Test func aSpacedPriceAfterAFullDateIsWhole() {
@@ -245,9 +249,14 @@ struct QuickAddAccuracyTests {
 
     @Test func aDayAndAPriceOrAPriceWithThousandsIsLeftBlank() {
         let swedish = context(currency: "SEK", locale: "sv_SE")
+        let german = context(currency: "EUR", locale: "de_DE")
         for (text, region) in [
+            // a day and a price, or one price, in every region
+            ("rent Dec 1 200 €", context()), ("hotel Dec 3 249 €", context()), ("lunch Dec 3 249", context()),
+            ("hotel Dec 3 249.50 €", context()), ("hotel Dec 3 249 €", german), ("rent Dec 1 200 €", swedish),
+            ("rent Dec 12 500 kr", swedish), ("rent Dec 1 200", swedish),
             // spaces between the thousands are how prices are written there
-            ("rent Dec 1 200 €", swedish), ("rent Dec 12 500 kr", swedish), ("rent Dec 1 200", swedish), ("table 4 249", swedish),
+            ("table 4 249", swedish),
             ("rent for Dec 1 200 €", context()), ("rent Dec 3 250 000 yen", context()),
             ("room 1 200 euros", context()), ("dinner at table 4 249 €", context())
         ] {
@@ -259,6 +268,316 @@ struct QuickAddAccuracyTests {
         // here the day is written before the month
         let hotel = parse("hotel 3 Dec 1 200")
         #expect(hotel.amount == nil && hotel.doubts == [.unclearAmount] && hotel.date == day(2026, 12, 3))
+    }
+
+    @Test func lakhsAreReadWholeWhereThousandsHaveSpaces() {
+        for region in [context(currency: "EUR", locale: "fr_FR"), context(currency: "SEK", locale: "sv_SE"), context()] {
+            for text in ["hotel INR 2 00 000", "hotel 2 00 000 INR", "hotel 3 Dec 2 00 000 INR"] {
+                let draft = parse(text, region)
+                #expect(draft.amount == Money(minorUnits: 20_000_000, currencyCode: "INR"), "\(text)")
+                #expect(draft.title == "Hotel" && draft.doubts.isEmpty, "\(text)")
+            }
+            #expect(parse("hotel 3 Dec 2 00 000 INR", region).date == day(2026, 12, 3))
+        }
+        let swedish = context(currency: "SEK", locale: "sv_SE")
+        // no other currency goes in lakhs
+        for text in ["hotel 2 00 000", "hotel kr 2 25 000"] {
+            let draft = parse(text, swedish)
+            #expect(draft.amount == nil && draft.doubts == [.unclearAmount], "\(text)")
+        }
+        // a count or a day, and then thousands
+        #expect(parse("tickets 2 25 000 kr", swedish).amount == Money(minorUnits: 2_500_000, currencyCode: "SEK"))
+        #expect(parse("hotel Dec 3 12 500", swedish).amount == Money(minorUnits: 1_250_000, currencyCode: "SEK"))
+        #expect(parse("hotel Dec 3 12 500 000", swedish).amount == Money(minorUnits: 1_250_000_000, currencyCode: "SEK"))
+    }
+
+    // MARK: Two numbers or one that can't be told
+
+    @Test func aPointBeforeThreeDigitsIsLeftBlankWhereItIsTheDecimalMark() {
+        let german = context(currency: "EUR", locale: "de_DE")
+        for (text, region) in [
+            ("hotel $3.499", context()), ("hotel 1.000", context()), ("hotel £3.499", context(currency: "GBP", locale: "en_GB")),
+            ("hotel $3.499", german), ("gas $3.499 a gallon, total $45.00", context()), ("hotel 1.200, taxi 45", context())
+        ] {
+            let draft = parse(text, region)
+            #expect(draft.amount == nil && draft.doubts == [.unclearAmount], "\(text)")
+        }
+        #expect(parse("Miete 1.200", german).amount == Money(minorUnits: 120_000, currencyCode: "EUR"))
+        #expect(parse("hotel €3.499").amount == Money(minorUnits: 349_900, currencyCode: "EUR"))
+        // a share that can't be read is no share, and is said
+        let less = parse("dinner 60 with Sam, Sam pays 1.000 less")
+        #expect(less.amount == usd(6000) && less.splitHint == nil && less.doubts == [.debt])
+    }
+
+    @Test func aCurrencyBetweenTwoNumbersIsLeftBlankUnlessItIsClearlyOnes() {
+        for text in [
+            "taxi 5 USD 45", "taxi 5 € 45", "taxi 5€45", "taxi 5€ 45", "tickets 3 Rs. 500", "taxi 12.30 EUR 45", "tickets 3 EUR 12.50"
+        ] {
+            let draft = parse(text)
+            #expect(draft.amount == nil && draft.doubts == [.unclearAmount], "\(text)")
+        }
+        for (text, minorUnits, code) in [
+            // it touches one of them
+            ("taxi 5 USD45", 4500, "USD"), ("taxi 5USD 45", 500, "USD"), ("taxi 5 €45", 4500, "EUR"),
+            // the other is a count, a year or a table
+            ("dinner 60 USD 4 people", 6000, "USD"), ("dinner 60 € 2026", 6000, "EUR"), ("dinner 60 USD 3 Dec", 6000, "USD"),
+            ("table 4 € 20", 2000, "EUR"), ("table 4 USD 20", 2000, "USD"),
+            // no count has cents
+            ("hotel 552.27 EUR 2 rooms", 55_227, "EUR"),
+            // these are written on one side only
+            ("dinner 20 euros 2 pizzas", 2000, "EUR"), ("tickets 5 £ 45", 4500, "GBP"), ("pizza for 4 HK$ 2027", 202_700, "HKD")
+        ] as [(String, Int64, String)] {
+            let draft = parse(text)
+            #expect(draft.amount == Money(minorUnits: minorUnits, currencyCode: code) && draft.doubts.isEmpty, "\(text)")
+        }
+    }
+
+    @Test func aCountTimesAPriceInACurrencyWordIsLeftBlank() {
+        for text in ["2 x Rs 500", "tickets 2 x EUR 500", "500 INR x 2", "500€ x 2"] {
+            let draft = parse(text)
+            #expect(draft.amount == nil && draft.doubts == [.amount], "\(text)")
+        }
+        #expect(parse("2 x $500").amount == usd(100_000))
+        #expect(parse("Rs 500 x 2").amount == Money(minorUnits: 100_000, currencyCode: "INR"))
+    }
+
+    @Test func aNumberWithItsSignAfterItIsThePriceAndNotTheYearBeforeIt() async {
+        for year in 2025...2027 {
+            let draft = parse("hotel \(year) 45€")
+            #expect(draft.amount == Money(minorUnits: 4500, currencyCode: "EUR"), "\(year)")
+            #expect(draft.title == "Hotel \(year)" && draft.doubts.isEmpty, "\(year)")
+        }
+        #expect(parse("tacos 9€ each with Sam").amount == Money(minorUnits: 1800, currencyCode: "EUR"))
+        // the model can't pick the year either
+        var reading = QuickAddReading()
+        reading.amount = "2026"
+        reading.currency = "EUR"
+        let smart = SmartQuickAddParser(reader: FixedReader(reading: reading), categories: StubSuggester(result: nil))
+        #expect(await smart.parse("hotel 2026 45€", context: context()).amount == Money(minorUnits: 4500, currencyCode: "EUR"))
+    }
+
+    /// Only this year and the ones beside it are surely no price. An older one may be either, so nothing is filled.
+    @Test func anOlderYearBesideASmallerPriceIsLeftBlank() {
+        for text in ["rent 2020 deposit 300$", "laptop 2019 warranty 99€", "hotel 2024 45€"] {
+            let draft = parse(text)
+            #expect(draft.amount == nil && draft.doubts == [.unclearAmount], "\(text)")
+        }
+        // the years are counted from the day of the note
+        let later = QuickAddContext(
+            candidateNames: [], defaultCurrencyCode: "EUR", locale: Locale(identifier: "en_US"), now: day(2031, 6, 1), calendar: calendar
+        )
+        #expect(later.year == 2031)
+        #expect(parse("hotel 2032 45€", later).amount == Money(minorUnits: 4500, currencyCode: "EUR"))
+        #expect(parse("hotel 2026 45€", later).amount == nil)
+    }
+
+    @Test func aSignAfterANumberDoesNotBeatALargerOneThatIsNoYear() {
+        let german = context(currency: "EUR", locale: "de_DE")
+        for (text, minorUnits, code, region) in [
+            // a tip or a deposit beside the price
+            ("dinner 60 tip 5€", 6000, "EUR", context()), ("Einkauf 84,20 Pfand 3€", 8420, "EUR", german),
+            ("hotel 240 parking 20 €", 24_000, "EUR", context()), ("rent 1200 deposit 300$", 120_000, "USD", context()),
+            ("hotel 240 2 nights 120€ each", 24_000, "EUR", context()),
+            // a year, and a count right after the price
+            ("hotel 2026 45€", 4500, "EUR", context()), ("beer 3€ 12 beers", 300, "EUR", context()),
+            // the price itself
+            ("laptop 2019€", 201_900, "EUR", context()), ("laptop 2019 € case 45", 201_900, "EUR", context()),
+            // beside another price with its sign
+            ("dinner 60€ tip $5", 6000, "EUR", context()), ("dinner 60$ tip $5", 6000, "USD", context())
+        ] as [(String, Int64, String, QuickAddContext)] {
+            let draft = parse(text, region)
+            #expect(draft.amount == Money(minorUnits: minorUnits, currencyCode: code) && draft.doubts.isEmpty, "\(text)")
+        }
+        // 1.500 pounds can't be read, and a tip is not the price; the larger number may be how many, or a year
+        for text in ["deposit 3€ 84.20", "hotel 1.500 tip 5£", "lunch 8 beers 2€", "lunch 45 drinks 8€", "lunch 12€ on Dec 9 25"] {
+            #expect(parse(text).amount == nil && parse(text).doubts == [.unclearAmount], "\(text)")
+        }
+    }
+
+    @Test func aTimeOrADateAfterThePriceIsNoPrice() {
+        let german = context(currency: "EUR", locale: "de_DE")
+        for (text, minorUnits, code, region) in [
+            ("Paid 249,00 SEK 14.32 ICA Maxi", 24_900, "SEK", context(currency: "SEK", locale: "sv_SE")),
+            ("Paid 249 kr 14.32 ICA", 24_900, "SEK", context()), ("Paid 45.50 CHF 12.03. Migros", 4550, "CHF", context()),
+            ("Spent 500.00 INR 05.12 at Swiggy", 50_000, "INR", context(currency: "INR", locale: "en_IN")),
+            ("Kartenzahlung 45,00 EUR 03.12. REWE", 4500, "EUR", german), ("Kartenzahlung 45,00 EUR 03.12.2026 REWE", 4500, "EUR", german),
+            ("REWE 45,00 € 03.12. 14:32", 4500, "EUR", german), ("REWE 2,00 € 03.12.", 200, "EUR", german)
+        ] as [(String, Int64, String, QuickAddContext)] {
+            let draft = parse(text, region)
+            #expect(draft.amount == Money(minorUnits: minorUnits, currencyCode: code) && draft.doubts.isEmpty, "\(text)")
+        }
+    }
+
+    /// With a space on both sides the sign may be the next number's, even when that looks like a time or a count.
+    @Test func aSignBetweenTwoNumbersIsNotTakenFromAPriceThatLooksLikeATime() {
+        for (text, minorUnits, code, title) in [
+            ("train 508 £ 12.50", 1250, "GBP", "Train 508"), ("tram 112 HK$ 2.40", 240, "HKD", "Tram 112"),
+            ("Office 365 US$ 6.00", 600, "USD", "Office 365"), ("dinner 60 HK$ 2 pizzas", 6000, "HKD", "Dinner 2 pizzas"),
+            ("dinner 60 £ 2 pizzas", 6000, "GBP", "Dinner 2 pizzas")
+        ] as [(String, Int64, String, String)] {
+            let draft = parse(text)
+            #expect(draft.amount == Money(minorUnits: minorUnits, currencyCode: code) && draft.doubts.isEmpty, "\(text)")
+            #expect(draft.title == title, "\(text)")
+        }
+        for text in [
+            "cinema 2 £ 24 tickets", "cinema 2 € 24 tickets", "train 508 € 12.50", "train 508 $ 12.50", "train 508£12.50",
+            // a day, which is no price either
+            "Tesco 45 £ 03.12"
+        ] {
+            let draft = parse(text)
+            #expect(draft.amount == nil && draft.doubts == [.unclearAmount], "\(text)")
+        }
+    }
+
+    @Test func aCountAfterThePriceIsNoPrice() {
+        for (text, minorUnits, code) in [
+            ("beer 12 EUR 3 beers", 1200, "EUR"), ("beer 12 € 3 beers", 1200, "EUR"), ("concert 94 kr 2 tickets", 9400, "SEK"),
+            ("coffee 4.50 EUR 2 cups", 450, "EUR"), ("dinner 45 EUR 1 bottle of wine", 4500, "EUR"),
+            ("hotel 300 EUR 2 rooms 3 nights", 30_000, "EUR"), ("snacks 45 USD 7-Eleven", 4500, "USD"),
+            ("dinner 20 $ 2 pizzas", 2000, "USD"), ("dinner 60 HK$ 2 pizzas", 6000, "HKD"), ("bio 94 kr 2 biljetter", 9400, "SEK"), ("Bier 12 EUR 3 Stück", 1200, "EUR")
+        ] as [(String, Int64, String)] {
+            let draft = parse(text)
+            #expect(draft.amount == Money(minorUnits: minorUnits, currencyCode: code) && draft.doubts.isEmpty, "\(text)")
+        }
+        // a tip is a price
+        #expect(parse("dinner 60 EUR 15 tip").doubts == [.unclearAmount])
+    }
+
+    @Test func aCountTimesAPriceIsReadWhenItsTotalIsWritten() {
+        for (text, minorUnits) in [
+            ("tickets 2 x Rs 500 = Rs 1000", 100_000), ("Paid Rs 1,000 for 2 x Rs 500 tickets", 100_000), ("tickets 2 x Rs 500 = 1000", 100_000),
+            ("tickets 500 INR x 2, total 1000 INR", 100_000), ("3 x Rs 500, total Rs 1650", 165_000)
+        ] as [(String, Int64)] {
+            let draft = parse(text)
+            #expect(draft.amount == Money(minorUnits: minorUnits, currencyCode: "INR") && draft.doubts.isEmpty, "\(text)")
+        }
+        // another price or a count is no total
+        for text in [
+            "2 x Rs 500 and Rs 200 taxi", "Paid $20 for 2 x Rs 500 tickets", "2 x Rs 500 total", "2 x Rs 500 + Rs 1000 taxi",
+            "2 x Rs 500, 1 x Rs 1000", "10 nights 2 x CAD 5", "2 x KWD 2k dinner for 4", "2 x Rs 5k = Rs 10k", "2 x Rs 500, total 2 tickets"
+        ] {
+            #expect(parse(text).amount == nil && parse(text).doubts == [.amount], "\(text)")
+        }
+    }
+
+    @Test func aDayBesideAPriceThatIsSureIsKept() {
+        for (text, cents) in [("Paid $45 Dec 3 249 Main St", 4500), ("Uber trip Dec 3 123 Main St to 456 Oak Ave $18.40", 1840)] as [(String, Int64)] {
+            let draft = parse(text)
+            #expect(draft.amount == usd(cents) && draft.date == day(2026, 12, 3) && draft.doubts.isEmpty, "\(text)")
+        }
+    }
+
+    @Test func aPronounIsNeverAPerson() {
+        for text in ["dinner 60 with Sam, 20 less for him", "dinner 60 with Sam, 20 more for her", "dinner 60 with Sam, 20 less for them"] {
+            let draft = parse(text)
+            #expect(draft.participantNames == ["Sam Carter"] && draft.amount == usd(6000), "\(text)")
+            // whose share it is isn't known, and the note says so
+            #expect(draft.splitHint == nil && draft.doubts == [.debt], "\(text)")
+        }
+        #expect(parse("20 less for him").participantNames.isEmpty)
+        #expect(parse("dinner 60 with Sam and Her").participantNames == ["Sam Carter"])
+    }
+
+    @Test func aShareInThousandsIsReadWhole() {
+        for (text, minorUnits) in [("Sam owes me 2k", 200_000), ("Sam owes me 2.5k for the hotel", 250_000), ("Sam owes me 2k rent", 200_000)]
+            as [(String, Int64)] {
+            let draft = parse(text)
+            #expect(draft.amount == usd(minorUnits) && draft.doubts.isEmpty, "\(text)")
+            #expect(draft.splitHint == .exactAmounts([QuickAddShare(name: "Sam Carter", amount: usd(minorUnits))]), "\(text)")
+        }
+        let share = parse("hotel 5k with Sam, Sam owes 2k")
+        #expect(share.amount == usd(500_000) && share.title == "Hotel")
+        #expect(share.splitHint == .exactAmounts([QuickAddShare(name: "Sam Carter", amount: usd(200_000))]))
+        #expect(parse("hotel 5k with Sam, Sam pays 1k less").splitHint == .adjustments([QuickAddShare(name: "Sam Carter", amount: usd(-100_000))]))
+        // a race is no debt
+        #expect(parse("I owe Sam 20 for the 5k race").amount == usd(2000))
+    }
+
+    @Test func aCountAfterADateIsNotItsDay() {
+        for (text, minorUnits, code) in [("hotel 3 Dec 2 nights 1 200 €", 120_000, "EUR"), ("hotel 3 Dec 2 nights 300", 30_000, "USD")]
+            as [(String, Int64, String)] {
+            let draft = parse(text)
+            #expect(draft.amount == Money(minorUnits: minorUnits, currencyCode: code), "\(text)")
+            #expect(draft.date == day(2026, 12, 3) && draft.title == "Hotel 2 nights", "\(text)")
+        }
+        // a price or a count, and then the day
+        #expect(parse("flight 450 Dec 3").date == day(2026, 12, 3))
+        #expect(parse("dinner 20 Dec 3 with Sam").date == day(2026, 12, 3))
+    }
+
+    @Test func aPriceBeforeAMonthIsNotItsDay() {
+        for (text, cents, date) in [
+            ("dinner $30 March 16, 2025", 3000, day(2025, 3, 16)), ("dinner 30 March 16, 2025", 3000, day(2025, 3, 16)),
+            ("dinner $30.15 March 16, 2025", 3015, day(2025, 3, 16)), ("dinner 94.19 March 12, 2025", 9419, day(2025, 3, 12)),
+            ("dinner $30 March 16, Sam paid", 3000, day(2026, 3, 16)), ("dinner $30 March", 3000, nil)
+        ] as [(String, Int64, Date?)] {
+            let draft = parse(text)
+            #expect(draft.amount == usd(cents) && draft.date == date, "\(text)")
+            #expect(draft.doubts.isEmpty, "\(text)")
+        }
+        #expect(parse("dinner HK$30 March 16, Sam paid").amount == Money(minorUnits: 3000, currencyCode: "HKD"))
+        #expect(parse("dinner 45 HK$ 30 March").date == day(2026, 3, 30))
+        // the currency is the price's before it, so this is the day
+        for text in ["dinner 45€ 30 March", "dinner 45 EUR 30 March", "dinner 45 in euros 30 March", "dinner 45 in EUR 30 March"] {
+            let draft = parse(text)
+            #expect(draft.amount == Money(minorUnits: 4500, currencyCode: "EUR") && draft.date == day(2026, 3, 30), "\(text)")
+        }
+        // a day, and then the price
+        let hotel = parse("hotel 3 Dec 20, Sam paid")
+        #expect(hotel.amount == usd(2000) && hotel.date == day(2026, 12, 3))
+    }
+
+    @Test func aDayAfterDollarsIsNotCents() {
+        for (text, date) in [
+            ("dinner 25 dollars 17 March", day(2026, 3, 17)), ("dinner 25 dollars 17th March", day(2026, 3, 17)),
+            ("dinner 25 dollars 17 March 2025", day(2025, 3, 17)), ("dinner 25 dollars 17 March 3 people", day(2026, 3, 17))
+        ] {
+            let draft = parse(text)
+            #expect(draft.amount == usd(2500) && draft.date == date, "\(text)")
+        }
+        #expect(parse("dinner 25 dollars 17/3").amount == usd(2500))
+        // the month has a day of its own, or is a person
+        let cents = parse("dinner 25 dollars 17 March 16")
+        #expect(cents.amount == usd(2517) && cents.date == day(2026, 3, 16))
+        let pounds = context(currency: "GBP", locale: "en_GB")
+        #expect(parse("coffee 2 pounds 20 April paid", pounds).amount == Money(minorUnits: 220, currencyCode: "GBP"))
+    }
+
+    @Test func aCodeAndASignBetweenTwoNumbersLeaveTheAmountBlank() {
+        // 5 Canadian dollars and 45 of the group's, or five of something for 45 Canadian dollars
+        let taxi = parse("taxi 5 CAD $45")
+        #expect(taxi.amount == nil && taxi.currencyHint == nil && taxi.doubts == [.unclearAmount])
+        #expect(taxi.title == "Taxi 5 CAD $45")
+        for text in ["hotel 2024 CAD $45", "hotel 552.27 CAD $45"] {
+            #expect(parse(text).amount == nil && parse(text).doubts == [.unclearAmount], "\(text)")
+        }
+        // only one of the numbers can be the price
+        for (text, minorUnits) in [("table 4 CAD $45", 4500), ("NYE 2026 CAD $500", 50_000), ("hotel CAD $45", 4500)] as [(String, Int64)] {
+            #expect(parse(text).amount == Money(minorUnits: minorUnits, currencyCode: "CAD"), "\(text)")
+        }
+    }
+
+    @Test func aCountBesideAFlightNumberIsNotThePrice() {
+        // 511 may be the flight, the fare or the price of one ticket
+        for text in ["flight 511 4 tickets", "flight 511 1 ticket", "bus 42 5 tickets with Sam", "rent Dec 1 2000 2 rooms"] {
+            let draft = parse(text)
+            #expect(draft.amount == nil && draft.doubts == [.unclearAmount], "\(text)")
+        }
+        #expect(parse("flight 511 4 tickets").title == "Flight 511 4 tickets")
+        #expect(parse("flight 511 4 tickets 300").amount == usd(30_000))
+        #expect(parse("flight 511 4 tickets $20").amount == usd(2000))
+        #expect(parse("flight 511 4 tickets 25 each").amount == usd(10_000))
+        #expect(parse("order 1182 45 pizza").amount == usd(4500))
+    }
+
+    @Test func aPriceWithDecimalsItsCurrencyDoesNotHaveIsSaid() {
+        let japan = context(currency: "JPY", locale: "ja_JP")
+        for (text, region) in [("hotel 1 200.00 yen", context()), ("hotel 1200.00 yen, taxi 500 yen", context()), ("ramen 1200.50", japan)] {
+            let draft = parse(text, region)
+            #expect(draft.amount == nil && draft.doubts == [.unclearAmount], "\(text)")
+        }
+        // a rating beside the price is left out of it
+        #expect(parse("ramen 4.5 stars 1200", japan).amount == Money(minorUnits: 1200, currencyCode: "JPY"))
     }
 
     @Test func aDebtWithSpacedThousandsIsReadWhole() {

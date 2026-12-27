@@ -815,6 +815,56 @@ struct ExpenseFormSmartEntryTests {
         #expect(model.filledNotice?.contains("pasted") == false)
     }
 
+    /// The payment reader sees 500 or $150 in these. The description says it can't tell the total, so nothing is filled.
+    @Test func anAmountTheDescriptionLeavesBlankStaysBlank() async throws {
+        let harness = try ExpenseFormHarness()
+        for text in ["Beers 2 x Rs 500, Sam paid", "Sam paid 2 x Rs 500 by card", "Hotel $150 a night, Sam paid"] {
+            #expect(PaymentTextParser.parse(text, localCurrency: "USD", now: harness.fixture.clock.start) != nil, "\(text)")
+            let model = harness.newExpense()
+            model.title = text
+            await model.fillFromTitleIfDescribed()
+            #expect(model.total == nil && model.amountText.isEmpty, "\(text)")
+            #expect(model.payer.single == harness.sam, "\(text)")
+            #expect(model.participants == [harness.me, harness.sam], "\(text)")
+            #expect(model.filledNotice?.contains("Check the amount.") == true, "\(text)")
+        }
+        for text in ["Beers 2 x Rs 500, Sam paid", "Sam paid 2 x Rs 500 by card", "Beers 2 x Rs 500\nSam paid"] {
+            let pasted = harness.newExpense()
+            await pasted.fill(fromPasted: text)
+            #expect(pasted.total == nil && pasted.payer.single == harness.sam, "\(text)")
+            #expect(pasted.filledNotice?.contains("Check the amount.") == true, "\(text)")
+        }
+        // the fee isn't in the price
+        let fee = harness.newExpense()
+        await fee.fill(fromPasted: "Dinner $45, Sam paid, 3% card fee")
+        #expect(fee.total == nil && fee.payer.single == harness.sam)
+        // nobody shares it, and the total is still not known
+        let alone = harness.newExpense()
+        await alone.fill(fromPasted: "Paid 2 x Rs 500 at the cafe")
+        #expect(alone.total == nil && alone.filledNotice?.contains("Check the amount.") == true)
+    }
+
+    /// A percentage, a balance or a card number in a bank's or a shop's words is no reason to doubt the price beside
+    /// it, pasted with the button or straight into the title.
+    @Test func aBankTextKeepsItsAmountBesideOtherNumbers() async throws {
+        let harness = try ExpenseFormHarness()
+        for (text, cents) in [
+            ("You spent $12.50 at Blue Bottle. 1% cashback earned.", 1250),
+            ("Card 1234 USD 45.00 charged at Target", 4500),
+            ("You spent $12.50 at Tesco. Your balance is $1.204", 1250),
+            ("Purchase of $45.00 at SHELL approved. Earn 5% back with your card.", 4500),
+            ("Your receipt from Sweetgreen\nKale Caesar $13.95\nTax 8% $1.12\nTotal $15.07\nPaid with Visa", 1507)
+        ] as [(String, Int64)] {
+            let pasted = harness.newExpense()
+            await pasted.fill(fromPasted: text)
+            #expect(pasted.total == usd(cents), "\(text)")
+            let typed = harness.newExpense()
+            typed.title = text
+            await typed.fillFromTitleIfDescribed()
+            #expect(typed.total == usd(cents), "\(text)")
+        }
+    }
+
     @Test func aDollarOrRupeeSignIsReadInTheGroupsOwnCurrency() async throws {
         let harness = try ExpenseFormHarness()
         let rupees = harness.newExpense()
