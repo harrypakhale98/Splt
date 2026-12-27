@@ -151,6 +151,36 @@ check("percentages read digits from any script and the Arabic decimal mark, as a
   }
 });
 
+// Each reading here is what AmountInput.basisPoints gives in that locale. A field left empty is 0.
+check("a percentage reads as the app's percent field reads it, in the reader's locale", () => {
+  for (const [text, separators, points] of [
+    // three decimals that end in zero, and a percentage without its leading zero
+    ["12.500", us, 1250], ["1\u066B500", us, 150], ["0,500", us, 50], ["100.000", us, 10000], [".5", us, 50], ["\u066B5", us, 50], [",5", germany, 50],
+    ["12,500", germany, 1250], ["12.500", france, 1250], ["1\u066B500", germany, 150], ["1\u066C500", germany, 150],
+    // the percent sign goes wherever it is, and symbols and codes are ignored as in an amount
+    ["$15", us, 1500], ["% 15", us, 1500], ["%15", us, 1500], ["15 %", us, 1500], ["15%%", us, 1500], ["USD 15", us, 1500], ["15 percent", us, 1500], ["+15", us, 1500],
+    ["", us, 0], ["  ", us, 0],
+    // thousands in the reader's locale are far over 100 percent
+    ["12.500", germany, null], ["100.000", germany, null], ["12,500", us, null], ["1,000", us, null], ["1\u066C500", us, null], ["1'000", swiss, null],
+    ["100.01", us, null], ["8.875", us, null], ["0.005", us, null], ["$101", us, null],
+    // a sign without a number is not 0 percent
+    ["%", us, null], [" % ", us, null], ["$", us, null], [".", us, null],
+    ["-15%", us, null], ["(15)", us, null], ["15x", us, null], ["1 5", us, null], ["15\u066A", us, null], ["\u066A15", us, null],
+  ]) {
+    assert.equal(parsePercent(text, separators), points, `"${text}" with ${JSON.stringify(separators)}`);
+  }
+  // with no locale given it reads as in English, as amounts do
+  for (const [text, points] of [["12.500", 1250], [".5", 50], ["$15", 1500], ["12,500", null]]) assert.equal(parsePercent(text), points, `"${text}"`);
+});
+
+check("a percentage follows the browser's language, as the app follows the phone's", () => {
+  const inGerman = { Intl, Number, Array, String, Object, navigator: { language: "de-DE" } };
+  vm.runInNewContext(script, inGerman);
+  for (const [text, points] of [["12,500", 1250], ["12.500", null], ["12,5", 1250], ["12.5", 1250]]) {
+    assert.equal(inGerman.SpltMoney.parsePercent(text), points, `"${text}"`);
+  }
+});
+
 check("an amount that is too large says so, whatever script its digits are in", () => {
   const problem = (text, digits = 2) => readMoney(text, digits, "USD", "the bill", true).problem;
   assert.equal(problem("123456789012"), "That amount is too large.");

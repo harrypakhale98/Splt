@@ -207,15 +207,14 @@
     return readMagnitude(chars.slice(start, end + 1), digits, separators, String(text).includes("\u066B"));
   }
 
-  // "15", "12.5", "12,5" or "18%" percent in basis points, from 0 to 100 percent, or null. Digits from
-  // other scripts and the Arabic marks read as they do in an amount.
-  function parsePercent(text) {
-    const cleaned = normalize(text, ENGLISH).join("").trim().replace(",", ".").replace(/%$/, "").trim();
-    if (cleaned === "") return 0;
-    if (!/^\d{1,3}(\.\d{0,2})?$/.test(cleaned)) return null;
-    const [whole, fraction = ""] = cleaned.split(".");
-    const points = Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
-    return points <= 10000 ? points : null;
+  // A typed percent in basis points, from 0 to 100 percent, or null. A copy of the app's
+  // AmountInput.basisPoints: percent signs are dropped and the rest reads as an amount with two decimals
+  // does, so "15", "12.5", "12,5", ".5", "12.500" and "18%" all read. An empty field is 0.
+  function parsePercent(text, separators = readerSeparators) {
+    const typed = String(text);
+    if (typed.trim() === "") return 0;
+    const points = parseMinor(typed.replace(/%/g, ""), 2, separators);
+    return points !== null && points <= 10000 ? points : null;
   }
 
   // Reads a typed amount for a calculator. Gives { value } in minor units, or { value: null, problem } in the
