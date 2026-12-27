@@ -263,6 +263,61 @@ struct BackupRestoreTests {
         #expect(try ExpenseRecord.find(recordName: claim.expenseID.uuidString, in: context) != nil)
     }
 
+    /// An occurrence of a recurring expense gets its id from its date in whole seconds. iCloud keeps whole
+    /// milliseconds and may hand a date back cut to the one before, so a date made just past a half second
+    /// comes back just before it and rounds the other way. The file's copy is still that occurrence:
+    /// restored, it has the id the app works out for it, and the app does not add it a second time.
+    @Test(arguments: [0.0, 1.0])
+    func anOccurrenceWhoseDateICloudCutIsNotMadeTwice(millisecondsBefore: Double) throws {
+        let populated = try PopulatedDevice()
+        let source = populated.device
+        let everyone: Set = [populated.me.id, populated.sam.id, populated.priya.id]
+        // made just past a half second
+        let made = source.clock.start.addingTimeInterval(0.5004)
+        let rent = RecurringExpense(
+            groupID: populated.group.id, title: "Rent", total: usdAmount(90_000), category: .rent,
+            payers: [populated.me.id: usdAmount(90_000)], split: .equal(participants: everyone),
+            rule: RecurrenceRule(frequency: .monthly, startDate: made, timeZone: TimeZone(identifier: "UTC")!),
+            createdAt: source.clock.start
+        )
+        try source.services.recurring.add(rent)
+        let through = made.addingTimeInterval(10)
+        let occurrence = try #require(try source.services.recurring.createDueExpenses(through: through).first)
+        #expect(occurrence.id == OccurrenceID.expenseID(template: rent.id, occurrence: made))
+
+        // what coming back from the server does to each date. The rule is kept as data, so its start is not cut.
+        let cut = { (date: Date) in
+            Date(timeIntervalSince1970: ((date.timeIntervalSince1970 * 1000).rounded(.down) - millisecondsBefore) / 1000)
+        }
+        let tracker = source.tracker
+        let expense = try #require(try ExpenseRecord.find(recordName: occurrence.id.description, in: tracker.context))
+        let template = try #require(try RecurringExpenseRecord.find(recordName: rent.id.uuidString, in: tracker.context))
+        expense.date = cut(expense.date)
+        template.lastCreatedOccurrence = template.lastCreatedOccurrence.map(cut)
+        try tracker.save()
+        // only the date cut to the millisecond before is in another whole second than the id was made from
+        let roundsTheOtherWay = expense.date.timeIntervalSince1970.rounded() != made.timeIntervalSince1970.rounded()
+        #expect(roundsTheOtherWay == (millisecondsBefore == 1))
+
+        let (target, me) = try emptyDevice()
+        let summary = try restorer(target).restore(try backup(of: source))
+        #expect(summary.expenses == 1)
+        let group = try #require(summary.firstGroup)
+
+        // the id every phone works out for this occurrence of the restored recurring expense
+        let restoredRent = BackupIDMap.derived(rent.id, salt: me.id.rawValue)
+        let restored = OccurrenceID.expenseID(template: restoredRent, occurrence: made)
+        #expect(try target.services.expenses.expenses(in: group, includeDeleted: true).map(\.id) == [restored])
+        // and the row that announced it
+        let context = target.services.environment.context
+        let announced = OccurrenceID.addedEntryID(expense: restored).uuidString
+        #expect(try ActivityRecord.find(recordName: announced, in: context) != nil)
+
+        // the date of the latest occurrence came back cut, so it is due again, and only its id says it is here
+        #expect(try target.services.recurring.createDueExpenses(through: through).isEmpty)
+        #expect(try target.services.expenses.expenses(in: group, includeDeleted: true).count == 1)
+    }
+
     // MARK: Groups already here
 
     @Test func groupAlreadyHereIsSkippedWithEverythingInIt() throws {

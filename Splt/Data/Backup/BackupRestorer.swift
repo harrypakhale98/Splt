@@ -243,13 +243,18 @@ struct BackupRestorer {
     /// Some ids are worked out from others so every device arrives at the same one: a person's claim
     /// on an expense, a recurring expense's occurrence and the activity that announced it. They are
     /// worked out again from the new ids, so the app still finds them.
+    ///
+    /// An occurrence is known by its id: the one its recurring expense and its date give. The new id is
+    /// made from the same whole second as the old one, which is the second the app goes on using.
     private func addWorkedOutIDs(_ group: BackupGroup, to map: inout BackupIDMap) {
         var announcements: [UUID: UUID] = [:]
         for expense in group.expenses {
             let fields = expense.syncFields
             if let template = fields.uuid("recurringExpenseID"), let date = fields.date("date"),
-               OccurrenceID.expenseID(template: template, occurrence: date).rawValue == expense.id {
-                map.set(expense.id, to: OccurrenceID.expenseID(template: map[template], occurrence: date).rawValue)
+               let made = Self.datesAnOccurrenceIDMayComeFrom(date).first(where: {
+                   OccurrenceID.expenseID(template: template, occurrence: $0).rawValue == expense.id
+               }) {
+                map.set(expense.id, to: OccurrenceID.expenseID(template: map[template], occurrence: made).rawValue)
             }
             announcements[OccurrenceID.addedEntryID(expense: ExpenseID(rawValue: expense.id))] = expense.id
         }
@@ -263,6 +268,16 @@ struct BackupRestorer {
             guard let expense = fields.uuid("expenseID"), let person = fields.uuid("personID") else { continue }
             map.set(claim.id, to: ItemClaimRecord.claimID(expenseID: map[expense], personID: map[person]))
         }
+    }
+
+    /// The date an expense has, then the whole second before it and the one after. An occurrence's id is
+    /// made from its date in whole seconds, as the recurring expense's rule gives it. The rule is kept
+    /// as data and stays exact. The expense's own date goes through iCloud, which may cut it down by a
+    /// millisecond or two (see `sameMoment`): made just past a half second, it comes back just before
+    /// it and rounds the other way. Only the id can say which second it was made from.
+    private static func datesAnOccurrenceIDMayComeFrom(_ date: Date) -> [Date] {
+        let seconds = date.timeIntervalSince1970
+        return [date, Date(timeIntervalSince1970: seconds.rounded(.down)), Date(timeIntervalSince1970: seconds.rounded(.up))]
     }
 
     /// Saves a photo from the file under a name of the app's own, or reuses the one this device
